@@ -1,0 +1,297 @@
+/* Making something new: one sheet for every kind. "Add <kind>" in a section's header opens it, floating above the
+   canvas (a bottom sheet on phones), so nothing on the board moves while it is open. Three things, top to bottom:
+     the name     the hero line: "Name your character"
+     references   one drop area for all of them at once: photos and clips, a voice sample, a .md or .txt file.
+                  Click to browse. What lands shows as a neat row of thumbnails inside the area, which keeps its size.
+     the prompt   what AVA and Claude should know or make (for a skill, its instructions)
+   Cancel · Add <kind>. Esc cancels, Enter in the name moves to the prompt, ⌘Enter adds. Nothing reaches the library
+   until "Add". */
+import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import type { LibraryKind } from '@/data/types';
+import { KIND_LABEL } from '@/data/store';
+import { Icon } from '@/ui/Icon';
+import { toast } from '@/ui/toast';
+import { stopAudio } from './audio';
+import { modKey, uidLocal } from './bits';
+import { captureDrop, fromFiles, intakesFrom, itemInput, type Intake } from './intake';
+import { addLabel, oneWord } from './model';
+import { Img, PlayButton } from './Tiles';
+
+export { oneWord } from './model';
+
+export type Settings = { stability: number; style: number; speed: number };
+/** one reference dropped into the sheet */
+export type Ref = { id: string; media: 'image' | 'video' | 'audio' | 'text'; name: string; src?: string; poster?: string; text?: string; session?: boolean };
+export type Draft = {
+  key: string;
+  kind: LibraryKind;
+  /** the section it will be added to */
+  secId: string;
+  name: string;
+  /** what AVA and Claude should know or make; a skill's instructions */
+  prompt: string;
+  refs: Ref[];
+};
+export type DraftPatch = Partial<Draft> | ((d: Draft) => Partial<Draft>);
+
+export const ACCENTS = ['US, neutral', 'US, Southern', 'UK, London', 'UK, received', 'Australian', 'Irish', 'Canadian', 'Indian English', 'Latin American Spanish'];
+export const SAMPLE_LINE = 'Fixed costs are the bills that stay the same every month.';
+
+/** what the drop area takes, per kind */
+const DROP: Record<LibraryKind, { accept: string; max: number; what: string }> = {
+  character: { accept: 'image/*,video/*', max: 12, what: 'Photos and clips of them' },
+  product: { accept: 'image/*', max: 12, what: 'Product shots from every angle' },
+  style: { accept: 'image/*', max: 12, what: 'Images that share the look' },
+  brand: { accept: 'image/*', max: 8, what: 'Logos and pages of the guide' },
+  voice: { accept: 'audio/*', max: 6, what: 'Voice samples, a few seconds each' },
+  skill: { accept: '.md,.markdown,.txt,text/markdown,text/plain', max: 6, what: '.md or .txt files' },
+};
+const PROMPT_PH: Record<LibraryKind, string> = {
+  character: 'Describe them for AVA and Claude: who they are, how they talk, when to use them.',
+  product: 'Describe it for AVA and Claude: what it is, the price line, the words to use and avoid.',
+  style: 'Describe the look for AVA and Claude: palette, framing, texture, when to use it.',
+  brand: 'Tell AVA and Claude how to use it: where it goes, and what never to do.',
+  voice: 'Describe the voice for AVA and Claude: warm, unhurried, smiles on numbers…',
+  skill: 'Write the instructions. What should AVA and Claude always do, and when?',
+};
+
+export function newDraft(kind: LibraryKind, secId: string): Draft {
+  return { key: uidLocal('draft'), kind, secId, name: '', prompt: '', refs: [] };
+}
+
+export const draftHasContent = (d: Draft) => !!(d.name.trim() || d.prompt.trim() || d.refs.length);
+
+/** the parts of a draft the library item is made from */
+export function draftParts(d: Draft) {
+  const images: string[] = [];
+  let video: string | undefined;
+  d.refs.forEach((r) => {
+    if (r.media === 'image' && r.src) images.push(r.src);
+    else if (r.media === 'video') { if (!video && r.src) video = r.src; if (r.poster) images.push(r.poster); }
+  });
+  const audio = d.refs.find((r) => r.media === 'audio' && r.src)?.src;
+  const texts = d.refs.filter((r) => r.media === 'text' && r.text?.trim()).map((r) => r.text!.trim());
+  return { images, video, audio, texts };
+}
+
+const accepts = (kind: LibraryKind, i: Intake): Ref['media'] | null => {
+  if (kind === 'voice') return i.media === 'audio' && i.src ? 'audio' : null;
+  if (kind === 'skill') return i.media === 'text' || i.media === 'link' ? 'text' : null;
+  if (i.media === 'image' && i.src) return 'image';
+  if (i.media === 'video' && (i.src || i.poster)) return kind === 'character' || i.poster ? 'video' : null;
+  return null;
+};
+
+/* ====================================================================================================
+   the sheet
+   ==================================================================================================== */
+
+export function CreateSheet({ draft, patch, onAdd, onCancel, docked }: {
+  draft: Draft;
+  patch: (p: DraftPatch) => void;
+  onAdd: () => void;
+  onCancel: () => void;
+  /** inside a phone's bottom sheet: no card of its own */
+  docked?: boolean;
+}) {
+  const kind = draft.kind;
+  const K = KIND_LABEL[kind];
+  const one = oneWord(kind);
+  const spec = DROP[kind];
+  const nameRef = useRef<HTMLInputElement>(null);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const titleId = useId();
+
+  useEffect(() => {
+    const t = window.setTimeout(() => nameRef.current?.focus({ preventScroll: true }), 40);
+    return () => window.clearTimeout(t);
+  }, [draft.key]);
+  useEffect(() => () => stopAudio(`${draft.key}:`), [draft.key]);
+
+  const take = (list: Intake[]) => {
+    const refs: Ref[] = [];
+    list.forEach((i) => {
+      const media = accepts(kind, i);
+      if (!media) return;
+      refs.push({
+        id: uidLocal('ref'), media, name: i.name,
+        src: i.src, poster: i.poster, session: !!i.session,
+        text: media === 'text' ? itemInput(i, 'skill').skill?.body ?? '' : undefined,
+      });
+    });
+    if (!refs.length) { toast(`Drop ${spec.what.charAt(0).toLowerCase()}${spec.what.slice(1)} here.`); return; }
+    patch((cur) => {
+      const room = spec.max - cur.refs.length;
+      if (refs.length > room) toast(`Up to ${spec.max} references for a ${one}.`);
+      const add = refs.slice(0, Math.max(0, room));
+      return { refs: [...cur.refs, ...add], name: cur.name || (cur.refs.length === 0 && add.length === 1 ? add[0].name : '') };
+    });
+  };
+  const onFiles = async (files: File[]) => {
+    if (!files.length) return;
+    const { list } = await fromFiles(files);
+    take(list);
+  };
+  const browse = () => fileRef.current?.click();
+
+  /* things dropped anywhere on the sheet are references; text dragged inside its own fields keeps working */
+  const wanted = (e: DragEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest?.('input, textarea')) return false;
+    const types = Array.from(e.dataTransfer.types ?? []);
+    return types.includes('Files') || types.includes('text/aivideo-asset') || types.includes('text/uri-list') || types.includes('text/html');
+  };
+  const drag = {
+    onDragEnter: (e: DragEvent<HTMLElement>) => { if (!wanted(e)) return; e.preventDefault(); e.stopPropagation(); setOver(true); },
+    onDragOver: (e: DragEvent<HTMLElement>) => { if (!wanted(e)) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; if (!over) setOver(true); },
+    onDragLeave: (e: DragEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); },
+    onDrop: (e: DragEvent<HTMLElement>) => {
+      setOver(false);
+      if (!wanted(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const p = captureDrop(e.dataTransfer);
+      void intakesFrom(p).then(({ list }) => take(list));
+    },
+  };
+
+  const keys = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel(); return; }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); onAdd(); }
+  };
+  const remove = (r: Ref) => { stopAudio(`${draft.key}:${r.id}`); patch((cur) => ({ refs: cur.refs.filter((x) => x.id !== r.id) })); };
+  const session = draft.refs.some((r) => r.session);
+  const full = draft.refs.length >= spec.max;
+
+  return (
+    <section
+      className={`lb-make k-${kind}${docked ? ' is-docked' : ' glass'}${over ? ' is-over' : ''}`}
+      role={docked ? undefined : 'dialog'}
+      aria-modal={docked ? undefined : true}
+      aria-labelledby={titleId}
+      data-make=""
+      onKeyDown={keys}
+      {...drag}
+    >
+      <header className="lb-make-h">
+        <span className="lb-make-k" id={titleId}><Icon name={K.icon} size={14} />New {one}</span>
+        {docked ? null : <button type="button" className="ib sm" onClick={onCancel} aria-label="Cancel" title="Cancel  Esc"><Icon name="close" /></button>}
+      </header>
+
+      <label className="vh" htmlFor={`${titleId}-n`}>Name</label>
+      <input
+        id={`${titleId}-n`}
+        ref={nameRef}
+        className="lb-make-title"
+        value={draft.name}
+        onChange={(e) => patch({ name: e.target.value })}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); promptRef.current?.focus(); } }}
+        placeholder={`Name your ${one}`}
+        maxLength={80}
+        spellCheck={false}
+        autoComplete="off"
+      />
+
+      <div className={`lb-make-drop${draft.refs.length ? ' has-refs' : ''}${over ? ' is-over' : ''}`}>
+        {draft.refs.length ? (
+          <ul className="lb-make-refs" aria-label="References" data-ck-scroll="">
+            {draft.refs.map((r) => (
+              <li key={r.id} className={`lb-make-ref is-${r.media}`} title={r.name}>
+                {r.media === 'image' || r.media === 'video' ? <Img src={r.poster ?? r.src} className="lb-make-m" icon={r.media === 'video' ? 'film' : 'image'} />
+                  : r.media === 'audio' ? <span className="lb-make-doc"><PlayButton playKey={`${draft.key}:${r.id}`} src={r.src ?? ''} name={r.name} size="sm" /><span className="ellipsis">{r.name}</span></span>
+                  : <span className="lb-make-doc"><Icon name="skill" /><span className="ellipsis">{r.name}</span></span>}
+                {r.media === 'video' ? <span className="lb-make-badge" aria-hidden="true"><Icon name="film" size={11} /></span> : null}
+                <button type="button" className="lb-make-x" onClick={() => remove(r)} aria-label={`Remove ${r.name}`} title="Remove"><Icon name="close" size={11} /></button>
+              </li>
+            ))}
+            {full ? null : (
+              <li className="lb-make-ref is-add">
+                <button type="button" onClick={browse} aria-label="Add more references" title="Add more"><Icon name="plus" /></button>
+              </li>
+            )}
+          </ul>
+        ) : (
+          <button type="button" className="lb-make-empty" onClick={browse}>
+            <span className="lb-make-ic" aria-hidden="true"><Icon name="upload" /></span>
+            <span className="lb-make-l">Drop all your references here</span>
+            <span className="lb-make-s">{spec.what} · or <u>browse</u></span>
+          </button>
+        )}
+      </div>
+
+      <label className="vh" htmlFor={`${titleId}-p`}>{kind === 'skill' ? 'Instructions' : 'What AVA and Claude should know'}</label>
+      <textarea
+        id={`${titleId}-p`}
+        ref={promptRef}
+        className="lb-make-prompt"
+        value={draft.prompt}
+        onChange={(e) => patch({ prompt: e.target.value })}
+        placeholder={PROMPT_PH[kind]}
+        maxLength={kind === 'skill' ? 20000 : 1200}
+        rows={kind === 'skill' ? 6 : 3}
+      />
+
+      <footer className="lb-make-f">
+        <span className="lb-make-hint">{session ? 'Clips and large files stay in this tab only' : `${modKey()}Enter to add`}</span>
+        <span className="spacer" />
+        <button type="button" className="btn ghost sm" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn ink sm" onClick={onAdd}>{addLabel(kind)}</button>
+      </footer>
+      <input
+        ref={fileRef}
+        type="file"
+        hidden
+        multiple
+        accept={spec.accept}
+        onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void onFiles(f); }}
+      />
+    </section>
+  );
+}
+
+/* ====================================================================================================
+   voice settings, used by the inspector's voice studio
+   ==================================================================================================== */
+
+export function Slider({ label, value, min, max, step, fmt, lo, hi, disabled, onChange }: {
+  label: string; value: number; min: number; max: number; step: number; fmt: (v: number) => string; lo: string; hi: string; disabled?: boolean; onChange: (v: number) => void;
+}) {
+  const id = useId();
+  const p = ((value - min) / (max - min)) * 100;
+  return (
+    <div className="lb-slider">
+      <div className="lb-slider-h">
+        <label htmlFor={id}>{label}</label>
+        <output htmlFor={id} className="mono">{fmt(value)}</output>
+      </div>
+      <input
+        id={id}
+        className="lb-range"
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(Number(e.target.value))}
+        style={{ ['--p' as string]: `${p}%` }}
+        aria-valuetext={fmt(value)}
+      />
+      <div className="lb-slider-ends" aria-hidden="true"><span>{lo}</span><span>{hi}</span></div>
+    </div>
+  );
+}
+
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+const speed = (v: number) => `${v.toFixed(2)}×`;
+
+export function VoiceSliders({ value, onChange, disabled }: { value: Settings; onChange: (k: keyof Settings, v: number) => void; disabled?: boolean }) {
+  return (
+    <div className="lb-sliders">
+      <Slider label="Stability" value={value.stability} min={0} max={1} step={0.01} fmt={pct} lo="Expressive" hi="Steady" disabled={disabled} onChange={(v) => onChange('stability', v)} />
+      <Slider label="Style" value={value.style} min={0} max={1} step={0.01} fmt={pct} lo="Plain" hi="Pronounced" disabled={disabled} onChange={(v) => onChange('style', v)} />
+      <Slider label="Speed" value={value.speed} min={0.7} max={1.2} step={0.01} fmt={speed} lo="Slower" hi="Faster" disabled={disabled} onChange={(v) => onChange('speed', v)} />
+    </div>
+  );
+}

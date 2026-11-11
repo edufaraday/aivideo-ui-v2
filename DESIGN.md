@@ -1,0 +1,218 @@
+# AIVideo — redesign
+
+## The idea in one line
+
+**Claude makes the video. AIVideo is where the video gets decided.**
+
+People now generate and edit with Claude on their own computers. Editing is becoming a commodity; what is not a
+commodity is the loop around a draft: a studio shows a cut, a client team reacts at exact moments, and those reactions
+become the next cut. AIVideo owns that loop and makes every part of it readable by Claude.
+
+```
+   Claude (on your computer) ──draft──▶  AIVideo: a version you can play
+            ▲                                   │
+            │                         clients and team leave notes
+            │                         pinned to a moment (and a drawing)
+            └──── notes, handed to Claude ◀─────┘
+                  (one button, or Claude reads them over MCP)
+```
+
+Everything in the product serves one of three verbs: **look**, **say**, **hand off**.
+
+## Principles (Rams / Ive, applied)
+
+1. **The work is the interface.** Video, frames and images are the loudest things on screen. Chrome is quiet, flat,
+   and goes away when not needed (timeline, assets, sidebar all collapse).
+2. **One accent, used for one thing.** Pink `#FF236D` marks the single primary action on a screen and the playhead.
+   Nothing else is pink. Yellow `#FBE18B` marks moments people talked about (note markers). Periwinkle `#8F99CB`
+   marks Claude. Everything else is greyscale.
+3. **One way to do each thing.** One composer, one notes panel, one share dialog, one handoff to Claude.
+4. **Same page, different permissions.** A client's review link and the studio's editor are the same screen. The
+   client sees less. Nobody has to learn two products.
+5. **State lives in the URL.** `/p/money-lesson?v=3&t=42.1&note=n4` opens the exact version, moment and note.
+   People and Claude can both share and follow that link.
+6. **Nouns are few and stable:** Workspace (a client) · Project · Version · Note · Library item · Direction.
+   Each has an ID Claude can use with the AIVideo MCP (`get_context`, `list_comments`, `create_library_reference`…).
+7. **Honest status.** Status is derived from what happened (a client left notes → *Changes requested*), not picked
+   from a dropdown.
+
+## Visual system
+
+Combines AIVideo's palette with the AIVideo Brain's restraint.
+
+| Token | Dark (default) | Light | Use |
+|---|---|---|---|
+| `--bg` | `#0D0D0D` | `#FFFFFF` | page |
+| `--surface` | `#1A1A1A` | `#F5F5F7` | cards, panels |
+| `--surface-2` | `#242424` | `#ECECF0` | hover, wells, inputs |
+| `--line` | `rgb(255 255 255/.08)` | `#E8E8ED` | hairlines |
+| `--ink` | `#F7F7F7` | `#000000` | text |
+| `--ink-2` | `#DADADA` | `#1D1D1F` | secondary text that must stay readable |
+| `--mute` | `#8E8E93` | `#6E6E73` | metadata |
+| `--faint` | `#5C5C60` | `#A1A1A6` | placeholders, disabled |
+| `--pink` | `#FF236D` | `#FF236D` | primary action, playhead, focus ring |
+| `--pink-2` | `#FF75B3` | `#E01E5F` | pink text on dark/light |
+| `--yellow` | `#FBE18B` | `#F2C94C` | note markers, "needs you" |
+| `--claude` | `#8F99CB` | `#5B66A3` | anything Claude did or will do |
+| `--ava` | `#FF75B3` | `#D6338A` | AVA, the in-app copilot |
+
+Type
+- **DM Sans** (Brain) for all UI. 13px metadata, 14px body, 15px list titles, 600 weight for names.
+- **Newsreader** (stand‑in for AIVideo's Reckless) for page titles and the "Would you like to" line. Light, large, tight.
+- **AIVideo** (the brand's own hand-lettered face) for the Home headline, handwritten notes on the dashboard and the AVA wordmark. Never for reading text.
+- **JetBrains Mono** for timecodes and IDs.
+- Section labels: 11px, 600, uppercase, `letter-spacing:.08em`, `--mute` (AIVideo's "PROJECTS" label, quieter).
+
+Shape: pills for every button and chip (both brands do this). Media radius 12px, cards 16px, panels 20px.
+Icons: 1.7px line icons, 18px. Motion: 180–320ms, `cubic-bezier(.25,.1,.25,1)`; springs only for toggles.
+Glass: the project top bar and floating trays use `backdrop-filter: blur(20px) saturate(180%)` like the Brain nav.
+
+## Information architecture
+
+```
+Sidebar                      Screens
+──────────────────────────   ──────────────────────────────────────────────────────
+[GL] Greenlight ▾            /                          Home
++ New                        /projects                  All projects
+⌕ Search            ⌘K       /p/:id?tl=&v=&t=&note=     Editor (media panel · player · timeline · AVA)
+⌂ Home                       /p/:id/playground          Playground
+▶ Projects                   /p/:id/canvas              Canvas
+● ■ ▲ Library                /p/:id/present             Present (directions, client-facing)
+PINNED                       /library                   The last library opened
+  ▪ Money lesson    ●        /library/:id               A library: a canvas of sections
+  ▪ Holiday key art ●        /library/:id/item/:item    An item (voice studio, skill editor…)
+RECENT                       /share/:shareId            Review link: the videos, as cards
+  ▪ Family Hub UGC           /share/:shareId/:tl        One video's preview, with comments
+──────────────────────────   /claude                    Claude Code: connect, sessions, permissions
+✦ AVA            ⌘J
+✳ Claude Code · 2 working
+(E) Eduardo · Studio ▾
+```
+
+The workspace is the client. Studio people switch between clients; client people only ever see their own.
+
+## 1 · Home and navigation
+
+- Header keeps the concept: *Would you like to* + hand‑lettered intent that cycles (6 dots). Improvements:
+  - Each intent **configures the composer** (placeholder, default skill, which Library shelf it pulls from, and
+    where the project starts: Canvas for ideas, Video for cuts).
+  - The composer says **where it will run**: *AIVideo* or *Claude* (opens Claude Code / Claude with the brief and
+    the new project's link). Users who live in Claude stay in Claude.
+  - One faint background collage per intent, from the workspace's own work. No cursors, no badges, no credits.
+- Below: **Projects** (most relevant first: what needs *you*) and **Feedback** (the activity feed, now about notes
+  with timecodes that deep‑link into the player). Nothing else.
+- Sidebar: Pinned and Recent projects are one click away. Pin from any project card or the project's ⋯ menu.
+
+## 2 · Library — comparison and choice
+
+What people do in the Library: **drop in** a logo, a product shot or a voice sample; **make** things right there (design a
+voice, write a skill); find something fast; see a brand's look at a glance; and let the team, AVA and Claude use it.
+
+| | A. Typed shelves | B. Free canvas | C. Shelves + Board view (round 1) | **E. One canvas in typed zones (round 2)** |
+|---|---|---|---|---|
+| Drop anything in | OK — needs an Add flow | Strong — drop anywhere | OK — two places to drop | **Strong** — drop on a zone, or anywhere and AVA suggests the type |
+| Make things in place (voices, skills) | OK — opens a separate editor | Weak — tools don't fit on stickies | OK — opens a sheet | **Strong** — the card you create opens as its own editor on the canvas |
+| Understand on day one | Strong | Weak — "where do I put it?" | Strong | **Strong** — zones are labelled; items arrange themselves |
+| See the brand at a glance | OK | Strong | Strong (Board) | **Strong** |
+| Find a thing fast | Strong | Weak | Strong | **Strong** — search fades the rest and frames the matches |
+| Claude and AVA read it reliably | Strong | Weak — meaning is spatial | Strong | **Strong** — the zone *is* the type; move it, and the type changes |
+| Stays tidy at 300 items | Strong | Weak | Strong | **Strong** — no free positioning inside zones |
+| Works on a phone | Strong | Weak | OK | **Strong** — zones become rows; + opens camera, mic or files |
+
+**Choice: E.** Round 1 chose shelves with a Board view (C). It was correct about types, but it didn't feel like one place
+where you can throw things in and make things. The Library is now **one workspace**: a calm canvas with a zone per kind,
+a create dock (+ Voice, + Character, + Product, + Style, + Skill, Upload), and a drop layer everywhere. Items arrange
+themselves inside their zone, so it never becomes a messy board, and the type stays explicit for AVA and Claude.
+
+**Round 3: libraries are canvases made of sections.** The framed zones worked, so they became the building block. A
+library now looks and behaves like a project canvas (dot grid, the floating island on the left, zoom), and you build it
+from **sections**: preset ones (Characters, Voices, Products, Styles, Brand, Skills) that give new things their kind, or
+custom ones that hold anything. *Add library section* lives on the island. A workspace can have **several libraries**
+(a brand kit, holiday references, a cast for one campaign), switched from the canvas title.
+
+## 3 · Studio and client teams
+
+- **Workspaces are clients.** Studio members see every client they work with; client members see their workspace.
+  Guests see only what a link shares.
+- **Concepts live in projects, not Drive folders.** A concept project's Canvas holds *Directions* (V1…V7). The studio
+  works on the Canvas; the client opens **Present**, one direction per page, and can *Choose this direction*, like
+  or comment. The choice is recorded and visible to Claude.
+- **Visibility on notes:** *Everyone* or *Studio only*, chosen in the composer. Client never sees studio-only notes.
+- **Status is derived:** Concept → In progress → In review → Changes requested → Approved. The client sees it as
+  "Ready for your review"; the studio as "Waiting on Greenlight".
+- **Roles shape actions, not layouts:** studio sees *Send to Claude*, *Display timeline*, assets; client sees
+  *Approve v3*; guest sees notes only. Use *View as* in the account menu to see each.
+
+## 4 · Video view (editor + review in one)
+
+```
+┌ ‹ Money lesson · v3 ▾                  Video | Canvas        (E)(L)✳   Share   Approve ┐
+│▸ │                                                   │ NOTES  Open 5 · All          │
+│A │                ┌─────────┐                        │ (L) Laura · Greenlight  0:03  │
+│s │                │  video  │                        │   Can the hook land faster?  │
+│s │                │  9:16   │                        │   ✳ With Claude              │
+│e │                └─────────┘                        │ (M) Maya · Greenlight   0:11  │
+│t │  ▶ 0:42.1 / 1:31.9  ──●───◆──◆────◆─────◆──       │   …                          │
+│s │              [ Display timeline ⌃ ]                │ ┌──────────────────────────┐ │
+│  │                                                   │ │ Note at 0:42 ✎ · Everyone │ │
+└──┴───────────────────────────────────────────────────┴─└──────────────────────────┘─┘
+```
+
+- Opens on the **player**. Notes are yellow diamonds on the scrubber; ranges are bars.
+- **Display timeline** reveals tracks under the player. Note flags sit on the same ruler, so a note and the clip it
+  is about line up vertically. Hidden by default; the choice is remembered per person.
+- **Assets** collapsed to a 48px rail (as in Canvas). Inside: *Media* and *Generate* (the old Playground console).
+- **Notes panel** replaces both the copilot chat and the annotations list: one time‑ordered conversation about the
+  video. Claude's work appears inline as replies ("Shortened the hook 6.0 → 3.2 s · Fixed in v3").
+- **Draw** on the frame to annotate (Frame.io‑style). Drawings show over the video at their moment.
+- **Hand off to Claude:** *Send to Claude* on a note (or many) fills the Claude tray → *Open in Claude Code* /
+  *Claude* / *Copy*. The message names the project, version, and note IDs so Claude can call `list_comments` and
+  `render_frame` itself. When Claude delivers the next version, the notes it addressed show *Fixed in v4*.
+- **Review link** (`/share/:id`) is this screen without the sidebar, assets, timeline or Claude tray.
+
+## AVA and Claude: two different things
+
+- **AVA** is the copilot inside AIVideo. It's always one keystroke away (⌘J, the sidebar, the top bar, the AVA tab on
+  phones) and opens as a dock beside whatever you're doing. It reads notes, generates in the Playground, edits the cut,
+  answers "what needs me?", and shows each step it takes. Light pink is AVA's colour.
+- **Claude Code** is on your computer. You **hand off** work to it, open notes or a new brief, and the next version
+  comes back into AIVideo for review. The dark tray at the bottom is that handoff, and nothing else. Periwinkle is
+  Claude's colour.
+- Round 1 put "Copy for Claude" on every page. It was unclear, so it's gone. Agents still get `/llms.txt`.
+
+## Project views
+
+Editor (cut it) · Playground (generate the pieces) · Canvas (arrange ideas and directions).
+Clients see the review view and, for concepts, Directions (Present).
+
+**Editor vs Preview (round 3).** The Editor is for making: the media panel on the left, the player and timeline in the
+middle, and **AVA as the only panel on the right**. Notes don't take a panel there; they live on the scrubber and in the
+timeline's Notes lane and open as small cards when clicked. **Preview** (the review link) is for deciding: the player
+with the **comments panel** on the right, and no AVA. The studio opens Preview from the top bar to see exactly what the
+client sees.
+
+**Media panel.** The left panel has tabs (Media, Text, Captions, Transitions, Effects, Audio). The prompt box sits at the
+bottom of the Media tab, so what you ask for appears right above it, ready to drag onto the timeline.
+
+**Several videos per project.** A project can hold several timelines (a main cut and cut-downs, one per speaker, Ad 1–4).
+Each has its own versions and is reviewed and approved on its own. When more than one is shared, the review link opens
+on a page of video cards, like a shared Drive folder; each card opens that video's preview.
+
+**Formats.** Any project can be saved as a format (name, category, what makes it work). Formats sit on Home; *Use
+template* starts a new project from one.
+
+## Phones
+
+What people do from a phone: see what needs them, watch a cut, leave a note at a moment (drawing with a finger), reply,
+approve, choose a direction, ask AVA, drop a photo or record a voice into the Library. The sidebar becomes a tab bar
+(Home, Projects, Library, AVA). Inside a project the work takes the whole screen. Dialogs rise from the bottom. The
+timeline, the assets drawer and the free canvas stay on desktop.
+
+## Built for Claude
+
+- `llms.txt` at the root describes every route, object and its MCP equivalent.
+- Every object has a stable ID shown in its ⋯ menu (*Copy ID*) and a deep link.
+- Semantic HTML: landmarks, real buttons and links, `aria-label`s, `data-id` on cards. Agents driving a browser find
+  things by name.
+- `/claude` shows connected Claude sessions, what Claude may do (generate, resolve notes; never share externally),
+  and the MCP address.

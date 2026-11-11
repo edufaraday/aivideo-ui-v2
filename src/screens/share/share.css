@@ -1,0 +1,193 @@
+/* Review link (prefix sh-). A minimal bar over the same Video view the studio uses; when several videos are shared,
+   a page of them comes first (.sh-page, below). */
+.sh { display: grid; grid-template-rows: var(--topbar-h) minmax(0, 1fr); height: 100dvh; min-width: 0; background: var(--bg); overflow: hidden; }
+.sh.has-banner { grid-template-rows: var(--topbar-h) auto minmax(0, 1fr); }
+
+.sh-bar {
+  position: relative; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  height: var(--topbar-h); min-width: 0; padding: 0 12px 0 18px; border-bottom: 1px solid var(--line);
+}
+.sh-l, .sh-r { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sh-r { flex: none; gap: 6px; }
+.sh-logo { display: flex; align-items: center; flex: none; color: var(--ink); }
+.sh-div { flex: none; width: 1px; height: 20px; margin: 0 4px; background: var(--line-2); }
+.sh-title { min-width: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.sh-title-p { color: var(--mute); font-weight: 500; }
+.sh-title-sep { margin: 0 7px; color: var(--faint); font-weight: 400; }
+.sh-back { flex: none; padding: 0 12px 0 8px; color: var(--ink-2); }
+.sh-back:hover { color: var(--ink); }
+.sh-back-m { flex: none; margin-left: -8px; }
+.sh-ver {
+  display: inline-flex; align-items: center; gap: 4px; flex: none; height: 28px; padding: 0 8px 0 10px;
+  border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--ink);
+  font: 600 13px/1 var(--font-ui); font-variant-numeric: tabular-nums;
+}
+.sh-ver:is(button):hover { background: var(--surface-2); }
+.sh-ver.static { padding: 0 10px; }
+.sh-ver .mute { font-weight: 500; }
+.sh-who { margin-right: 4px; color: var(--mute); font-size: 13px; white-space: nowrap; }
+.sh-who b { color: var(--ink); font-weight: 600; }
+.sh-more { color: var(--mute); }
+.sh-approved { pointer-events: none; }
+.sh-approve .ic { width: 15px; height: 15px; stroke-width: 2.1; }
+
+.sh-banner {
+  display: flex; align-items: center; gap: 10px; min-height: 40px; min-width: 0; padding: 6px 12px 6px 18px;
+  border-bottom: 1px solid var(--line); background: var(--surface); color: var(--mute); font-size: 13px;
+}
+.sh-banner > span { flex: 1; min-width: 0; }
+.sh-banner > .ic { flex: none; }
+.sh-banner .btn { flex: none; }
+
+.sh-body { position: relative; min-width: 0; min-height: 0; }
+
+/* a link that goes nowhere: the logo, then one calm explanation in the middle of the page */
+.sh-404 .sh-bar { justify-content: flex-start; }
+.sh-404-b { display: grid; place-items: center; min-height: 0; padding: 24px 16px calc(24px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
+.sh-404-b .empty { width: 100%; max-width: 460px; }
+
+@media (max-width: 900px) {
+  .sh-who { display: none; }
+}
+
+/* ---------- phones: one compact row, then the phone editor ---------- */
+.sh.m { grid-template-rows: auto minmax(0, 1fr); }
+.sh.m.has-banner { grid-template-rows: auto auto minmax(0, 1fr); }
+.sh.m .sh-bar {
+  height: auto; min-height: calc(56px + env(safe-area-inset-top, 0px)); gap: 8px;
+  padding: env(safe-area-inset-top, 0px) 8px 0 14px;
+  /* nothing scrolls under this bar, so it needs no blur: a flat bar is cheaper on a phone */
+  background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.sh.m .sh-l { flex: 1; gap: 10px; }
+.sh.m .sh-div { display: none; }
+.sh.m .sh-r { gap: 2px; }
+.sh.m .sh-approve { min-height: 40px; padding: 0 16px; }
+
+/* title over version: the whole block opens the version menu */
+.sh-id { position: relative; display: grid; gap: 1px; min-width: 0; flex: 1; padding: 6px 0; }
+.sh-id-t { min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; }
+.sh-id-v {
+  justify-self: start; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; padding: 0;
+  border: 0; background: none; color: var(--mute); font-size: 12.5px; font-weight: 500; line-height: 1.3; text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.sh-id-v .mono { color: var(--ink-2); font-size: 12px; font-weight: 600; }
+.sh-id-v .ic { flex: none; color: var(--faint); }
+.sh-id-v:is(button)::after { content: ""; position: absolute; inset: 0 -6px; border-radius: 10px; }
+.sh-id:has(.sh-id-v:is(button):active) { opacity: .6; }
+.sh-id-v:is(button):focus-visible { outline: none; }
+.sh-id-v:is(button):focus-visible::after { outline: 2px solid var(--pink); outline-offset: 0; }
+
+.sh.m .sh-banner { gap: 8px; padding: 4px 8px 4px 14px; font-size: 12.5px; }
+.sh.m .sh-banner > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh.m .sh-banner .btn { min-height: 40px; padding: 0 14px; }
+
+/* the not-found page on a phone: the bar clears the notch like the review bar does */
+@media (max-width: 760px) {
+  .sh-404 { grid-template-rows: auto minmax(0, 1fr); }
+  .sh-404-b .btn { min-height: 40px; }
+  .sh-404 .sh-bar { height: auto; min-height: calc(56px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 16px 0; background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+
+/* ====================================================================================================
+   Several videos: a page of them, like a shared folder
+   ==================================================================================================== */
+.sh-page { min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.sh-page-in { display: grid; align-content: start; gap: 36px; max-width: 1180px; margin: 0 auto; padding: 48px var(--gut) 96px; }
+
+.sh-lh { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; min-width: 0; }
+.sh-lh-c { display: grid; gap: 10px; min-width: 0; }
+.sh-lh-t { margin-top: 2px; }
+.sh-lh-brief { max-width: 72ch; overflow: hidden; color: var(--mute); font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
+.sh-lh-sum { display: flex; flex-wrap: wrap; gap: 4px 0; color: var(--ink-2); font-size: 13px; }
+.sh-lh-sum > span + span::before { content: "·"; margin: 0 8px; color: var(--faint); }
+.sh-lh-note { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font-size: 13px; }
+.sh-lh .seg { flex: none; }
+
+/* grid: equal columns of square frames; every video, whatever its shape, sits whole and centred in one */
+.sh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 32px 20px; }
+.sh-card { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-width: 0; height: 100%; color: inherit; border-radius: 16px; -webkit-tap-highlight-color: transparent; }
+.sh-card:focus-visible { outline-offset: 6px; border-radius: 16px; }
+.sh-thumb {
+  position: relative; width: 100%; overflow: hidden; aspect-ratio: 1; border-radius: var(--r-media); background: var(--surface-2); isolation: isolate;
+  transition: transform var(--t-med) var(--ease), box-shadow var(--t-med) var(--ease);
+}
+:root[data-theme="light"] .sh-thumb { background: var(--surface); }
+/* the media's own box, inset evenly; its corners are the picture's corners */
+.sh-fit { position: absolute; inset: 7%; display: grid; place-items: center; }
+.sh-pic {
+  position: relative; width: calc(100% * min(1, var(--ar, 1))); aspect-ratio: var(--ar, 1); overflow: hidden;
+  border-radius: 6px; background: var(--surface-3); box-shadow: 0 1px 2px rgb(0 0 0 / .18);
+}
+.sh-pic > img, .sh-pic > video { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: contain; }
+.sh-vid { z-index: 1; opacity: 0; transition: opacity var(--t-med) var(--ease); }
+.sh-card.live .sh-vid { opacity: 1; }
+.sh-dur { position: absolute; right: 8px; bottom: 8px; z-index: 2; }
+.sh-playic {
+  position: absolute; left: 50%; top: 50%; z-index: 2; display: grid; place-items: center; width: 52px; height: 52px; margin: -26px 0 0 -26px;
+  border-radius: 50%; background: rgb(0 0 0 / .46); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  opacity: 0; transform: scale(.92); transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); pointer-events: none;
+}
+.sh-playic .ic { width: 22px; height: 22px; margin-left: 3px; }
+.sh-card:focus-visible .sh-playic { opacity: 1; transform: none; }
+.sh-none { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); }
+@media (hover: hover) {
+  .sh-card:hover .sh-thumb { transform: translateY(-3px); box-shadow: inset 0 0 0 1px var(--line-2), var(--shadow-1); }
+  .sh-card:hover .sh-playic { opacity: 1; transform: none; }
+  .sh-card.live .sh-playic { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sh-thumb { transition: box-shadow var(--t-med) var(--ease); }
+  .sh-card:hover .sh-thumb { transform: none; }
+}
+/* the same three lines under every card, so every card is the same height */
+.sh-card-b { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 0 2px; }
+.sh-card-t { overflow: hidden; color: var(--ink); font-size: 15px; font-weight: 600; line-height: 20px; letter-spacing: -.005em; white-space: nowrap; text-overflow: ellipsis; }
+.sh-card-m { color: var(--mute); font-size: 13px; line-height: 18px; }
+.sh-card-m .mono { color: var(--ink-2); font-size: 12px; }
+.sh-card-s { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; min-height: 20px; margin-top: 4px; }
+.sh-card-s .status { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sh-cc { display: inline-flex; align-items: center; gap: 5px; flex: none; color: var(--mute); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.sh-cc .ic { color: var(--faint); }
+.sh-ok { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 12px; font-weight: 500; white-space: nowrap; }
+
+/* list */
+.sh-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sh-table th {
+  padding: 0 14px 10px; border-bottom: 1px solid var(--line); color: var(--mute); text-align: left;
+  font: 600 11px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
+}
+.sh-table th:first-child { padding-left: 8px; }
+.sh-table td { padding: 10px 14px; border-bottom: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
+.sh-table td:first-child { width: 44%; max-width: 0; padding-left: 8px; }
+.sh-table td.mono { font-size: 12.5px; }
+.sh-table tbody tr { cursor: pointer; transition: background var(--t-fast) var(--ease); }
+.sh-table tbody tr:hover { background: var(--surface); }
+.sh-table tbody tr td:first-child { border-radius: 12px 0 0 12px; }
+.sh-table tbody tr td:last-child { border-radius: 0 12px 12px 0; }
+.sh-tname { display: flex; align-items: center; gap: 12px; min-width: 0; color: var(--ink); font-size: 14.5px; font-weight: 600; }
+.sh-tname:focus-visible { border-radius: 8px; }
+.sh-tthumb { position: relative; flex: none; width: 34px; aspect-ratio: var(--sh-ar, 9 / 16); max-height: 56px; overflow: hidden; border-radius: 7px; background: var(--stage); box-shadow: inset 0 0 0 1px var(--line); }
+.sh-tthumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* phones: two columns of square cards; names get two lines (both always kept, so the rows stay even) */
+.sh.m .sh-page-in { gap: 22px; padding: 22px 16px calc(40px + env(safe-area-inset-bottom, 0px)); }
+.sh.m .sh-lh-t { font-size: 30px; }
+.sh.m .sh-lh-brief { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 14px; }
+.sh.m .sh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 10px; }
+.sh.m .sh-card { gap: 9px; }
+.sh.m .sh-card:active .sh-thumb { transform: scale(.98); }
+.sh.m .sh-thumb { transition: transform var(--t-fast) var(--ease); }
+.sh.m .sh-dur { right: 6px; bottom: 6px; height: 19px; padding: 0 6px; font-size: 11px; }
+.sh.m .sh-playic { display: none; }
+.sh.m .sh-card-b { gap: 2px; padding: 0; }
+.sh.m .sh-card-t {
+  display: -webkit-box; height: 38px; font-size: 14px; line-height: 19px; white-space: normal;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+.sh.m .sh-card-m { font-size: 12.5px; }
+.sh.m .sh-card-s { margin-top: 2px; }
+.sh.m .sh-card-s .status, .sh.m .sh-ok { font-size: 11.5px; }
+.sh.m .sh-lh-sum { font-size: 12.5px; }

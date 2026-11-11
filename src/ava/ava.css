@@ -1,0 +1,405 @@
+/* AVA, the in-app copilot. A calm dock: 14px text, generous leading, compact steps on a thin line.
+   Light pink (--ava) marks AVA itself (its mark, its typing, its focus); the composer's send is the dock's one pink action.
+   On phones the dock is a full-screen sheet. The shell styles .ava-dock (column, hairline); everything else is here. */
+
+/* ---------- frame ---------- */
+.av-dock.ava-dock { display: block; }
+/* on phones the sheet itself takes focus when it opens; it is a container, not a control */
+.av-dock.ava-dock:focus { outline: none; }
+/* fixed width inside the animating column: the dock is revealed, never squeezed and reflowed */
+.av-in { display: flex; flex-direction: column; width: calc(var(--ava-w) - 1px); height: 100%; min-height: 0; }
+
+/* ---------- header ---------- */
+.av-head {
+  position: relative; flex: none; display: flex; align-items: center; gap: 6px;
+  height: var(--topbar-h); padding: 0 10px 0 18px; border-bottom: 1px solid transparent;
+  transition: border-color var(--t-fast) var(--ease);
+}
+.av-head[data-scrolled] { border-bottom-color: var(--line); }
+.av-grab { display: none; }
+.av-brand { display: flex; align-items: center; gap: 7px; flex: none; }
+.av-word { font: 400 21px/1 var(--font-brand); letter-spacing: .04em; color: var(--ink); padding-top: 3px; }
+.av-ctx {
+  display: flex; align-items: center; gap: 7px; min-width: 0; height: 18px;
+  margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--line-2);
+  font-size: 13px; color: var(--mute);
+}
+.av-ctx-th { width: 18px; height: 18px; flex: none; border-radius: 5px; object-fit: cover; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.av-ctx-ph { display: grid; place-items: center; color: var(--faint); }
+.av-head .ib { color: var(--mute); }
+.av-head .ib:hover { color: var(--ink); }
+.av-head .ib:disabled { opacity: .35; pointer-events: none; }
+
+/* ---------- body ---------- */
+.av-body { position: relative; flex: 1; min-height: 0; }
+.av-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.av-content { display: flex; flex-direction: column; min-height: 100%; }
+
+.av-new {
+  position: absolute; z-index: 2; left: 50%; bottom: 12px; translate: -50% 0;
+  display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 13px 0 9px;
+  border: 0; border-radius: var(--r-pill); background: var(--ink); color: var(--bg);
+  font-size: 12.5px; font-weight: 600; box-shadow: var(--shadow-1);
+  animation: av-pop var(--t-med) var(--spring);
+}
+.av-new .ic { width: 14px; height: 14px; }
+
+/* ---------- empty state ----------
+   AVA's mark, then a hello, then four things to ask. Flat like the rest of the platform: the mark sits on AVA's soft
+   tile inside fine hairline rings (one AVA-coloured body on the inner ring), the cards are one bordered surface split
+   by inset hairlines, and hover is the menu's surface-2. Only a fade and a rise on mount. */
+.av-empty {
+  --orb: clamp(96px, 15vh, 148px);
+  position: relative; flex: 1;
+  display: flex; flex-direction: column; justify-content: center; gap: 22px;
+  padding: 8px 20px 12px;
+}
+
+.av-stage {
+  position: relative; display: grid; place-items: center; align-self: center;
+  margin-bottom: 2px;
+  animation: av-fade 600ms var(--ease) backwards;
+}
+
+.av-orb {
+  display: grid; place-items: center;
+  width: calc(var(--orb) * .5); height: calc(var(--orb) * .5); border-radius: 50%;
+  background: var(--ava-soft); color: var(--ava);
+}
+.av-orb svg { color: var(--ava) !important; width: calc(var(--orb) * .19); height: calc(var(--orb) * .19); }
+
+.av-hello { display: grid; justify-items: center; gap: 10px; text-align: center; animation: av-rise 500ms var(--ease) 80ms backwards; }
+.av-empty-t { font: 400 36px/1 var(--font-brand); letter-spacing: .02em; color: var(--ink); }
+.av-name { padding-right: .06em; /* the marker font's last stroke leans past its box */ }
+.av-empty-p { max-width: 34ch; color: var(--mute); font-size: 14px; line-height: 1.55; text-wrap: balance; }
+
+.av-cards { display: grid; gap: 10px; }
+.av-cards-h {
+  display: flex; align-items: center; gap: 10px; margin: 0 4px;
+  color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+  animation: av-fade 500ms var(--ease) 160ms backwards;
+}
+.av-cards-h::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* one bordered group, not four boxes: rows share a flat surface and are split by inset hairlines */
+.av-list {
+  display: grid; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-card);
+  background: var(--surface);
+}
+.av-card {
+  position: relative;
+  display: grid; grid-template-columns: 32px minmax(0, 1fr) 18px; align-items: center; gap: 12px; width: 100%;
+  padding: 11px 12px 11px 10px; border: 0; border-radius: var(--r-media); background: none;
+  color: var(--ink); text-align: left;
+  animation: av-rise 400ms var(--ease) backwards;
+  transition: background var(--t-fast) var(--ease);
+}
+/* the inset hairline between rows; it steps aside for the row under the pointer */
+.av-card + .av-card::before {
+  content: ""; position: absolute; top: 0; left: 54px; right: 14px; height: 1px; pointer-events: none;
+  background: var(--line);
+  transition: opacity var(--t-fast) var(--ease);
+}
+.av-card-ic {
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px;
+  background: var(--surface-2); color: var(--ink-2);
+}
+.av-card-ic .ic { width: 17px; height: 17px; stroke-width: 1.6; }
+.av-card.notes .av-card-ic { background: var(--yellow-soft); color: var(--yellow); }
+.av-card-tx { display: grid; gap: 2px; min-width: 0; }
+.av-card-t { font-size: 14px; font-weight: 600; line-height: 1.3; letter-spacing: -.005em; color: var(--ink); }
+.av-card-l { font-size: 12.5px; line-height: 1.4; color: var(--mute); }
+.av-card-go {
+  display: grid; place-items: center; width: 18px; height: 18px; color: var(--mute); opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.av-card-go .ic { width: 15px; height: 15px; }
+@media (hover: hover) {
+  .av-card:hover { background: var(--surface-2); }
+  .av-card:hover .av-card-ic { background: var(--bg); }
+  .av-card.notes:hover .av-card-ic { background: var(--yellow-soft); }
+  .av-card:hover::before, .av-card:hover + .av-card::before { opacity: 0; }
+  .av-card:hover .av-card-go { opacity: 1; color: var(--ink-2); }
+}
+@media (hover: none) { .av-card-go { opacity: .45; color: var(--faint); } }
+.av-card:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ava); }
+.av-card:focus-visible::before, .av-card:focus-visible + .av-card::before { opacity: 0; }
+.av-card:focus-visible .av-card-go { opacity: 1; }
+.av-card:active { background: var(--surface-2); }
+
+:root[data-theme="light"] .av-card.notes .av-card-ic { color: color-mix(in srgb, var(--yellow) 55%, #8a6a00); }
+
+/* ---------- thread ---------- */
+.av-thread { display: grid; gap: 24px; align-content: start; padding: 12px 20px 24px; }
+
+/* what people asked */
+.av-u { display: grid; justify-items: end; gap: 4px; min-width: 0; animation: av-in var(--t-med) var(--ease); }
+.av-u-name { margin-right: 32px; font-size: 12px; color: var(--mute); }
+.av-u-row { display: flex; align-items: flex-end; justify-content: flex-end; gap: 8px; width: 100%; min-width: 0; }
+.av-bubble {
+  max-width: calc(100% - 40px); padding: 9px 14px; border-radius: 18px 18px 6px 18px;
+  background: var(--surface-2); color: var(--ink); font-size: 14px; line-height: 1.5;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+/* what AVA did and said */
+.av-turn { display: grid; gap: 10px; min-width: 0; animation: av-in var(--t-med) var(--ease); }
+.av-turn-h { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--faint); }
+.av-turn-h > span { color: var(--ink-2); font-weight: 600; letter-spacing: .02em; }
+.av-turn-h time::before { content: "·"; margin-right: 6px; }
+.av-m { display: grid; gap: 12px; justify-items: start; min-width: 0; }
+.av-m > * { max-width: 100%; }
+
+.av-txt { display: grid; gap: 10px; width: 100%; color: var(--ink-2); font-size: 14px; line-height: 1.62; overflow-wrap: anywhere; }
+.av-txt strong { color: var(--ink); font-weight: 600; }
+.av-txt-h { padding-top: 4px; color: var(--ink); }
+.av-txt ul { display: grid; gap: 6px; }
+.av-txt li { position: relative; padding-left: 16px; }
+.av-txt li::before { content: ""; position: absolute; left: 4px; top: .74em; width: 4px; height: 4px; border-radius: 50%; background: var(--faint); }
+.av-txt blockquote {
+  margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--surface);
+  box-shadow: inset 2px 0 0 var(--yellow); color: var(--ink); white-space: pre-wrap;
+}
+.av-txt .tc { margin: 0 1px; vertical-align: 1px; }
+/* AVA still typing: a thin caret after the last word */
+.av-txt.live > p:last-child::after,
+.av-txt.live > blockquote:last-child::after,
+.av-txt.live > ul:last-child > li:last-child::after {
+  content: ""; display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -.17em;
+  border-radius: 1px; background: var(--ava); animation: av-caret 1s steps(1) infinite;
+}
+.av-a {
+  display: inline; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 500;
+  text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+.av-a:hover { text-decoration-color: currentColor; }
+
+.av-typing { display: inline-flex; align-items: center; gap: 4px; height: 22px; }
+.av-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--ava); opacity: .25; animation: av-dot 1.2s var(--ease) infinite; }
+.av-typing i:nth-child(2) { animation-delay: .15s; }
+.av-typing i:nth-child(3) { animation-delay: .3s; }
+
+/* a link AVA offers: a small pill */
+.av-link {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px 6px 14px;
+  border: 0; border-radius: 16px; background: var(--surface-2); color: var(--ink);
+  font-size: 13px; font-weight: 600; line-height: 1.3; text-align: left;
+  transition: background var(--t-fast) var(--ease);
+}
+.av-link:hover { background: var(--surface-3); }
+.av-link .ic { transition: transform var(--t-fast) var(--ease); }
+.av-link:hover .ic { transform: translateX(2px); }
+
+/* suggestions under AVA's last answer */
+.av-sugs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -10px; animation: av-in var(--t-med) var(--ease); }
+.av-sug {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 6px 12px;
+  border: 1px solid var(--line-2); border-radius: 16px; background: none; color: var(--ink-2);
+  font-size: 13px; font-weight: 500; line-height: 1.3; text-align: left;
+  transition: background var(--t-fast) var(--ease), border-color var(--t-fast), color var(--t-fast);
+}
+.av-sug:hover { border-color: transparent; background: var(--surface-2); color: var(--ink); }
+
+/* ---------- steps: compact, on one thin line ---------- */
+.av-work { display: grid; gap: 10px; width: 100%; }
+.av-work-h {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 10px 0 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--mute);
+  font-size: 13px; text-align: left; transition: background var(--t-fast), color var(--t-fast);
+}
+.av-work-h:hover { background: var(--surface); color: var(--ink); }
+.av-work-n { flex: none; margin-left: auto; color: var(--faint); font-variant-numeric: tabular-nums; }
+.av-work-chev { flex: none; transition: transform var(--t-fast) var(--ease); }
+.av-work-h[aria-expanded="true"] .av-work-chev { transform: rotate(180deg); }
+
+.av-steps { display: grid; gap: 8px; }
+.av-step {
+  position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) 16px;
+  column-gap: 10px; row-gap: 8px; align-items: start;
+  animation: av-in var(--t-med) var(--ease);
+}
+.av-step:not(:last-child)::after { content: ""; position: absolute; left: 10.5px; top: 25px; bottom: -7px; width: 1px; background: var(--line-2); }
+.av-step-ic {
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--surface); color: var(--mute); box-shadow: inset 0 0 0 1px var(--line);
+  transition: background var(--t-med) var(--ease), color var(--t-med) var(--ease);
+}
+.av-step-ic .ic { width: 12px; height: 12px; stroke-width: 1.9; }
+.av-step.run .av-step-ic { background: var(--ava-soft); color: var(--ava); box-shadow: none; }
+.av-step-t { display: grid; gap: 1px; min-width: 0; padding-top: 2px; line-height: 1.4; }
+.av-step-l { color: var(--ink-2); font-size: 13px; font-weight: 500; }
+.av-step.run .av-step-l { color: var(--ink); }
+.av-step.stop .av-step-l { color: var(--mute); }
+.av-step-d { color: var(--mute); font-size: 12px; overflow-wrap: anywhere; }
+.av-step-s { display: grid; place-items: center; width: 16px; height: 22px; color: var(--mute); }
+.av-step-s .ic { width: 14px; height: 14px; }
+.av-spin { width: 12px; height: 12px; border-radius: 50%; border: 1.6px solid var(--line-2); border-top-color: var(--ava); animation: av-spin .8s linear infinite; }
+
+/* generated media under its step: six across, like the old thread; opens the Playground */
+.av-grid { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.av-th { position: relative; display: block; aspect-ratio: 1; padding: 0; border: 0; overflow: hidden; border-radius: 6px; background: var(--surface-2); }
+.av-th img { width: 100%; height: 100%; object-fit: cover; animation: av-fade var(--t-med) var(--ease); transition: transform var(--t-med) var(--ease); }
+.av-th-btn { cursor: pointer; }
+.av-th-btn:hover img { transform: scale(1.07); }
+.av-th-btn:focus-visible { outline-offset: 1px; border-radius: 6px; }
+.av-th-ph { animation: av-pulse 1.4s var(--ease) infinite; }
+.av-th-more { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / .55); color: #fff; font: 600 12px/1 var(--font-ui); }
+
+/* Library references, in what people wrote and in the composer */
+.av-ref {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 24px; padding: 0 8px 0 7px;
+  border-radius: 7px; background: var(--surface-2); color: var(--ink); font-size: 12.5px; font-weight: 500;
+  line-height: 1; vertical-align: middle; white-space: nowrap;
+}
+.av-ref .ic { width: 13px; height: 13px; color: var(--mute); }
+.av-ref button {
+  display: grid; place-items: center; width: 18px; height: 18px; margin-right: -4px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--mute);
+}
+.av-ref button:hover { background: var(--surface-3); color: var(--ink); }
+.av-ref-mk { color: var(--mute); font-family: var(--font-mono); }
+.av-bubble .av-ref { height: 22px; margin: 0 2px 2px 0; background: var(--surface-3); }
+
+/* ---------- footer: the composer ---------- */
+.av-foot { flex: none; display: grid; gap: 4px; padding: 4px 12px 12px; }
+
+.av-comp-wrap { position: relative; }
+.av-comp {
+  display: grid; padding: 10px 8px 8px 14px; border: 1px solid var(--line-2); border-radius: 20px; background: var(--surface);
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.av-comp:focus-within { border-color: color-mix(in srgb, var(--ava) 45%, var(--line-2)); box-shadow: 0 0 0 3px var(--ava-soft); }
+.av-refs { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 6px 8px 0; }
+.av-ta {
+  display: block; width: 100%; min-height: 24px; max-height: 168px; padding: 2px 6px 4px 0;
+  border: 0; outline: none; background: none; color: var(--ink); font-size: 14px; line-height: 1.5;
+  resize: none; overflow-y: auto;
+}
+.av-ta::placeholder { color: var(--faint); }
+.av-ta:focus-visible { outline: none; }
+.av-comp-bar { display: flex; align-items: center; gap: 2px; margin: 6px 0 0 -6px; }
+.av-comp-bar .ib { color: var(--mute); }
+.av-comp-bar .ib:hover, .av-comp-bar .ib[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+.av-model {
+  display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 10px;
+  border: 0; border-radius: var(--r-pill); background: none; color: var(--mute); font-size: 13px; font-weight: 500; white-space: nowrap;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.av-model:hover, .av-model[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+.av-comp .av-send, .av-comp .av-stop { width: 32px; height: 32px; margin-left: 4px; }
+.av-comp .av-send .ic { width: 17px; height: 17px; stroke-width: 2; }
+.av-comp .av-send:disabled { background: var(--surface-3); color: var(--faint); pointer-events: none; }
+.av-comp .av-stop { background: var(--ink); color: var(--bg); }
+.av-comp .av-stop:hover { background: var(--ink-2); color: var(--bg); }
+.av-comp .av-stop .ic { width: 14px; height: 14px; }
+
+/* the video's comments as context: a small flat pill just above the composer, outside it, on the left */
+/* it floats above the composer, so the composer makes room for it: it never sits on top of the thread's last chips */
+.av-comp-wrap:has(> .av-cbadge) { margin-top: 40px; }
+.av-cbadge {
+  position: absolute; z-index: 4; left: 0; bottom: calc(100% + 8px); max-width: 100%;
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px 0 12px;
+  border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--bg-raise); box-shadow: var(--shadow-1, none);
+  color: var(--ink); font-size: 12.5px; font-weight: 500; white-space: nowrap;
+  animation: av-badge 220ms var(--ease) both;
+}
+.av-cbadge-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 3px var(--yellow-soft); }
+.av-cbadge-t { min-width: 0; color: var(--ink-2, var(--ink)); }
+.av-cbadge-add {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px 0 8px;
+  border: 0; border-radius: var(--r-pill); background: var(--ava-soft); color: var(--ava); font: inherit; font-weight: 600;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.av-cbadge-add:hover { background: color-mix(in srgb, var(--ava) 18%, transparent); }
+.av-cbadge-add .ic { width: 13px; height: 13px; stroke-width: 2.2; }
+.av-cbadge-x {
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--faint);
+}
+.av-cbadge-x:hover { background: var(--surface-2); color: var(--ink); }
+.av-cbadge-add:focus-visible, .av-cbadge-x:focus-visible { outline: 2px solid var(--ava); outline-offset: 1px; }
+.av-cbadge.done { gap: 6px; padding-right: 12px; color: var(--mute); }
+.av-cbadge.done .ic { width: 13px; height: 13px; color: var(--ava); }
+.av-ref-notes { gap: 7px; padding-left: 9px; }
+.av-ref-notes .av-cbadge-dot { width: 6px; height: 6px; box-shadow: none; }
+@keyframes av-badge { from { opacity: 0; transform: translateY(6px); } }
+
+/* the / picker, just above the composer */
+.av-pick {
+  position: absolute; z-index: 5; left: 0; right: 0; bottom: calc(100% + 8px);
+  max-height: min(320px, 46vh); overflow-y: auto; overscroll-behavior: contain; padding: 6px;
+  border: 1px solid var(--line-2); border-radius: 14px; background: var(--bg-raise); box-shadow: var(--shadow-2);
+  animation: av-pop var(--t-fast) var(--ease);
+}
+.av-pick-h { padding: 6px 8px 4px; color: var(--mute); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.av-opt { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 6px 8px; border-radius: 9px; color: var(--ink); font-size: 14px; cursor: pointer; }
+.av-opt[aria-selected="true"] { background: var(--surface-2); }
+.av-opt small { flex: none; margin-left: auto; color: var(--mute); font-size: 12px; }
+.av-opt-th { width: 26px; height: 26px; flex: none; border-radius: 7px; background: var(--surface-2) center / cover no-repeat; }
+.av-opt-ic { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 7px; background: var(--surface-2); color: var(--mute); }
+.av-opt-none { padding: 10px 8px; color: var(--mute); font-size: 13px; }
+
+/* ---------- desktop: keep the composer clear of the Claude tray while it is open ----------
+   The tray is centred on the window, min(980px, 100vw - 32px) wide, so it reaches into the 400px dock below 1780px. */
+@media (min-width: 761px) and (max-width: 1779px) {
+  .av-dock.av-tray .av-foot { padding-bottom: 92px; }
+}
+
+/* ---------- phones: a full-screen sheet ---------- */
+@media (max-width: 760px) {
+  .av-dock.ava-dock {
+    position: fixed; z-index: 125; left: 0; right: 0; bottom: auto;
+    top: var(--av-top, 0px); height: var(--av-h, 100dvh);
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+    border-left: 0; background: var(--bg);
+    animation: av-up var(--t-med) var(--ease);
+  }
+  .av-in { width: 100%; }
+  .av-head { height: 64px; padding: 10px 8px 0 16px; touch-action: none; }
+  .av-grab { display: block; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--line-2); }
+  .av-head .ib, .av-comp-bar .ib { width: 40px; height: 40px; }
+  .av-comp .av-send, .av-comp .av-stop { width: 40px; height: 40px; }
+  .av-thread { padding-inline: 16px; }
+  .av-empty { --orb: clamp(88px, 12vh, 124px); gap: 18px; padding: 6px 16px 10px; }
+  .av-empty-t { font-size: 34px; }
+  .av-card { padding-block: 12px; }
+  .av-foot { padding: 4px 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .av-dock[data-kb] .av-foot { padding-bottom: 8px; }
+  .av-ta { font-size: 16px; }
+  .av-model, .av-sug, .av-link, .av-work-h { min-height: 40px; }
+  .av-opt { min-height: 44px; }
+  .av-ref button { position: relative; width: 28px; height: 28px; margin-right: -8px; }
+  /* a 40px finger target around the small remove mark */
+  .av-ref button::after { content: ""; position: absolute; inset: -6px; }
+  .av-th-btn:hover img { transform: none; }
+  .av-new { height: 40px; padding-inline: 12px 16px; }
+  .av-cbadge { height: 40px; padding-left: 14px; }
+  .av-cbadge-add { height: 32px; padding-inline: 10px 12px; }
+  .av-cbadge-x { width: 32px; height: 32px; }
+}
+
+/* ---------- motion ---------- */
+@keyframes av-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes av-up { from { transform: translateY(100%); } }
+@keyframes av-pop { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+@keyframes av-fade { from { opacity: 0; } }
+@keyframes av-spin { to { transform: rotate(360deg); } }
+@keyframes av-pulse { 50% { opacity: .45; } }
+@keyframes av-caret { 50% { opacity: 0; } }
+@keyframes av-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes av-dot { 30% { opacity: 1; transform: translateY(-2px); } 60%, 100% { opacity: .25; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .av-dock.ava-dock, .av-u, .av-turn, .av-step, .av-sugs, .av-th img, .av-new, .av-pick, .av-card, .av-cbadge { animation: none; }
+  .av-stage, .av-hello, .av-cards-h { animation: none; }
+  .av-card-go { transition: none; }
+  .av-th-ph, .av-typing i { animation: none; opacity: .6; }
+  .av-txt.live > p:last-child::after,
+  .av-txt.live > blockquote:last-child::after,
+  .av-txt.live > ul:last-child > li:last-child::after { animation: none; }
+}
+
+/* ---------- "/" menu: the Library row closes the list ---------- */
+.av-pick-sep { height: 1px; margin: 4px 8px; background: var(--line); }
+.av-opt-lib { color: var(--ink-2); }
+.av-opt-lib small { display: grid; place-items: center; color: var(--faint); }

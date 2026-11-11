@@ -1,0 +1,423 @@
+/* CanvasKit: the canvas every board in AIVideo shares (a project's Canvas, a Library). The work is loud; the chrome
+   floats, quiet and glassy. World content is drawn in world units and scaled; anything that must stay crisp or a
+   steady size at every zoom (outlines, handles, pins, frame titles) divides by --ck-z. Prefix: ck2- */
+
+/* ---------- the stage fills its (positioned) host box ---------- */
+.ck2 {
+  position: absolute; inset: 0; overflow: hidden; isolation: isolate;
+  --ck2-glass: var(--glass);
+}
+
+/* ---------- viewport + world ---------- */
+.ck2-vp {
+  position: absolute; inset: 0; overflow: clip; outline: none;
+  background-color: var(--bg);
+  background-image: radial-gradient(circle, var(--line-2) 1px, transparent 1.6px);
+  background-size: 24px 24px;
+  user-select: none; -webkit-user-select: none; touch-action: none; cursor: default;
+}
+.ck2-vp:focus-visible { box-shadow: inset 0 0 0 2px var(--pink); }
+.ck2-vp.t-hand { cursor: grab; }
+.ck2-vp.t-hand .ck2-world { pointer-events: none; }
+.ck2-vp:is(.t-rect, .t-ellipse, .t-triangle, .t-arrow, .t-line, .t-frame, .t-sticky, .t-stamp, .t-comment) { cursor: crosshair; }
+.ck2-vp.t-text { cursor: text; }
+.ck2-vp:not(.t-select) .ck2-world * { cursor: inherit !important; }
+.ck2-vp.is-panning, .ck2-vp.is-panning *, .ck2-vp.is-dragging, .ck2-vp.is-dragging * { cursor: grabbing !important; }
+.ck2-vp.is-resizing, .ck2-vp.is-resizing * { cursor: nwse-resize !important; }
+
+.ck2-world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; --ck-z: 1; }
+.ck2-vp.is-moving .ck2-world { will-change: transform; }
+.ck2-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+
+/* the host's own things ([data-ck-node]): the same hover, selection and focus as the kit's objects */
+.ck2-vp.t-select:not(.is-busy) .ck2-world [data-ck-node]:hover:not([data-selected="true"]) {
+  outline: calc(1px / var(--ck-z)) solid var(--line-2); outline-offset: calc(4px / var(--ck-z));
+}
+.ck2-world [data-ck-node][data-selected="true"] { outline: calc(2px / var(--ck-z)) solid var(--ink); outline-offset: calc(4px / var(--ck-z)); }
+.ck2-world [data-ck-node]:focus-visible { outline: calc(2px / var(--ck-z)) solid var(--pink); outline-offset: calc(4px / var(--ck-z)); }
+.ck2-vp.can-edit.t-select .ck2-world [data-ck-handle], .ck2-vp.can-edit.t-select .ck2-world [data-ck-movable] { cursor: move; }
+
+/* ---------- board objects ---------- */
+.ck2-o { position: absolute; margin: 0; }
+.ck2-o:focus-visible { outline: calc(2px / var(--ck-z)) solid var(--pink); outline-offset: calc(3px / var(--ck-z)); border-radius: 6px; }
+.ck2-o[data-selected="true"] { outline: calc(1.5px / var(--ck-z)) solid var(--ink); outline-offset: calc(3px / var(--ck-z)); }
+.ck2-vp.t-select:not(.is-busy) .ck2-o:not(.ck2-frame, .ck2-line, .ck2-pin):hover:not([data-selected="true"]) {
+  outline: calc(1px / var(--ck-z)) solid var(--line-2); outline-offset: calc(3px / var(--ck-z));
+}
+.ck2-vp.can-edit.t-select .ck2-o:not([data-editing]) { cursor: move; }
+.ck2-vp.is-ro .ck2-o { cursor: default; }
+
+/* shapes */
+.ck2-shape { --ck2-fill: transparent; --ck2-stroke: var(--ink-2); }
+.ck2-shape[data-color="grey"] { --ck2-fill: var(--surface-2); }
+.ck2-shape[data-color="stone"] { --ck2-fill: var(--surface-3); --ck2-stroke: var(--mute); }
+.ck2-shape[data-color="ink"] { --ck2-fill: var(--ink); --ck2-stroke: var(--ink); }
+.ck2-shape[data-color="yellow"] { --ck2-fill: var(--yellow-soft); --ck2-stroke: var(--yellow); }
+.ck2-shape-svg { display: block; overflow: visible; }
+.ck2-shape-svg > * { fill: var(--ck2-fill); stroke: var(--ck2-stroke); stroke-width: 2; stroke-linejoin: round; }
+
+/* lines and arrows: only the stroke takes the pointer */
+.ck2-line { pointer-events: none; --ck2-stroke: var(--ink-2); }
+.ck2-line[data-color="grey"] { --ck2-stroke: var(--mute); }
+.ck2-line[data-color="stone"] { --ck2-stroke: var(--faint); }
+.ck2-line[data-color="ink"] { --ck2-stroke: var(--ink); }
+.ck2-line[data-color="yellow"] { --ck2-stroke: var(--yellow); }
+.ck2-line[data-selected="true"] { outline: none; }
+.ck2-line svg { display: block; overflow: visible; }
+.ck2-line-hit { stroke: transparent; stroke-width: 18; pointer-events: stroke; }
+.ck2-line-vis { fill: none; stroke: var(--ck2-stroke); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.ck2-line-sel { stroke: color-mix(in srgb, var(--ink) 22%, transparent); stroke-width: calc(8px / var(--ck-z)); stroke-linecap: round; pointer-events: none; }
+
+/* frames: a titled area; its inside behaves like empty canvas */
+.ck2-frame { pointer-events: none; --ck2-ffill: color-mix(in srgb, var(--surface) 55%, transparent); }
+.ck2-frame[data-color="grey"] { --ck2-ffill: var(--surface); }
+.ck2-frame[data-color="stone"] { --ck2-ffill: var(--surface-2); }
+.ck2-frame[data-color="ink"] { --ck2-ffill: color-mix(in srgb, var(--ink) 10%, transparent); }
+.ck2-frame[data-color="yellow"] { --ck2-ffill: var(--yellow-soft); }
+.ck2-frame[data-selected="true"] { outline-offset: 0; border-radius: 6px; }
+.ck2-frame-b { position: absolute; inset: 0; border-radius: 6px; background: var(--ck2-ffill); box-shadow: inset 0 0 0 1px var(--line-2); pointer-events: auto; }
+/* an unselected frame's inside is canvas (a drag draws a selection); once selected, a drag inside moves it */
+.ck2-vp.can-edit.t-select .ck2-frame:not([data-selected="true"]) .ck2-frame-b { cursor: default; }
+.ck2-frame-t {
+  position: absolute; left: 0; bottom: 100%; max-width: calc(var(--ck2-fw) * var(--ck-z)); padding: 0 2px 6px;
+  transform-origin: 0 100%; scale: calc(1 / var(--ck-z)); pointer-events: auto;
+  font: 500 12px/1.3 var(--font-ui); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ck2-frame[data-selected="true"] .ck2-frame-t { color: var(--ink); }
+.ck2-frame-t:focus-visible { outline: 2px solid var(--pink); outline-offset: 0; border-radius: 4px; }
+.ck2-frame-n { display: block; overflow: hidden; text-overflow: ellipsis; }
+.ck2-frame-in {
+  width: 220px; max-width: 100%; height: 24px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: 6px; outline: none;
+  background: var(--surface); color: var(--ink); font: inherit; user-select: text; -webkit-user-select: text;
+}
+
+/* text and sticky notes */
+.ck2-text { padding: 4px 6px; border-radius: 6px; font: 500 28px/1.25 var(--font-ui); letter-spacing: -.015em; color: var(--ink); }
+.ck2-text[data-color="grey"] { color: var(--mute); }
+.ck2-text[data-color="stone"] { color: var(--ink-2); }
+.ck2-text[data-color="yellow"] { color: var(--yellow); }
+.ck2-sticky {
+  min-height: 168px; padding: 18px 18px 22px; border-radius: var(--r-card); --ck2-sbg: var(--yellow-soft);
+  background-color: var(--surface); background-image: linear-gradient(var(--ck2-sbg), var(--ck2-sbg));
+  color: var(--ink); font: 400 17px/1.45 var(--font-ui); box-shadow: 0 1px 2px rgb(0 0 0 / .12);
+}
+.ck2-sticky[data-color="none"] { --ck2-sbg: transparent; }
+.ck2-sticky[data-color="grey"] { --ck2-sbg: var(--surface-2); }
+.ck2-sticky[data-color="stone"] { --ck2-sbg: var(--surface-3); }
+.ck2-sticky[data-color="ink"] { --ck2-sbg: var(--ink); color: var(--bg); }
+.ck2-sticky:focus-visible, .ck2-sticky[data-selected="true"] { border-radius: var(--r-card); }
+.ck2-note-p { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.25em; }
+.ck2-faint { color: var(--faint); font-weight: 400; }
+.ck2-grow { display: grid; }
+.ck2-grow::after { content: attr(data-value) " "; grid-area: 1 / 1; visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; letter-spacing: inherit; }
+.ck2-grow textarea {
+  grid-area: 1 / 1; width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; outline: none; resize: none; overflow: hidden;
+  background: none; color: inherit; font: inherit; letter-spacing: inherit; user-select: text; -webkit-user-select: text; cursor: text;
+}
+.ck2-grow textarea::placeholder { color: var(--faint); }
+
+/* images keep their proportions */
+.ck2-image { display: grid; gap: 8px; }
+.ck2-image-m { position: relative; overflow: hidden; border-radius: var(--r-media); background: var(--surface-2); }
+.ck2-image-m img { display: block; width: 100%; height: auto; -webkit-user-drag: none; }
+.ck2-image-m[style] img { height: 100%; object-fit: cover; }
+.ck2-image-c { font-size: 13px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ck2-image:focus-visible, .ck2-image[data-selected="true"] { border-radius: var(--r-media); }
+
+/* comment pins: a steady size on screen, pointing at their spot */
+.ck2-pin { width: 0; height: 0; scale: calc(1 / var(--ck-z)); transform-origin: 0 0; z-index: 1; }
+.ck2-pin[data-selected="true"] { outline: none; }
+.ck2-pin-b {
+  position: absolute; left: 0; bottom: 0; display: grid; place-items: center; width: 30px; height: 30px;
+  border-radius: 50% 50% 50% 4px; background: var(--av-bg, var(--surface-3)); color: var(--av-ink, var(--ink));
+  font: 600 11px/1 var(--font-ui); letter-spacing: .01em; box-shadow: 0 0 0 2px var(--bg), var(--shadow-1); cursor: pointer;
+  transition: transform var(--t-fast) var(--ease);
+}
+.ck2-pin-b::after { content: ""; position: absolute; inset: -6px; }
+.ck2-pin-b .ic { width: 16px; height: 16px; stroke-width: 2.2; }
+.ck2-pin-b:focus-visible { outline: 2px solid var(--pink); outline-offset: 3px; border-radius: 50% 50% 50% 4px; }
+.ck2-vp.t-select .ck2-pin-b:hover { transform: scale(1.08); }
+.ck2-pin[data-selected="true"] .ck2-pin-b { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink), var(--shadow-1); }
+.ck2-pin[data-resolved="true"] .ck2-pin-b { opacity: .55; }
+.ck2-pin.is-draft .ck2-pin-b { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--yellow), var(--shadow-1); cursor: default; }
+.ck2-pin-n {
+  position: absolute; right: -7px; top: -7px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: var(--ink); color: var(--bg); font: 600 10px/16px var(--font-ui); text-align: center; box-shadow: 0 0 0 2px var(--bg);
+}
+
+/* stamps: a round chip with the stamp and who stamped it (yellow: a reaction someone left) */
+.ck2-stamp { width: 48px; height: 48px; }
+.ck2-stamp:focus-visible, .ck2-stamp[data-selected="true"] { border-radius: 50%; }
+.ck2-stampface {
+  display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%;
+  background: var(--yellow); color: var(--on-yellow); box-shadow: var(--shadow-1);
+}
+.ck2-stampface .ic { width: 54%; height: 54%; stroke-width: 2; }
+/* the love and star stamps read better solid */
+.ck2-stampface.is-love .ic, .ck2-stampface.is-star .ic { fill: currentColor; stroke-width: 1.4; }
+.ck2-stampface.is-like .ic, .ck2-stampface.is-question .ic { stroke-width: 1.9; }
+.ck2-stampface.is-approved .ic, .ck2-stampface.is-plusone .ic { stroke-width: 2.2; }
+.ck2-stamp-by {
+  position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--av-bg, var(--surface-3)); color: var(--av-ink, var(--ink)); box-shadow: 0 0 0 2px var(--bg);
+  font: 600 8px/20px var(--font-ui); text-align: center;
+}
+
+/* resize handles: a steady size on screen */
+.ck2-h {
+  position: absolute; z-index: 2; width: calc(10px / var(--ck-z)); height: calc(10px / var(--ck-z)); translate: -50% -50%;
+  border-radius: calc(2.5px / var(--ck-z)); background: var(--bg); box-shadow: 0 0 0 calc(1.5px / var(--ck-z)) var(--ink);
+  pointer-events: auto; touch-action: none;
+}
+.ck2-h::after { content: ""; position: absolute; inset: calc(-8px / var(--ck-z)); }
+.ck2-h.is-nw { left: 0; top: 0; cursor: nwse-resize; }
+.ck2-h.is-ne { left: 100%; top: 0; cursor: nesw-resize; }
+.ck2-h.is-sw { left: 0; top: 100%; cursor: nesw-resize; }
+.ck2-h.is-se { left: 100%; top: 100%; cursor: nwse-resize; }
+.ck2-h.is-w, .ck2-h.is-e { top: 50%; width: calc(6px / var(--ck-z)); height: calc(24px / var(--ck-z)); cursor: ew-resize; }
+.ck2-h.is-w { left: 0; }
+.ck2-h.is-e { left: 100%; }
+.ck2-h.is-pt { border-radius: 50%; cursor: move; }
+.ck2-vp.can-edit.t-select .ck2-h.is-nw, .ck2-vp.can-edit.t-select .ck2-h.is-se { cursor: nwse-resize; }
+.ck2-vp.can-edit.t-select .ck2-h.is-ne, .ck2-vp.can-edit.t-select .ck2-h.is-sw { cursor: nesw-resize; }
+.ck2-vp.can-edit.t-select .ck2-h.is-w, .ck2-vp.can-edit.t-select .ck2-h.is-e { cursor: ew-resize; }
+.ck2-vp.can-edit.t-select .ck2-h.is-pt { cursor: crosshair; }
+
+/* a selection of several things */
+.ck2-selbox { position: absolute; pointer-events: none; outline: calc(1px / var(--ck-z)) dashed var(--ink-2); outline-offset: calc(8px / var(--ck-z)); }
+
+/* what is being drawn */
+.ck2-ghost { position: absolute; overflow: visible; pointer-events: none; }
+.ck2-ghost > * { fill: color-mix(in srgb, var(--ink) 6%, transparent); stroke: var(--ink-2); stroke-width: calc(1.5px / var(--ck-z)); }
+.ck2-ghost.is-frame > * { stroke-dasharray: calc(6px / var(--ck-z)) calc(4px / var(--ck-z)); }
+
+.ck2-marq {
+  position: absolute; left: 0; top: 0; z-index: 4; border: 1px solid var(--ink-2); border-radius: 3px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent); pointer-events: none;
+}
+.ck2-drop { position: absolute; inset: 0; z-index: 5; pointer-events: none; box-shadow: inset 0 0 0 2px var(--ink-2); }
+
+/* ---------- screen-space things that follow the world (selection toolbar, comment thread) ---------- */
+.ck2-screen { position: absolute; inset: 0; z-index: 8; pointer-events: none; overflow: hidden; }
+.ck2-anch { position: absolute; left: 0; top: 0; pointer-events: auto; animation: ck2-fade var(--t-fast) var(--ease); }
+
+/* the glass every floating piece shares: the same surface as the app's other floating controls
+   (the canvas Present button, the Editor's floating cards): --glass, a hairline, the soft shadow */
+.ck2-isl, .ck2-zoom, .ck2-layers, .ck2-tb, .ck2-hint {
+  background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid var(--line); box-shadow: var(--shadow-1);
+}
+
+/* ---------- the island ----------
+   A vertical pill of the app's icon buttons: 36px round buttons, 18px glyphs from the shared Icon set, the active
+   tool on surface-2, hairlines between groups. The pink + is the only colour. */
+.ck2-left { position: absolute; z-index: 20; left: 16px; top: 50%; translate: 0 -50%; display: flex; flex-direction: column; gap: 10px; }
+/* above the Layers panel beside it, so its tooltips are never covered */
+.ck2-isl { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border-radius: var(--r-pill); }
+.ck2-isl-hr { flex: none; width: 20px; margin: 4px auto; border: 0; border-top: 1px solid var(--line-2); }
+.ck2-ib {
+  position: relative; display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0;
+  border-radius: 50%; background: transparent; color: var(--ink-2);
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.ck2-ib .ic { width: 18px; height: 18px; }
+.ck2-ib:hover { background: var(--surface-2); color: var(--ink); }
+.ck2-ib[aria-pressed="true"], .ck2-ib[aria-expanded="true"]:not(.is-add) { background: var(--surface-2); color: var(--ink); }
+.ck2-ib:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+.ck2-ib.is-add { margin: 2px 0; background: var(--pink); color: var(--on-pink); }
+.ck2-ib.is-add .ic { transition: rotate var(--t-med) var(--ease); }
+.ck2-ib.is-add:hover { background: color-mix(in srgb, var(--pink) 88%, #000); color: var(--on-pink); }
+.ck2-ib.is-add:is([aria-expanded="true"], [aria-pressed="true"]) { background: color-mix(in srgb, var(--pink) 88%, #000); }
+.ck2-ib.is-add:is([aria-expanded="true"], [aria-pressed="true"]) .ic { rotate: 45deg; }
+/* short windows (a laptop with the browser's chrome, a tablet on its side): a tighter island that still fits */
+@media (max-height: 620px) and (min-width: 761px) {
+  .ck2-ib { width: 32px; height: 32px; }
+  .ck2-ib .ic { width: 16px; height: 16px; }
+  .ck2-isl-hr { margin: 2px auto; }
+}
+
+/* a label beside an island button, on hover and on keyboard focus */
+.ck2-tip {
+  position: absolute; z-index: 3; left: calc(100% + 12px); top: 50%;
+  display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px; border-radius: var(--r-pill);
+  background: var(--ink); color: var(--bg); font: 500 12px/1 var(--font-ui); white-space: nowrap; pointer-events: none;
+  opacity: 0; transform: translate(-4px, -50%); transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+.ck2-tip kbd { min-width: 18px; height: 18px; background: color-mix(in srgb, var(--bg) 22%, transparent); color: inherit; opacity: .75; }
+.ck2-ib:focus-visible .ck2-tip { opacity: 1; transform: translate(0, -50%); }
+@media (hover: hover) {
+  .ck2-ib:hover .ck2-tip { opacity: 1; transform: translate(0, -50%); transition-delay: 250ms; }
+}
+
+/* ---------- popovers beside the island: the app's Menu ---------- */
+.ck2-pop {
+  position: fixed; z-index: 200; min-width: 220px; max-width: min(300px, calc(100vw - 16px)); max-height: calc(100dvh - 16px);
+  overflow-y: auto; overscroll-behavior: contain; padding: 6px; border-radius: 14px;
+  background: var(--bg-raise); border: 1px solid var(--line-2); box-shadow: var(--shadow-2);
+  animation: ck2-pop var(--t-fast) var(--ease);
+}
+.ck2-pop hr { margin: 6px 4px; }
+.ck2-pop-add { min-width: 240px; }
+.ck2-pop-shapes { min-width: 220px; }
+.ck2-pop-stamps { width: 240px; }
+.ck2-pop .menu-i:disabled { opacity: .45; cursor: default; }
+.ck2-pop-sub { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 2px 2px 2px 10px; }
+.ck2-pop-subl { flex: 1; font-size: 14px; color: var(--ink); }
+.ck2-pop-row { display: flex; gap: 2px; }
+.ck2-pop-glyph {
+  display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: var(--mute);
+}
+.ck2-pop-glyph .ic { width: 16px; height: 16px; }
+.ck2-pop-glyph:hover, .ck2-pop-glyph:focus-visible { background: var(--surface-2); color: var(--ink); outline: none; }
+.ck2-pop-note { padding: 6px 10px 4px; font-size: 12px; color: var(--mute); }
+.ck2-stampgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 2px; }
+.ck2-stampbtn {
+  display: grid; justify-items: center; gap: 6px; padding: 10px 4px 8px; border: 0; border-radius: 9px;
+  background: none; color: var(--mute); font-size: 12px; font-weight: 500;
+}
+.ck2-stampbtn:hover, .ck2-stampbtn:focus-visible { background: var(--surface-2); color: var(--ink); outline: none; }
+.ck2-stampbtn[aria-checked="true"] { background: var(--surface-2); color: var(--ink); }
+.ck2-stampbtn .ck2-stampface { width: 34px; height: 34px; box-shadow: none; }
+.ck2-stampbtn-l { white-space: nowrap; }
+
+/* ---------- Layers panel (beside the island, top-aligned with it) ---------- */
+.ck2-layers {
+  position: absolute; z-index: 1; left: calc(100% + 10px); top: 0; width: 264px;
+  /* from the island's top to 16px above the canvas's bottom (the island is centred) */
+  max-height: calc(var(--ck2-vh, 100vh) / 2 + 50% - 16px);
+  display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; animation: ck2-pop var(--t-fast) var(--ease);
+}
+.ck2-layers-h { display: flex; align-items: center; gap: 8px; padding: 8px 6px 4px 14px; }
+.ck2-layers-t { font: 600 14px/1.2 var(--font-ui); letter-spacing: -.005em; }
+.ck2-layers-n { flex: 1; font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums; }
+.ck2-layers-s { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 8px; }
+.ck2-layers-empty { padding: 8px 8px 12px; font-size: 13px; color: var(--mute); }
+.ck2-lg { padding-top: 6px; }
+.ck2-lg-t { padding: 6px 8px 4px; font: 600 11px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.ck2-lr { display: flex; align-items: center; gap: 2px; border-radius: 8px; }
+.ck2-lr:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.ck2-lr.is-sel { background: color-mix(in srgb, var(--ink) 11%, transparent); }
+.ck2-lr-main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 4px 8px;
+  border: 0; border-radius: 8px; background: none; color: var(--ink); font-size: 13px; text-align: left;
+}
+.ck2-lr-main:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
+.ck2-lr-ic { display: grid; place-items: center; flex: none; color: var(--mute); }
+.ck2-lr-ic .ic { width: 16px; height: 16px; }
+.ck2-lr-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ck2-lr.is-hidden .ck2-lr-main { color: var(--faint); }
+.ck2-lr-tg {
+  display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px;
+  background: none; color: var(--mute); opacity: 0; transition: opacity var(--t-fast) var(--ease);
+}
+.ck2-lr-tg .ic { width: 15px; height: 15px; }
+.ck2-lr:hover .ck2-lr-tg, .ck2-lr:focus-within .ck2-lr-tg, .ck2-lr-tg.is-on { opacity: 1; }
+.ck2-lr-tg:hover { background: var(--surface-2); color: var(--ink); }
+.ck2-lr-tg:disabled { opacity: 0; pointer-events: none; }
+.ck2-lr-tg.is-on:disabled { opacity: .45; }
+@media (hover: none) {
+  .ck2-lr-tg { opacity: 1; width: 40px; height: 40px; }
+  .ck2-lr-main { min-height: 40px; }
+}
+
+/* ---------- zoom pill ---------- */
+.ck2-zoom {
+  position: absolute; z-index: 20; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 2px; padding: 4px;
+  border-radius: var(--r-pill);
+  transform: translate(calc(-1 * var(--ck2-right, 0px)), calc(-1 * var(--ck2-lift, 0px)));
+  transition: transform var(--t-med) var(--ease);
+}
+.ck2-zb {
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: var(--ink-2);
+}
+.ck2-zb .ic { width: 16px; height: 16px; }
+.ck2-zb:hover { background: var(--surface-2); color: var(--ink); }
+.ck2-zb:disabled { opacity: .35; pointer-events: none; }
+.ck2-zoom-pct {
+  min-width: 56px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--r-pill); background: none;
+  color: var(--ink-2); font-size: 12px; font-weight: 500;
+}
+.ck2-zoom-pct:hover { background: var(--surface-2); color: var(--ink); }
+
+/* ---------- hint pill while a tool waits ---------- */
+.ck2-hint {
+  position: absolute; z-index: 15; left: 50%; top: var(--ck2-hint-top, 16px); translate: -50% 0; max-width: calc(100% - 32px);
+  display: inline-flex; align-items: center; gap: 10px; height: 34px; padding: 0 14px; border-radius: var(--r-pill);
+  font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+  animation: ck2-in var(--t-med) var(--ease);
+}
+.ck2-hint-k { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); }
+.ck2-hint kbd { background: var(--surface-3); }
+
+/* ---------- selection toolbar ---------- */
+.ck2-tb { display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; }
+.ck2-tbb {
+  display: inline-grid; place-items: center; min-width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px;
+  background: none; color: var(--ink-2);
+}
+.ck2-tbb .ic { width: 18px; height: 18px; }
+.ck2-tbb:hover { background: var(--surface-2); color: var(--ink); }
+.ck2-tbb[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 11%, transparent); color: var(--ink); }
+.ck2-tbb.is-wide { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 13px; font-weight: 600; }
+.ck2-tbb.is-danger:hover { color: var(--pink-2); }
+.ck2-tb-sep { flex: none; width: 1px; height: 18px; margin: 0 4px; background: var(--line-2); }
+.ck2-sw {
+  flex: none; width: 22px; height: 22px; margin: 0 3px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.ck2-sw[data-color="none"] { background: linear-gradient(135deg, transparent 46%, var(--mute) 46%, var(--mute) 54%, transparent 54%), var(--surface); }
+.ck2-sw[data-color="grey"] { background: var(--surface-3); }
+.ck2-sw[data-color="stone"] { background: var(--mute); }
+.ck2-sw[data-color="ink"] { background: var(--ink); }
+.ck2-sw[data-color="yellow"] { background: var(--yellow); }
+.ck2-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ink); }
+.ck2-sw.is-cur { display: block; width: 18px; height: 18px; margin: 0; }
+.ck2-sw:focus-visible { outline: 2px solid var(--pink); outline-offset: 3px; }
+
+/* ---------- comment thread ---------- */
+.ck2-thread {
+  display: grid; width: 300px; max-width: calc(100vw - 32px); overflow: hidden; border-radius: 16px;
+  background: var(--bg-raise); border: 1px solid var(--line-2); box-shadow: var(--shadow-2);
+}
+.ck2-thread-h { display: flex; align-items: center; gap: 2px; padding: 8px 8px 4px 14px; }
+.ck2-thread-k { flex: 1; font: 600 11px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.ck2-thread-l { display: grid; gap: 14px; max-height: 280px; overflow-y: auto; overscroll-behavior: contain; padding: 6px 14px 12px; }
+.ck2-msg { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
+.ck2-msg-b { display: grid; gap: 2px; min-width: 0; }
+.ck2-msg-h { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.ck2-msg-h b { font-weight: 600; }
+.ck2-msg-h span { font-size: 12px; color: var(--mute); }
+.ck2-msg-t { font-size: 14px; line-height: 1.45; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.ck2-thread-f { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: end; padding: 8px 8px 8px 14px; border-top: 1px solid var(--line); }
+.ck2-thread-f .av { margin-bottom: 6px; }
+.ck2-thread-in {
+  width: 100%; min-height: 32px; max-height: 120px; padding: 6px 0; border: 0; outline: none; resize: none; overflow-y: auto;
+  background: none; color: var(--ink); font-size: 14px; line-height: 1.45; field-sizing: content;
+}
+.ck2-thread-in::placeholder { color: var(--faint); }
+.ck2-send {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--ink); color: var(--bg); transition: background var(--t-fast) var(--ease);
+}
+.ck2-send .ic { width: 16px; height: 16px; }
+.ck2-send:disabled { background: var(--surface-3); color: var(--faint); cursor: default; }
+
+/* right-click menu */
+.ck2-ctx .ck2-ctx-danger, .ck2-ctx .ck2-ctx-danger .ic { color: var(--pink-2); }
+.ck2-ctx .menu-i:disabled { opacity: .45; }
+
+/* ---------- touch: bigger targets ---------- */
+@media (pointer: coarse) {
+  .ck2-zb, .ck2-zoom-pct { min-width: 40px; height: 40px; }
+  .ck2-tbb, .ck2-send { min-width: 40px; height: 40px; }
+  .ck2-send { width: 40px; }
+  .ck2-sw { width: 30px; height: 30px; }
+  .ck2-pop-glyph { width: 40px; height: 40px; }
+  .ck2-pin-b::after { inset: -8px; }
+}
+
+@keyframes ck2-pop { from { opacity: 0; transform: translateX(-4px); } }
+@keyframes ck2-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes ck2-fade { from { opacity: 0; } }

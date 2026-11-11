@@ -1,0 +1,51 @@
+/* The Claude tray. Always dark, in both themes, like the Brain's tray: it is a hand-off, not part of the page. */
+.ctray {
+  position: fixed; left: 50%; bottom: 20px; z-index: 120; width: min(980px, calc(100vw - 32px));
+  translate: -50% 160%; transition: translate .38s var(--spring); color: #f5f5f7;
+}
+.ctray.on { translate: -50% 0; }
+.ctray-bar {
+  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border-radius: 22px;
+  background: #121212; border: 1px solid #2a2a2c; box-shadow: 0 20px 60px rgb(0 0 0 / .45);
+}
+.ctray .ib { color: #c7c7cc; }
+.ctray .ib:hover { background: #222; color: #fff; }
+.ctray-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgb(143 153 203 / .18); color: #8f99cb; flex: none; }
+.ctray-mark .ic { width: 18px; height: 18px; }
+.ctray-n { display: grid; min-width: 0; max-width: 240px; line-height: 1.25; }
+.ctray-n b { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.ctray-n span { font-size: 12px; color: #98989d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctray-msg { flex: 1; min-width: 120px; height: 40px; border: 1px solid #2f2f31; border-radius: 999px; background: #000; color: #fff; padding: 0 16px; font-size: 14px; }
+.ctray-msg::placeholder { color: #6e6e73; }
+.ctray-msg:focus { outline: none; border-color: #8f99cb; }
+.ctray-tg { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px 0 14px; border: 1px solid #2f2f31; border-radius: 999px; background: #000; color: #f5f5f7; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.ctray-tg:hover { border-color: #555; }
+.ctray-go { min-height: 40px; background: #f5f5f7; color: #000; }
+.ctray-go:hover { background: #fff; }
+.ctray-pv { margin-bottom: 10px; border-radius: 20px; background: #121212; border: 1px solid #2a2a2c; overflow: hidden; box-shadow: 0 20px 60px rgb(0 0 0 / .45); }
+.ctray-pv-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #2a2a2c; font-size: 13px; color: #98989d; }
+.ctray-pv-h .btn { color: #f5f5f7; }
+.ctray-pv-h .btn:hover { background: #222; }
+.ctray-items { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-bottom: 1px solid #2a2a2c; }
+.ctray-item { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 999px; background: #222; font-size: 12px; }
+.ctray-item button { display: grid; place-items: center; width: 18px; height: 18px; border: 0; border-radius: 50%; background: none; color: #98989d; padding: 0; }
+.ctray-item button:hover { background: #333; color: #fff; }
+.ctray pre { margin: 0; max-height: min(44vh, 400px); overflow: auto; padding: 16px; font: 400 12px/1.6 var(--font-mono); color: #e8e8ed; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .ctray-bar { flex-wrap: wrap; }
+  .ctray-msg { order: 10; flex-basis: 100%; }
+  .ctray-n { max-width: none; flex: 1; }
+}
+/* toasts sit above the tray while it is open */
+body:has(.ctray.on) .toasts { bottom: 104px; }
+body:has(.ctray.full) .toasts { bottom: calc(104px + min(44vh, 400px) + 120px); }
+@media (max-width: 760px) {
+  .ctray { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: calc(100vw - 16px); }
+  .app.has-tabbar ~ .ctray { bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom, 0px)); }
+  .ctray-tg { display: none; }
+}
+
+/* while AVA is open the tray centres over the work, not the window */
+@media (min-width: 761px) {
+  .app.ava-on ~ .ctray { left: calc(50% - var(--ava-w) / 2); width: min(980px, calc(100vw - var(--ava-w) - 32px)); }
+}

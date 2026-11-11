@@ -1,0 +1,105 @@
+/* A tiny history router. State lives in the URL so people and Claude can link to an exact moment:
+   /p/prj_money_lesson?v=3&t=42.1&note=nte_m3 */
+import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from 'react';
+
+type Loc = { path: string; search: string; hash: string };
+
+/* Where the site lives: '' locally, '/aivideo-ui-v2' on GitHub Pages. App paths never include it. */
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
+/** a browser path → the app's path (drops the base) */
+export const appPath = (p: string) => (BASE && (p === BASE || p.startsWith(BASE + '/')) ? p.slice(BASE.length) || '/' : p);
+/** an app path → the browser path (adds the base) */
+export const withBase = (p: string) => BASE + appPath(p);
+/** the site's root as an absolute URL, for links people copy: siteRoot() + routes.project(id) */
+export const siteRoot = () => window.location.origin + BASE;
+let loc: Loc = read();
+const subs = new Set<() => void>();
+
+function read(): Loc {
+  return { path: appPath(window.location.pathname), search: window.location.search, hash: window.location.hash };
+}
+function emit() {
+  loc = read();
+  subs.forEach((f) => f());
+}
+window.addEventListener('popstate', emit);
+
+export function navigate(to: string, opts: { replace?: boolean; keepScroll?: boolean } = {}) {
+  const url = new URL(to, window.location.origin);
+  const next = withBase(url.pathname) + url.search + url.hash;
+  const cur = window.location.pathname + window.location.search + window.location.hash;
+  if (next === cur) return;
+  if (opts.replace) window.history.replaceState(null, '', next);
+  else window.history.pushState(null, '', next);
+  emit();
+}
+
+/** Change query params on the current URL. null removes a key. Replaces history by default. */
+export function setQuery(patch: Record<string, string | number | null | undefined>, opts: { push?: boolean } = {}) {
+  const url = new URL(window.location.href);
+  Object.entries(patch).forEach(([k, v]) => {
+    if (v === null || v === undefined || v === '') url.searchParams.delete(k);
+    else url.searchParams.set(k, String(v));
+  });
+  navigate(url.pathname + url.search + url.hash, { replace: !opts.push });
+}
+
+function subscribe(f: () => void) { subs.add(f); return () => { subs.delete(f); }; }
+const get = () => loc;
+
+export function useLocation() {
+  const l = useSyncExternalStore(subscribe, get, get);
+  return { path: l.path, query: new URLSearchParams(l.search), hash: l.hash, href: l.path + l.search + l.hash };
+}
+
+/** match('/p/:id/canvas', '/p/abc/canvas') → { id: 'abc' } */
+export function match(pattern: string, path: string): Record<string, string> | null {
+  const a = pattern.split('/').filter(Boolean);
+  const b = path.split('/').filter(Boolean);
+  if (a.length !== b.length) return null;
+  const params: Record<string, string> = {};
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].startsWith(':')) params[a[i].slice(1)] = decodeURIComponent(b[i]);
+    else if (a[i] !== b[i]) return null;
+  }
+  return params;
+}
+
+export function Link({ to, onClick, replace, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { to: string; replace?: boolean }) {
+  const handle = (e: MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(e);
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    navigate(to, { replace });
+  };
+  return <a href={withBase(to)} onClick={handle} {...rest} />;
+}
+
+export const routes = {
+  home: () => '/',
+  projects: () => '/projects',
+  project: (id: string, q?: { v?: number; t?: number; note?: string; tl?: string }) => {
+    const sp = new URLSearchParams();
+    if (q?.tl) sp.set('tl', q.tl);
+    if (q?.v) sp.set('v', String(q.v));
+    if (q?.t !== undefined) sp.set('t', q.t.toFixed(1));
+    if (q?.note) sp.set('note', q.note);
+    const s = sp.toString();
+    return `/p/${id}${s ? '?' + s : ''}`;
+  },
+  canvas: (id: string) => `/p/${id}/canvas`,
+  present: (id: string, dir?: string) => `/p/${id}/present${dir ? '?d=' + dir : ''}`,
+  /** a library canvas (the last one opened when no id), or a section kind in the main library */
+  library: (idOrKind?: string) => (idOrKind ? `/library/${idOrKind}` : '/library'),
+  libraryItem: (id: string, libraryId?: string) => (libraryId ? `/library/${libraryId}/item/${id}` : `/library/item/${id}`),
+  /** a review link: the list of videos when several are shared, or one video's preview with tl */
+  share: (shareId: string, q?: { t?: number; note?: string; tl?: string }) => {
+    const sp = new URLSearchParams();
+    if (q?.t !== undefined) sp.set('t', q.t.toFixed(1));
+    if (q?.note) sp.set('note', q.note);
+    const s = sp.toString();
+    return `/share/${shareId}${q?.tl ? '/' + q.tl : ''}${s ? '?' + s : ''}`;
+  },
+  playground: (id: string) => `/p/${id}/playground`,
+  claude: () => '/claude',
+};

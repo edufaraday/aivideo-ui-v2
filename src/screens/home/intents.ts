@@ -1,0 +1,74 @@
+/* The five things Home asks. Each one configures the composer: placeholder, what kind of project it starts,
+   where the project opens (Canvas for ideas, Video for cuts) and which Library shelf it suggests.
+   The scene behind each question is built in scenes.ts from the workspace's own work. */
+import { sel } from '@/data/store';
+import type { Aspect, LibraryKind, ProjectKind, State } from '@/data/types';
+
+export type IntentId = 'story' | 'ad' | 'pitch' | 'remix' | 'localize';
+
+export interface Intent {
+  id: IntentId;
+  /** what the hand-lettered headline says (CSS uppercases it) */
+  line: string;
+  /** sentence-case name: dot labels and the fallback project title */
+  label: string;
+  kind: ProjectKind;
+  canvas: boolean;
+  aspect: Aspect;
+  shelf: LibraryKind;
+  placeholder: (s: State) => string;
+}
+
+const firstProduct = (s: State) => sel.library(s, 'product')[0]?.name;
+const approvedTitle = (s: State) => sel.projects(s).find((p) => sel.status(s, p) === 'approved')?.title;
+/** a cut worth localizing: one that was sent for review or approved, else anything with a version */
+const cutTitle = (s: State) => {
+  const ps = sel.projects(s);
+  return (ps.find((p) => p.reviewVersionId || p.approvedVersionId) ?? ps.find((p) => p.versionIds.length > 0))?.title;
+};
+
+export const INTENTS: Intent[] = [
+  {
+    id: 'story', line: 'brainstorm a story?', label: 'Brainstorm a story',
+    kind: 'concept', canvas: true, aspect: '16:9', shelf: 'style',
+    placeholder: () => 'Describe a video, an ad, a story…',
+  },
+  {
+    id: 'ad', line: 'launch an ad?', label: 'Launch an ad',
+    kind: 'ad', canvas: false, aspect: '9:16', shelf: 'product',
+    placeholder: (s) => `Build an ad for ${firstProduct(s) ?? 'your product'}…`,
+  },
+  {
+    id: 'pitch', line: 'pitch a concept?', label: 'Pitch a concept',
+    kind: 'concept', canvas: true, aspect: '4:5', shelf: 'brand',
+    placeholder: () => 'Three directions for the holiday push…',
+  },
+  {
+    id: 'remix', line: 'remix a winner?', label: 'Remix a winner',
+    kind: 'ad', canvas: false, aspect: '9:16', shelf: 'character',
+    placeholder: (s) => `Take what worked in ${approvedTitle(s) ?? 'our best ad this month'} and…`,
+  },
+  {
+    id: 'localize', line: 'localize a video?', label: 'Localize a video',
+    kind: 'explainer', canvas: false, aspect: '9:16', shelf: 'voice',
+    placeholder: (s) => `Dub ${cutTitle(s) ?? 'the latest cut'} into Spanish and Portuguese…`,
+  },
+];
+
+/* ---------- a project title from what someone typed ---------- */
+
+const FILLER = /^(?:please|hey|hi|ok(?:ay)?|so|um|can you|could you|would you|will you|i want to|i'd like to|i would like to|i’d like to|we want to|we need to|we need|i need|let'?s|let’s|let us|help me|make me|i want)\b[\s,:]*/i;
+const TRAILING = new Set(['and', 'or', 'for', 'the', 'a', 'an', 'to', 'of', 'with', 'in', 'into', 'on', 'that', 'which', 'about', 'from', 'by', 'at', 'so', 'but', '&', '-', '–', '—']);
+
+/** First ~6 meaningful words, sentence case, no trailing "and". Falls back to the intent's label. */
+export function titleFrom(text: string, fallback: string): string {
+  let t = (text.trim().split(/\n|(?<=[.!?])\s/)[0] ?? '').replace(/[@*#`"“”]/g, '').replace(/\s+/g, ' ').trim();
+  for (let i = 0; i < 3; i++) t = t.replace(FILLER, '');
+  const words = t.split(' ').filter(Boolean).slice(0, 6);
+  while (words.length > 2 && TRAILING.has(words[words.length - 1].toLowerCase().replace(/[^\p{L}&–—-]/gu, ''))) words.pop();
+  let out = words.join(' ').replace(/[\s,;:.!?…–—-]+$/u, '').trim();
+  if (out.length > 3 && /\p{L}/u.test(out) && out === out.toUpperCase()) out = out.toLowerCase();
+  if (out.length > 60) out = out.slice(0, 60).replace(/\s+\S*$/, '');
+  if (out.replace(/[^\p{L}\p{N}]/gu, '').length < 3) return fallback;
+  return out.charAt(0).toUpperCase() + out.slice(1);
+}

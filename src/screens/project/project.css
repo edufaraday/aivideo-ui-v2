@@ -1,0 +1,71 @@
+/* Project frame: a flat top bar over a full-height body. Views own everything inside .prj-body. */
+.prj { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; min-width: 0; background: var(--bg); }
+.prj-body { position: relative; min-height: 0; min-width: 0; }
+/* AVA docks below the header (see shell.css): the body makes room for it, in step with the opening column */
+@media (min-width: 761px) {
+  .app.in-prj .prj-body { margin-right: var(--ava-col, 0px); transition: margin-right var(--t-med) var(--ease); }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) { .app.in-prj .prj-body { transition: none; } }
+
+.ptb {
+  position: relative; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px;
+  height: var(--topbar-h); padding: 0 12px 0 10px; border-bottom: 1px solid var(--line); background: var(--bg);
+}
+.ptb-l, .ptb-r { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ptb-r { justify-content: flex-end; }
+.ptb-c { display: flex; justify-content: center; }
+.ptb-title { font-size: 15px; font-weight: 600; letter-spacing: -.01em; min-width: 0; cursor: default; }
+.ptb-title-in { font-size: 15px; font-weight: 600; letter-spacing: -.01em; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); padding: 4px 8px; min-width: 200px; }
+.ptb-ver { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 10px; border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font: 600 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; flex: none; }
+.ptb-ver:hover { background: var(--surface-2); }
+.ptb-ver .mute { font-weight: 500; }
+@keyframes spin { to { rotate: 360deg; } }
+
+.share-link { display: flex; align-items: center; gap: 10px; color: var(--mute); }
+.share-opts { display: grid; gap: 8px; }
+.share-opt { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 14px; background: none; text-align: left; color: var(--ink); }
+.share-opt .ic { margin-top: 2px; color: var(--mute); }
+.share-opt span { display: grid; gap: 2px; }
+.share-opt b { font-weight: 600; font-size: 14px; }
+.share-opt small { color: var(--mute); font-size: 13px; }
+.share-opt[aria-checked="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.share-opt[aria-checked="true"] .ic { color: var(--ink); }
+.share-people { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+
+.ptb-l { gap: 6px; }
+.ptb-back { flex: none; color: var(--mute); }
+.ptb-back:hover { color: var(--ink); }
+@media (max-width: 1280px) { .ptb-preview span, .ptb-preview .ic:last-child:not(:first-child) { display: none; } .ptb-preview { width: 34px; padding: 0; } }
+.ptb-ava { color: var(--ava); }
+.ptb-ava[aria-pressed="true"] { background: var(--ava-soft); color: var(--ava); }
+.ptb-ava:hover { color: var(--ava); background: var(--ava-soft); }
+
+/* phones: title row, then the three views as a full-width segmented control */
+@media (max-width: 760px) {
+  .ptb { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "l r" "c c"; height: auto; row-gap: 8px; padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 8px 4px; }
+  .ptb-l { grid-area: l; gap: 4px; }
+  .ptb-r { grid-area: r; gap: 2px; }
+  .ptb-c { grid-area: c; padding: 0 4px; }
+  .ptb-tabs { width: 100%; }
+  .ptb-tabs button { flex: 1; justify-content: center; }
+  .ptb-r > [aria-haspopup="menu"] { display: none; }
+  .ptb-share span { display: none; }
+  .ptb-preview { display: none; }
+  .ptb .ptb-share { min-height: 40px; width: 40px; padding: 0; gap: 0; border-radius: 50%; }
+  .ptb .ptb-share .ic { width: 18px; height: 18px; }
+  .ptb-title { font-size: 15px; }
+}
+
+/* phones: while typing a note, give the player the second row back */
+@media (max-width: 760px) { .prj:has(.vv[data-kb]) .ptb-c { display: none; } }
+
+/* share dialog: the videos the link opens on */
+.share-vids { display: grid; gap: 10px; }
+.share-vids-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.share-vid { display: grid; gap: 4px; flex: none; width: 72px; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; }
+.share-vid-img { position: relative; display: block; aspect-ratio: 9 / 16; overflow: hidden; border-radius: 10px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast); }
+.share-vid-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.share-vid:hover .share-vid-img { transform: translateY(-2px); box-shadow: var(--shadow-1); }
+.share-vid-n { font-size: 12.5px; font-weight: 600; }
+.share-vid-v { color: var(--mute); font-size: 11px; }
+.ptb-preview .ic:last-child:not(:first-child) { width: 14px; height: 14px; color: var(--faint); }

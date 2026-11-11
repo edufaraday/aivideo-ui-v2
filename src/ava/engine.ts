@@ -1,0 +1,999 @@
+/* AVA's engine. A scripted but state-aware copilot: it reads the store, shows each step it takes, streams its answer,
+   and changes things only through the store's named actions (generate, setNoteStatus, simulateDelivery, reply…).
+   No model runs in this prototype; each plan below is what AVA does with the same tools a real one would have.
+
+   Streaming text lives here, outside the app store, so a reply that types itself out re-renders one message,
+   not the whole app. It is written to the store once, when the sentence is finished. */
+import { useSyncExternalStore } from 'react';
+import { actions, fmtAgoLong, fmtTime, getState, KIND_LABEL, sel } from '@/data/store';
+import { media, POOLS } from '@/data/seed';
+import type { AvaMessage, AvaStep, AvaStepKind, Aspect, GenKind, LibraryItem, Note, Project, ProjectKind, State, Version } from '@/data/types';
+import { match, routes } from '@/app/router';
+import { notePlan } from './notes';
+
+/* ====================================================================================================
+   threads
+   ==================================================================================================== */
+
+const PROJECT_ROUTES = ['/p/:id', '/p/:id/playground', '/p/:id/canvas', '/p/:id/present'];
+
+export function projectIdFromPath(path: string): string | undefined {
+  for (const r of PROJECT_ROUTES) {
+    const m = match(r, path);
+    if (m) return m.id;
+  }
+  return undefined;
+}
+
+/** One thread per project (or 'home'). Client teams get their own thread on the same project, so the studio's
+    conversation (which can quote studio-only notes) never reaches them. */
+export function threadKeyFor(s: State, projectId?: string): string {
+  const base = projectId && sel.project(s, projectId) ? projectId : 'home';
+  return s.viewer.role === 'studio' ? base : `${base}~${sel.me(s).org}`;
+}
+
+export function projectOfThread(thread: string): string | undefined {
+  const base = thread.split('~')[0];
+  return base === 'home' ? undefined : base;
+}
+
+/* ====================================================================================================
+   models (the chip in the composer)
+   ==================================================================================================== */
+
+export type AvaModel = 'Smartest' | 'Fastest' | 'Most creative';
+export const MODELS: { value: AvaModel; hint: string }[] = [
+  { value: 'Smartest', hint: 'Best answers' },
+  { value: 'Fastest', hint: 'Quick replies' },
+  { value: 'Most creative', hint: 'Bolder ideas' },
+];
+const SPEED: Record<AvaModel, number> = { Smartest: 1, Fastest: 0.5, 'Most creative': 1.15 };
+const MODEL_KEY = 'aivideo.ava.model';
+
+/** the model each person picked last; a per-person convenience, so it lives in this browser */
+export function readModel(): AvaModel {
+  try {
+    const v = localStorage.getItem(MODEL_KEY);
+    const hit = MODELS.find((m) => m.value === v);
+    if (hit) return hit.value;
+  } catch { /* storage blocked: use the default */ }
+  return 'Smartest';
+}
+export function saveModel(m: AvaModel) {
+  try { localStorage.setItem(MODEL_KEY, m); } catch { /* storage blocked: it still applies to this session */ }
+}
+
+/* ====================================================================================================
+   live state: streaming text and running threads (subscribed to by the dock only)
+   ==================================================================================================== */
+
+const liveText = new Map<string, string>();
+const runs = new Map<string, Run>();
+const subs = new Set<() => void>();
+const emitLive = () => subs.forEach((f) => f());
+function subscribeLive(f: () => void) { subs.add(f); return () => { subs.delete(f); }; }
+
+/** the text of a message while AVA is still typing it; undefined once it is in the store */
+export function useLiveText(id: string): string | undefined {
+  return useSyncExternalStore(subscribeLive, () => liveText.get(id), () => liveText.get(id));
+}
+export function useRunning(thread: string): boolean {
+  return useSyncExternalStore(subscribeLive, () => runs.has(thread), () => runs.has(thread));
+}
+
+/* ====================================================================================================
+   runs
+   ==================================================================================================== */
+
+const CANCEL = Symbol('ava-cancel');
+export const STOPPED = 'Stopped';
+
+interface Run {
+  thread: string;
+  /** the message steps and text are going into now */
+  cur: string;
+  ids: string[];
+  pending: Map<number, () => void>;
+  cancelled: boolean;
+  speed: number;
+  /** undone if the run is stopped before it finishes (e.g. notes put "With Claude") */
+  undo: (() => void)[];
+}
+
+function wait(run: Run, ms: number): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    if (run.cancelled) { reject(CANCEL); return; }
+    const id = window.setTimeout(() => { run.pending.delete(id); resolve(); }, Math.max(0, ms));
+    run.pending.set(id, () => { window.clearTimeout(id); reject(CANCEL); });
+  });
+}
+
+function cancelRun(run: Run) {
+  if (run.cancelled) return;
+  run.cancelled = true;
+  const p = [...run.pending.values()];
+  run.pending.clear();
+  p.forEach((f) => f());
+}
+
+const reduced = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+const jitter = (a: number, b: number) => a + Math.random() * (b - a);
+const uid = (p: string) => `${p}_${Math.random().toString(36).slice(2, 8)}`;
+const findMsg = (thread: string, id: string): AvaMessage | undefined => getState().ava[thread]?.find((m) => m.id === id);
+
+function ensureAlive(run: Run) {
+  if (run.cancelled) throw CANCEL;
+  if (!findMsg(run.thread, run.cur)) { cancelRun(run); throw CANCEL; }
+}
+
+/** stream one paragraph (or a few) into the thread */
+async function say(run: Run, text: string) {
+  ensureAlive(run);
+  let id = run.cur;
+  const m = findMsg(run.thread, id)!;
+  let base = '';
+  // text always sits above a message's steps, so text that comes after work starts a new message
+  if (m.steps?.length) {
+    id = actions.avaPush(run.thread, { role: 'ava', text: '', streaming: true });
+    run.cur = id;
+    run.ids.push(id);
+  } else if (m.text) base = m.text + '\n\n';
+  const full = base + text.trim();
+  if (!reduced()) {
+    const units = text.trim().match(/(\*\*[^*]+\*\*|\[[^\]]+\]\([^)\s]+\)|\S+)(\s*)/g) ?? [text];
+    let acc = '';
+    for (let i = 0; i < units.length; i += 3) {
+      acc += units.slice(i, i + 3).join('');
+      liveText.set(id, base + acc);
+      emitLive();
+      await wait(run, 40);
+    }
+  }
+  actions.avaPatch(run.thread, id, { text: full });
+  liveText.delete(id);
+  emitLive();
+}
+
+type StepPatch = Partial<Pick<AvaStep, 'label' | 'detail' | 'media'>>;
+interface StepOpts {
+  detail?: string;
+  doneDetail?: string;
+  media?: string[];
+  ms?: number;
+  /** do real work while the step shows as running; may update the step, returns the final patch */
+  work?: (set: (p: StepPatch) => void) => Promise<StepPatch | void>;
+}
+
+async function step(run: Run, kind: AvaStepKind, running: string, done: string, o: StepOpts = {}) {
+  ensureAlive(run);
+  const msgId = run.cur;
+  let cur: AvaStep = { id: uid('st'), kind, label: running, detail: o.detail, media: o.media, status: 'running' };
+  actions.avaStep(run.thread, msgId, cur);
+  let final: StepPatch = {};
+  if (o.work) {
+    final = (await o.work((p) => { ensureAlive(run); cur = { ...cur, ...p }; actions.avaStep(run.thread, msgId, cur); })) ?? {};
+  } else {
+    await wait(run, (o.ms ?? jitter(500, 1200)) * run.speed);
+  }
+  ensureAlive(run);
+  actions.avaStep(run.thread, msgId, { ...cur, label: done, detail: o.doneDetail ?? o.detail, ...final, status: 'done' });
+  await wait(run, 120 * run.speed);
+}
+
+function finish(run: Run, extra: Pick<AvaMessage, 'link' | 'suggestions'>) {
+  ensureAlive(run);
+  const patch: Partial<AvaMessage> = {};
+  if (extra.link) patch.link = extra.link;
+  if (extra.suggestions?.length) patch.suggestions = extra.suggestions;
+  if (Object.keys(patch).length) actions.avaPatch(run.thread, run.cur, patch);
+}
+
+function finalize(run: Run, stopped: boolean) {
+  if (runs.get(run.thread) === run) runs.delete(run.thread);
+  // a newer message took over this thread: its question and answer are already below, so no "Stopped." after them
+  const superseded = runs.has(run.thread);
+  if (stopped) run.undo.forEach((f) => { try { f(); } catch { /* the thing it undoes is gone */ } });
+  const msgs = getState().ava[run.thread] ?? [];
+  run.ids.forEach((id, i) => {
+    const live = liveText.get(id);
+    liveText.delete(id);
+    const m = msgs.find((x) => x.id === id);
+    if (!m) return;
+    const patch: Partial<AvaMessage> = { streaming: false };
+    let text = live !== undefined && live.length > m.text.length ? live : m.text;
+    if (m.steps?.some((x) => x.status === 'running')) patch.steps = m.steps.map((x) => (x.status === 'running' ? { ...x, status: 'done' as const, detail: STOPPED } : x));
+    // "Stopped." reads after the work it interrupted, so it never sits above a message's steps
+    const last = stopped && i === run.ids.length - 1;
+    if (last && !m.steps?.length) text = text ? `${text}\n\nStopped.` : 'Stopped.';
+    if (text !== m.text) patch.text = text;
+    actions.avaPatch(run.thread, id, patch);
+    if (last && m.steps?.length && !superseded) actions.avaPush(run.thread, { role: 'ava', text: 'Stopped.' });
+  });
+  emitLive();
+}
+
+/** Send a message to AVA in a thread. AVA answers in the same thread. */
+export function avaSend(thread: string, raw: string, opts: { model?: AvaModel; t?: number } = {}) {
+  const text = raw.trim();
+  if (!text) return;
+  const prev = runs.get(thread);
+  if (prev) cancelRun(prev);
+  const s = getState();
+  actions.avaPush(thread, { role: 'user', authorId: s.viewer.personId, text });
+  const id = actions.avaPush(thread, { role: 'ava', text: '', steps: [], streaming: true });
+  const run: Run = { thread, cur: id, ids: [id], pending: new Map(), cancelled: false, speed: SPEED[opts.model ?? 'Smartest'] ?? 1, undo: [] };
+  runs.set(thread, run);
+  emitLive();
+  void (async () => {
+    let stopped = false;
+    try {
+      await wait(run, jitter(380, 700) * run.speed);
+      await route(makeCtx(run, text, opts.t));
+    } catch (e) {
+      if (e === CANCEL) stopped = true;
+      else {
+        console.error(e);
+        try { await say(run, 'Something went wrong on my side. Try that again?'); } catch { /* stopped meanwhile */ }
+      }
+    } finally {
+      finalize(run, stopped);
+    }
+  })();
+}
+
+/** Stop whatever AVA is doing in a thread. What it already did stays done. */
+export function avaStop(thread: string) {
+  const r = runs.get(thread);
+  if (r) cancelRun(r);
+}
+
+/** Start over: stops AVA, clears the thread and any draft waiting for a yes. Returns the old thread, for Undo. */
+export function avaNewChat(thread: string): AvaMessage[] {
+  avaStop(thread);
+  pending.delete(thread);
+  const old = getState().ava[thread] ?? [];
+  actions.avaClear(thread);
+  return old;
+}
+
+export function avaRestore(thread: string, msgs: AvaMessage[]) {
+  if ((getState().ava[thread] ?? []).length) return false;
+  msgs.forEach(({ createdAt, ...m }) => {
+    // the chat may have been cleared mid-reply: what was running then comes back as stopped, not spinning forever
+    const steps = m.steps?.map((x) => (x.status === 'running' ? { ...x, status: 'done' as const, detail: STOPPED } : x));
+    const text = m.streaming && !m.text && !steps?.length ? 'Stopped.' : m.text;
+    const id = actions.avaPush(thread, { ...m, steps, text, streaming: false });
+    actions.avaPatch(thread, id, { createdAt });
+  });
+  return true;
+}
+
+/** After a reload, a reply that was mid-way has no run behind it any more: settle it. */
+export function settleOrphans() {
+  const s = getState();
+  Object.entries(s.ava).forEach(([thread, msgs]) => {
+    if (runs.has(thread)) return;
+    msgs.forEach((m) => {
+      if (!m.streaming) return;
+      const steps = m.steps?.map((x) => (x.status === 'running' ? { ...x, status: 'done' as const, detail: STOPPED } : x));
+      actions.avaPatch(thread, m.id, { streaming: false, steps, text: m.text || 'Stopped.' });
+    });
+  });
+}
+
+/* ====================================================================================================
+   words
+   ==================================================================================================== */
+
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const num = (n: number) => (n >= 0 && n < WORDS.length ? WORDS[n] : String(n));
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+const Num = (n: number) => cap(num(n));
+const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
+const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+const uniq = <T,>(xs: T[]) => [...new Set(xs)];
+const shortTitle = (p: Project) => p.title.split(':')[0].trim();
+const firstSentences = (x: string, n = 1) => (x.match(/[^.!?]+[.!?]+(\s|$)/g) ?? [x]).slice(0, n).join('').trim();
+const trimTo = (x: string, n: number) => (x.length > n ? `${x.slice(0, n - 1).trimEnd()}…` : x);
+const tcText = (n: { t: number; tEnd?: number }) => (n.tEnd !== undefined ? `${fmtTime(n.t)}–${fmtTime(n.tEnd)}` : fmtTime(n.t));
+const link = (label: string, to: string) => `[${label}](${to})`;
+const noteLink = (s: State, n: Note) => link(tcText(n), routes.project(n.projectId, { v: sel.version(s, n.versionId)?.n, t: n.t, note: n.id }));
+const projectLink = (p: Project) => link(p.title, routes.project(p.id));
+const personShort = (s: State, id: string) => sel.person(s, id).short;
+
+function noteNames(s: State, notes: Note[]): string {
+  const parts = notes.slice(0, 3).map((n) => `${personShort(s, n.authorId)} ${fmtTime(n.t)}`);
+  return parts.join(' · ') + (notes.length > 3 ? ` · +${notes.length - 3}` : '');
+}
+
+function byline(s: State, v: Version): string {
+  if (v.by === 'claude') return v.via === 'AVA' ? 'made by AVA' : `Claude${v.via ? `, via ${v.via}` : ''}`;
+  return sel.person(s, v.by).name;
+}
+
+function brandSkill(s: State, wsId: string): LibraryItem | undefined {
+  const skills = sel.library(s, 'skill', wsId);
+  return skills.find((i) => i.tags.includes('always')) ?? skills.find((i) => /brand/i.test(i.name));
+}
+
+function findProject(s: State, lower: string): Project | undefined {
+  const ps = sel.projects(s);
+  return ps.find((p) => lower.includes(p.title.toLowerCase())) ?? ps.find((p) => { const k = shortTitle(p).toLowerCase(); return k.length > 3 && lower.includes(k); });
+}
+
+function countIn(lower: string): number | undefined {
+  const d = /(?<![v\d:.$])\b(\d{1,2})\b(?![-\s]?(?:s\b|sec|second|%|:|\/))/.exec(lower);
+  if (d) return Number(d[1]);
+  const w = new RegExp(`\\b(${WORDS.slice(1).join('|')})\\b`).exec(lower);
+  return w ? WORDS.indexOf(w[1]) : undefined;
+}
+
+/* ====================================================================================================
+   routing a message to a plan
+   ==================================================================================================== */
+
+interface Ctx {
+  run: Run;
+  /** the message without @[…] and /[…] references */
+  text: string;
+  lower: string;
+  refs: LibraryItem[];
+  client: boolean;
+  /** the project this thread belongs to */
+  here?: Project;
+  /** playhead from the URL, for drafting a note at the current moment */
+  t?: number;
+  /** the person attached the video's comments as context (the badge above the composer) */
+  comments?: boolean;
+}
+
+const REF_RE = /([@/])\[([^\]]+)\]/g;
+
+function makeCtx(run: Run, raw: string, t?: number): Ctx {
+  const s = getState();
+  // "Using these comments on v4:" + one line per comment, then a blank line and what the person asked
+  const cm = COMMENTS_RE.exec(raw);
+  const comments = !!cm;
+  if (cm) raw = raw.slice(cm[0].length);
+  const refs: LibraryItem[] = [];
+  for (const m of raw.matchAll(REF_RE)) {
+    const it = sel.library(s).find((i) => i.name === m[2] && (m[1] === '/' ? i.kind === 'skill' : true));
+    if (it && !refs.includes(it)) refs.push(it);
+  }
+  const text = raw.replace(REF_RE, ' ').replace(/\s+/g, ' ').trim();
+  const pid = projectOfThread(run.thread);
+  // v2 calls notes "comments": both words reach the same answers
+  const lower = text.toLowerCase().replace(/[’']/g, "'").replace(/\bcomments\b/g, 'notes').replace(/\bcomment\b/g, 'note');
+  return { run, text, lower, refs, client: s.viewer.role !== 'studio', here: pid ? sel.project(s, pid) : undefined, t, comments };
+}
+
+/** the comments block the composer puts in front of a message when the person adds them as context */
+export const COMMENTS_RE = /^Using these [^:\n]*comments?[^:\n]*:\n((?:.+\n?)*?)(?:\n|$)/;
+
+async function route(c: Ctx) {
+  const L = c.lower;
+  const pend = pending.get(c.run.thread);
+  if (pend && /^(?:(?:post|add|send|publish) (?:it|this|that|the (?:reply|note))|yes|yep|do it|go ahead|ok|okay|sure)\b/.test(L)) return doPending(c, pend);
+  // the person moved on: a later "ok" must not post a draft they have stopped looking at
+  pending.delete(c.run.thread);
+  if (c.refs.length) await readRefs(c);
+  if (!L) return aboutRefs(c);
+  if (/\bopen\b.*\b(playground|canvas|editor|library|directions)\b/.test(L)) return openPlace(c);
+  // only the comments: say what they ask for
+  if (c.comments && !L) return summary(c);
+  if (/\bsend\b.*\b(review|v\d+ to|it to|this to)\b|\bshare (it |this |v\d+ )?with\b/.test(L)) return sendForReview(c);
+  if (/\bnext version\b|\bmake v\d+\b|\bv\d+ from\b|\b(address|fix|from|apply) (the |these |those |all )?(open )?notes\b/.test(L)) return nextVersion(c);
+  if (/\b(draft|write)\b.*\b(reply|note|answer|response)\b|\breply to\b/.test(L)) return draft(c);
+  if (/\bapprov|\bwhen i choose\b|\bchoose one\b/.test(L)) return approveInfo(c);
+  if (/\bdirections?\b/.test(L)) return directions(c);
+  if (/\bvoices?\b|\bvoice-?over\b|\bnarrator\b/.test(L)) return voice(c);
+  if (/\b(changed|what's new|since v\d+|differen\w*|diff)\b/.test(L)) return changes(c);
+  if (/\b(summari[sz]e|summary|recap|open notes|what's open|still open|notes)\b/.test(L)) return summary(c);
+  if (/\b(start|new project|kick off)\b|\b(ad|explainer|video) for\b/.test(L)) return startProject(c);
+  if (/\b(generat\w*|b-?roll|images?|shots?|frames?|clips?|props?|stills?|scenes?)\b|\bmore like these\b/.test(L)) return generate(c);
+  if (/\b(needs? me|need you|today|waiting|priorit\w*|what should i|status|working on|in progress)\b/.test(L)) return status(c);
+  if (c.refs.length) return aboutRefs(c);
+  if (c.comments) return /\b(fix|address|apply|do|cut|change|make)\b/.test(L) ? nextVersion(c) : summary(c);
+  return help(c);
+}
+
+async function answer(c: Ctx, text: string, extra: Pick<AvaMessage, 'link' | 'suggestions'> = {}) {
+  await say(c.run, text);
+  finish(c.run, extra);
+}
+
+/** the project an intent is about: the one this thread is in, or one named in the message */
+async function needProject(c: Ctx, preferNamed: boolean, ask: (p: Project) => string): Promise<Project | undefined> {
+  const s = getState();
+  const named = findProject(s, c.lower);
+  const p = preferNamed ? named ?? c.here : c.here ?? named;
+  if (p) return p;
+  const opts = uniq([...sel.needsMe(s), ...sel.projects(s)]).slice(0, 3);
+  await answer(c, 'Which project? Open it and ask again, or name it in your message.', { suggestions: opts.map(ask) });
+  return undefined;
+}
+
+/* ---------- the plans ---------- */
+
+async function readRefs(c: Ctx) {
+  for (const r of c.refs.slice(0, 3)) {
+    const k = KIND_LABEL[r.kind].one.toLowerCase();
+    await step(c.run, 'library', `Reading ${k}: ${r.name}`, `Read ${k}: ${r.name}`, { ms: jitter(450, 800) });
+  }
+}
+
+async function aboutRefs(c: Ctx) {
+  const s = getState();
+  if (!c.refs.length) return help(c);
+  const lines = c.refs.map((r) => {
+    const used = r.usedIn.map((id) => sel.project(s, id)).filter((p): p is Project => !!p).map(shortTitle);
+    return `- **${r.name}** · ${KIND_LABEL[r.kind].one}. ${firstSentences(r.description, 2)}${used.length ? ` Used in ${list(used)}.` : ''}`;
+  });
+  await answer(c, `Here’s what the Library says:\n\n${lines.join('\n')}`, { link: { label: `Open ${c.refs[0].name}`, to: routes.libraryItem(c.refs[0].id) } });
+}
+
+async function openPlace(c: Ctx) {
+  const L = c.lower;
+  const p = c.here ?? findProject(getState(), L);
+  if (/library/.test(L)) return answer(c, 'Here’s the Library.', { link: { label: 'Open the Library', to: routes.library() } });
+  if (!p) return answer(c, 'Open a project first, or name it in your message.');
+  if (/playground/.test(L)) {
+    if (c.client) return decline(c);
+    return answer(c, `Here’s the Playground for ${p.title}.`, { link: { label: 'Open the Playground', to: `/p/${p.id}/playground` } });
+  }
+  if (/canvas/.test(L) && !c.client) return answer(c, `Here’s the Canvas for ${p.title}.`, { link: { label: 'Open the Canvas', to: routes.canvas(p.id) } });
+  if (/directions|canvas/.test(L)) return answer(c, `Here are the directions for ${p.title}.`, { link: { label: 'Open the directions', to: routes.present(p.id) } });
+  return answer(c, `Here’s the Editor for ${p.title}.`, { link: { label: 'Open the Editor', to: routes.project(p.id) } });
+}
+
+function clientSuggestions(c: Ctx): string[] {
+  const s = getState();
+  if (!c.here) return ['What needs me today?', 'Which directions are waiting on me?'];
+  const v = sel.visibleVersions(s, c.here.id).at(-1);
+  if (!v) return ['Summarise the directions', 'What needs me today?'];
+  return ['Summarise the open notes', ...(v.n > 1 ? [`What changed since v${v.n - 1}?`] : []), 'What happens when I approve?'];
+}
+
+async function decline(c: Ctx) {
+  await answer(c, 'That’s the studio’s side: they generate and edit, and I don’t change the cut for client teams. I can summarise the notes, explain what changed between versions, or draft a note for the studio.', { suggestions: clientSuggestions(c) });
+}
+
+async function help(c: Ctx) {
+  const s = getState();
+  if (c.client) {
+    return answer(c, `I can summarise the notes, explain what changed between versions and draft a note for the studio${c.here ? '' : ', on any project you name'}. The studio makes the changes.`, { suggestions: clientSuggestions(c) });
+  }
+  if (c.here) {
+    return answer(c, `I work inside ${c.here.title}. Ask me to summarise the notes, make the next version from them, generate shots in the Playground, draft a reply, or send the cut for review.`, { suggestions: starters(s, c.run.thread).slice(0, 3) });
+  }
+  return answer(c, 'I work inside AIVideo. I can tell you what needs you, start a project from one line, find or make a voice, and check on any project by name.', { suggestions: starters(s, c.run.thread).slice(0, 3) });
+}
+
+/* ---------- notes ---------- */
+
+async function summary(c: Ctx) {
+  const p = await needProject(c, true, (x) => `Summarise the notes on ${shortTitle(x)}`);
+  if (!p) return;
+  const s = getState();
+  const v = sel.visibleVersions(s, p.id).at(-1);
+  if (!v) {
+    if (sel.directions(s, p.id).length) return directions(c);
+    return answer(c, `${p.title} has no version yet, so there’s nothing to note on.${c.client ? '' : ' Generate the first pieces in the Playground.'}`, c.client ? {} : { suggestions: ['Generate 4 b-roll shots'] });
+  }
+  const open = sel.openNotes(s, p.id);
+  await step(c.run, 'read', `Reading the notes on v${v.n}`, open.length ? `Read ${open.length} open ${plural(open.length, 'note')} on v${v.n}` : `Read the notes on v${v.n}`, { detail: open.length ? noteNames(s, open) : undefined });
+  if (!open.length) {
+    const resolved = sel.notes(s, p.id, v.id).length;
+    return answer(c, `Nothing is open on v${v.n} of ${p.title}.${resolved ? ` All ${num(resolved)} ${plural(resolved, 'note')} on it ${resolved === 1 ? 'is' : 'are'} fixed or resolved.` : ''}`, {
+      suggestions: c.client ? clientSuggestions(c) : v.n > 1 ? [`What changed since v${v.n - 1}?`, 'Generate 4 b-roll shots'] : ['Generate 4 b-roll shots'],
+    });
+  }
+
+  const orgOf = (n: Note) => { const o = sel.person(s, n.authorId).org; return o === 'studio' || o === 'guest' ? o : 'reviewers'; };
+  const orgs = uniq(open.map(orgOf)).sort((a, b) => (a === 'studio' ? 1 : b === 'studio' ? -1 : 0));
+  const orgName = (o: string) => (o === 'studio' ? 'the studio' : o === 'guest' ? 'guests' : 'reviewers');
+  const counts = orgs.map((o) => `${num(open.filter((n) => orgOf(n) === o).length)} from ${orgName(o)}`);
+  const L: string[] = [`${Num(open.length)} open ${plural(open.length, 'note')} on v${v.n}${orgs.length > 1 ? `: ${list(counts)}` : ''}.`];
+  orgs.forEach((o) => {
+    const ns = open.filter((n) => orgOf(n) === o);
+    const studioOnly = o === 'studio' && ns.every((n) => n.visibility === 'studio');
+    L.push('', `**${o === 'studio' ? (studioOnly ? 'Studio only' : 'Studio') : cap(orgName(o))}**`);
+    ns.forEach((n) => {
+      const who = personShort(s, n.authorId);
+      const extra: string[] = [];
+      n.replies.filter((r) => r.authorId !== 'claude').slice(-1).forEach((r) => extra.push(`${personShort(s, r.authorId)} added: “${trimTo(r.body, 60)}”`));
+      if (n.drawing) extra.push('Has a drawing.');
+      if (n.status === 'claude') extra.push('With Claude now.');
+      if (o === 'studio' && !studioOnly && n.visibility === 'studio') extra.push('Studio only.');
+      L.push(`- ${who} at ${noteLink(s, n)}: ${notePlan(n, who).gist}.${extra.length ? ' ' + extra.join(' ') : ''}`);
+    });
+  });
+  const legal = open.find((n) => /legal/i.test(sel.person(s, n.authorId).title));
+  if (legal && !c.client) L.push('', `${personShort(s, legal.authorId)}’s is a legal line, so it has to be in v${v.n + 1}.`);
+  const firstClient = open.find((n) => sel.isClientAuthor(s, n.authorId));
+  await answer(c, L.join('\n'), {
+    suggestions: c.client
+      ? clientSuggestions(c).filter((x) => !/^Summarise/.test(x))
+      : ['Make the next version from the notes', ...(firstClient ? [`Draft a reply to ${personShort(s, firstClient.authorId)}`] : []), ...(v.n > 1 ? [`What changed since v${v.n - 1}?`] : [])],
+  });
+}
+
+async function changes(c: Ctx) {
+  const p = await needProject(c, true, (x) => `What changed in ${shortTitle(x)}?`);
+  if (!p) return;
+  const s = getState();
+  const vs = sel.visibleVersions(s, p.id);
+  const latest = vs.at(-1);
+  if (!latest) return answer(c, `${p.title} has no version yet.`, {});
+  const asked = /\bv(\d+)\b/.exec(c.lower);
+  const from = asked ? Number(asked[1]) : latest.n - 1;
+  if (from >= latest.n) return answer(c, `v${latest.n} is the latest${c.client ? ' version you can see' : ''}, so nothing has changed since.`, { suggestions: ['Summarise the open notes'] });
+  const newer = vs.filter((v) => v.n > from);
+  if (from >= 1) await step(c.run, 'read', `Comparing v${from} with v${latest.n}`, `Compared v${from} with v${latest.n}`, { detail: `${newer.length} ${plural(newer.length, 'version')}` });
+  else await step(c.run, 'read', `Reading v${latest.n}`, `Read v${latest.n}`);
+  const L: string[] = [from >= 1 ? (newer.length === 1 ? `One new version since v${from}.` : `${Num(newer.length)} versions since v${from}.`) : `${p.title} has one version so far.`];
+  newer.forEach((v) => {
+    L.push('', `**v${v.n}** · ${fmtAgoLong(v.createdAt)} · ${byline(s, v)}`);
+    const ch = sel.versionChanges(s, v);
+    if (!ch.length) L.push('- Small fixes from the studio.');
+    ch.forEach((x) => {
+      const n = x.noteId ? s.notes.find((q) => q.id === x.noteId) : undefined;
+      const t = x.text.replace(/\s+$/, '');
+      L.push(`- ${t}${/[.!?]$/.test(t) ? '' : '.'}${n ? ` For ${personShort(s, n.authorId)}’s note at ${noteLink(s, n)}.` : ''}`);
+    });
+  });
+  await answer(c, L.join('\n'), {
+    link: from >= 1 && vs.some((v) => v.n === from) ? { label: `Compare v${latest.n} with v${from}`, to: `/p/${p.id}?v=${latest.n}&compare=${from}` } : { label: `Open v${latest.n}`, to: routes.project(p.id, { v: latest.n }) },
+    suggestions: c.client ? ['Summarise the open notes', 'What happens when I approve?'] : ['Summarise the open notes'],
+  });
+}
+
+async function nextVersion(c: Ctx) {
+  if (c.client) return decline(c);
+  const p = await needProject(c, false, (x) => `Make the next version of ${shortTitle(x)} from the notes`);
+  if (!p) return;
+  let s = getState();
+  const v = sel.latest(s, p.id);
+  if (!v) return answer(c, `${p.title} has no version yet, so there are no notes to work from. Generate the first pieces in the Playground.`, { link: { label: 'Open the Playground', to: `/p/${p.id}/playground` } });
+  const open = sel.openNotes(s, p.id);
+  if (!open.length) return answer(c, `There are no open notes on v${v.n}, so there’s nothing to make yet.`, { suggestions: ['Generate 4 b-roll shots', ...(v.n > 1 ? [`What changed since v${v.n - 1}?`] : [])] });
+  const next = v.n + 1;
+  const brand = brandSkill(s, p.workspaceId);
+  const legal = open.some((n) => /tax|price|\$|legal|disclaim/i.test(n.body)) ? sel.library(s, 'skill', p.workspaceId).find((i) => /legal/i.test(i.name)) : undefined;
+  const style = sel.library(s, 'style', p.workspaceId).find((i) => i.usedIn.includes(p.id));
+
+  await say(c.run, `On it. I’ll make v${next} from the ${num(open.length)} open ${plural(open.length, 'note')} on v${v.n}${brand ? ` and follow ${brand.name}` : ''}.`);
+  await step(c.run, 'read', `Reading the notes on v${v.n}`, `Read ${open.length} ${plural(open.length, 'note')} on v${v.n}`, { detail: noteNames(s, open) });
+
+  // the notes are being worked on now; put them back if this is stopped before v{next} lands
+  const moved = open.filter((n) => n.status === 'open');
+  moved.forEach((n) => actions.setNoteStatus(n.id, 'claude'));
+  c.run.undo.push(() => moved.forEach((n) => { if (getState().notes.find((x) => x.id === n.id)?.status === 'claude') actions.setNoteStatus(n.id, 'open'); }));
+
+  if (brand) await step(c.run, 'library', `Reading skill: ${brand.name}`, `Read skill: ${brand.name}`);
+  if (legal) await step(c.run, 'library', `Reading skill: ${legal.name}`, `Read skill: ${legal.name}`, { ms: jitter(400, 700) });
+
+  // the frames come from this project's own Playground; a project with too few borrows from the shared prop pool
+  const own = sel.generations(s, p.id).filter((g) => g.status === 'ready' && g.kind !== 'audio' && (g.poster || g.kind === 'image')).map((g) => (g.poster || g.src) as string);
+  const pics = own.length >= 6 ? own : uniq([...own, ...POOLS.image]);
+  const k = own.length >= 12 ? 12 : 6;
+  if (k) {
+    await step(c.run, 'generate', `Generating ${k} frames`, `Generated ${k} frames`, {
+      detail: `Nano Banana Pro${style ? ` · ${style.name}` : ''}`,
+      media: Array<string>(k).fill(''),
+      work: async (set) => {
+        const m = Array<string>(k).fill('');
+        for (let i = 0; i < k; i++) {
+          await wait(c.run, jitter(110, 220) * c.run.speed);
+          m[i] = pics[i];
+          set({ media: [...m] });
+        }
+      },
+    });
+  }
+  for (const n of open) {
+    const who = personShort(s, n.authorId);
+    const plan = notePlan(n, who);
+    await step(c.run, 'edit', plan.doing, plan.did, { detail: `${tcText(n)} · ${who}`, ms: jitter(450, 900) });
+  }
+  await step(c.run, 'render', `Rendering v${next}`, `Rendered v${next}`, { detail: `${fmtTime(v.duration)} · ${p.aspect} · 1080p`, ms: 1500 });
+
+  ensureAlive(c.run);
+  const id = actions.simulateDelivery(p.id, 'AVA');
+  c.run.undo = [];
+  s = getState();
+  const nv = sel.version(s, id);
+  if (!nv) return answer(c, 'The render didn’t finish. Try again in a moment.');
+  const clients = uniq(open.filter((n) => sel.isClientAuthor(s, n.authorId)).map((n) => personShort(s, n.authorId)));
+  const internal = open.filter((n) => n.visibility === 'studio');
+  const L = [`v${nv.n} is ready: ${num(open.length)} ${plural(open.length, 'change')}, one for each note.`];
+  if (internal.length) L.push(`${list(uniq(internal.map((n) => personShort(s, n.authorId))))}’s studio-only ${plural(internal.length, 'note is', 'notes are')} in too; only the studio sees ${internal.length === 1 ? 'it' : 'them'}.`);
+  L.push(`I replied under each note${clients.length ? ` so ${list(clients)} can check and resolve them` : ''}.`);
+  // asked from another thread, the follow-ups name the project so they land on it
+  const of = c.here?.id === p.id ? '' : `${shortTitle(p)} `;
+  await answer(c, L.join(' '), { link: { label: `Open v${nv.n}`, to: routes.project(p.id, { v: nv.n }) }, suggestions: [of ? `What changed in ${of}since v${v.n}?` : `What changed since v${v.n}?`, `Send ${of}v${nv.n} for review`] });
+}
+
+async function sendForReview(c: Ctx) {
+  if (c.client) return decline(c);
+  const p = await needProject(c, false, (x) => `Send the latest ${shortTitle(x)} for review`);
+  if (!p) return;
+  const s = getState();
+  const v = sel.latest(s, p.id);
+  if (!v) return answer(c, `${p.title} has no version to send yet.`);
+  if (p.approvedVersionId === v.id) return answer(c, `v${v.n} is already approved.`);
+  if (p.reviewVersionId === v.id) return answer(c, `v${v.n} is already out for review.`, { suggestions: ['Summarise the open notes'] });
+  actions.requestReview(p.id, v.id);
+  const reviewers = p.members.map((id) => sel.person(s, id)).filter((x) => x.role === 'client').map((x) => x.short);
+  await answer(c, `Sent v${v.n} for review.${reviewers.length ? ` ${list(reviewers)} will find it on their Home, ready to watch and leave notes.` : ''}`, p.shareId ? { link: { label: 'See what they see', to: routes.share(p.shareId) } } : {});
+}
+
+/* ---------- drafts that wait for a yes ---------- */
+
+type Pending =
+  | { kind: 'reply'; noteId: string; body: string }
+  | { kind: 'note'; projectId: string; versionId: string; t: number; body: string; visibility: 'everyone' | 'studio' };
+const pending = new Map<string, Pending>();
+
+async function draft(c: Ctx) {
+  const p = await needProject(c, false, (x) => `Draft a reply on ${shortTitle(x)}`);
+  if (!p) return;
+  const s = getState();
+  const v = sel.visibleVersions(s, p.id).at(-1);
+  if (!v) return answer(c, `${p.title} has no version to note on yet.`);
+
+  if (/\b(reply|answer|respon\w*)\b/.test(c.lower)) {
+    const open = sel.openNotes(s, p.id);
+    const named = s.people.find((x) => x.id !== 'claude' && new RegExp(`\\b${x.short.toLowerCase()}\\b`).test(c.lower));
+    const target = named
+      ? open.filter((n) => n.authorId === named.id).at(-1) ?? sel.notes(s, p.id).filter((n) => n.authorId === named.id).at(-1)
+      : open.filter((n) => n.authorId !== s.viewer.personId).at(-1);
+    if (!target) return answer(c, named ? `${named.short} has no notes on ${p.title}.` : `There’s no open note to reply to on v${v.n}.`);
+    const who = personShort(s, target.authorId);
+    await step(c.run, 'read', `Reading ${who}’s note`, `Read ${who}’s note at ${tcText(target)}`, { ms: jitter(450, 750) });
+    const nextN = (sel.latest(s, p.id)?.n ?? v.n) + 1;
+    const body = c.client ? `Thanks ${who}, that works for us.` : `Thanks ${who}. In v${nextN} we’ll ${notePlan(target, who).reply}.`;
+    pending.set(c.run.thread, { kind: 'reply', noteId: target.id, body });
+    return answer(c, `Here’s a reply to ${who}’s note at ${noteLink(s, target)}:\n\n> ${body}\n\nPost it under the note, or tell me what to change.`, { suggestions: ['Post this reply'] });
+  }
+
+  const colon = c.text.search(/:\s/);
+  const what = colon >= 0 ? c.text.slice(colon + 2) : /\b(?:that|saying|about)\s+(.+)$/i.exec(c.text)?.[1] ?? '';
+  const content = what.trim().replace(/^["“]|["”]$/g, '');
+  if (!content) return answer(c, 'Tell me what to say and where, for example: “Draft a note at 0:44: the price needs to be bigger.”');
+  const tm = /\b(\d{1,2}):(\d{2})\b/.exec(c.text.slice(0, colon >= 0 ? colon + 1 : undefined));
+  const t = Math.min(v.duration, tm ? Number(tm[1]) * 60 + Number(tm[2]) : c.t ?? 0);
+  const body = cap(content.replace(/\s+$/, '')) + (/[.!?]$/.test(content) ? '' : '.');
+  const visibility = c.client ? 'everyone' : 'studio';
+  pending.set(c.run.thread, { kind: 'note', projectId: p.id, versionId: v.id, t, body, visibility });
+  await answer(c, `Here’s the note for v${v.n} at ${link(fmtTime(t), routes.project(p.id, { v: v.n, t }))}:\n\n> ${body}\n\n${c.client ? 'Everyone on the project will see it, including the studio.' : 'Studio only: just the studio will see it.'}`, { suggestions: ['Add this note'] });
+}
+
+async function doPending(c: Ctx, pend: Pending) {
+  pending.delete(c.run.thread);
+  const s = getState();
+  if (pend.kind === 'reply') {
+    const n = s.notes.find((x) => x.id === pend.noteId);
+    if (!n) return answer(c, 'That note is gone, so I didn’t post the reply.');
+    actions.reply(n.id, pend.body);
+    return answer(c, `Posted under ${personShort(s, n.authorId)}’s note.`, { link: { label: 'Open the note', to: routes.project(n.projectId, { v: sel.version(s, n.versionId)?.n, t: n.t, note: n.id }) } });
+  }
+  const v = sel.version(s, pend.versionId);
+  if (!v) return answer(c, 'That version is gone, so I didn’t add the note.');
+  const id = actions.addNote({ projectId: pend.projectId, versionId: pend.versionId, t: pend.t, body: pend.body, visibility: pend.visibility });
+  await answer(c, `Added at ${fmtTime(pend.t)} on v${v.n}.`, { link: { label: 'Open the note', to: routes.project(pend.projectId, { v: v.n, t: pend.t, note: id }) } });
+}
+
+/** the studio asking about approval: where each cut stands with the client (the client approves, never AVA) */
+async function approvalStatus(c: Ctx) {
+  const s = getState();
+  const p = findProject(s, c.lower) ?? c.here;
+  if (p) {
+    const v = sel.latest(s, p.id);
+    if (!v) return answer(c, `${p.title} has no version yet, so there’s nothing to approve.`);
+    const approved = sel.version(s, p.approvedVersionId);
+    if (approved?.id === v.id) return answer(c, `v${v.n} of ${p.title} is approved.`);
+    const before = approved ? `v${approved.n} is approved. ` : '';
+    if (p.reviewVersionId === v.id) {
+      const changes = sel.status(s, p) === 'changes';
+      return answer(c, `${before}v${v.n} of ${p.title} is out for review. ${changes ? 'They left notes, so it needs another version before they approve.' : 'They approve it from their side.'}`, changes ? { suggestions: [`Summarise the notes on ${shortTitle(p)}`] } : {});
+    }
+    return answer(c, `${before}v${v.n} of ${p.title} hasn’t been sent for review yet. Once it is, reviewers can approve it from the same page.`, { suggestions: [c.here?.id === p.id ? `Send v${v.n} for review` : `Send ${shortTitle(p)} v${v.n} for review`] });
+  }
+  const ps = sel.projects(s);
+  const approved = ps.filter((x) => sel.status(s, x) === 'approved');
+  const review = ps.filter((x) => sel.status(s, x) === 'review');
+  const L = [approved.length ? `Approved: ${list(approved.map(projectLink))}.` : 'Nothing is approved yet.'];
+  if (review.length) L.push(`Waiting on their approval: ${list(review.map(projectLink))}.`);
+  return answer(c, L.join(' '));
+}
+
+async function approveInfo(c: Ctx) {
+  if (!c.client) return /\bchoose\b/.test(c.lower) ? directions(c) : approvalStatus(c);
+  const s = getState();
+  const p = c.here ?? findProject(s, c.lower);
+  if (/choose/.test(c.lower) || (p && !sel.visibleVersions(s, p.id).length && sel.directions(s, p.id).length)) {
+    const chosen = p ? sel.directions(s, p.id).find((d) => d.status === 'chosen') : undefined;
+    if (chosen) return answer(c, `${chosen.code} ${chosen.title} is already chosen${chosen.chosenBy ? ` by ${personShort(s, chosen.chosenBy)}` : ''}. The studio produces from it; you can still change your mind from the directions page.`, p ? { link: { label: 'Open the directions', to: routes.present(p.id) } } : {});
+    return answer(c, 'When you choose a direction, the studio hears right away and starts producing from it. Until then you can like and comment on every one, and you can change your mind later.', p ? { link: { label: 'Open the directions', to: routes.present(p.id) } } : {});
+  }
+  if (!p) return answer(c, 'When you approve a version, the studio hears right away and the project shows it as approved. Open a project and use Approve at the top right.');
+  const v = sel.version(s, p.reviewVersionId);
+  if (!v) return answer(c, `Nothing on ${p.title} is waiting for your approval yet. The studio sends a version when it’s ready.`);
+  if (p.approvedVersionId === v.id) return answer(c, `v${v.n} of ${p.title} is approved. If something still needs to change, leave a note and the studio will pick it up.`);
+  const open = sel.openNotes(s, p.id).length;
+  const studio = p.members.map((id) => sel.person(s, id)).filter((x) => x.org === 'studio').map((x) => x.short).slice(0, 2);
+  await answer(c, `When you approve v${v.n}, ${studio.length ? list(studio) : 'the studio'} hear right away and ${p.title} shows “v${v.n} approved”.${open ? ` Your ${num(open)} open ${plural(open, 'note')} stay on v${v.n} for the record.` : ''} Use Approve v${v.n} at the top right when you’re ready; I don’t approve for you.`, { suggestions: ['Summarise the open notes'] });
+}
+
+/* ---------- directions ---------- */
+
+async function directions(c: Ctx) {
+  const s = getState();
+  const p = findProject(s, c.lower) ?? c.here;
+  if (p && sel.directions(s, p.id).length && !/\b(waiting|need)\b/.test(c.lower)) {
+    const ds = sel.directions(s, p.id);
+    await step(c.run, 'read', `Reading ${ds.length} directions`, `Read ${ds.length} directions`, { detail: ds.map((d) => d.code).join(' · ') });
+    const chosen = ds.find((d) => d.status === 'chosen');
+    const L = [chosen ? `${chosen.code} ${chosen.title} is chosen${chosen.chosenBy ? `, by ${personShort(s, chosen.chosenBy)}${chosen.chosenAt ? ` ${fmtAgoLong(chosen.chosenAt)}` : ''}` : ''}.` : `${Num(ds.length)} directions on ${p.title}, none chosen yet.`, ''];
+    ds.forEach((d) => {
+      const likes = d.likes.map((id) => personShort(s, id));
+      const last = d.comments.at(-1);
+      L.push(`- **${d.code} ${d.title}**: ${firstSentences(d.rationale)}${likes.length ? ` Liked by ${list(likes)}.` : ''}${last ? ` ${personShort(s, last.authorId)}: “${trimTo(last.body, 70)}”` : ''}${d.status === 'passed' ? ' Passed.' : ''}`);
+    });
+    return answer(c, L.join('\n'), { link: c.client ? { label: 'Open the directions', to: routes.present(p.id) } : { label: 'Open the Canvas', to: routes.canvas(p.id) }, suggestions: c.client && !chosen ? ['What happens when I choose one?'] : [] });
+  }
+  const waiting = sel.projects(s).filter((x) => { const ds = sel.directions(s, x.id); return ds.length && !ds.some((d) => d.status === 'chosen'); });
+  await step(c.run, 'search', 'Checking projects', `Checked ${sel.projects(s).length} projects`, { ms: jitter(500, 800) });
+  if (!waiting.length) return answer(c, `No directions are waiting ${c.client ? 'on you' : 'for a pick'} right now.`);
+  const L = [`${c.client ? 'Waiting on you' : 'Waiting for a pick'}:`, ''];
+  waiting.forEach((x) => {
+    const ds = sel.directions(s, x.id);
+    const liked = ds.filter((d) => d.likes.length).map((d) => `${list(d.likes.map((id) => personShort(s, id)))} ${d.likes.length === 1 ? 'likes' : 'like'} ${d.code}`);
+    L.push(`- ${link(x.title, routes.present(x.id))}: ${ds.length} directions.${liked.length ? ` ${cap(list(liked))}.` : ''}`);
+  });
+  await answer(c, L.join('\n'), { link: { label: c.client ? 'Open the directions' : `Open ${shortTitle(waiting[0])}`, to: c.client ? routes.present(waiting[0].id) : routes.canvas(waiting[0].id) } });
+}
+
+/* ---------- Playground ---------- */
+
+function cleanPrompt(text: string): string {
+  return text
+    .replace(/^(?:(?:please|ava|can you|could you|would you)[,\s]+)*(?:generate|make|create|give me|render|draw|do)\s+/i, '')
+    .replace(new RegExp(`\\b(?:\\d{1,2}|${WORDS.slice(1).join('|')})\\b\\s*`, 'i'), '')
+    .replace(/\b(?:more )?like (?:these|those|this|that)\b/i, '')
+    .replace(/\b(?:for|in|on) (?:this|the) (?:concept|project|video|cut|edit)\b/i, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s,.:;-]+|[\s,.:;?!-]+$/g, '')
+    .trim();
+}
+
+async function generate(c: Ctx) {
+  if (c.client) return decline(c);
+  const p = await needProject(c, false, (x) => `Generate 4 b-roll shots for ${shortTitle(x)}`);
+  if (!p) return;
+  const s = getState();
+  const L = c.lower;
+  const again = /\b(more like (these|those|this|that)|again)\b/.test(L);
+  const last = again ? s.generations.find((g) => g.projectId === p.id && g.by === 'ava' && g.kind !== 'audio') : undefined;
+  const saysVideo = /\b(video|clips?|b-?roll|motion|scenes?|shots?)\b/.test(L);
+  const saysImage = /\b(images?|stills?|props?|photos?|pictures?|frames?|key ?art)\b/.test(L);
+  const kind: GenKind = last ? last.kind : saysImage && !saysVideo ? 'image' : !saysVideo && !p.versionIds.length ? 'image' : 'video';
+  const n = Math.max(1, Math.min(8, countIn(L) ?? 4));
+  const said = /\b(shots?|clips?|scenes?|images?|stills?|props?|frames?)\b/.exec(L)?.[1];
+  const many = said ? (said.endsWith('s') ? said : `${said}s`) : kind === 'video' ? 'shots' : 'images';
+  const noun = n === 1 ? many.replace(/s$/, '') : many;
+  const model = kind === 'video' ? 'H3 Max' : 'Nano Banana Pro';
+  const style = c.refs.find((r) => r.kind === 'style') ?? sel.library(s, 'style', p.workspaceId).find((i) => i.usedIn.includes(p.id));
+  const others = c.refs.filter((r) => r.kind !== 'style' && r.kind !== 'skill').map((r) => r.name);
+
+  let prompt = last?.prompt ?? '';
+  if (!prompt) {
+    const cleaned = cleanPrompt(c.text);
+    const generic = !cleaned || /^(?:new |more |some )?(?:b-?roll|shots?|clips?|images?|stills?|props?|frames?|scenes?)(?: (?:shots?|clips?|images?))?$/i.test(cleaned);
+    const subject = generic ? (kind === 'video' ? `B-roll for ${p.title}` : `Key images for ${p.title}`) : cap(cleaned);
+    prompt = `${[subject, others.length ? `with ${list(others)}` : '', style ? `${style.name} style` : ''].filter(Boolean).join(', ')}.`;
+  }
+
+  if (style) await step(c.run, 'library', `Reading style: ${style.name}`, `Read style: ${style.name}`, { ms: jitter(450, 800) });
+  ensureAlive(c.run);
+  const ids = actions.generate({ projectId: p.id, kind, prompt, model, aspect: p.aspect, count: n, folder: 'From AVA', by: 'ava' });
+  let ready = 0;
+  await step(c.run, 'generate', `Generating ${n} ${noun}`, `Generated ${n} ${noun}`, {
+    detail: `${model} · ${kind === 'image' ? 'square' : p.aspect} · “${trimTo(prompt, 48)}”`,
+    media: ids.map(() => ''),
+    work: async (set) => {
+      const t0 = Date.now();
+      let seen = '';
+      let m: string[] = ids.map(() => '');
+      while (Date.now() - t0 < 15000) {
+        await wait(c.run, 600);
+        const st = getState();
+        m = ids.map((id) => { const g = st.generations.find((x) => x.id === id); return g && g.status === 'ready' ? g.poster || g.src : ''; });
+        ready = m.filter(Boolean).length;
+        const key = m.join('|');
+        if (key !== seen) { seen = key; set({ media: m, label: `Generating ${n} ${noun} · ${ready} ready` }); }
+        if (ready === n) break;
+      }
+      return { media: m, label: ready === n ? `Generated ${n} ${noun}` : `${ready} of ${n} ${many} ready` };
+    },
+  });
+  const where = 'in the Playground, in the From AVA folder';
+  await answer(c, ready === n ? `${Num(n)} ${noun} ${n === 1 ? 'is' : 'are'} ${where}. Star the ones you like and save them to the Library from there.` : `${Num(ready)} of ${num(n)} ${many} are ready ${where}. The rest will land there in a moment.`, {
+    link: { label: 'Open the Playground', to: `/p/${p.id}/playground` },
+    suggestions: [`Generate ${n} more like these`],
+  });
+}
+
+/* ---------- Library: voices ---------- */
+
+const VOICE_WORDS: Record<string, string[]> = {
+  calm: ['calm', 'warm', 'unhurried', 'even', 'clear', 'smooth', 'credible'],
+  explainer: ['explainer', 'lesson', 'lessons', 'numbers', 'clear', 'narrator'],
+  energetic: ['energetic', 'quick', 'bright', 'fast', 'casual', 'upbeat'],
+  young: ['teen', 'kid', 'young', 'bright'],
+  ugc: ['ugc', 'creator', 'casual', 'quick'],
+};
+const VOICE_ADJ = ['calm', 'warm', 'bright', 'energetic', 'deep', 'friendly', 'playful', 'serious', 'confident', 'soft', 'upbeat', 'young'];
+const VOICE_ROLE = ['explainer', 'narrator', 'host', 'teen', 'creator', 'ad', 'lesson', 'trailer'];
+
+async function voice(c: Ctx) {
+  const s = getState();
+  const L = c.lower;
+  const voices = sel.library(s, 'voice');
+  const words = uniq(L.split(/[^a-z-]+/).filter((w) => w.length > 2 && !['find', 'voice', 'voices', 'for', 'the', 'and', 'with', 'that', 'create', 'make', 'new', 'one', 'our', 'need'].includes(w)));
+  const query = words.join(' ') || 'any';
+
+  if (/\b(create|make|new|design|clone)\b/.test(L) || !voices.length) {
+    if (c.client) return decline(c);
+    return createVoice(c, words);
+  }
+
+  const terms = uniq(words.flatMap((w) => VOICE_WORDS[w] ?? [w]));
+  const scored = voices
+    .map((v) => {
+      const hay = `${v.name} ${v.description} ${v.tags.join(' ')}`.toLowerCase();
+      return { v, score: terms.reduce((a, t) => a + (hay.includes(t) ? 1 : 0), 0) };
+    })
+    .sort((a, b) => b.score - a.score);
+  const hits = scored.filter((x) => x.score > 0).slice(0, 2).map((x) => x.v);
+  const picks = hits.length ? hits : voices.slice(0, 2);
+  await step(c.run, 'library', `Searching Voices for “${query}”`, `Searched ${voices.length} ${plural(voices.length, 'voice')}`, { detail: picks.map((v) => v.name).join(' · ') });
+  const lines = picks.map((v) => {
+    const used = v.usedIn.map((id) => sel.project(s, id)).filter((p): p is Project => !!p).map(shortTitle);
+    return `- ${link(v.name, routes.libraryItem(v.id))}: ${firstSentences(v.description)}${used.length ? ` Used in ${list(used)}.` : ''}`;
+  });
+  const intro = hits.length ? `${hits.length === 1 ? 'One voice fits' : `${Num(hits.length)} voices fit`}${words.length ? ` a ${query}` : ''}:` : `Nothing in Voices matches “${query}” closely. The nearest:`;
+  await answer(c, `${intro}\n\n${lines.join('\n')}${c.client ? '' : '\n\nIf neither is right, make a new one in the Library: describe it, then audition takes before you keep it.'}`, {
+    link: { label: 'Open the Library', to: routes.library() },
+    suggestions: c.client ? [] : [`Create a new ${words.filter((w) => VOICE_ADJ.includes(w) || VOICE_ROLE.includes(w)).join(' ') || 'calm explainer'} voice`],
+  });
+}
+
+async function createVoice(c: Ctx, words: string[]) {
+  const adj = words.filter((w) => VOICE_ADJ.includes(w));
+  const role = words.filter((w) => VOICE_ROLE.includes(w));
+  const name = cap([...adj, ...role].join(' ') || 'New voice');
+  const calm = adj.some((a) => ['calm', 'warm', 'soft', 'serious', 'deep'].includes(a));
+  const lively = adj.some((a) => ['bright', 'energetic', 'playful', 'upbeat', 'young'].includes(a));
+  const settings = calm ? { stability: 0.72, style: 0.2, speed: 0.96 } : lively ? { stability: 0.45, style: 0.55, speed: 1.06 } : { stability: 0.6, style: 0.3, speed: 1 };
+  const audio = media.audio(calm ? 'narrator' : lively ? 'voice_creator' : 'voice_host');
+  const p = c.here;
+  await step(c.run, 'think', 'Designing the voice', `Designed a ${adj.join(', ') || 'neutral'} voice`, { detail: `Stability ${settings.stability} · Style ${settings.style} · Speed ${settings.speed}` });
+  ensureAlive(c.run);
+  const id = actions.addLibraryItem({
+    kind: 'voice', name,
+    description: `${cap(adj.join(', ') || 'Neutral')} voice${role.length ? ` for ${role.join(' and ')}s` : ''}. Made with AVA from “${trimTo(c.text, 80)}”. Audition takes before using it.`,
+    audio, tags: ['AVA', ...role], usedIn: p ? [p.id] : [],
+    voice: { accent: 'US', settings, takes: [] },
+  });
+  await step(c.run, 'library', 'Adding it to Voices', `Added “${name}” to Voices`, { ms: jitter(400, 700) });
+  await answer(c, `**${name}** is in Voices. Open it to write a line and audition takes; keep the one you like and it’s ready for any project.`, { link: { label: 'Open the voice', to: routes.libraryItem(id) } });
+}
+
+/* ---------- new projects ---------- */
+
+async function startProject(c: Ctx) {
+  if (c.client) return decline(c);
+  const s = getState();
+  const L = c.lower;
+  const product = c.refs.find((r) => r.kind === 'product') ?? sel.library(s, 'product').find((x) => L.includes(x.name.toLowerCase()));
+  const secs = /(\d{1,3})\s*-?\s*(?:s|sec|secs|second|seconds)\b/.exec(L)?.[1];
+  const kind: ProjectKind = /\b(ugc|creator)\b/.test(L) ? 'ugc' : /\b(explainer|lesson)\b/.test(L) ? 'explainer' : /\b(concept|key ?art|directions?)\b/.test(L) ? 'concept' : 'ad';
+  const kindWord: Partial<Record<ProjectKind, string>> = { ugc: 'creator UGC', explainer: 'explainer', concept: 'concept', ad: 'ad', podcast: 'podcast' };
+  const aspect: Aspect = /16:9|landscape|youtube|\bwide\b/.test(L) ? '16:9' : /1:1|square/.test(L) ? '1:1' : /4:5/.test(L) ? '4:5' : '9:16';
+  const shape: Record<Aspect, string> = { '9:16': 'vertical', '16:9': 'landscape', '1:1': 'square', '4:5': 'portrait' };
+  const subject = product?.name;
+  const length = secs ? `${secs}-second ` : '';
+  const title = subject ? `${subject}: ${length}${kindWord[kind] ?? 'video'}` : cap(`${length}${kindWord[kind] ?? 'video'}`);
+  const brand = brandSkill(s, s.workspaceId);
+  const brief = [`${cap(`${length}${kindWord[kind] ?? 'video'}`)}${subject ? ` for ${subject}` : ''}, ${shape[aspect]}.`, product ? firstSentences(product.description, 3) : '', brand ? `Follow ${brand.name}.` : ''].filter(Boolean).join(' ');
+
+  if (product && !c.refs.includes(product)) await step(c.run, 'library', `Reading product: ${product.name}`, `Read product: ${product.name}`, { ms: jitter(450, 800) });
+  if (brand) await step(c.run, 'library', `Reading skill: ${brand.name}`, `Read skill: ${brand.name}`, { ms: jitter(450, 800) });
+  await step(c.run, 'think', 'Writing the brief', 'Wrote the brief and started the project', { detail: `${secs ? `${secs} s · ` : ''}${shape[aspect]} · ${kindWord[kind] ?? 'video'}` });
+  ensureAlive(c.run);
+  const id = actions.createProject({ title, kind, aspect, brief, canvas: true, poster: product?.images[0] });
+  await answer(c, `Started **${title}**. The brief:\n\n> ${brief}\n\nGenerate the first shots in its Playground.`, { link: { label: 'Open the Playground', to: `/p/${id}/playground` } });
+}
+
+/* ---------- what needs you ---------- */
+
+async function status(c: Ctx) {
+  const s = getState();
+  const L = c.lower;
+  const ps = sel.projects(s);
+  await step(c.run, 'search', `Checking ${ps.length} ${plural(ps.length, 'project')}`, `Checked ${ps.length} ${plural(ps.length, 'project')}`, { ms: jitter(500, 900) });
+  const needs = sel.needsMe(s);
+  const out: string[] = [];
+  const line = (p: Project, extra = '') => `- ${link(p.title, needsLink(s, p, c.client))}: ${sel.statusLabel(s, p)}.${extra}`;
+
+  if (c.client) {
+    const working = ps.filter((p) => !needs.includes(p) && sel.status(s, p) === 'progress');
+    out.push(needs.length ? `${Num(needs.length)} ${plural(needs.length, 'thing needs', 'things need')} you:` : 'Nothing needs you right now.');
+    if (needs.length) out.push('', ...needs.map((p) => line(p)));
+    if (working.length) out.push('', `The studio is working on ${list(working.map((p) => link(p.title, routes.project(p.id))))}.`);
+    return answer(c, out.join('\n'), needs[0] ? { link: { label: `Open ${shortTitle(needs[0])}`, to: needsLink(s, needs[0], true) } } : {});
+  }
+
+  const waiting = ps.filter((p) => { const st = sel.status(s, p); return st === 'review' || (st === 'concept' && sel.directions(s, p.id).length > 0 && !sel.directions(s, p.id).some((d) => d.status === 'chosen')); });
+  const working = ps.filter((p) => p.working);
+  const waitingFirst = /\bwaiting\b/.test(L) && !/\b(me|you)\b/.test(L);
+  const needLines = needs.map((p) => {
+    const newest = sel.openNotes(s, p.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    return line(p, newest ? ` Newest from ${personShort(s, newest.authorId)}, ${fmtAgoLong(newest.createdAt)}.` : '');
+  });
+  const waitLines = waiting.map((p) => line(p));
+  if (waitingFirst) {
+    out.push(waiting.length ? `${Num(waiting.length)} ${plural(waiting.length, 'project is', 'projects are')} waiting for review:` : 'Nothing is waiting for review right now.');
+    if (waiting.length) out.push('', ...waitLines);
+    if (needs.length) out.push('', `And ${num(needs.length)} ${plural(needs.length, 'needs', 'need')} you: ${list(needs.map((p) => link(p.title, routes.project(p.id))))}.`);
+  } else {
+    out.push(needs.length ? `${Num(needs.length)} ${plural(needs.length, 'project needs', 'projects need')} you:` : 'Nothing needs you right now.');
+    if (needs.length) out.push('', ...needLines);
+    if (waiting.length) out.push('', 'Waiting for review:', ...waitLines);
+  }
+  if (working.length) out.push('', ...working.map((p) => `${p.working!.by === 'claude' ? 'Claude' : sel.person(s, p.working!.by).short} is working on ${link(p.title, routes.project(p.id))}: ${p.working!.what.charAt(0).toLowerCase()}${p.working!.what.slice(1)}.`));
+  const first = waitingFirst ? waiting[0] ?? needs[0] : needs[0];
+  await answer(c, out.join('\n'), {
+    link: first ? { label: `Open ${shortTitle(first)}`, to: needsLink(s, first, false) } : undefined,
+    suggestions: needs[0] ? [`Summarise the notes on ${shortTitle(needs[0])}`] : [],
+  });
+}
+
+function needsLink(s: State, p: Project, client: boolean): string {
+  if (!sel.visibleVersions(s, p.id).length && sel.directions(s, p.id).length) return client ? routes.present(p.id) : routes.canvas(p.id);
+  return routes.project(p.id);
+}
+
+/* ====================================================================================================
+   starters: what the empty dock offers, by context
+   ==================================================================================================== */
+
+export function starters(s: State, thread: string): string[] {
+  const client = s.viewer.role !== 'studio';
+  const pid = projectOfThread(thread);
+  const p = pid ? sel.project(s, pid) : undefined;
+  if (p) {
+    const v = sel.visibleVersions(s, p.id).at(-1);
+    const open = sel.openNotes(s, p.id);
+    const dirs = sel.directions(s, p.id);
+    if (client) {
+      if (!v) return dirs.length ? ['Summarise the directions', 'What happens when I choose one?', 'What needs me today?'] : ['What needs me today?'];
+      return ['Summarise the open notes', v.n > 1 ? `What changed since v${v.n - 1}?` : 'What needs me today?', 'What happens when I approve?', 'Draft a note for the studio'];
+    }
+    if (!v) return dirs.length ? ['Summarise the directions', 'Generate 4 images for this concept', 'Which direction do people like most?', 'What needs me today?'] : ['Generate 4 images for this concept', 'Generate 4 b-roll shots', 'Find a voice for a calm explainer', 'What needs me today?'];
+    if (open.length) {
+      const fromClient = open.find((n) => sel.isClientAuthor(s, n.authorId));
+      return ['Summarise the open notes', 'Make the next version from the notes', 'Generate 4 b-roll shots', v.n > 1 ? `What changed since v${v.n - 1}?` : fromClient ? `Draft a reply to ${sel.person(s, fromClient.authorId).short}` : 'What needs me today?'];
+    }
+    const sendable = p.reviewVersionId !== v.id && p.approvedVersionId !== v.id;
+    return ['Generate 4 b-roll shots', 'Generate 4 images', v.n > 1 ? `What changed since v${v.n - 1}?` : 'What needs me today?', sendable ? `Send v${v.n} for review` : 'Find a voice for a calm explainer'];
+  }
+  if (client) {
+    const recent = sel.projects(s).find((x) => sel.visibleVersions(s, x.id).length > 1) ?? sel.projects(s).find((x) => sel.visibleVersions(s, x.id).length);
+    return ['What needs me today?', 'Which directions are waiting on me?', ...(recent ? [`What changed in ${shortTitle(recent)}?`, `Summarise the notes on ${shortTitle(recent)}`] : [])];
+  }
+  const product = sel.library(s, 'product')[0];
+  return ['What needs me today?', product ? `Start a 15-second ad for ${product.name}` : 'Start a 15-second ad', 'Find a voice for a calm explainer', 'Which projects are waiting for review?'];
+}

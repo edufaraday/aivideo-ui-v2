@@ -1,0 +1,406 @@
+/* ⌘K: one box to find any project or note in this workspace, or to run a command. Mounted once in App.
+   Opens on ⌘K / Ctrl+K anywhere and on the OPEN_CMDK window event (the sidebar's Search).
+   On phones it takes the whole screen: the field at the top, big rows under the thumb, Cancel to leave. */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { actions, fmtTime, sel, useAppState } from '@/data/store';
+import type { Note, Person, Project, State, Version } from '@/data/types';
+import { match, navigate, routes, useLocation } from '@/app/router';
+import { Icon } from '@/ui/Icon';
+import { AvaGlyph } from '@/ui/NavIcon';
+import { Timecode } from '@/ui/parts';
+import { copyText, toast } from '@/ui/toast';
+import { MCP_URL } from '@/claude/handoff';
+import { usePhone } from '@/screens/project/canvas/usePhone';
+import { OPEN_CMDK } from './events';
+import './cmdk.css';
+
+const LIMIT = 6;
+
+type Action = { id: string; label: string; icon?: string; ava?: boolean; hint?: string; keys: string; run: () => void };
+
+/** The project a path is inside, if any: /p/:id and its views. */
+function projectInPath(path: string): { id: string; view: 'video' | 'playground' | 'canvas' | 'present' } | null {
+  let m: Record<string, string> | null;
+  if ((m = match('/p/:id', path))) return { id: m.id, view: 'video' };
+  if ((m = match('/p/:id/playground', path))) return { id: m.id, view: 'playground' };
+  if ((m = match('/p/:id/canvas', path))) return { id: m.id, view: 'canvas' };
+  if ((m = match('/p/:id/present', path))) return { id: m.id, view: 'present' };
+  return null;
+}
+
+type Row =
+  | { kind: 'project'; key: string; p: Project }
+  | { kind: 'note'; key: string; n: Note; p: Project; v?: Version; author: Person }
+  | { kind: 'action'; key: string; a: Action };
+
+type Group = { id: string; title: string; rows: Row[] };
+
+export function CommandK() {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // a field that uses ⌘K itself (and says so with preventDefault) keeps it; holding the keys doesn't flicker
+      if (e.defaultPrevented || e.repeat) return;
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key || '').toLowerCase() === 'k') {
+        e.preventDefault();
+        setOpen((o) => !o);
+      }
+    };
+    const onOpen = () => setOpen(true);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener(OPEN_CMDK, onOpen);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener(OPEN_CMDK, onOpen);
+    };
+  }, []);
+
+  return open ? <Palette onClose={() => setOpen(false)} /> : null;
+}
+
+/* ====================================================================================================
+   matching
+   ==================================================================================================== */
+const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function matcher(q: string) {
+  const full = norm(q.trim());
+  const words = full.split(/\s+/).filter(Boolean);
+  const hit = (hay: string) => {
+    const h = norm(hay);
+    return words.every((w) => h.includes(w));
+  };
+  /** 0: title starts with the query, 0.5: a word in the title starts with it, 1: title contains it, 2: matched elsewhere */
+  const esc = full.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const atWord = new RegExp(`(^|[^a-z0-9])${esc}`);
+  const rank = (title: string) => {
+    const t = norm(title);
+    return t.startsWith(full) ? 0 : atWord.test(t) ? 0.5 : t.includes(full) ? 1 : 2;
+  };
+  return { hit, rank };
+}
+
+/* ====================================================================================================
+   actions
+   ==================================================================================================== */
+function buildActions(s: State, path: string): Action[] {
+  const role = s.viewer.role;
+  const studio = role === 'studio';
+  const guest = role === 'guest';
+  const dark = s.theme === 'dark' || (s.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const here = (to: string) => (to === '/' ? path === '/' : path.startsWith(to));
+  const A: Action[] = [];
+
+  if (studio) A.push({ id: 'new', label: 'New project', icon: 'plus', keys: 'create start add make', run: () => navigate('/?new=1') });
+  if (!guest) {
+    A.push(s.avaOpen
+      ? { id: 'ava', label: 'Close AVA', ava: true, hint: '⌘J', keys: 'ava copilot assistant chat hide panel', run: () => actions.avaToggle(false) }
+      : { id: 'ava', label: 'Open AVA', ava: true, hint: '⌘J', keys: 'ava copilot assistant chat ask help generate edit', run: () => actions.avaToggle(true) });
+  }
+  // inside a project: its other views, Playground first (the one people look for)
+  const inP = guest ? null : projectInPath(path);
+  const p = inP ? sel.project(s, inP.id) : undefined;
+  if (inP && p) {
+    const name = p.title.toLowerCase();
+    if (studio && inP.view !== 'playground') {
+      A.push({ id: 'go-playground', label: 'Go to Playground', icon: 'sparkle', keys: `go open playground generate images video audio ${name}`, run: () => navigate(`/p/${p.id}/playground`) });
+    }
+    if (inP.view !== 'video' && (studio || p.versionIds.length)) {
+      A.push({ id: 'go-editor', label: 'Go to Editor', icon: 'film', keys: `go open editor video player notes cut ${name}`, run: () => navigate(routes.project(p.id)) });
+    }
+    if (studio && inP.view !== 'canvas' && (p.hasCanvas || sel.directions(s, p.id).length)) {
+      A.push({ id: 'go-canvas', label: 'Go to Canvas', icon: 'frame', keys: `go open canvas board directions ${name}`, run: () => navigate(routes.canvas(p.id)) });
+    }
+    if (!studio && inP.view !== 'present' && sel.directions(s, p.id).length) {
+      A.push({ id: 'go-present', label: 'See the directions', icon: 'present', keys: `go open directions present choose ${name}`, run: () => navigate(routes.present(p.id)) });
+    }
+  }
+  if (!guest) {
+    ([['/', 'Home', 'home'], ['/projects', 'Projects', 'projects']] as const).forEach(([to, name, icon]) => {
+      if (here(to)) return;
+      A.push({ id: `go-${name.toLowerCase()}`, label: `Go to ${name}`, icon, keys: 'go open page navigate', run: () => navigate(to) });
+    });
+    A.push({ id: 'copy-mcp', label: 'Copy the AIVideo MCP address', icon: 'link', keys: 'connect mcp server url install setup', run: () => void copyText(MCP_URL, 'MCP address copied') });
+  }
+  A.push({
+    id: 'theme', label: dark ? 'Switch to light appearance' : 'Switch to dark appearance', icon: dark ? 'sun' : 'moon',
+    keys: 'toggle appearance theme dark light mode', run: () => actions.setTheme(dark ? 'light' : 'dark'),
+  });
+  if (role !== 'studio') A.push({ id: 'as-studio', label: 'View as studio (Eduardo)', icon: 'user', hint: 'Demo', keys: 'view as role switch user', run: () => { actions.viewAs('studio'); navigate('/'); } });
+  if (role !== 'client') A.push({ id: 'as-client', label: 'View as client (Laura)', icon: 'user', hint: 'Demo', keys: 'view as role switch user', run: () => { actions.viewAs('client'); navigate('/'); } });
+  if (role !== 'guest') A.push({ id: 'as-guest', label: 'View as a guest with a review link', icon: 'link', hint: 'Demo', keys: 'view as role switch user share', run: () => { actions.viewAs('guest'); navigate(routes.share('gl-money-lesson')); } });
+  A.push({
+    id: 'reset', label: 'Reset the demo', icon: 'history', hint: 'Demo', keys: 'restart start over clear seed',
+    run: () => { actions.resetDemo(); navigate('/'); toast('The demo is back where it started'); },
+  });
+  return A;
+}
+
+const SUGGESTED = ['go-playground', 'go-present', 'go-editor', 'new', 'ava', 'go-projects', 'theme', 'go-home', 'as-studio', 'as-client'];
+
+/* ====================================================================================================
+   results
+   ==================================================================================================== */
+function buildGroups(s: State, path: string, q: string): Group[] {
+  const guest = s.viewer.role === 'guest';
+  const studio = s.viewer.role === 'studio';
+  // v2 has no client switcher: the palette stays in the workspace the app is on
+  const projects = guest ? [] : s.projects.filter((p) => p.workspaceId === s.workspaceId);
+  const all = buildActions(s, path);
+  const groups: Group[] = [];
+
+  if (!q.trim()) {
+    const recent = s.recent
+      .map((id) => projects.find((p) => p.id === id))
+      .filter((p): p is Project => !!p)
+      .slice(0, LIMIT)
+      .map((p): Row => ({ kind: 'project', key: `p-${p.id}`, p }));
+    if (recent.length) groups.push({ id: 'recent', title: 'Recent projects', rows: recent });
+    const suggested = SUGGESTED.map((id) => all.find((a) => a.id === id)).filter((a): a is Action => !!a).slice(0, LIMIT);
+    groups.push({ id: 'actions', title: 'Actions', rows: suggested.map((a): Row => ({ kind: 'action', key: `a-${a.id}`, a })) });
+    return groups;
+  }
+
+  const { hit, rank } = matcher(q);
+  if (!guest) {
+    const ps = projects
+      .filter((p) => hit(`${p.title} ${folderName(s, p)} ${p.kind} ${p.id}`))
+      .sort((a, b) => rank(a.title) - rank(b.title) || b.updatedAt.localeCompare(a.updatedAt))
+      .slice(0, LIMIT);
+    if (ps.length) groups.push({ id: 'projects', title: 'Projects', rows: ps.map((p) => ({ kind: 'project', key: `p-${p.id}`, p })) });
+
+    // notes the viewer may see: clients never see studio-only notes or versions that weren't sent to them
+    const visibleVersionIds = new Set(projects.flatMap((p) => (studio ? sel.versions(s, p.id) : sel.visibleVersions(s, p.id)).map((v) => v.id)));
+    const live = (n: Note) => (n.status === 'open' || n.status === 'claude' ? 0 : 1);
+    const ns = s.notes
+      .filter((n) => visibleVersionIds.has(n.versionId) && (studio || n.visibility === 'everyone'))
+      .filter((n) => hit(`${n.body} ${sel.person(s, n.authorId).name} ${fmtTime(n.t)} ${n.id}`))
+      .sort((a, b) => live(a) - live(b) || b.createdAt.localeCompare(a.createdAt))
+      .slice(0, LIMIT)
+      .flatMap((n): Row[] => {
+        const p = projects.find((x) => x.id === n.projectId);
+        return p ? [{ kind: 'note', key: `n-${n.id}`, n, p, v: sel.version(s, n.versionId), author: sel.person(s, n.authorId) }] : [];
+      });
+    if (ns.length) groups.push({ id: 'notes', title: 'Notes', rows: ns });
+  }
+
+  // an action whose name says the word ("light appearance") beats things that only mention it somewhere
+  const arank = rank;
+  const acts = all.filter((a) => hit(`${a.label} ${a.keys}`)).sort((a, b) => arank(a.label) - arank(b.label)).slice(0, LIMIT);
+  if (acts.length) groups.push({ id: 'actions', title: 'Actions', rows: acts.map((a) => ({ kind: 'action', key: `a-${a.id}`, a })) });
+
+  // groups are ordered by how well their best row's name matches, so the strongest answer is always on top
+  const best = (g: Group) => Math.min(...g.rows.map((r) => r.kind === 'project' ? rank(r.p.title) : r.kind === 'action' ? arank(r.a.label) : r.kind === 'note' ? rank(r.n.body) + 0.5 : 2));
+  const order = ['projects', 'notes', 'actions'];
+  return groups.sort((a, b) => best(a) - best(b) || order.indexOf(a.id) - order.indexOf(b.id));
+}
+
+/** the folder a project sits in on the Projects page; '' when loose */
+function folderName(s: State, p: Project): string {
+  return (p.folderId && s.folders.find((f) => f.id === p.folderId)?.name) || '';
+}
+
+function runRow(row: Row, role: State['viewer']['role']) {
+  switch (row.kind) {
+    case 'project':
+      navigate(row.p.versionIds.length || role === 'studio' ? routes.project(row.p.id) : routes.present(row.p.id));
+      return;
+    case 'note':
+      navigate(routes.project(row.p.id, { v: row.v?.n, t: row.n.t, note: row.n.id }));
+      return;
+    case 'action':
+      row.a.run();
+  }
+}
+
+/* ====================================================================================================
+   the palette
+   ==================================================================================================== */
+function Palette({ onClose }: { onClose: () => void }) {
+  const s = useAppState();
+  const { path } = useLocation();
+  const [q, setQ] = useState('');
+  const [active, setActive] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const byKey = useRef(false);
+  const guest = s.viewer.role === 'guest';
+  const phone = usePhone();
+
+  const groups = useMemo(() => buildGroups(s, path, q), [s, path, q]);
+  const flat = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
+  const act = flat.length ? Math.min(active, flat.length - 1) : -1;
+
+  // focus the input; give focus back to where it was when the palette closes. A layout effect, so anything the
+  // chosen item opens (a dialog that autofocuses its field) gets focus after this, not before.
+  useLayoutEffect(() => {
+    const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    inputRef.current?.focus();
+    return () => { if (back && back.isConnected && back !== document.body) back.focus({ preventScroll: true }); };
+  }, []);
+
+  // Esc closes from anywhere, before any other overlay hears it
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing) return; // Esc while composing (IME) cancels the composition only
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      onClose();
+    };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, [onClose]);
+
+  // a new query starts at the top
+  useEffect(() => { if (listRef.current) listRef.current.scrollTop = 0; }, [q]);
+
+  // keep the active row in view when moving with the keyboard
+  useEffect(() => {
+    if (!byKey.current || act < 0) return;
+    byKey.current = false;
+    document.getElementById(`ck-opt-${act}`)?.scrollIntoView({ block: 'nearest' });
+  }, [act]);
+
+  const run = (row: Row | undefined) => {
+    if (!row) return;
+    onClose();
+    runRow(row, s.viewer.role);
+  };
+
+  const onKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!flat.length) return;
+      byKey.current = true;
+      const d = e.key === 'ArrowDown' ? 1 : -1;
+      setActive((Math.max(act, 0) + d + flat.length) % flat.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      run(flat[act]);
+    } else if (e.key === 'Tab') {
+      e.preventDefault(); // the input is the only stop in the palette
+    }
+  };
+
+  // plain keys typed in the palette stay in the palette (players and canvases listen on window)
+  const contain = (e: ReactKeyboardEvent) => { if (!e.metaKey && !e.ctrlKey) e.stopPropagation(); };
+
+  let i = 0;
+  return (
+    <>
+      <div className="ck-scrim" onClick={onClose} aria-hidden="true" />
+      <div className="ck" role="dialog" aria-modal="true" aria-label="Search and commands" onKeyDown={contain}>
+        <div className="ck-in">
+          <Icon name="search" />
+          <input
+            ref={inputRef}
+            type="search"
+            enterKeyHint="go"
+            role="combobox"
+            aria-expanded={flat.length > 0}
+            aria-controls="ck-list"
+            aria-autocomplete="list"
+            aria-activedescendant={act >= 0 ? `ck-opt-${act}` : undefined}
+            aria-label="Search and commands"
+            placeholder={guest ? 'Type a command' : phone ? 'Search or type a command' : 'Search projects and notes, or type a command'}
+            value={q}
+            onChange={(e) => { setQ(e.target.value); setActive(0); }}
+            onKeyDown={onKey}
+            spellCheck={false}
+            autoComplete="off"
+          />
+          <kbd className="ck-esc">Esc</kbd>
+          <button type="button" className="ck-cancel" onClick={onClose}>Cancel</button>
+        </div>
+
+        {flat.length ? (
+          <div className="ck-list" id="ck-list" role="listbox" aria-label="Results" ref={listRef} onMouseDown={(e) => e.preventDefault()}>
+            {groups.map((g) => (
+              <div className="ck-g" role="group" aria-label={g.title} key={g.id}>
+                <div className="ck-h" aria-hidden="true">{g.title}</div>
+                {g.rows.map((row) => {
+                  const idx = i++;
+                  return (
+                    <div
+                      key={row.key}
+                      id={`ck-opt-${idx}`}
+                      role="option"
+                      aria-selected={idx === act}
+                      className="ck-o"
+                      data-id={rowId(row)}
+                      onMouseMove={() => { if (idx !== act) setActive(idx); }}
+                      onClick={() => run(row)}
+                    >
+                      <RowView row={row} />
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="ck-empty" id="ck-list">
+            <b>No matches for “{q.trim()}”</b>
+            <span>{guest ? 'Try “appearance” or “view as”.' : 'Try a project name, words from a note, a timecode like 1:06, or an ID.'}</span>
+          </div>
+        )}
+
+        <div className="ck-f" aria-hidden="true">
+          <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
+          <span><kbd>↵</kbd> open</span>
+          <span><kbd>Esc</kbd> close</span>
+          {guest ? null : <span className="ck-f-r"><AvaGlyph size={14} />AVA <kbd>⌘J</kbd></span>}
+        </div>
+        <div className="vh" role="status" aria-live="polite">{q.trim() ? `${flat.length} ${flat.length === 1 ? 'result' : 'results'}` : ''}</div>
+      </div>
+    </>
+  );
+}
+
+function rowId(row: Row): string | undefined {
+  switch (row.kind) {
+    case 'project': return row.p.id;
+    case 'note': return row.n.id;
+    case 'action': return undefined;
+  }
+}
+
+function RowView({ row }: { row: Row }) {
+  const s = useAppState();
+  switch (row.kind) {
+    case 'project': {
+      const vs = sel.visibleVersions(s, row.p.id);
+      const poster = vs[vs.length - 1]?.poster || row.p.poster;
+      return (
+        <>
+          <span className="ck-thumb" aria-hidden="true">{poster ? <img src={poster} alt="" loading="lazy" /> : <Icon name="film" size={14} />}</span>
+          <span className="ck-t ellipsis">{row.p.title}</span>
+          {folderName(s, row.p) ? <span className="ck-m ellipsis"><Icon name="folder" size={13} />{folderName(s, row.p)}</span> : null}
+        </>
+      );
+    }
+    case 'note':
+      return (
+        <>
+          <Timecode t={row.n.t} tEnd={row.n.tEnd} />
+          <span className="ck-t ellipsis">{row.n.body}</span>
+          {row.n.visibility === 'studio' ? <Icon name="lock" size={13} className="ck-lock" title="Studio only" /> : null}
+          <span className="ck-m ellipsis ck-m-wide">{row.author.short} · {row.p.title}</span>
+        </>
+      );
+    case 'action': {
+      const a = row.a;
+      return (
+        <>
+          <span className="ck-ico plain" aria-hidden="true">
+            {a.ava ? <AvaGlyph size={17} /> : <Icon name={a.icon ?? 'arrowRight'} size={16} />}
+          </span>
+          <span className="ck-t ellipsis">{a.label}</span>
+          {a.hint ? (a.hint.startsWith('⌘') ? <kbd>{a.hint}</kbd> : <span className="ck-m">{a.hint}</span>) : null}
+        </>
+      );
+    }
+  }
+}

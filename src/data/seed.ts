@@ -1,0 +1,523 @@
+/* Demo data. Greenlight is the client in focus; its media comes from the AIVideo Brain. Times are relative to
+   the moment the seed is built, so "2m ago" stays true. */
+import type { Activity, AvaMessage, ClaudeSession, Direction, Folder, Format, Generation, Library, LibraryItem, Note, Person, Project, State, Timeline, Version, Workspace } from './types';
+
+const M = '/media';
+export const media = {
+  video: (n: string) => `${M}/video/${n}.mp4`,
+  poster: (n: string) => `${M}/poster/${n}.jpg`,
+  img: (n: string) => `${M}/img/${n}`,
+  fx: (n: string) => `${M}/fx/${n}`,
+  audio: (n: string) => `${M}/audio/${n}.mp3`,
+};
+
+/** What a new generation resolves to in this prototype (no model runs locally). */
+export const POOLS = {
+  image: ['prop_calendar.webp', 'prop_hourglass_1.webp', 'prop_coins_1.webp', 'prop_envelope.webp', 'prop_giftboxes.webp', 'prop_padlock_1.webp', 'prop_stopwatch.webp', 'prop_receipts.webp', 'prop_phone_apps.webp', 'prop_banknotes.webp', 'prop_suitcase.webp', 'prop_magnifier.webp', 'prop_alarm.webp', 'prop_goalflag.webp'].map((f) => media.img(f)),
+  video: [
+    ...['canvas', 'charts', 'flow', 'numbers', 'speed', 'to3d', 'ui', 'misc'].map((c) => ({ src: media.video('clip_' + c), poster: media.poster('clip_' + c), duration: 5.17 })),
+    ...['paper_cut', 'clone_chorus', 'comic_panel', 'kinetic_captions', 'phone_mockup', 'light_painting', 'living_painting', 'orbit', 'checklist', 'headline_match_ugc'].map((f) => ({ src: media.fx(f + '.mp4'), poster: media.fx(f + '.jpg'), duration: 3.8 })),
+  ],
+  audio: [media.audio('narrator'), media.audio('voice_creator'), media.audio('voice_host'), media.audio('voice_teen'), media.audio('music')],
+};
+
+/** Folders on the Projects page, and which seed projects sit in them (the rest stay loose). */
+export function seedFolders(now = Date.now()): { folders: Folder[]; assign: Record<string, string> } {
+  const ago = (d: number) => new Date(now - d * 24 * 60 * 60_000).toISOString();
+  return {
+    folders: [
+      { id: 'fld_gl_lessons', workspaceId: 'greenlight', name: 'Money lessons', createdAt: ago(30) },
+      { id: 'fld_gl_ads', workspaceId: 'greenlight', name: 'Paid social', createdAt: ago(20) },
+      { id: 'fld_asp_weekly', workspaceId: 'aspire', name: 'Weekly batches', createdAt: ago(14) },
+    ],
+    assign: {
+      prj_money_lesson: 'fld_gl_lessons', prj_spend: 'fld_gl_lessons',
+      prj_safekids: 'fld_gl_ads', prj_effects: 'fld_gl_ads', prj_hub_ugc: 'fld_gl_ads',
+      prj_aspire_w1: 'fld_asp_weekly',
+    },
+  };
+}
+
+export function seed(now = Date.now()): State {
+  const ago = (min: number) => new Date(now - min * 60_000).toISOString();
+  const H = 60, D = 24 * 60;
+
+  const workspaces: Workspace[] = [
+    { id: 'greenlight', name: 'Greenlight', initials: 'GL', bg: '#003835', ink: '#00D9B4', about: 'Debit card and money app for families. We make Money lessons, UGC ads and statics for their growth team.' },
+    { id: 'aspire', name: 'Aspire', initials: 'AS', bg: '#2B1A4A', ink: '#E7C46B', about: 'Business education. Weekly batches of ads cut from live-event footage.' },
+    { id: 'wows', name: 'Wealth Outside Wall Street', initials: 'WW', bg: '#0F2A1C', ink: '#5FD38D', about: 'Personal-finance book launch: key art, trailer and social cut-downs.' },
+    { id: 'lumen', name: 'Lumen Skin', initials: 'LS', bg: '#3A1020', ink: '#FF9CC0', about: 'Skincare. Serum UGC ads for paid social.' },
+  ];
+
+  const studio = { org: 'studio', role: 'studio' as const, color: '#2C2C2E', ink: '#F7F7F7' };
+  const gl = { org: 'greenlight', role: 'client' as const, color: '#003835', ink: '#00D9B4' };
+  const people: Person[] = [
+    { id: 'eduardo', name: 'Eduardo Álvarez', short: 'Eduardo', initials: 'EA', title: 'Creative director', ...studio },
+    { id: 'marco', name: 'Marco Rossi', short: 'Marco', initials: 'MR', title: 'Editor', ...studio },
+    { id: 'ana', name: 'Ana Silva', short: 'Ana', initials: 'AS', title: 'Designer', ...studio },
+    { id: 'sofia', name: 'Sofia Reyes', short: 'Sofia', initials: 'SR', title: 'Producer', ...studio },
+    { id: 'laura', name: 'Laura Ortiz', short: 'Laura', initials: 'LO', title: 'Brand lead', ...gl },
+    { id: 'maya', name: 'Maya Patel', short: 'Maya', initials: 'MP', title: 'Growth marketing', ...gl },
+    { id: 'mark', name: 'Mark Lee', short: 'Mark', initials: 'ML', title: 'Legal review', ...gl },
+    { id: 'sam', name: 'Sam Carter', short: 'Sam', initials: 'SC', title: 'Marketing lead', org: 'aspire', role: 'client', color: '#2B1A4A', ink: '#E7C46B' },
+    { id: 'ben', name: 'Ben Okafor', short: 'Ben', initials: 'BO', title: 'Author', org: 'wows', role: 'client', color: '#0F2A1C', ink: '#5FD38D' },
+    { id: 'nina', name: 'Nina Duarte', short: 'Nina', initials: 'ND', title: 'Brand manager', org: 'lumen', role: 'client', color: '#3A1020', ink: '#FF9CC0' },
+    { id: 'claude', name: 'Claude', short: 'Claude', initials: '✳', title: 'Works through the AIVideo MCP', org: 'claude', role: 'studio', color: 'var(--claude-soft)', ink: 'var(--claude)' },
+    { id: 'ava', name: 'AVA', short: 'AVA', initials: 'AVA', title: 'AIVideo’s copilot', org: 'ava', role: 'studio', color: 'var(--ava-soft)', ink: 'var(--ava)' },
+  ];
+
+  const projects: Project[] = [
+    {
+      id: 'prj_money_lesson', workspaceId: 'greenlight', title: 'Money lesson: Fixed costs', kind: 'explainer', aspect: '9:16',
+      poster: media.poster('money_v3'),
+      brief: 'A 90-second lesson for parents and teens on fixed costs: what they are, three everyday examples, and the rule of thumb. Isometric lesson style, narrator voice, ends on Family Hub.',
+      createdAt: ago(9 * D), updatedAt: ago(18), members: ['eduardo', 'marco', 'sofia', 'laura', 'maya', 'mark', 'claude'],
+      versionIds: ['ver_money_1', 'ver_money_2', 'ver_money_3'], reviewVersionId: 'ver_money_3', shareId: 'gl-money-lesson', hasCanvas: true,
+    },
+    {
+      id: 'prj_holiday', workspaceId: 'greenlight', title: 'Holiday campaign: key art', kind: 'concept', aspect: '4:5',
+      poster: media.img('gl_7.jpg'),
+      brief: 'Four directions for the holiday push (Family Hub and the Greenlight Card as gifts). Pick one by Friday so we can produce 12 statics and 3 videos.',
+      createdAt: ago(4 * D), updatedAt: ago(1 * D), members: ['ana', 'eduardo', 'laura', 'maya'],
+      versionIds: [], shareId: 'gl-holiday', hasCanvas: true,
+    },
+    {
+      id: 'prj_hub_ugc', workspaceId: 'greenlight', title: 'Family Hub: creator UGC', kind: 'ugc', aspect: '9:16',
+      poster: media.poster('creator'),
+      brief: 'Jordan talks to camera about the family calendar living in one parent’s head. 15 seconds, captions in brand teal.',
+      createdAt: ago(3 * D), updatedAt: ago(3 * H), members: ['marco', 'eduardo', 'laura', 'maya', 'claude'],
+      versionIds: ['ver_hub_1', 'ver_hub_2'], reviewVersionId: 'ver_hub_2', shareId: 'gl-hub-ugc', hasCanvas: false,
+    },
+    {
+      id: 'prj_spend', workspaceId: 'greenlight', title: 'Spend smarter: host explainer', kind: 'explainer', aspect: '9:16',
+      poster: media.poster('host'),
+      brief: 'Dana explains the 24-hour rule for impulse buys, with isometric b-roll between lines.',
+      createdAt: ago(2 * D), updatedAt: ago(4), members: ['marco', 'sofia', 'claude'],
+      versionIds: ['ver_spend_1'], hasCanvas: true,
+      working: { by: 'claude', via: 'Marco’s Claude Code', what: 'Generating 6 b-roll shots for v2', since: ago(4) },
+    },
+    {
+      id: 'prj_safekids', workspaceId: 'greenlight', title: 'Safe Kids: teen hook', kind: 'ad', aspect: '9:16',
+      poster: media.poster('teen'),
+      brief: 'Mia, 13, on why independence shouldn’t come with a screen attached. Paid social, 15 seconds.',
+      createdAt: ago(8 * D), updatedAt: ago(1 * D), members: ['marco', 'eduardo', 'laura', 'maya', 'mark'],
+      versionIds: ['ver_safe_1', 'ver_safe_2'], reviewVersionId: 'ver_safe_2', approvedVersionId: 'ver_safe_2', shareId: 'gl-safe-kids', hasCanvas: false,
+    },
+    {
+      id: 'prj_effects', workspaceId: 'greenlight', title: 'Hook tests: six effects', kind: 'ad', aspect: '9:16',
+      poster: media.fx('photo_collage.jpg'),
+      brief: 'Internal. Six hooks on the same line, each with a different effect from the library, to pick two for paid tests.',
+      createdAt: ago(5 * D), updatedAt: ago(2 * D), members: ['eduardo', 'marco', 'claude'],
+      versionIds: ['ver_fx_1'], hasCanvas: true,
+    },
+    // other clients
+    {
+      id: 'prj_aspire_w2', workspaceId: 'aspire', title: 'Week 2: four ads', kind: 'ad', aspect: '9:16', poster: media.poster('clip_ui'),
+      brief: 'Four 30-second ads from the Business IQ talk. Same structure as week 1.', createdAt: ago(2 * D), updatedAt: ago(54), members: ['eduardo', 'marco', 'sam', 'claude'],
+      versionIds: ['ver_asp_1'], hasCanvas: true,
+      working: { by: 'claude', via: 'Eduardo’s Claude Code', what: '22 of 23 clips ready; the tower shot for Ad 3 is still generating', since: ago(12) },
+    },
+    {
+      id: 'prj_aspire_w1', workspaceId: 'aspire', title: 'Week 1: four ads', kind: 'ad', aspect: '9:16', poster: media.poster('clip_numbers'),
+      brief: 'Four 30-second ads from the Business IQ talk.', createdAt: ago(9 * D), updatedAt: ago(6 * D), members: ['eduardo', 'marco', 'sam'],
+      versionIds: ['ver_asp_w1'], reviewVersionId: 'ver_asp_w1', approvedVersionId: 'ver_asp_w1', hasCanvas: false,
+    },
+    {
+      id: 'prj_wows_keyart', workspaceId: 'wows', title: 'Key art directions', kind: 'concept', aspect: '4:5', poster: media.img('prop_banknotes.webp'),
+      brief: 'Visual directions for the book launch: cover-adjacent key art and motion for the trailer.', createdAt: ago(6 * D), updatedAt: ago(2 * D), members: ['ana', 'eduardo', 'ben'],
+      versionIds: [], shareId: 'ww-keyart', hasCanvas: true,
+    },
+    {
+      id: 'prj_lumen_serum', workspaceId: 'lumen', title: 'Serum UGC ad', kind: 'ugc', aspect: '9:16', poster: media.fx('before_after.jpg'),
+      brief: 'Before-and-after UGC for the vitamin C serum.', createdAt: ago(3 * D), updatedAt: ago(2 * H), members: ['marco', 'nina', 'claude'],
+      versionIds: ['ver_lumen_1'], reviewVersionId: 'ver_lumen_1', shareId: 'ls-serum', hasCanvas: false,
+    },
+  ];
+
+  const rawVersions: Omit<Version, 'timelineId'>[] = [
+    {
+      id: 'ver_money_1', projectId: 'prj_money_lesson', n: 1, src: media.video('money_v1'), poster: media.poster('money_v1'), strip: media.poster('money_v1_strip'), duration: 91.9,
+      createdAt: ago(6 * D), by: 'claude', via: 'Eduardo’s Claude Code',
+      changes: [{ text: 'First cut from the Money lesson format: nine scenes, narrator voice, full-bleed illustrations.' }],
+    },
+    {
+      id: 'ver_money_2', projectId: 'prj_money_lesson', n: 2, src: media.video('money_v2'), poster: media.poster('money_v2'), strip: media.poster('money_v2_strip'), duration: 91.9,
+      createdAt: ago(3 * D), by: 'claude', via: 'Marco’s Claude Code',
+      changes: [
+        { text: 'Rebuilt in the isometric lesson style Laura picked.' },
+        { text: 'Added the fixed-costs price card at 0:11 and the budget pie at 1:06.' },
+        { text: 'Narrator re-recorded at 150 wpm.' },
+      ],
+    },
+    {
+      id: 'ver_money_3', projectId: 'prj_money_lesson', n: 3, src: media.video('money_v3'), poster: media.poster('money_v3'), strip: media.poster('money_v3_strip'), duration: 91.9,
+      createdAt: ago(5 * H), by: 'claude', via: 'Eduardo’s Claude Code',
+      changes: [
+        { text: 'Intro cut from 6.0 s to 3.2 s; the title lands at 0:03.', noteId: 'nte_m0a' },
+        { text: 'Price rows 20% larger with stronger contrast.', noteId: 'nte_m0b' },
+        { text: 'Lesson-yellow background behind the price card.' },
+      ],
+    },
+    { id: 'ver_hub_1', projectId: 'prj_hub_ugc', n: 1, src: media.video('creator'), poster: media.poster('creator'), duration: 15.04, createdAt: ago(3 * D), by: 'marco', changes: [{ text: 'First cut, white captions.' }] },
+    { id: 'ver_hub_2', projectId: 'prj_hub_ugc', n: 2, src: media.video('creator'), poster: media.poster('creator'), duration: 15.04, createdAt: ago(3 * H), by: 'claude', via: 'Marco’s Claude Code', changes: [{ text: 'Captions restyled in GL Teal 400 on dark teal, per the brand rules skill.' }, { text: 'End card: Family Hub, From $79.' }] },
+    { id: 'ver_spend_1', projectId: 'prj_spend', n: 1, src: media.video('host'), poster: media.poster('host'), duration: 15.04, createdAt: ago(1 * D), by: 'claude', via: 'Marco’s Claude Code', changes: [{ text: 'Host performance only; b-roll placeholders.' }] },
+    { id: 'ver_safe_1', projectId: 'prj_safekids', n: 1, src: media.video('teen'), poster: media.poster('teen'), duration: 15.04, createdAt: ago(7 * D), by: 'marco', changes: [{ text: 'First cut.' }] },
+    { id: 'ver_safe_2', projectId: 'prj_safekids', n: 2, src: media.video('teen'), poster: media.poster('teen'), duration: 15.04, createdAt: ago(2 * D), by: 'claude', via: 'Eduardo’s Claude Code', changes: [{ text: 'Hook tightened to 1.4 s.' }, { text: 'Price line “From $79” added with the 30-day guarantee.' }] },
+    { id: 'ver_fx_1', projectId: 'prj_effects', n: 1, src: media.fx('photo_collage.mp4'), poster: media.fx('photo_collage.jpg'), duration: 6.43, createdAt: ago(2 * D), by: 'claude', via: 'Eduardo’s Claude Code', changes: [{ text: 'Photo Collage Story on the creator line.' }] },
+    { id: 'ver_asp_1', projectId: 'prj_aspire_w2', n: 1, src: media.video('clip_ui'), poster: media.poster('clip_ui'), duration: 5.17, createdAt: ago(1 * D), by: 'claude', via: 'Eduardo’s Claude Code', changes: [{ text: 'Ad 1 rough cut.' }] },
+    { id: 'ver_asp_w1', projectId: 'prj_aspire_w1', n: 1, src: media.video('clip_numbers'), poster: media.poster('clip_numbers'), duration: 5.17, createdAt: ago(7 * D), by: 'marco', changes: [{ text: 'Final.' }] },
+    { id: 'ver_lumen_1', projectId: 'prj_lumen_serum', n: 1, src: media.fx('before_after.mp4'), poster: media.fx('before_after.jpg'), duration: 3.1, createdAt: ago(2 * H), by: 'claude', via: 'Marco’s Claude Code', changes: [{ text: 'Before-and-after split, 3 seconds.' }] },
+  ];
+
+  /* Timelines: every project with versions has a main one; some hold several videos. */
+  const timelines: Timeline[] = [];
+  const mainTl = (pid: string) => `tl_${pid.replace(/^prj_/, '')}`;
+  // every project has a first timeline from the start, rendered or not: nobody should have to make one
+  projects.forEach((p) => {
+    timelines.push({ id: mainTl(p.id), projectId: p.id, name: p.id === 'prj_hub_ugc' ? 'Jordan' : p.id === 'prj_aspire_w2' ? 'Ad 1 · Four levers' : 'Main', aspect: p.aspect, order: 0, createdAt: p.createdAt, reviewVersionId: p.reviewVersionId, approvedVersionId: p.approvedVersionId });
+  });
+  const versions: Version[] = rawVersions.map((v) => ({ ...v, timelineId: mainTl(v.projectId) }));
+  // Family Hub UGC: the same script, one video per speaker, all three out for review
+  const extra = (pid: string, id: string, name: string, order: number, vs: Omit<Version, 'timelineId' | 'projectId'>[], review?: boolean) => {
+    timelines.push({ id, projectId: pid, name, aspect: '9:16', order, createdAt: ago(2 * D), reviewVersionId: review ? vs[vs.length - 1].id : undefined });
+    vs.forEach((v) => { versions.push({ ...v, projectId: pid, timelineId: id }); projects.find((p) => p.id === pid)!.versionIds.push(v.id); });
+  };
+  extra('prj_hub_ugc', 'tl_hub_dana', 'Dana', 1, [
+    { id: 'ver_hub_dana_1', n: 1, src: media.video('host'), poster: media.poster('host'), duration: 15.04, createdAt: ago(3 * H), by: 'claude', via: 'Marco’s Claude Code', changes: [{ text: 'Dana reads Jordan’s script at a desk. Captions in GL Teal 400.' }] },
+  ], true);
+  extra('prj_hub_ugc', 'tl_hub_mia', 'Mia', 2, [
+    { id: 'ver_hub_mia_1', n: 1, src: media.video('teen'), poster: media.poster('teen'), duration: 15.04, createdAt: ago(3 * H), by: 'claude', via: 'Marco’s Claude Code', changes: [{ text: 'Mia’s version: the kid’s side of the family calendar.' }] },
+  ], true);
+  // Aspire week 2: four ads, four timelines
+  ([['tl_asp_2', 'Ad 2 · Fake degree', 'clip_numbers'], ['tl_asp_3', 'Ad 3 · Business IQ', 'clip_charts'], ['tl_asp_4', 'Ad 4 · Generations', 'clip_flow']] as const).forEach(([id, name, clip], i) =>
+    extra('prj_aspire_w2', id, name, i + 1, [{ id: `ver_${id}_1`, n: 1, src: media.video(clip), poster: media.poster(clip), duration: 5.17, createdAt: ago(1 * D - i * 30), by: 'claude', via: 'Eduardo’s Claude Code', changes: [{ text: 'Rough cut.' }] }]));
+
+  const circle = (cx: number, cy: number, rx: number, ry: number): [number, number][] =>
+    Array.from({ length: 34 }, (_, i) => {
+      const a = (i / 32) * Math.PI * 2 + 0.3;
+      return [cx + Math.cos(a) * rx * (1 + (i % 5) * 0.012), cy + Math.sin(a) * ry * (1 - (i % 3) * 0.01)];
+    });
+
+  const notes: Note[] = [
+    // v2 notes, fixed in v3
+    {
+      id: 'nte_m0a', projectId: 'prj_money_lesson', versionId: 'ver_money_2', t: 1.0, authorId: 'laura', createdAt: ago(2 * D + 4 * H),
+      body: 'The intro is too long. We lose people before the title shows up.', visibility: 'everyone', status: 'fixed', fixedInVersionId: 'ver_money_3',
+      replies: [{ id: 'rep_1', authorId: 'claude', body: 'Cut the intro from 6.0 s to 3.2 s and brought the title in at 0:03.', createdAt: ago(5 * H) }],
+    },
+    {
+      id: 'nte_m0b', projectId: 'prj_money_lesson', versionId: 'ver_money_2', t: 22.0, tEnd: 26.0, authorId: 'maya', createdAt: ago(2 * D + 3 * H),
+      body: 'Prices are hard to read on a phone.', visibility: 'everyone', status: 'fixed', fixedInVersionId: 'ver_money_3',
+      replies: [{ id: 'rep_2', authorId: 'claude', body: 'Price rows are 20% larger, with Outline ink on Slab cream for contrast.', createdAt: ago(5 * H) }],
+    },
+    // v3 notes
+    {
+      id: 'nte_m1', projectId: 'prj_money_lesson', versionId: 'ver_money_3', t: 2.5, authorId: 'laura', createdAt: ago(1 * H + 10),
+      body: 'Better! The hook still takes a beat. Can “Spent last month: $???” be on screen from the very first frame?', visibility: 'everyone', status: 'open', replies: [],
+    },
+    {
+      id: 'nte_m2', projectId: 'prj_money_lesson', versionId: 'ver_money_3', t: 22.0, tEnd: 27.5, authorId: 'maya', createdAt: ago(62),
+      body: 'Love this card. Could the old prices strike through one at a time, with a tick for each new one?', visibility: 'everyone', status: 'open',
+      drawing: [{ color: '#FBE18B', points: circle(0.62, 0.47, 0.2, 0.09) }],
+      replies: [{ id: 'rep_3', authorId: 'laura', body: '+1, and a little sound on each tick.', createdAt: ago(55) }],
+    },
+    {
+      id: 'nte_m3', projectId: 'prj_money_lesson', versionId: 'ver_money_3', t: 44.0, authorId: 'mark', createdAt: ago(42),
+      body: '“$17.99/mo” needs “plus tax” under it, at the same size as the price.', visibility: 'everyone', status: 'open', replies: [],
+    },
+    {
+      id: 'nte_m5', projectId: 'prj_money_lesson', versionId: 'ver_money_3', t: 58.0, tEnd: 63.0, authorId: 'sofia', createdAt: ago(35),
+      body: 'VO sits about 2 dB under the music here. Duck the music before we send v4.', visibility: 'studio', status: 'open', replies: [],
+    },
+    {
+      id: 'nte_m4', projectId: 'prj_money_lesson', versionId: 'ver_money_3', t: 66.0, authorId: 'laura', createdAt: ago(18),
+      body: 'The pie should use our lesson palette (blue, yellow, lavender) instead of pink.', visibility: 'everyone', status: 'open',
+      drawing: [{ color: '#FBE18B', points: circle(0.37, 0.5, 0.17, 0.1) }],
+      replies: [],
+    },
+    {
+      id: 'nte_m6', projectId: 'prj_money_lesson', versionId: 'ver_money_3', t: 77.0, authorId: 'maya', createdAt: ago(3 * H),
+      body: 'Can we round the salary to $62k? Easier to read at a glance.', visibility: 'everyone', status: 'resolved',
+      replies: [
+        { id: 'rep_4', authorId: 'mark', body: 'Let’s keep the exact figure. It’s from the survey we cite on screen.', createdAt: ago(2 * H + 40) },
+        { id: 'rep_5', authorId: 'maya', body: 'Fair. Resolving.', createdAt: ago(2 * H + 30) },
+      ],
+    },
+    // Family Hub UGC: v1 note fixed in v2
+    {
+      id: 'nte_h1', projectId: 'prj_hub_ugc', versionId: 'ver_hub_1', t: 3.2, authorId: 'laura', createdAt: ago(2 * D),
+      body: 'Captions should be in our teal, not white.', visibility: 'everyone', status: 'fixed', fixedInVersionId: 'ver_hub_2',
+      replies: [{ id: 'rep_6', authorId: 'claude', body: 'Captions are GL Teal 400 on GL Teal 1000, per the brand rules skill.', createdAt: ago(3 * H) }],
+    },
+    {
+      id: 'nte_h2', projectId: 'prj_hub_ugc', versionId: 'ver_hub_dana_1', t: 6.5, authorId: 'maya', createdAt: ago(70),
+      body: 'Dana sounds great. Can the price card come in a second earlier?', visibility: 'everyone', status: 'open', replies: [],
+    },
+    // Safe Kids: approved
+    {
+      id: 'nte_s1', projectId: 'prj_safekids', versionId: 'ver_safe_1', t: 1.0, authorId: 'maya', createdAt: ago(5 * D),
+      body: 'Hook is slow. Start on “Independence”.', visibility: 'everyone', status: 'fixed', fixedInVersionId: 'ver_safe_2',
+      replies: [{ id: 'rep_7', authorId: 'claude', body: 'The cut now opens on “Independence” at 0:00.2.', createdAt: ago(2 * D) }],
+    },
+    // Spend smarter: studio notes
+    {
+      id: 'nte_p1', projectId: 'prj_spend', versionId: 'ver_spend_1', t: 6.0, tEnd: 9.0, authorId: 'marco', createdAt: ago(40),
+      body: 'B-roll here: the hourglass prop, slow push-in.', visibility: 'studio', status: 'claude', replies: [{ id: 'rep_8', authorId: 'claude', body: 'Generating with the Isometric lesson style. 2 of 6 shots ready.', createdAt: ago(4) }],
+    },
+    {
+      id: 'nte_l1', projectId: 'prj_lumen_serum', versionId: 'ver_lumen_1', t: 1.4, authorId: 'nina', createdAt: ago(80),
+      body: 'Love the cut at 0:01. Can the “after” hold half a second longer?', visibility: 'everyone', status: 'open', replies: [],
+    },
+  ];
+
+  const lib = (x: Partial<LibraryItem> & Pick<LibraryItem, 'id' | 'kind' | 'name' | 'description'>): LibraryItem => ({
+    workspaceId: 'greenlight', images: [], tags: [], usedIn: [], createdAt: ago(20 * D), updatedAt: ago(3 * D), by: 'ana', ...x,
+  });
+
+  const library: LibraryItem[] = [
+    lib({ id: 'lib_gl_logo', kind: 'brand', name: 'Logo', images: [media.img('p16.jpg')], tags: ['logo'], usedIn: ['prj_money_lesson', 'prj_hub_ugc', 'prj_safekids'],
+      description: 'Greenlight wordmark. GL Teal 400 on GL Teal 1000, or GL Teal 1000 on white. Never directly on a photo: put it on the frame.', board: { x: 40, y: 80, w: 260 } }),
+    lib({ id: 'lib_gl_colors', kind: 'brand', name: 'Colours', images: [media.img('p36.jpg')], tags: ['colour'], usedIn: ['prj_money_lesson', 'prj_hub_ugc'],
+      description: 'Core: GL Teal 400 and GL Teal 1000. Lessons add Lesson blue and Lesson yellow. Pink is never used.',
+      colors: [
+        { name: 'GL Teal 400', hex: '#00D9B4' }, { name: 'GL Teal 1000', hex: '#003835' }, { name: 'Neutral 1000', hex: '#1B1B1B' }, { name: 'Neutral 200', hex: '#F2F0EB' },
+        { name: 'Lesson blue', hex: '#ABCDD3' }, { name: 'Lesson yellow', hex: '#F6DC8B' }, { name: 'Lavender', hex: '#B5A1B8' }, { name: 'Outline ink', hex: '#262421' },
+      ], board: { x: 320, y: 80, w: 260 } }),
+    lib({ id: 'lib_gl_type', kind: 'brand', name: 'Type and corners', images: [media.img('p53.jpg')], tags: ['type'],
+      description: 'Greenlight Sans for headlines (we don’t have the files; use Poppins 700). Poppins for captions. Corners: 24 px on frames, 12 px on cards.',
+      fonts: [{ name: 'Greenlight Sans', role: 'Headlines' }, { name: 'Poppins', role: 'Captions, UI, fallback' }], board: { x: 600, y: 80, w: 260 } }),
+
+    lib({ id: 'lib_ch_creator', kind: 'character', name: 'Jordan', images: [media.poster('creator')], video: media.video('creator'), tags: ['creator', 'UGC'], usedIn: ['prj_hub_ugc', 'prj_effects'],
+      description: 'Late-20s parent and creator. Talks to camera in a bright living room. Use for UGC and testimonials. Casual, quick, a little dry.', board: { x: 40, y: 460, w: 180 } }),
+    lib({ id: 'lib_ch_host', kind: 'character', name: 'Dana', images: [media.poster('host')], video: media.video('host'), tags: ['host', 'explainer'], usedIn: ['prj_spend'],
+      description: 'Calm, credible explainer host at a desk. Use for lessons and product walkthroughs. Never sells; explains.', board: { x: 240, y: 460, w: 180 } }),
+    lib({ id: 'lib_ch_teen', kind: 'character', name: 'Mia', images: [media.poster('teen')], video: media.video('teen'), tags: ['teen'], usedIn: ['prj_safekids'],
+      description: '13-year-old Greenlight user. Use for kid-voice hooks about independence. Never gives financial advice.', board: { x: 440, y: 460, w: 180 } }),
+
+    lib({ id: 'lib_pr_hub', kind: 'product', name: 'Family Hub', images: [media.img('hub_1.jpg'), media.img('hub_2.jpg'), media.img('hub_3.jpg')], tags: ['hardware'], usedIn: ['prj_hub_ugc', 'prj_money_lesson', 'prj_holiday'],
+      description: 'Kitchen-counter screen with the family calendar, chores and allowance. From $79. 30-day money-back guarantee. Say “Family Hub”, never “the Hub”.', board: { x: 920, y: 80, w: 220 } }),
+    lib({ id: 'lib_pr_safekids', kind: 'product', name: 'Safe Kids', images: [media.img('safekids_1.jpg'), media.img('safekids_2.jpg'), media.img('safekids_3.jpg')], tags: ['hardware'], usedIn: ['prj_safekids'],
+      description: 'Location and safety for kids, without a phone. From $79. Lead with independence, not fear.', board: { x: 1160, y: 80, w: 220 } }),
+    lib({ id: 'lib_pr_card', kind: 'product', name: 'Greenlight Card', images: [media.img('card_1.jpg'), media.img('card_2.jpg'), media.img('card_3.jpg')], tags: ['card'], usedIn: ['prj_holiday'],
+      description: 'The debit card for kids and teens. Show the card in a hand or a wallet, never flat on a table.', board: { x: 920, y: 330, w: 220 } }),
+    lib({ id: 'lib_pr_chores', kind: 'product', name: 'Chores', images: [media.img('chores_1.jpg'), media.img('chores_2.jpg'), media.img('chores_3.jpg')], tags: ['app'],
+      description: 'Chores and allowance in the app. Pair with Family Hub when the kitchen is on screen.', board: { x: 1160, y: 330, w: 220 } }),
+    lib({ id: 'lib_pr_invest', kind: 'product', name: 'Invest', images: [media.img('invest_1.jpg'), media.img('invest_2.jpg'), media.img('invest_3.jpg')], tags: ['app'],
+      description: 'Investing for teens with parent approval. Needs the investing disclosure (see Price and legal lines).', board: { x: 920, y: 580, w: 220 } }),
+    lib({ id: 'lib_pr_levelup', kind: 'product', name: 'Level Up', images: [media.img('levelup_1.jpg'), media.img('levelup_2.jpg'), media.img('levelup_3.jpg')], tags: ['app'],
+      description: 'Money games and lessons inside the app. Use with the Money lesson format.', board: { x: 1160, y: 580, w: 220 } }),
+
+    lib({ id: 'lib_st_glossy', kind: 'style', name: 'Glossy frame', images: [media.img('gl_2.jpg'), media.img('gl_3.jpg'), media.img('gl_7.jpg'), media.img('gl_8.jpg')], tags: ['statics'], usedIn: ['prj_holiday'],
+      description: 'A real photo inside a soft, glossy teal frame, like the app’s screen. Headline in Poppins 700 under it, price badge bottom right.', board: { x: 40, y: 760, w: 240 } }),
+    lib({ id: 'lib_st_collage', kind: 'style', name: 'Paper collage', images: [media.img('ai_collage1.jpg'), media.img('ai_collage2.jpg'), media.img('gl_10.jpg'), media.img('gl_11.jpg')], tags: ['statics'], usedIn: ['prj_holiday'],
+      description: 'Cut-paper props (houses, calendars, trees) layered around real photos on GL Teal 1000.', board: { x: 300, y: 760, w: 240 } }),
+    lib({ id: 'lib_st_lesson', kind: 'style', name: 'Isometric lesson', images: [media.poster('money_v2'), media.img('prop_calendar.webp'), media.img('prop_hourglass_1.webp'), media.img('prop_coins_1.webp')], tags: ['video', 'lessons'], usedIn: ['prj_money_lesson', 'prj_spend'],
+      description: 'Pastel isometric props with an Outline ink stroke, on Lesson blue or Lesson yellow. Cards slide in on a slight diagonal.', board: { x: 560, y: 760, w: 240 } }),
+    lib({ id: 'lib_st_real', kind: 'style', name: 'Real life', images: [media.img('ai_hub1.jpg'), media.img('ai_hub2.jpg'), media.img('hub_2.jpg')], tags: ['photo'], usedIn: [],
+      description: 'Plain, warm family photography in real kitchens. No frames, no props. Natural light, slightly lifted blacks.', board: { x: 820, y: 830, w: 240 } }),
+
+    lib({ id: 'lib_vo_narrator', kind: 'voice', name: 'Narrator', audio: media.audio('narrator'), tags: ['lessons'], usedIn: ['prj_money_lesson'],
+      description: 'Warm, unhurried narrator for Money lessons. About 150 words a minute. Smiles on numbers.',
+      voice: { accent: 'US, neutral', settings: { stability: 0.62, style: 0.3, speed: 1 }, takes: [
+        { id: 'tk_1', text: 'Fixed costs are the bills that stay the same every month.', src: media.audio('narrator'), duration: 3.4, createdAt: ago(2 * D), by: 'marco' },
+      ] }, board: { x: 40, y: 1120, w: 260 } }),
+    lib({ id: 'lib_vo_creator', kind: 'voice', name: 'Jordan', audio: media.audio('voice_creator'), tags: ['UGC'], usedIn: ['prj_hub_ugc'],
+      description: 'Jordan’s own voice, cloned with consent. Casual, quick.', voice: { accent: 'US', settings: { stability: 0.45, style: 0.55, speed: 1.05 }, takes: [] }, board: { x: 320, y: 1120, w: 260 } }),
+    lib({ id: 'lib_vo_host', kind: 'voice', name: 'Dana', audio: media.audio('voice_host'), tags: ['explainer'], usedIn: ['prj_spend'],
+      description: 'Dana’s voice. Even and clear; good for numbers.', voice: { accent: 'US', settings: { stability: 0.7, style: 0.2, speed: 0.98 }, takes: [] }, board: { x: 600, y: 1120, w: 260 } }),
+    lib({ id: 'lib_vo_teen', kind: 'voice', name: 'Mia', audio: media.audio('voice_teen'), tags: ['teen'], usedIn: ['prj_safekids'],
+      description: 'Mia’s voice. Bright, a little fast. Parent consent on file.', voice: { accent: 'US', settings: { stability: 0.5, style: 0.5, speed: 1.08 }, takes: [] }, board: { x: 880, y: 1120, w: 260 } }),
+
+    lib({ id: 'lib_sk_brand', kind: 'skill', name: 'Greenlight brand rules', tags: ['always'], usedIn: ['prj_money_lesson', 'prj_hub_ugc', 'prj_safekids', 'prj_spend'], by: 'eduardo',
+      description: 'Read before making anything for Greenlight.',
+      skill: { trigger: 'Any Greenlight video, static or script.', body: `# Greenlight brand rules
+
+- Colours: GL Teal 400 (#00D9B4) and GL Teal 1000 (#003835). Lessons add Lesson blue and Lesson yellow. **Never pink.**
+- Type: Poppins 700 for headlines until we get Greenlight Sans; Poppins 500 for captions.
+- Say "Family Hub", "Safe Kids", "Greenlight Card". Never "the Hub".
+- Kids are never the ones giving financial advice. Parents and hosts explain; kids react.
+- Every price shows the guarantee or the disclaimer from **Price and legal lines**.
+- End cards: product name, "From $79" when it applies, the Greenlight logo on the frame.` }, board: { x: 1240, y: 830, w: 280 } }),
+    lib({ id: 'lib_sk_lesson', kind: 'skill', name: 'Money lesson format', tags: ['format'], usedIn: ['prj_money_lesson', 'prj_spend'], by: 'eduardo',
+      description: 'The structure every Money lesson follows.',
+      skill: { trigger: 'A Money lesson, or any explainer about a money concept.', body: `# Money lesson format
+
+1. **Hook, 0–3 s.** A question with a number on screen from frame one ("Spent last month: $???").
+2. **The idea, 3–15 s.** One sentence, one title card.
+3. **Three examples, 15–60 s.** Everyday, specific, priced.
+4. **The rule of thumb, 60–80 s.** One chart, three colours from the lesson palette.
+5. **Close, 80–92 s.** Where Greenlight helps. No hard sell.
+
+Style: Isometric lesson. Voice: Narrator.` }, board: { x: 1240, y: 1120, w: 280 } }),
+    lib({ id: 'lib_sk_legal', kind: 'skill', name: 'Price and legal lines', tags: ['legal'], usedIn: ['prj_money_lesson', 'prj_safekids'], by: 'mark',
+      description: 'Disclaimers Mark signs off on. Use the exact wording.',
+      skill: { trigger: 'Any price, plan, or investing claim on screen.', body: `# Price and legal lines
+
+- Any monthly price: "plus tax" directly under it, same size.
+- Hardware: "30-day money-back guarantee".
+- Investing: "Investing involves risk, including loss of principal." on screen for at least 2 s.
+- Survey numbers stay exact and carry the source.` }, board: { x: 1540, y: 830, w: 280 } }),
+    lib({ id: 'lib_sk_fx', kind: 'skill', name: 'video-effects', tags: ['effects'], usedIn: ['prj_effects', 'prj_hub_ugc'], by: 'eduardo',
+      description: '101 motion-design effects for talking-head videos (Orbit, Paper Cut, Clone Chorus…). Installed in Claude Code as a skill.',
+      skill: { trigger: 'A talking-head video that needs a hook, a list, a callout or a transition.', body: `# video-effects
+
+Installed at \`~/.claude/skills/video-effects\`. Prep the speaker once (cut-out, tracking, timed transcript), then apply effects by id:
+
+- \`paper_cut\`, \`clone_chorus\`, \`comic_panel\`, \`kinetic_captions\`, \`photo_collage\`, \`before_after\` …
+
+Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, board: { x: 1540, y: 1120, w: 280 } }),
+  ];
+
+  /* Libraries are canvases made of sections. Greenlight has its brand kit and a board of holiday references. */
+  const SEC: Record<string, { x: number; y: number; w: number; h: number }> = {
+    brand: { x: 0, y: 0, w: 1000, h: 380 }, character: { x: 1080, y: 0, w: 720, h: 560 },
+    product: { x: 0, y: 460, w: 1000, h: 560 }, voice: { x: 1080, y: 640, w: 720, h: 380 },
+    style: { x: 0, y: 1100, w: 1000, h: 520 }, skill: { x: 1080, y: 1100, w: 720, h: 520 },
+  };
+  const libraries: Library[] = [
+    {
+      id: 'lbr_gl_brand', workspaceId: 'greenlight', name: 'Greenlight brand kit', description: 'Everything that makes a Greenlight video look and sound like Greenlight.',
+      createdAt: ago(30 * D), updatedAt: ago(3 * D), by: 'ana',
+      sections: (['brand', 'character', 'product', 'voice', 'style', 'skill'] as const).map((k) => ({ id: `sec_gl_${k}`, kind: k, title: { brand: 'Brand', character: 'Characters', product: 'Products', voice: 'Voices', style: 'Styles', skill: 'Skills' }[k], ...SEC[k] })),
+    },
+    {
+      id: 'lbr_gl_holiday', workspaceId: 'greenlight', name: 'Holiday references', description: 'What we’re pulling from for the holiday push.',
+      createdAt: ago(4 * D), updatedAt: ago(1 * D), by: 'ana',
+      sections: [
+        { id: 'sec_hol_mood', kind: 'custom', title: 'Mood', x: 0, y: 0, w: 1000, h: 520 },
+        { id: 'sec_hol_gifts', kind: 'product', title: 'Gifts', x: 1080, y: 0, w: 720, h: 520 },
+      ],
+    },
+  ];
+  library.forEach((i) => { if (i.workspaceId === 'greenlight') { i.libraryId = 'lbr_gl_brand'; i.sectionId = `sec_gl_${i.kind}`; } });
+  library.push(
+    { ...lib({ id: 'lib_hol_snow', kind: 'style', name: 'Snow at the window', images: [media.img('gl_10.jpg')], tags: ['mood'], description: 'Warm kitchen light against a cold blue window. Laura asked for snow outside.' }), libraryId: 'lbr_gl_holiday', sectionId: 'sec_hol_mood' },
+    { ...lib({ id: 'lib_hol_collage', kind: 'style', name: 'Cut-paper trees', images: [media.img('ai_collage2.jpg')], tags: ['mood'], description: 'Paper trees and houses around a real photo.' }), libraryId: 'lbr_gl_holiday', sectionId: 'sec_hol_mood' },
+    { ...lib({ id: 'lib_hol_glossy', kind: 'style', name: 'Glossy gift frame', images: [media.img('ai_glossy1.jpg')], tags: ['mood'], description: 'The teal frame with a ribbon.' }), libraryId: 'lbr_gl_holiday', sectionId: 'sec_hol_mood' },
+    { ...lib({ id: 'lib_hol_line', kind: 'skill', name: 'Holiday copy lines', tags: ['copy'], description: 'Lines Laura approved for the season.', skill: { trigger: 'Holiday statics and videos.', body: '- “The gift that teaches them money.”\n- “Their first card. Your peace of mind.”\n- Never say “Black Friday”.' } }), libraryId: 'lbr_gl_holiday', sectionId: 'sec_hol_mood' },
+    { ...lib({ id: 'lib_hol_card', kind: 'product', name: 'Greenlight Card, gift box', images: [media.img('card_2.jpg')], tags: ['gift'], description: 'The card in its holiday sleeve.' }), libraryId: 'lbr_gl_holiday', sectionId: 'sec_hol_gifts' },
+    { ...lib({ id: 'lib_hol_hub', kind: 'product', name: 'Family Hub, wrapped', images: [media.img('hub_3.jpg')], tags: ['gift'], description: 'Family Hub on the kitchen counter, bow on top.' }), libraryId: 'lbr_gl_holiday', sectionId: 'sec_hol_gifts' },
+  );
+
+  /* Formats: projects saved so the team can make them again */
+  const formats: Format[] = [
+    { id: 'fmt_money', workspaceId: 'greenlight', name: 'Money lesson', category: 'Lessons', summary: 'Explainer, 9 scenes, 92 s', description: 'Hook with a number, one idea, three priced examples, a rule of thumb, a soft close.', sourceProjectId: 'prj_money_lesson', poster: media.poster('money_v2'), video: media.video('money_v2'), aspect: '9:16', scenes: 9, duration: 92, by: 'eduardo', createdAt: ago(2 * D), uses: 4 },
+    { id: 'fmt_creator', workspaceId: 'greenlight', name: 'Creator testimonial', category: 'UGC', summary: 'UGC review, 4 scenes, 15 s', description: 'A parent talks to camera about one everyday problem, then the product, then the price.', sourceProjectId: 'prj_hub_ugc', poster: media.poster('creator'), video: media.video('creator'), aspect: '9:16', scenes: 4, duration: 15, by: 'marco', createdAt: ago(3 * D), uses: 7 },
+    { id: 'fmt_teen', workspaceId: 'greenlight', name: 'Kid-voice hook', category: 'Hooks', summary: 'Hook, 3 scenes, 15 s', description: 'A kid opens on independence; a parent closes on safety.', sourceProjectId: 'prj_safekids', poster: media.poster('teen'), video: media.video('teen'), aspect: '9:16', scenes: 3, duration: 15, by: 'eduardo', createdAt: ago(5 * D), uses: 3 },
+    { id: 'fmt_papercut', workspaceId: 'greenlight', name: 'Paper cut reveal', category: 'Hooks', summary: 'Effect hook, 2 scenes, 4 s', description: 'The speaker tears through a paper wall on the first word.', poster: media.fx('paper_cut.jpg'), video: media.fx('paper_cut.mp4'), aspect: '9:16', scenes: 2, duration: 4, by: 'ana', createdAt: ago(6 * D), uses: 5 },
+    { id: 'fmt_collage', workspaceId: 'greenlight', name: 'Photo collage story', category: 'Product launch', summary: 'Product story, 5 scenes, 6 s', description: 'Family photos stack into the product on the last beat.', poster: media.fx('photo_collage.jpg'), video: media.fx('photo_collage.mp4'), aspect: '9:16', scenes: 5, duration: 6, by: 'marco', createdAt: ago(8 * D), uses: 2 },
+    { id: 'fmt_before', workspaceId: 'greenlight', name: 'Before and after', category: 'UGC', summary: 'Split screen, 2 scenes, 3 s', description: 'Life before Greenlight on the left, after on the right.', poster: media.fx('before_after.jpg'), video: media.fx('before_after.mp4'), aspect: '9:16', scenes: 2, duration: 3, by: 'ana', createdAt: ago(9 * D), uses: 6 },
+    { id: 'fmt_glossy', workspaceId: 'greenlight', name: 'Glossy frame static', category: 'Statics', summary: 'Static, 1 frame, 4:5', description: 'A real photo in the teal frame, headline below, price badge.', poster: media.img('gl_7.jpg'), aspect: '4:5', scenes: 1, by: 'ana', createdAt: ago(10 * D), uses: 11 },
+    { id: 'fmt_asp', workspaceId: 'aspire', name: 'Stage talk cut-down', category: 'Shorts', summary: 'Talk clip, 4 scenes, 30 s', description: 'A line from the stage, a graphic, the payoff.', poster: media.poster('clip_ui'), video: media.video('clip_ui'), aspect: '9:16', scenes: 4, duration: 30, by: 'eduardo', createdAt: ago(9 * D), uses: 8 },
+  ];
+
+  const directions: Direction[] = [
+    { id: 'dir_h1', projectId: 'prj_holiday', code: 'V1', title: 'Glossy frame',
+      rationale: 'Our real photography inside the soft teal frame of the app. It reads as Greenlight from across the room, and the frame gives the price a home.',
+      images: [media.img('gl_7.jpg'), media.img('gl_2.jpg'), media.img('gl_3.jpg'), media.img('gl_8.jpg')], status: 'proposed', likes: ['laura'],
+      comments: [{ id: 'dc_1', authorId: 'laura', body: 'This feels most like us. Could we see one with snow outside the window?', createdAt: ago(1 * D) }],
+      frame: { x: 0, y: 0, w: 760, h: 620 } },
+    { id: 'dir_h2', projectId: 'prj_holiday', code: 'V2', title: 'Paper collage',
+      rationale: 'Cut-paper houses, trees and calendars around real families. Handmade and seasonal without a single snowflake cliché. Stands out in a feed full of glossy.',
+      images: [media.img('ai_collage1.jpg'), media.img('ai_collage2.jpg'), media.img('gl_10.jpg'), media.img('gl_11.jpg')], status: 'proposed', likes: ['maya'],
+      comments: [], frame: { x: 840, y: 0, w: 760, h: 620 } },
+    { id: 'dir_h3', projectId: 'prj_holiday', code: 'V3', title: 'Isometric lesson',
+      rationale: 'The world of the Money lessons: pastel isometric gifts, envelopes and coins. Ties holiday spending to the lessons parents already watch.',
+      images: [media.img('prop_giftboxes.webp'), media.img('prop_envelope.webp'), media.img('prop_coins_1.webp'), media.img('prop_calendar.webp')], status: 'proposed', likes: [],
+      comments: [], frame: { x: 0, y: 700, w: 760, h: 620 } },
+    { id: 'dir_h4', projectId: 'prj_holiday', code: 'V4', title: 'Real life, no frame',
+      rationale: 'Honest photography of families using Family Hub in their own kitchens. The cheapest to produce and the one people trust most in tests.',
+      images: [media.img('ai_hub1.jpg'), media.img('hub_1.jpg'), media.img('ai_hub2.jpg'), media.img('hub_3.jpg')], status: 'proposed', likes: [],
+      comments: [], frame: { x: 840, y: 700, w: 760, h: 620 } },
+    // Wealth Outside Wall Street
+    { id: 'dir_w1', projectId: 'prj_wows_keyart', code: 'V1', title: 'Money as material', rationale: 'Banknotes folded into the things you build a life with.', images: [media.img('prop_banknotes.webp'), media.img('prop_suitcase.webp'), media.img('prop_padlock_1.webp')], status: 'chosen', chosenBy: 'ben', chosenAt: ago(2 * D), likes: ['ben'], comments: [], frame: { x: 0, y: 0, w: 760, h: 620 } },
+    { id: 'dir_w2', projectId: 'prj_wows_keyart', code: 'V2', title: 'Time is the asset', rationale: 'Hourglasses and stopwatches: the cost of waiting.', images: [media.img('prop_hourglass_1.webp'), media.img('prop_stopwatch.webp'), media.img('prop_alarm.webp')], status: 'passed', likes: [], comments: [], frame: { x: 840, y: 0, w: 760, h: 620 } },
+  ];
+
+  const activity: Activity[] = [
+    { id: 'act_1', workspaceId: 'greenlight', projectId: 'prj_money_lesson', actorId: 'laura', verb: 'commented', text: 'Money lesson: Fixed costs', quote: 'The pie should use our lesson palette (blue, yellow, lavender) instead of pink.', t: 66, noteId: 'nte_m4', versionId: 'ver_money_3', createdAt: ago(18), thumb: media.poster('money_v3') },
+    { id: 'act_2', workspaceId: 'greenlight', projectId: 'prj_money_lesson', actorId: 'mark', verb: 'commented', text: 'Money lesson: Fixed costs', quote: '“$17.99/mo” needs “plus tax” under it, at the same size as the price.', t: 44, noteId: 'nte_m3', versionId: 'ver_money_3', createdAt: ago(42), thumb: media.poster('money_v3') },
+    { id: 'act_3', workspaceId: 'greenlight', projectId: 'prj_money_lesson', actorId: 'maya', verb: 'commented', text: 'Money lesson: Fixed costs', quote: 'Love this card. Could the old prices strike through one at a time?', t: 22, noteId: 'nte_m2', versionId: 'ver_money_3', createdAt: ago(62), thumb: media.poster('money_v3') },
+    { id: 'act_4', workspaceId: 'greenlight', projectId: 'prj_hub_ugc', actorId: 'eduardo', verb: 'shared', text: 'Family Hub: creator UGC v2 for review', versionId: 'ver_hub_2', createdAt: ago(3 * H), thumb: media.poster('creator') },
+    { id: 'act_5', workspaceId: 'greenlight', projectId: 'prj_money_lesson', actorId: 'claude', verb: 'delivered', text: 'v3 of Money lesson: Fixed costs', quote: 'Intro cut from 6.0 s to 3.2 s. Price rows 20% larger.', versionId: 'ver_money_3', createdAt: ago(5 * H), thumb: media.poster('money_v3') },
+    { id: 'act_6', workspaceId: 'greenlight', projectId: 'prj_holiday', actorId: 'laura', verb: 'liked', text: 'V1 Glossy frame in Holiday campaign', quote: 'This feels most like us.', createdAt: ago(1 * D), thumb: media.img('gl_7.jpg') },
+    { id: 'act_7', workspaceId: 'greenlight', projectId: 'prj_safekids', actorId: 'maya', verb: 'approved', text: 'v2 of Safe Kids: teen hook', versionId: 'ver_safe_2', createdAt: ago(1 * D + 2 * H), thumb: media.poster('teen') },
+    { id: 'act_8', workspaceId: 'greenlight', projectId: 'prj_holiday', actorId: 'ana', verb: 'added', text: 'four directions to Holiday campaign', createdAt: ago(2 * D), thumb: media.img('ai_collage1.jpg') },
+    { id: 'act_9', workspaceId: 'aspire', projectId: 'prj_aspire_w2', actorId: 'claude', verb: 'delivered', text: '22 clips for Week 2', createdAt: ago(54), thumb: media.poster('clip_ui') },
+    { id: 'act_10', workspaceId: 'lumen', projectId: 'prj_lumen_serum', actorId: 'nina', verb: 'commented', text: 'Serum UGC ad', quote: 'Love the cut at 0:01.', t: 1.4, noteId: 'nte_l1', createdAt: ago(80), thumb: media.fx('before_after.jpg') },
+  ];
+
+
+  let g = 0;
+  const gen = (x: Omit<Generation, 'id' | 'status' | 'createdAt' | 'aspect'> & Partial<Pick<Generation, 'aspect' | 'status'>> & { ago?: number }): Generation => {
+    const { ago: a = 60 * 24, ...rest } = x;
+    return { id: `gen_${++g}`, status: 'ready', aspect: '9:16', createdAt: ago(a), ...rest };
+  };
+  const PROPS: [string, string][] = [
+    ['prop_calendar.webp', 'Isometric wall calendar with a red ring on the 1st'], ['prop_hourglass_1.webp', 'Isometric hourglass, sand half run'], ['prop_coins_1.webp', 'Stack of gold coins, isometric'],
+    ['prop_envelope.webp', 'Envelope with banknotes peeking out'], ['prop_receipts.webp', 'Pile of curled receipts'], ['prop_phone_apps.webp', 'Phone with subscription app icons'],
+    ['prop_padlock_1.webp', 'Padlock on a ledger'], ['prop_stopwatch.webp', 'Stopwatch, pastel'], ['prop_banknotes.webp', 'Fan of banknotes'],
+  ];
+  const SCENES: [string, string][] = [
+    ['canvas', 'Price card slides in on a diagonal'], ['charts', 'Bar chart grows, Lesson blue'], ['numbers', 'Numbers tick up to $61,850'], ['flow', 'Money flows from salary to bills'],
+    ['speed', 'Calendar pages flip fast'], ['to3d', 'Flat card folds into 3D'], ['ui', 'App screen with subscriptions'], ['misc', 'Props settle on the desk'],
+  ];
+  const generations: Generation[] = [
+    ...PROPS.map(([f, p], i) => gen({ projectId: 'prj_money_lesson', kind: 'image', prompt: `${p}. Pastel, Outline ink stroke, on Lesson blue.`, model: 'Nano Banana Pro', src: media.img(f), poster: media.img(f), aspect: '1:1', by: i % 3 ? 'claude' : 'ava', folder: 'Props', ago: 6 * 60 + i * 3 })),
+    ...SCENES.map(([c, p], i) => gen({ projectId: 'prj_money_lesson', kind: 'video', prompt: `${p}. Isometric lesson style, 5 s.`, model: i % 2 ? 'Kling 4.0' : 'H3 Max', src: media.video('clip_' + c), poster: media.poster('clip_' + c), duration: 5.17, by: 'claude', folder: 'Scenes', ago: 5 * 60 + 40 - i * 2 })),
+    gen({ projectId: 'prj_money_lesson', kind: 'audio', prompt: 'Fixed costs are the bills that stay the same every month.', model: 'AIVideo Voice · Narrator', src: media.audio('narrator'), duration: 3.4, by: 'marco', folder: 'Voice', ago: 5 * 60 }),
+    gen({ projectId: 'prj_money_lesson', kind: 'audio', prompt: 'Light pizzicato bed, 92 bpm, warm and curious.', model: 'Music v2', src: media.audio('music'), duration: 30, by: 'ava', folder: 'Voice', ago: 5 * 60 + 10 }),
+    ...(['paper_cut', 'clone_chorus', 'kinetic_captions', 'phone_mockup', 'photo_collage', 'headline_match_ugc'] as const).map((f, i) => gen({ projectId: 'prj_hub_ugc', kind: 'video', prompt: `Hook test: ${f.replace(/_/g, ' ')} on Jordan’s first line.`, model: 'video-effects', src: media.fx(f + '.mp4'), poster: media.fx(f + '.jpg'), duration: 3.8, aspect: '9:16', by: 'claude', folder: 'Hooks', ago: 3 * 60 + i })),
+    ...(['comic_panel', 'light_painting', 'living_painting', 'orbit', 'checklist', 'before_after'] as const).map((f, i) => gen({ projectId: 'prj_effects', kind: 'video', prompt: `${f.replace(/_/g, ' ')} on the creator line.`, model: 'video-effects', src: media.fx(f + '.mp4'), poster: media.fx(f + '.jpg'), duration: 3.8, by: 'claude', folder: 'Effects', ago: 2 * 24 * 60 + i })),
+    gen({ projectId: 'prj_spend', kind: 'video', prompt: 'Hourglass prop, slow push-in, Lesson yellow.', model: 'H3 Max', src: media.video('clip_speed'), poster: media.poster('clip_speed'), duration: 5.17, by: 'claude', folder: 'B-roll', ago: 6 }),
+    gen({ projectId: 'prj_spend', kind: 'video', prompt: 'Receipts pile up, isometric.', model: 'H3 Max', src: media.video('clip_misc'), poster: media.poster('clip_misc'), duration: 5.17, by: 'claude', folder: 'B-roll', ago: 5 }),
+    ...[0, 1, 2, 3].map((i) => gen({ projectId: 'prj_spend', kind: 'video', prompt: ['Shopping bag tips over, coins spill', 'Calendar with a 24 h ring', 'Phone shows “Add to cart”', 'Wallet closes slowly'][i], model: 'H3 Max', src: '', status: 'generating', by: 'claude', folder: 'B-roll', ago: 1 })),
+    ...(['ui', 'numbers', 'charts', 'flow'] as const).map((c, i) => gen({ projectId: 'prj_aspire_w2', kind: 'video', prompt: ['Business IQ 100 card over the tower', 'Financial IQ 20 counter', 'Gold bars stack', 'Money moves to the right column'][i], model: 'Kling 4.0', src: media.video('clip_' + c), poster: media.poster('clip_' + c), duration: 5.17, by: 'claude', folder: 'Ad 1', ago: 60 + i })),
+  ];
+
+  const avaMoney: AvaMessage[] = [
+    { id: 'am_1', role: 'user', authorId: 'eduardo', text: 'Make v3 from Laura’s and Maya’s notes on v2. Keep the isometric style.', createdAt: ago(5 * 60 + 50) },
+    { id: 'am_2', role: 'ava', text: 'On it. I’ll follow the Greenlight brand rules and the Money lesson format.', createdAt: ago(5 * 60 + 49), steps: [
+      { id: 's1', kind: 'read', label: 'Read 2 notes on v2', detail: 'Laura at 0:01 · Maya at 0:22', status: 'done' },
+      { id: 's2', kind: 'library', label: 'Read skill: Greenlight brand rules', status: 'done' },
+      { id: 's3', kind: 'generate', label: 'Generated 8 props', detail: 'Nano Banana Pro · Isometric lesson', media: PROPS.slice(0, 8).map(([f]) => media.img(f)), status: 'done' },
+      { id: 's4', kind: 'edit', label: 'Trimmed the intro from 6.0 s to 3.2 s', status: 'done' },
+      { id: 's5', kind: 'edit', label: 'Enlarged the price rows by 20%', status: 'done' },
+      { id: 's6', kind: 'render', label: 'Rendered v3', detail: '1:32 · 9:16 · 1080p', status: 'done' },
+    ] },
+    { id: 'am_3', role: 'ava', text: 'v3 is ready. The title lands at 0:03 and the prices read on a phone. I replied to both notes so Laura and Maya can resolve them.', link: { label: 'Open v3', to: '/p/prj_money_lesson?v=3' }, createdAt: ago(5 * 60) },
+    { id: 'am_4', role: 'user', authorId: 'sofia', text: 'What’s still open on v3?', createdAt: ago(30) },
+    { id: 'am_5', role: 'ava', text: 'Five notes. Greenlight asked for the hook number on the first frame (0:02), prices that strike through one by one (0:22) and lesson colours on the pie (1:06). Mark needs “plus tax” under $17.99/mo (0:44). You flagged the VO level at 0:58, which only the studio sees.', suggestions: ['Make v4 from these notes', 'Hand them to Claude Code', 'Draft a reply to Laura'], createdAt: ago(29) },
+  ];
+
+  const sessions: ClaudeSession[] = [
+    { id: 'ses_1', personId: 'eduardo', app: 'Claude Code', device: 'MacBook Pro', lastActive: ago(0), projectId: 'prj_money_lesson', status: 'active' },
+    { id: 'ses_2', personId: 'marco', app: 'Claude Code', device: 'Studio iMac', lastActive: ago(4), projectId: 'prj_spend', status: 'active' },
+    { id: 'ses_3', personId: 'laura', app: 'Claude', device: 'Laura’s MacBook Air', lastActive: ago(2 * D), status: 'idle' },
+  ];
+
+  const folderSeed = seedFolders(now);
+  return {
+    v: 7,
+    viewer: { personId: 'eduardo', role: 'studio' },
+    workspaceId: 'greenlight',
+    theme: 'dark',
+    sidebarCollapsed: false,
+    timelineOpen: false,
+    people, workspaces, versions, notes, library, directions, activity, sessions,
+    projects: projects.map((p) => (folderSeed.assign[p.id] ? { ...p, folderId: folderSeed.assign[p.id] } : p)),
+    folders: folderSeed.folders,
+    pinned: ['prj_money_lesson', 'prj_holiday'],
+    favorites: ['prj_money_lesson'],
+    recent: ['prj_money_lesson', 'prj_holiday', 'prj_hub_ugc', 'prj_spend', 'prj_safekids'],
+    tray: [],
+    claudeTarget: 'code',
+    permissions: { generate: 'ask', generateLimit: 50, resolveNotes: false, shareWithClient: false, deliverVersions: true },
+    generations,
+    timelines,
+    formats,
+    libraries,
+    avaOpen: false,
+    ava: { prj_money_lesson: avaMoney },
+  };
+}

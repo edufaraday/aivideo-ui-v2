@@ -1,0 +1,246 @@
+/* All projects. Layout only; looks come from ui.css. Prefix: pj- */
+
+.pj-in.page-in { gap: 0; grid-template-columns: minmax(0, 1fr); }
+
+/* ---------- head ---------- */
+.pj-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+.pj-head .page-head { min-width: 0; }
+
+/* ---------- toolbar: sticks to the top of the scroll area ---------- */
+.pj-bar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+  padding: 12px 0;
+}
+/* background reaches the page gutters so cards (and their hover shadow) slide under it cleanly,
+   without widening the scroll area */
+.pj-bar::before {
+  content: ""; position: absolute; z-index: -1; inset: 0 calc(var(--gut) * -1);
+  background: var(--bg);
+  box-shadow: 0 1px 0 transparent;
+  transition: box-shadow var(--t-fast) var(--ease);
+}
+.pj-bar[data-stuck="true"]::before { box-shadow: 0 1px 0 var(--line); }
+
+/* no status filters in v2: a quiet count on the left, tools on the right */
+.pj-count { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.pj-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
+
+.pj-search.search { width: 200px; min-width: 150px; flex: 0 1 200px; padding-right: 6px; transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
+.pj-search.search:hover { background: var(--surface-2); }
+.pj-search.search:focus-within { background: var(--surface); box-shadow: inset 0 0 0 1px var(--ink-2), 0 0 0 3px var(--pink-soft); }
+.pj-search-l { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 100%; cursor: text; }
+.pj-search input::-webkit-search-cancel-button,
+.pj-search input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.pj-search input::placeholder { color: var(--faint); }
+.pj-kbd { flex: none; margin-right: 2px; transition: opacity var(--t-fast); }
+.pj-search:focus-within .pj-kbd { opacity: 0; }
+.pj-x {
+  display: grid; place-items: center; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--surface-3); color: var(--ink-2);
+}
+.pj-x:hover { background: var(--ink-2); color: var(--bg); }
+.pj-x .ic { width: 12px; height: 12px; stroke-width: 2; }
+
+.pj-tools .btn.pj-sort { min-height: 34px; color: var(--ink-2); gap: 6px; padding: 0 12px 0 10px; }
+.pj-tools .btn.pj-sort.pj-sort-icon { width: 34px; padding: 0; }
+.pj-tools .btn.pj-sort .ic { color: var(--mute); }
+.pj-tools .btn.pj-sort:hover .ic, .pj-tools .btn.pj-sort[aria-expanded="true"] .ic { color: var(--ink); }
+.pj-tools .btn.pj-sort[aria-expanded="true"] { background: var(--surface-2); }
+/* any order but the default says its name next to the icon */
+.pj-sort-t { max-width: 140px; overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: var(--ink); }
+
+.pj-seg.seg button { height: 28px; padding: 0 10px; }
+.pj-seg .ic { width: 15px; height: 15px; }
+
+/* ---------- body ---------- */
+.pj-body { margin-top: 20px; min-width: 0; }
+.pj-secs { display: grid; gap: 44px; }
+/* the grid fills a full-width row: steady columns, generous rhythm, no orphan-wide cards */
+.pj-grid.grid-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); gap: 32px 20px; }
+.pj-grid .pcard { gap: 12px; }
+.pj-grid .pcard-b { gap: 4px; }
+.pj-empty { margin-top: 8px; }
+.pj-empty .btn { margin-top: 6px; }
+
+/* ---------- folders: tiles above the loose projects; ?folder= opens one in place ---------- */
+.pj-newf { flex: none; margin-top: 6px; }
+.pj-fsec { margin-bottom: 44px; }
+.pj-folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.pj-ft {
+  position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 8px 10px 10px;
+  border-radius: var(--r-media); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
+  transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.pj-ft:hover { background: var(--surface-2); }
+.pj-ft:focus-within:has(.pj-ft-name:focus-visible) { box-shadow: inset 0 0 0 2px var(--pink); }
+.pj-ft[data-over="true"] { background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--ink); }
+/* up to three posters, fanned; an empty folder shows the folder glyph */
+.pj-ft-stack { position: relative; flex: none; width: 52px; height: 40px; display: grid; place-items: center; color: var(--faint); }
+.pj-ft-stack img {
+  position: absolute; top: 0; width: 30px; height: 40px; object-fit: cover; border-radius: 6px;
+  background: var(--surface-2); box-shadow: 0 0 0 1.5px var(--surface);
+}
+.pj-ft-stack img:nth-child(1) { left: 0; }
+.pj-ft-stack img:nth-child(2) { left: 11px; transform: scale(.92); transform-origin: right center; }
+.pj-ft-stack img:nth-child(3) { left: 22px; transform: scale(.84); transform-origin: right center; }
+.pj-ft:hover .pj-ft-stack img, .pj-ft[data-over="true"] .pj-ft-stack img { box-shadow: 0 0 0 1.5px var(--surface-2); }
+.pj-ft-stack:not(:has(img)) { border-radius: 8px; background: var(--surface-2); width: 40px; margin-right: 12px; }
+.pj-ft-stack .ic { width: 18px; height: 18px; }
+.pj-ft-b { display: grid; gap: 1px; flex: 1; min-width: 0; line-height: 1.3; }
+.pj-ft-name { font-size: 14px; font-weight: 600; color: var(--ink); letter-spacing: -.005em; outline: none; }
+/* the whole tile opens the folder */
+.pj-ft-name::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.pj-ft-n { font-size: 12.5px; color: var(--mute); }
+.pj-ft-more { position: relative; z-index: 1; flex: none; color: var(--mute); opacity: 0; transition: opacity var(--t-fast), background var(--t-fast), color var(--t-fast); }
+.pj-ft:hover .pj-ft-more, .pj-ft:focus-within .pj-ft-more, .pj-ft-more[aria-expanded="true"] { opacity: 1; }
+.pj-ft-input, .pj-crumb-input {
+  min-width: 0; width: 100%; margin: -2px 0 -2px -4px; padding: 1px 4px; border: 0; border-radius: 6px;
+  background: var(--bg); color: var(--ink); font: inherit; letter-spacing: inherit; outline: none;
+  box-shadow: inset 0 0 0 1px var(--ink-2), 0 0 0 3px var(--pink-soft);
+}
+.pj-ft-input { position: relative; z-index: 1; font-size: 14px; font-weight: 600; }
+
+/* breadcrumb: Projects › Folder */
+.pj-crumbs { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pj-crumbs-h { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pj-crumb-up { flex: none; color: var(--mute); border-radius: 8px; transition: color var(--t-fast), box-shadow var(--t-fast); }
+.pj-crumb-up:hover { color: var(--ink); }
+.pj-crumb-up[data-over="true"] { color: var(--ink); box-shadow: 0 0 0 4px var(--surface-2); background: var(--surface-2); }
+.pj-crumb-sep.ic { flex: none; width: .8em; height: .8em; color: var(--faint); }
+.pj-crumb-cur { min-width: 0; }
+.pj-crumb-input { width: min(100%, 14em); }
+.pj-crumbs .pj-ft-more { opacity: 1; }
+
+/* grid cards: a ⋯ at the end of the meta row; dragging a card onto a folder moves it */
+.pj-cell { min-width: 0; display: grid; }
+.pcard-menu { flex: none; display: flex; margin: -6px -6px -6px 0; }
+.pj-card-more { color: var(--mute); opacity: 0; transition: opacity var(--t-fast), background var(--t-fast), color var(--t-fast); }
+.pj-cell:hover .pj-card-more, .pj-cell:focus-within .pj-card-more, .pj-card-more[aria-expanded="true"] { opacity: 1; }
+.pj-card-more:hover, .pj-card-more[aria-expanded="true"], .pj-ft-more:hover, .pj-ft-more[aria-expanded="true"] { background: var(--surface-3); color: var(--ink); }
+@media (hover: none) { .pj-ft-more, .pj-card-more { opacity: 1; } }
+
+/* ---------- list view ---------- */
+.pj-list { container-type: inline-size; min-width: 0; }
+.pj-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.pj-table th { text-align: left; font-weight: 600; }
+.pj-table thead th { padding: 0 10px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pj-table td { height: 62px; padding: 0 10px; vertical-align: middle; box-shadow: inset 0 1px 0 var(--line); transition: background var(--t-fast) var(--ease); }
+.pj-table td.pj-c-act { padding-right: 6px; }
+
+/* column widths (the header row sets them in a fixed layout); Project takes the rest */
+.pj-table .pj-c-proj { width: auto; }
+.pj-table .pj-c-ver { width: 80px; }
+.pj-table .pj-c-notes { width: 100px; }
+.pj-table .pj-c-people { width: 108px; }
+.pj-table .pj-c-upd { width: 116px; }
+.pj-table .pj-c-act { width: 76px; }
+
+.pj-table .pj-group th { padding: 28px 10px 10px; }
+.pj-table tbody:first-of-type .pj-group th { padding-top: 6px; }
+
+.pj-row { cursor: pointer; }
+.pj-row:hover td { background: var(--surface); }
+.pj-row:hover td, .pj-row:hover + .pj-row td,
+.pj-row:focus-visible td, .pj-row:focus-visible + .pj-row td { box-shadow: none; }
+.pj-row:hover td:first-child, .pj-row:focus-visible td:first-child { border-radius: 12px 0 0 12px; }
+.pj-row:hover td:last-child, .pj-row:focus-visible td:last-child { border-radius: 0 12px 12px 0; }
+/* keyboard focus: the same rounded shape as hover, ringed. Drawn on the cells, since outlines on <tr> are unreliable. */
+.pj-table tr.pj-row:focus-visible { outline: none; }
+.pj-table tr.pj-row:focus-visible td { background: var(--surface); box-shadow: inset 0 2px 0 var(--pink), inset 0 -2px 0 var(--pink); }
+.pj-table tr.pj-row:focus-visible td:first-child { box-shadow: inset 2px 0 0 var(--pink), inset 0 2px 0 var(--pink), inset 0 -2px 0 var(--pink); }
+.pj-table tr.pj-row:focus-visible td:last-child { box-shadow: inset -2px 0 0 var(--pink), inset 0 2px 0 var(--pink), inset 0 -2px 0 var(--pink); }
+
+.pj-proj { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pj-thumb {
+  position: relative; display: grid; place-items: center; flex: none; width: 48px; height: 30px; overflow: hidden;
+  border-radius: 7px; background: var(--surface-2); color: var(--faint);
+}
+.pj-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+.pj-thumb::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; }
+.pj-name { display: grid; gap: 1px; min-width: 0; line-height: 1.3; }
+.pj-title { font-size: 14px; font-weight: 600; color: var(--ink); letter-spacing: -.005em; }
+.pj-title:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.pj-kind { font-size: 12.5px; color: var(--mute); }
+
+.pj-v { font-size: 13px; color: var(--ink-2); }
+/* cells only: the header keeps the quiet .label size */
+.pj-table td.pj-c-upd { color: var(--mute); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pj-c-people .avs { vertical-align: middle; }
+.pj-c-people .avs .av { box-shadow: 0 0 0 2px var(--bg); transition: box-shadow var(--t-fast) var(--ease); }
+.pj-row:hover .pj-c-people .avs .av, .pj-row:focus-visible .pj-c-people .avs .av { box-shadow: 0 0 0 2px var(--surface); }
+
+.pj-acts { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.pj-acts .pj-pin, .pj-acts .pj-more { color: var(--mute); opacity: 0; transition: opacity var(--t-fast), background var(--t-fast), color var(--t-fast); }
+.pj-row:hover .pj-acts .pj-pin, .pj-row:hover .pj-acts .pj-more,
+.pj-row:focus-within .pj-acts .pj-pin, .pj-row:focus-within .pj-acts .pj-more,
+.pj-acts .pj-more[aria-expanded="true"] { opacity: 1; }
+.pj-acts .pj-pin[aria-pressed="true"] { opacity: 1; background: transparent; color: var(--ink); }
+/* pinned reads as a filled pin, in greyscale */
+.pj-acts .pj-pin[aria-pressed="true"] .ic { fill: currentColor; }
+.pj-acts .pj-pin:hover, .pj-acts .pj-more:hover, .pj-acts .pj-more[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+@media (hover: none) { .pj-acts .pj-pin, .pj-acts .pj-more { opacity: 1; } }
+
+/* narrower content: drop the least important columns first */
+@container (max-width: 860px) {
+  .pj-table .pj-c-people { display: none; }
+}
+@container (max-width: 700px) {
+  .pj-table .pj-c-ver, .pj-table .pj-c-notes { display: none; }
+}
+
+/* ---------- narrow screens ---------- */
+@media (min-width: 1440px) {
+  .pj-search.search { width: 240px; flex-basis: 240px; }
+}
+/* ---------- phones: the count, search behind an icon, cards only ---------- */
+.pj-search-ib, .pj-cancel { flex: none; }
+@media (max-width: 760px) {
+  .pj-in.page-in { padding-top: 16px; }
+  .pj-head { margin-bottom: 8px; }
+  .pj-head .page-head { gap: 4px; }
+  .pj-head .t-title { font-size: 28px; }
+  .pj-head .page-head p { font-size: 14px; }
+
+  .pj-bar { flex-wrap: nowrap; gap: 4px; min-height: 60px; padding: 10px 0; }
+  .pj-count { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+
+  .pj-tools { flex: none; gap: 2px; width: auto; margin-left: auto; }
+  .pj-bar[data-search="open"] .pj-tools { flex: 1 1 auto; min-width: 0; }
+  /* the field stays in the DOM while closed (1px, invisible), so a tap can focus it and raise the keyboard.
+     Not zero: iOS won't give the keyboard to a field with no size. */
+  .pj-search.search { flex: 0 0 1px; width: 1px; min-width: 0; height: 40px; margin-left: -1px; padding: 0; opacity: 0; overflow: hidden; pointer-events: none; }
+  .pj-bar[data-search="open"] .pj-search.search {
+    flex: 1 1 auto; width: auto; margin-left: 0; padding: 0 6px 0 12px; opacity: 1; pointer-events: auto; animation: pj-fade var(--t-fast) var(--ease);
+  }
+  .pj-search input { font-size: 16px; }
+  .pj-kbd { display: none; }
+  .pj-x { position: relative; width: 28px; height: 28px; }
+  .pj-x::after { content: ""; position: absolute; inset: -6px; }
+  .pj-tools .btn.pj-sort.pj-sort-icon { width: 40px; min-height: 40px; }
+  .pj-tools .btn.pj-sort-on { position: relative; }
+  .pj-tools .btn.pj-sort-on::after { content: ""; position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
+  .pj-tools .pj-cancel { min-height: 40px; padding: 0 8px; }
+
+  .pj-body { margin-top: 8px; }
+  .pj-head { align-items: flex-end; }
+  .pj-newf { margin-top: 0; }
+  .pj-fsec { margin-bottom: 32px; }
+  .pj-folders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .pj-ft { gap: 10px; padding: 10px 4px 10px 10px; }
+  .pj-ft-stack { width: 44px; }
+  .pj-ft-stack img { width: 26px; height: 36px; top: 2px; }
+  .pj-ft-stack img:nth-child(2) { left: 9px; }
+  .pj-ft-stack img:nth-child(3) { left: 18px; }
+  .pj-ft-stack:not(:has(img)) { width: 36px; margin-right: 8px; }
+  .pj-secs { gap: 32px; }
+  .pj .grid-cards { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  /* the card's pin is always shown on touch; give it a thumb-sized target without growing the pill */
+  .pj .pcard-pin { position: relative; min-width: 28px; height: 28px; justify-content: center; }
+  .pj .pcard-pin::after { content: ""; position: absolute; inset: -8px; }
+}
+@media (min-width: 400px) and (max-width: 760px) {
+  .pj .grid-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }
+}
+@keyframes pj-fade { from { opacity: 0; } }

@@ -1,0 +1,359 @@
+/* The one composer. It says where the work will run (AIVideo, Claude Code or Claude), takes references from the
+   Library and files, and starts a project. For a client it is a brief to the studio.
+   On a wide stage the destination sits inside the pill; on phones it moves to a row under it (.hm-under), so the
+   pill keeps its room for words. Both are the same control; CSS shows one. */
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react';
+import { actions, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
+import type { LibraryItem, TrayItem } from '@/data/types';
+import { navigate, routes } from '@/app/router';
+import { ClaudeGlyph, Icon } from '@/ui/Icon';
+import { Menu } from '@/ui/parts';
+import { toast } from '@/ui/toast';
+import { buildPrompt, openInClaude, TARGETS } from '@/claude/handoff';
+import { titleFrom, type Intent } from './intents';
+import { LibraryPicker, type PickerClose } from './LibraryPicker';
+
+type Dest = 'aivideo' | 'code' | 'chat';
+type Attached = { id: string; name: string; type: string };
+type PickerState = { via: 'plus' | 'button' | 'at'; at?: number };
+type MenuItems = Parameters<typeof Menu>[0]['items'];
+
+const DEST_KEY = 'aivideo.home.dest';
+const DRAFT_KEY = 'aivideo.home.draft';
+const LINE = 24; // px, matches .hm-ta line-height
+const MAX_LINES = 4;
+
+function readLS(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function writeLS(key: string, value: string | null) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch { /* private mode: the draft just isn't kept */ }
+}
+
+const fileIcon = (type: string) => (type.startsWith('image/') ? 'image' : type.startsWith('video/') ? 'film' : type.startsWith('audio/') ? 'audio' : 'attach');
+
+/** Reports its open state to the parent; lets the hero pause while one of the composer's menus is open. */
+function OpenSpy({ open, onChange }: { open: boolean; onChange: (open: boolean) => void }) {
+  useEffect(() => { onChange(open); }, [open, onChange]);
+  useEffect(() => () => onChange(false), [onChange]);
+  return null;
+}
+
+export function Composer({ intent, inputRef, onBusy, onStep }: {
+  intent: Intent;
+  inputRef: RefObject<HTMLTextAreaElement | null>;
+  onBusy: (busy: boolean) => void;
+  onStep: (dir: 1 | -1) => void;
+}) {
+  const s = useAppState();
+  const client = s.viewer.role !== 'studio';
+  const [text, setText] = useState(() => readLS(DRAFT_KEY) ?? '');
+  const [refs, setRefs] = useState<string[]>([]);
+  const [files, setFiles] = useState<Attached[]>([]);
+  const [focused, setFocused] = useState(false);
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [destOpen, setDestOpen] = useState(false);
+  const [destUnderOpen, setDestUnderOpen] = useState(false);
+  const [picker, setPicker] = useState<PickerState | null>(null);
+  const [destPref, setDestPref] = useState(() => readLS(DEST_KEY));
+  const [dropping, setDropping] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const plusRef = useRef<HTMLElement | null>(null);
+  const atRef = useRef<HTMLButtonElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // AIVideo unless this person chose to start in Claude; then whichever Claude they use
+  // v2: a project always starts in AIVideo (no Claude destination)
+  const dest = 'aivideo' as Dest;
+  void destPref;
+  const destLabel = dest === 'aivideo' ? 'AIVideo' : TARGETS.find((t) => t.value === dest)?.label ?? 'Claude';
+  const library = sel.library(s);
+  const refItems = refs.map((id) => sel.libraryItem(s, id)).filter((i): i is LibraryItem => !!i && i.workspaceId === s.workspaceId);
+  const canSend = text.trim().length > 0;
+  const busy = focused || canSend || refItems.length > 0 || files.length > 0 || plusOpen || destOpen || destUnderOpen || !!picker;
+
+  useEffect(() => { onBusy(busy); }, [busy, onBusy]);
+  useEffect(() => { writeLS(DRAFT_KEY, text ? text : null); }, [text]);
+
+  // grow from one line to four, then scroll
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const max = LINE * MAX_LINES + 20;
+    el.style.height = `${Math.min(el.scrollHeight, max)}px`;
+    el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
+  }, [text, intent.id, inputRef]);
+
+  const focusInput = (caret?: number) => {
+    window.setTimeout(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      if (caret !== undefined) el.setSelectionRange(caret, caret);
+    }, 0);
+  };
+
+  const toggleRef = (id: string) => setRefs((r) => (r.includes(id) ? r.filter((x) => x !== id) : [...r, id]));
+
+  const addFiles = (list: FileList | null) => {
+    if (!list?.length) return;
+    const next = [...list].map((f) => ({ id: `${f.name}-${f.size}-${f.lastModified}`, name: f.name, type: f.type }));
+    setFiles((cur) => [...cur, ...next.filter((n) => !cur.some((c) => c.id === n.id))]);
+  };
+
+  const openPicker = (via: PickerState['via'], at?: number) => setPicker({ via, at });
+
+  const closePicker = (how: PickerClose) => {
+    const p = picker;
+    setPicker(null);
+    // the picker's input unmounts without a blur event, so read where focus actually ended up
+    window.setTimeout(() => setFocused(!!formRef.current?.contains(document.activeElement)), 30);
+    if (!p) return;
+    if (p.via === 'at' && p.at !== undefined) {
+      const at = p.at;
+      const drop = how.picked || how.backspace;
+      if (drop) setText((t) => (t[at] === '@' ? t.slice(0, at) + t.slice(at + 1) : t));
+      if (how.refocus || how.picked) focusInput(drop ? at : at + 1);
+      return;
+    }
+    if (how.picked) focusInput();
+    else if (how.refocus) (p.via === 'plus' ? plusRef.current : atRef.current)?.focus();
+  };
+
+  const onChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    const v = e.target.value;
+    const caret = e.target.selectionStart ?? v.length;
+    const typedAt = v.length === text.length + 1 && v[caret - 1] === '@' && (caret === 1 || /\s/.test(v[caret - 2] ?? ''));
+    setText(v);
+    void typedAt; // v2: no Library to reference
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      void submit();
+      return;
+    }
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !text && !e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+      e.preventDefault();
+      onStep(e.key === 'ArrowRight' ? 1 : -1);
+    }
+  };
+
+  const reset = () => {
+    setText('');
+    setRefs([]);
+    setFiles([]);
+    writeLS(DRAFT_KEY, null);
+  };
+
+  async function submit() {
+    const body = text.trim();
+    if (!body) return;
+    const st = getState();
+    const lib = refItems;
+    const me = sel.me(st);
+    const title = titleFrom(body, intent.label);
+    const extra: string[] = [];
+    if (lib.length) extra.push(`From the Library: ${lib.map((i) => `${i.name} (${KIND_LABEL[i.kind].one.toLowerCase()})`).join(', ')}.`);
+    if (files.length) extra.push(`Files ${me.short} has for this: ${files.map((f) => f.name).join(', ')}.`);
+    const poster = lib.find((i) => i.images[0])?.images[0] ?? '';
+    const id = actions.createProject({ title, kind: intent.kind, aspect: intent.aspect, brief: [body, ...extra].join('\n\n'), canvas: intent.canvas, poster });
+    reset();
+
+    if (client) {
+      toast('Sent to AIVideo Studio. They’ll reply in the project.');
+      navigate(routes.project(id));
+      return;
+    }
+    if (dest === 'aivideo') {
+      navigate(intent.canvas ? routes.canvas(id) : routes.project(id));
+      toast('Project created');
+      return;
+    }
+    const items: TrayItem[] = [{ kind: 'project', id }, ...lib.map((i) => ({ kind: 'library' as const, id: i.id }))];
+    const ask = `New project from AIVideo Home: “${title}”. The brief is below. ${intent.canvas ? 'Put the first directions on its canvas' : 'Deliver the first version into it'} so the team can review it in AIVideo.`;
+    const prompt = buildPrompt(getState(), items, ask);
+    toast(`Opening ${destLabel} with the brief. Claude will deliver into ${window.location.host}/p/${id}`, {
+      action: { label: 'Open project', run: () => navigate(intent.canvas ? routes.canvas(id) : routes.project(id)) },
+      ms: 8000,
+    });
+    await openInClaude(dest, prompt);
+    actions.setWorking(id, { by: 'claude', via: `${me.short}’s ${destLabel}`, what: intent.canvas ? 'Drafting the first directions' : 'Making the first cut', since: new Date().toISOString() });
+  }
+
+  const shelf = sel.library(s, intent.shelf).slice(0, 6);
+  const plusItems: MenuItems = [
+    { label: 'Upload a file', icon: 'upload', onSelect: () => fileRef.current?.click() },
+  ];
+
+  const pickDest = (d: Dest) => {
+    if (d === 'aivideo') {
+      setDestPref('aivideo');
+      writeLS(DEST_KEY, 'aivideo');
+      return;
+    }
+    setDestPref('claude');
+    writeLS(DEST_KEY, 'claude');
+    actions.setClaudeTarget(d);
+  };
+  const destItems: MenuItems = [
+    { header: 'Make it in' },
+    { label: 'AIVideo', checked: dest === 'aivideo', onSelect: () => pickDest('aivideo') },
+    ...TARGETS.filter((t): t is typeof t & { value: 'code' | 'chat' } => t.value === 'code' || t.value === 'chat')
+      .map((t) => ({ label: t.label, checked: dest === t.value, onSelect: () => pickDest(t.value) })),
+  ];
+
+  const sendLabel = client ? 'Send brief to AIVideo Studio' : dest === 'aivideo' ? 'Create the project' : `Open in ${destLabel}`;
+  const attached = refItems.length + files.length;
+
+  const destination = (where: 'pill' | 'under') =>
+    client ? (
+      <span className={`hm-to hm-to-${where}`}>To AIVideo Studio</span>
+    ) : (
+      <Menu
+        align={where === 'pill' ? 'end' : 'start'}
+        width={220}
+        items={destItems}
+        trigger={(p) => (
+          <>
+            <button type="button" className={`btn line sm hm-dest hm-dest-${where}`} {...p} aria-label={`Make it in ${destLabel}`}>
+              {dest !== 'aivideo' ? <ClaudeGlyph size={14} className="claude-mark" /> : null}
+              <span className="hm-dest-in">{where === 'under' ? 'Make it in ' : 'In '}</span>{destLabel}
+              <Icon name="chevronDown" size={14} />
+            </button>
+            <OpenSpy open={p['aria-expanded']} onChange={where === 'pill' ? setDestOpen : setDestUnderOpen} />
+          </>
+        )}
+      />
+    );
+
+  return (
+    <>
+      <form
+        ref={formRef}
+        className={`hm-comp${dropping ? ' hm-drop' : ''}`}
+        aria-label={client ? 'Brief for AIVideo Studio' : 'Start a project'}
+        onSubmit={(e) => { e.preventDefault(); void submit(); }}
+        onFocus={() => setFocused(true)}
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
+        onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDropping(true); } }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false); }}
+        onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setDropping(false); addFiles(e.dataTransfer.files); }}
+      >
+        {attached ? (
+          <ul className="hm-refs" aria-label="Attached">
+            {refItems.map((it) => (
+              <li key={it.id} className="chip hm-ref" data-id={it.id} title={`${KIND_LABEL[it.kind].one}: ${it.name}`}>
+                <span className="hm-ref-th" aria-hidden="true">
+                  {it.images[0] ? <img src={it.images[0]} alt="" /> : <Icon name={KIND_LABEL[it.kind].icon} size={12} />}
+                </span>
+                <span className="ellipsis">{it.name}</span>
+                <button type="button" className="hm-ref-x" aria-label={`Remove ${it.name}`} onClick={() => { toggleRef(it.id); focusInput(); }}>
+                  <Icon name="close" size={12} />
+                </button>
+              </li>
+            ))}
+            {files.map((f) => (
+              <li key={f.id} className="chip hm-ref" title={f.name}>
+                <span className="hm-ref-th" aria-hidden="true"><Icon name={fileIcon(f.type)} size={12} /></span>
+                <span className="ellipsis">{f.name}</span>
+                <button type="button" className="hm-ref-x" aria-label={`Remove ${f.name}`} onClick={() => { setFiles((cur) => cur.filter((x) => x.id !== f.id)); focusInput(); }}>
+                  <Icon name="close" size={12} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        <div className="hm-row">
+          <Menu
+            width={260}
+            items={plusItems}
+            trigger={(p) => (
+              <>
+                <button
+                  type="button"
+                  className="ib hm-plus"
+                  aria-label="Upload a file"
+                  title="Upload a file"
+                  onClick={p.onClick}
+                  aria-haspopup={p['aria-haspopup']}
+                  aria-expanded={p['aria-expanded']}
+                  ref={(el) => { p.ref(el); plusRef.current = el; }}
+                >
+                  <Icon name="plus" />
+                </button>
+                <OpenSpy open={p['aria-expanded']} onChange={setPlusOpen} />
+              </>
+            )}
+          />
+
+          <textarea
+            ref={inputRef}
+            className="hm-ta"
+            rows={1}
+            value={text}
+            onChange={onChange}
+            onKeyDown={onKeyDown}
+            placeholder={intent.placeholder(s)}
+            aria-label={client ? 'Your brief for AIVideo Studio' : `Describe it: ${intent.label.toLowerCase()}`}
+            aria-describedby="hm-comp-hint"
+            spellCheck
+          />
+          <span id="hm-comp-hint" className="vh">Enter to send, Shift and Enter for a new line. With the field empty, left and right arrows change the idea.</span>
+
+          <div className="hm-tools">
+            {/* v2: no Library, no destination picker */}
+            <button
+              ref={atRef}
+              hidden
+              type="button"
+              className="btn ghost sm hm-at"
+              aria-label="Reference something from the Library"
+              aria-expanded={!!picker}
+              aria-haspopup="dialog"
+              title="Reference the Library (or type @)"
+              onClick={() => (picker ? closePicker({ picked: false, refocus: false }) : openPicker('button'))}
+            >
+              <span className="hm-at-sym" aria-hidden="true">@</span>
+              <span className="hm-at-t">Library</span>
+            </button>
+
+
+            <button type="submit" className="ib pri lg hm-send" disabled={!canSend} aria-label={sendLabel} title={sendLabel}>
+              <Icon name="arrowUp" />
+            </button>
+          </div>
+        </div>
+
+        <input
+          ref={fileRef}
+          type="file"
+          multiple
+          hidden
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(e) => { addFiles(e.target.files); e.target.value = ''; focusInput(); }}
+        />
+
+        {picker ? (
+          <LibraryPicker
+            anchor={(picker.via === 'plus' ? plusRef.current : atRef.current) ?? atRef.current ?? document.body}
+            ignore={atRef.current}
+            items={library}
+            suggested={intent.shelf}
+            selected={refs}
+            onToggle={toggleRef}
+            onClose={closePicker}
+          />
+        ) : null}
+      </form>
+    </>
+  );
+}

@@ -1,0 +1,99 @@
+/* ⌘K command palette. Prefix: ck- */
+
+.ck-scrim { position: fixed; inset: 0; z-index: 190; background: var(--scrim); animation: ck-fade var(--t-fast) var(--ease); }
+
+.ck {
+  position: fixed; z-index: 191; left: 50%; top: 14vh; translate: -50% 0;
+  width: min(640px, calc(100vw - 32px)); max-height: calc(86vh - 24px);
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: var(--r-panel); background: var(--bg-raise); border: 1px solid var(--line-2); box-shadow: var(--shadow-2);
+  animation: ck-in var(--t-med) var(--ease);
+}
+
+/* input row */
+.ck-in { flex: none; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px 0 18px; border-bottom: 1px solid var(--line); color: var(--mute); }
+.ck-in input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; outline: none; color: var(--ink); font-size: 16px; }
+.ck-in input::placeholder { color: var(--faint); }
+.ck-in kbd { flex: none; }
+
+/* results */
+.ck-list { flex: 1 1 auto; min-height: 0; max-height: min(56vh, 520px); overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 8px; }
+.ck-g + .ck-g { margin-top: 2px; }
+.ck-h { padding: 12px 10px 6px; color: var(--mute); font: 600 11px/1.2 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
+
+.ck-o {
+  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 10px; border-radius: 12px;
+  color: var(--ink-2); font-size: 14px; cursor: pointer; user-select: none;
+}
+.ck-o[aria-selected="true"] { background: var(--surface-2); color: var(--ink); }
+.ck-t { flex: 1 1 auto; }
+.ck-m { flex: none; color: var(--mute); font-size: 13px; white-space: nowrap; }
+.ck-m.ellipsis { flex: 0 1 auto; max-width: 34%; }
+.ck-m-wide.ellipsis { max-width: 40%; }
+.ck-m .ic { margin-right: 5px; vertical-align: -2px; color: var(--faint); }
+.ck-o .status, .ck-o .tc, .ck-o kbd { flex: none; }
+.ck-lock { flex: none; width: 13px; height: 13px; color: var(--mute); }
+
+.ck-thumb {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; overflow: hidden; border-radius: 7px;
+  background: var(--surface-2); color: var(--faint); box-shadow: inset 0 0 0 1px var(--line);
+}
+.ck-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.ck-ico { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: var(--surface); color: var(--mute); }
+.ck-ico.plain { background: none; }
+.ck-o[aria-selected="true"] .ck-ico { color: var(--ink); }
+.ck-o[aria-selected="true"] .ck-ico:not(.plain) { background: var(--surface-3); }
+
+/* nothing found */
+.ck-empty { display: grid; gap: 4px; padding: 32px 24px 36px; text-align: center; color: var(--mute); font-size: 13px; }
+.ck-empty b { color: var(--ink); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+
+/* footer hints */
+.ck-f { flex: none; display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-top: 1px solid var(--line); color: var(--mute); font-size: 12px; }
+.ck-f span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.ck-f kbd { min-width: 18px; height: 18px; font-size: 11px; }
+.ck-f-r { margin-left: auto; }
+
+@keyframes ck-in { from { opacity: 0; transform: translateY(-6px) scale(.985); } }
+@keyframes ck-fade { from { opacity: 0; } }
+
+/* the field never shows the browser's own clear button; Esc and Cancel do that job */
+.ck-in input::-webkit-search-cancel-button, .ck-in input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.ck-cancel { display: none; }
+.ck-f-r svg { margin-right: 2px; }
+
+@media (max-height: 560px) {
+  .ck { top: 16px; max-height: calc(100vh - 32px); }
+  .ck-f { display: none; }
+}
+
+/* phones: the whole screen, field at the top, rows big enough for a thumb */
+@media (max-width: 760px) {
+  .ck-scrim { background: var(--bg); }
+  .ck {
+    inset: 0; left: 0; top: 0; translate: none; width: 100%; height: 100dvh; max-height: none;
+    padding-top: env(safe-area-inset-top, 0px); border: 0; border-radius: 0; box-shadow: none;
+    animation: ck-rise var(--t-med) var(--ease);
+  }
+  .ck-in { height: 60px; gap: 10px; padding: 0 6px 0 16px; }
+  .ck-in input { font-size: 17px; }
+  .ck-esc { display: none; }
+  .ck-cancel {
+    display: inline-flex; align-items: center; flex: none; height: 44px; padding: 0 10px; border: 0; border-radius: var(--r-pill);
+    background: none; color: var(--ink); font-size: 16px; font-weight: 500; -webkit-tap-highlight-color: transparent;
+  }
+  .ck-cancel:active { background: var(--surface-2); }
+  .ck-list { flex: 1 1 auto; max-height: none; padding: 4px 8px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .ck-h { padding: 18px 12px 8px; }
+  .ck-o { min-height: 56px; gap: 14px; padding: 8px 12px; border-radius: 14px; font-size: 16px; -webkit-tap-highlight-color: transparent; }
+  /* a thumb gets the same feedback the keyboard's active row has */
+  .ck-o:active { background: var(--surface-2); color: var(--ink); }
+  .ck-thumb, .ck-ico { width: 36px; height: 36px; border-radius: 9px; }
+  .ck-o .status { max-width: 42%; }
+  .ck-m.ellipsis, .ck-m-wide.ellipsis { display: none; }
+  /* no keyboard shortcuts on a phone: the row says what it does, nothing more */
+  .ck-o kbd { display: none; }
+  .ck-empty { padding: 48px 24px; font-size: 14px; }
+  .ck-f { display: none; }
+}
+@keyframes ck-rise { from { opacity: 0; transform: translateY(16px); } }

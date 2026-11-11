@@ -1,0 +1,881 @@
+/* One store for the whole prototype. Components read with useAppState() and derive with the selectors below;
+   they change things only through the actions exported here, so every mutation has a name Claude could call. */
+import { useMemo, useSyncExternalStore } from 'react';
+import { POOLS, media, seed, seedFolders } from './seed';
+import type {
+  AvaMessage, AvaStep, GenKind, Generation, Timeline, Folder, Format, Library, LibrarySection,
+  Activity, ClaudeTarget, Direction, LibraryItem, LibraryKind, Note, NoteStatus, Permissions, Person, Project,
+  ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect,
+} from './types';
+
+const KEY = 'aivideo.state';
+const VERSION = 7;
+
+function load(): State {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const s = JSON.parse(raw) as State;
+      if (s && s.v === VERSION) return withoutClientNames(withFolders(withMoneyCuts(withFirstTimelines({ ...s, avaOpen: false })))); // panels open when asked, not because they were open last time
+    }
+  } catch { /* private mode or bad JSON: start fresh */ }
+  return withoutClientNames(withMoneyCuts(seed()));
+}
+
+/** The Money lesson goes out as three videos (the lesson, an illustrated cut, a short hook), so its review link opens
+    on the page of video cards. Added in place, so saved demos keep everything else (including who you're viewing as). */
+function withMoneyCuts(s: State): State {
+  const pid = 'prj_money_lesson';
+  const p = s.projects.find((x) => x.id === pid);
+  if (!p || s.timelines.some((t) => t.id === 'tl_money_hook')) return s;
+  const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+  const order = s.timelines.filter((t) => t.projectId === pid).length;
+  const via = 'Marco’s Claude Code';
+  const versions: Version[] = [
+    { id: 'ver_money_ill_1', projectId: pid, timelineId: 'tl_money_illustrated', n: 1, src: media.video('money_v1'), poster: media.poster('money_v1'), strip: media.poster('money_v1_strip'), duration: 91.9, createdAt: ago(20 * 60), by: 'claude', via, changes: [{ text: 'The same lesson in the full-bleed illustrated style, for the parents’ newsletter.' }] },
+    { id: 'ver_money_hook_1', projectId: pid, timelineId: 'tl_money_hook', n: 1, src: media.fx('checklist.mp4'), poster: media.fx('checklist.jpg'), duration: 3.83, createdAt: ago(9 * 60), by: 'claude', via, changes: [{ text: 'A 4-second hook: the three fixed costs as a checklist.' }] },
+    { id: 'ver_money_hook_2', projectId: pid, timelineId: 'tl_money_hook', n: 2, src: media.fx('checklist.mp4'), poster: media.fx('checklist.jpg'), duration: 3.83, createdAt: ago(6 * 60), by: 'claude', via, changes: [{ text: 'Ticks land on the beat, with Lesson yellow behind the list.' }] },
+  ];
+  return {
+    ...s,
+    projects: s.projects.map((x) => (x.id === pid ? { ...x, versionIds: [...x.versionIds, ...versions.map((v) => v.id)] } : x)),
+    timelines: [
+      ...s.timelines.map((t) => (t.projectId === pid && t.order === 0 && t.name === 'Main' ? { ...t, name: 'Main lesson' } : t)),
+      { id: 'tl_money_illustrated', projectId: pid, name: 'Illustrated cut', aspect: '9:16', order, createdAt: ago(3 * 24 * 60), reviewVersionId: 'ver_money_ill_1' },
+      { id: 'tl_money_hook', projectId: pid, name: 'Hook · Checklist', aspect: '9:16', order: order + 1, createdAt: ago(2 * 24 * 60), reviewVersionId: 'ver_money_hook_2' },
+    ],
+    versions: [...s.versions, ...versions],
+    notes: [...s.notes, {
+      id: 'nte_m_hook1', projectId: pid, versionId: 'ver_money_hook_2', t: 3.0, authorId: 'maya', createdAt: ago(2 * 60),
+      body: 'Love this. Could the last tick land on the Family Hub logo?', visibility: 'everyone', status: 'open', replies: [],
+    }],
+  };
+}
+
+/** v2 shows no client or workspace names. AVA replies saved before that (and the seeded ones) still name the client
+    ("five from Greenlight", "**Greenlight**"), so rewrite them in place. Names of Library items, products and fonts
+    ("Greenlight brand rules", "Greenlight Card") are the client's content and stay. */
+function withoutClientNames(s: State): State {
+  const names = s.workspaces.map((w) => w.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!names.length) return s;
+  const W = `(?:${names.join('|')})`;
+  const keep = '(?!\\w|\\s+(?:brand|Card|Sans|wordmark|user|logo|library|Library))';
+  const rules: [RegExp, string][] = [
+    [new RegExp(`(^|[.!?:]\\s+|\\n)${W}[’']s\\b${keep}`, 'g'), '$1The reviewers’'],
+    [new RegExp(`\\b${W}[’']s\\b${keep}`, 'g'), 'the reviewers’'],
+    [new RegExp(`\\b${W}\\s+(?=brand rules)`, 'g'), ''],
+    [new RegExp(`\\*\\*${W}\\*\\*`, 'g'), '**Reviewers**'],
+    [new RegExp(`\\s+(?:in|for|at) ${W}${keep}`, 'g'), ''],
+    [new RegExp(`(^|[.!?:]\\s+|\\n)${W}${keep}`, 'g'), '$1Reviewers'],
+    [new RegExp(`\\b${W}${keep}`, 'g'), 'reviewers'],
+  ];
+  const scrub = (text: string) => rules.reduce((acc, [re, to]) => acc.replace(re, to), text);
+  let changed = false;
+  const ava: State['ava'] = {};
+  for (const [k, msgs] of Object.entries(s.ava ?? {})) {
+    ava[k] = msgs.map((m) => {
+      if (m.role !== 'ava') return m;
+      const text = scrub(m.text);
+      if (text === m.text) return m;
+      changed = true;
+      return { ...m, text };
+    });
+  }
+  return changed ? { ...s, ava } : s;
+}
+
+/** Folders arrived after some demos were saved: give those the seed folders, in place, without a version bump. */
+function withFolders(s: State): State {
+  if (Array.isArray(s.folders)) return s;
+  const { folders, assign } = seedFolders();
+  return { ...s, folders, projects: s.projects.map((p) => (assign[p.id] && !p.folderId ? { ...p, folderId: assign[p.id] } : p)) };
+}
+
+/** Every project has a first timeline, rendered or not, so nobody has to make one before working. */
+function withFirstTimelines(s: State): State {
+  const missing = s.projects.filter((p) => !s.timelines.some((t) => t.projectId === p.id));
+  if (!missing.length) return s;
+  return {
+    ...s,
+    timelines: [...s.timelines, ...missing.map((p) => ({ id: `tl_${p.id.replace(/^prj_/, '')}`, projectId: p.id, name: 'Main', aspect: p.aspect, order: 0, createdAt: p.createdAt }))],
+  };
+}
+
+let state: State = load();
+const listeners = new Set<() => void>();
+let saveTimer: number | undefined;
+
+function emit() {
+  listeners.forEach((l) => l());
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ }
+  }, 250);
+}
+
+export function getState() { return state; }
+
+/** Mutate a draft copy; listeners fire once. */
+export function update(fn: (draft: State) => void) {
+  const draft = structuredClone(state);
+  fn(draft);
+  state = draft;
+  emit();
+}
+
+function subscribe(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; }
+
+/** The whole state. Stable reference until something changes. */
+export function useAppState(): State {
+  return useSyncExternalStore(subscribe, getState, getState);
+}
+
+/** Derive something from state; recomputes when state or deps change. */
+export function useSel<T>(fn: (s: State) => T, deps: unknown[] = []): T {
+  const s = useAppState();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => fn(s), [s, ...deps]);
+}
+
+const uid = (p: string) => `${p}_${Math.random().toString(36).slice(2, 8)}`;
+const nowIso = () => new Date().toISOString();
+
+/* ====================================================================================================
+   selectors
+   ==================================================================================================== */
+
+export const sel = {
+  me: (s: State): Person => s.people.find((p) => p.id === s.viewer.personId) ?? guestPerson(s),
+  person: (s: State, id: string): Person => s.people.find((p) => p.id === id) ?? (id === 'guest' ? guestPerson(s) : unknownPerson(id)),
+  workspace: (s: State, id = s.workspaceId): Workspace => s.workspaces.find((w) => w.id === id) ?? s.workspaces[0],
+  /** workspaces this viewer may switch between */
+  myWorkspaces: (s: State): Workspace[] => (s.viewer.role === 'studio' ? s.workspaces : s.workspaces.filter((w) => w.id === sel.me(s).org)),
+  project: (s: State, id: string): Project | undefined => s.projects.find((p) => p.id === id),
+  projectByShare: (s: State, shareId: string): Project | undefined => s.projects.find((p) => p.shareId === shareId),
+  projects: (s: State, workspaceId = s.workspaceId): Project[] =>
+    s.projects.filter((p) => p.workspaceId === workspaceId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+  version: (s: State, id?: string): Version | undefined => (id ? s.versions.find((v) => v.id === id) : undefined),
+  /* --- timelines: a project can hold several videos; everything defaults to the main (first) one --- */
+  timelines: (s: State, projectId: string): Timeline[] => s.timelines.filter((t) => t.projectId === projectId).sort((a, b) => a.order - b.order),
+  timeline: (s: State, id?: string | null): Timeline | undefined => (id ? s.timelines.find((t) => t.id === id) : undefined),
+  mainTimeline: (s: State, projectId: string): Timeline | undefined => sel.timelines(s, projectId)[0],
+  /** the timelines a client or guest may see: the ones sent for review */
+  sharedTimelines: (s: State, projectId: string): Timeline[] => sel.timelines(s, projectId).filter((t) => !!t.reviewVersionId),
+  versions: (s: State, projectId: string, timelineId?: string): Version[] => {
+    const tl = timelineId ?? sel.mainTimeline(s, projectId)?.id;
+    return s.versions.filter((v) => v.projectId === projectId && v.timelineId === tl).sort((a, b) => a.n - b.n);
+  },
+  latest: (s: State, projectId: string, timelineId?: string): Version | undefined => {
+    const v = sel.versions(s, projectId, timelineId);
+    return v[v.length - 1];
+  },
+  /** what the current viewer may see: clients and guests only see versions sent for review */
+  visibleVersions: (s: State, projectId: string, timelineId?: string): Version[] => {
+    const all = sel.versions(s, projectId, timelineId);
+    if (s.viewer.role === 'studio') return all;
+    const tl = sel.timeline(s, timelineId) ?? sel.mainTimeline(s, projectId);
+    const reviewN = sel.version(s, tl?.reviewVersionId)?.n ?? 0;
+    return all.filter((v) => v.n <= reviewN);
+  },
+  /** notes on a project the viewer may see; studio-only notes are hidden from clients and guests */
+  notes: (s: State, projectId: string, versionId?: string): Note[] =>
+    s.notes
+      .filter((n) => n.projectId === projectId && (!versionId || n.versionId === versionId))
+      .filter((n) => s.viewer.role === 'studio' || n.visibility === 'everyone')
+      .sort((a, b) => a.t - b.t),
+  directions: (s: State, projectId: string): Direction[] => s.directions.filter((d) => d.projectId === projectId),
+  library: (s: State, kind?: LibraryKind, workspaceId = s.workspaceId): LibraryItem[] =>
+    s.library.filter((i) => i.workspaceId === workspaceId && (!kind || i.kind === kind)),
+  libraryItem: (s: State, id: string) => s.library.find((i) => i.id === id),
+  activity: (s: State, workspaceId = s.workspaceId): Activity[] =>
+    s.activity.filter((a) => a.workspaceId === workspaceId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  isClientAuthor: (s: State, personId: string) => {
+    const p = sel.person(s, personId);
+    return p.role === 'client' || p.role === 'guest';
+  },
+
+  /** Status of one timeline (one video), derived from what happened. */
+  timelineStatus: (s: State, t: Timeline): ProjectStatus => {
+    const latest = sel.latest(s, t.projectId, t.id);
+    if (!latest) return 'progress';
+    if (t.approvedVersionId === latest.id) return 'approved';
+    if (t.changesVersionId === latest.id) return 'changes';
+    if (t.reviewSetVersionId === latest.id) return 'review';
+    if (t.reviewVersionId === latest.id) {
+      const clientOpen = s.notes.some((n) => n.versionId === latest.id && (n.status === 'open' || n.status === 'claude') && sel.isClientAuthor(s, n.authorId));
+      return clientOpen ? 'changes' : 'review';
+    }
+    return 'progress';
+  },
+  /** A project's status is its most urgent timeline's. Never picked from a dropdown. */
+  status: (s: State, p: Project): ProjectStatus => {
+    const tls = sel.timelines(s, p.id);
+    if (!tls.length || !p.versionIds.length) return p.hasCanvas ? 'concept' : 'progress';
+    const order: ProjectStatus[] = ['changes', 'review', 'progress', 'approved'];
+    const sts = tls.map((t) => sel.timelineStatus(s, t));
+    return order.find((o) => sts.includes(o)) ?? 'progress';
+  },
+  /** A status in a word or two. Who it waits on, counts and versions live in the views, not in the label. */
+  statusLabel: (s: State, p: Project): string => {
+    switch (sel.status(s, p)) {
+      case 'concept': return sel.directions(s, p.id).some((d) => d.status === 'chosen') ? 'Direction chosen' : 'Concept';
+      case 'progress': return 'In progress';
+      case 'review': return 'In review';
+      case 'changes': return 'Changes requested';
+      case 'approved': return 'Approved';
+    }
+  },
+  /** open notes on the latest visible version of one timeline, or of every timeline when none is given */
+  openNotes: (s: State, projectId: string, timelineId?: string): Note[] => {
+    const tls = timelineId ? [timelineId] : sel.timelines(s, projectId).map((t) => t.id);
+    return tls.flatMap((tl) => {
+      const vs = sel.visibleVersions(s, projectId, tl);
+      const latest = vs[vs.length - 1];
+      if (!latest) return [];
+      return sel.notes(s, projectId, latest.id).filter((n) => n.status === 'open' || n.status === 'claude');
+    });
+  },
+  /** a version's change list as an audience may read it: changes made for studio-only notes stay internal */
+  versionChanges: (s: State, v: Version, audience: 'studio' | 'client' = s.viewer.role === 'studio' ? 'studio' : 'client') =>
+    audience === 'studio' ? v.changes : v.changes.filter((c) => !c.noteId || s.notes.find((n) => n.id === c.noteId)?.visibility !== 'studio'),
+  /** what Claude may do in a workspace (each client can differ) */
+  permissions: (s: State, workspaceId = s.workspaceId): Permissions => s.permissionsBy?.[workspaceId] ?? s.permissions,
+  /** projects that need the current viewer to do something */
+  needsMe: (s: State, workspaceId = s.workspaceId): Project[] => {
+    const client = s.viewer.role !== 'studio';
+    return sel.projects(s, workspaceId).filter((p) => {
+      const st = sel.status(s, p);
+      if (client) return st === 'review' || (st === 'concept' && sel.directions(s, p.id).length > 0 && !sel.directions(s, p.id).some((d) => d.status === 'chosen'));
+      return st === 'changes';
+    });
+  },
+  /** one client's folders, A to Z */
+  folders: (s: State, workspaceId = s.workspaceId): Folder[] =>
+    (s.folders ?? []).filter((f) => f.workspaceId === workspaceId).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true })),
+  folder: (s: State, id?: string | null): Folder | undefined => (id ? (s.folders ?? []).find((f) => f.id === id) : undefined),
+  formats: (s: State, workspaceId = s.workspaceId): Format[] =>
+    s.formats.filter((f) => f.workspaceId === workspaceId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  libraries: (s: State, workspaceId = s.workspaceId): Library[] =>
+    s.libraries.filter((l) => l.workspaceId === workspaceId).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+  libraryById: (s: State, id?: string | null): Library | undefined => (id ? s.libraries.find((l) => l.id === id) : undefined),
+  /** items placed in one section of one library */
+  sectionItems: (s: State, libraryId: string, sectionId: string): LibraryItem[] =>
+    s.library.filter((i) => i.libraryId === libraryId && i.sectionId === sectionId),
+  generations: (s: State, projectId: string): Generation[] =>
+    s.generations.filter((g) => g.projectId === projectId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  /** AVA keeps one conversation per project, and one for everything else */
+  avaThread: (s: State, key: string): AvaMessage[] => s.ava[key] ?? [],
+  isPinned: (s: State, id: string) => s.pinned.includes(id),
+  isFavorite: (s: State, id: string) => s.favorites.includes(id),
+};
+
+function guestPerson(s: State): Person {
+  return { id: 'guest', name: s.guestName || 'Guest', short: s.guestName || 'Guest', initials: (s.guestName || 'G').slice(0, 1).toUpperCase(), org: 'guest', role: 'guest', title: 'Reviewer with a link', color: '#3A3A3C', ink: '#F7F7F7' };
+}
+function unknownPerson(id: string): Person {
+  return { id, name: 'Someone', short: 'Someone', initials: '?', org: 'unknown', role: 'guest', title: '', color: '#3A3A3C', ink: '#F7F7F7' };
+}
+
+/* ====================================================================================================
+   actions
+   ==================================================================================================== */
+
+const VIEW_AS: Record<Role, string> = { studio: 'eduardo', client: 'laura', guest: 'guest' };
+
+export type DeletedProject = { project: Project; index: number; timelines: Timeline[]; versions: Version[]; notes: Note[]; pinned: boolean; favorite: boolean; recent: number };
+
+export const actions = {
+  /* --- session --- */
+  viewAs(role: Role) {
+    update((s) => {
+      s.viewer = { role, personId: VIEW_AS[role] };
+      if (role !== 'studio') s.workspaceId = 'greenlight';
+      s.tray = [];
+    });
+  },
+  setWorkspace(id: string) { update((s) => { s.workspaceId = id; }); },
+  setTheme(theme: State['theme']) { update((s) => { s.theme = theme; }); },
+  setSidebarCollapsed(v: boolean) { update((s) => { s.sidebarCollapsed = v; }); },
+  setTimelineOpen(v: boolean) { update((s) => { s.timelineOpen = v; }); },
+  setGuestName(name: string) { update((s) => { s.guestName = name.trim() || undefined; }); },
+  resetDemo() {
+    try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+    state = withoutClientNames(seed());
+    emit();
+  },
+
+  /* --- projects --- */
+  togglePin(id: string) { update((s) => { s.pinned = s.pinned.includes(id) ? s.pinned.filter((x) => x !== id) : [...s.pinned, id]; }); },
+  toggleFavorite(id: string) { update((s) => { s.favorites = s.favorites.includes(id) ? s.favorites.filter((x) => x !== id) : [...s.favorites, id]; }); },
+  touchRecent(id: string) {
+    if (state.recent[0] === id) return;
+    update((s) => { s.recent = [id, ...s.recent.filter((x) => x !== id)].slice(0, 12); });
+  },
+  /* --- folders (Projects page) --- */
+  createFolder(name: string): string {
+    const id = uid('fld');
+    update((s) => { (s.folders ??= []).push({ id, workspaceId: s.workspaceId, name: name.trim() || 'Untitled folder', createdAt: nowIso() }); });
+    return id;
+  },
+  renameFolder(id: string, name: string) {
+    if (!name.trim()) return;
+    update((s) => { const f = s.folders.find((x) => x.id === id); if (f) f.name = name.trim(); });
+  },
+  /** its projects go back to loose; nothing is deleted with it */
+  deleteFolder(id: string) {
+    update((s) => {
+      s.folders = s.folders.filter((f) => f.id !== id);
+      s.projects.forEach((p) => { if (p.folderId === id) delete p.folderId; });
+    });
+  },
+  moveToFolder(projectId: string, folderId: string | null) {
+    update((s) => {
+      const p = s.projects.find((x) => x.id === projectId);
+      if (!p) return;
+      if (folderId && s.folders.some((f) => f.id === folderId)) p.folderId = folderId;
+      else delete p.folderId;
+    });
+  },
+  createProject(input: { title: string; kind: ProjectKind; aspect?: Aspect; brief: string; canvas?: boolean; poster?: string }): string {
+    const id = uid('prj');
+    update((s) => {
+      const p: Project = {
+        id, workspaceId: s.workspaceId, title: input.title, kind: input.kind, aspect: input.aspect ?? '9:16',
+        poster: input.poster ?? '', brief: input.brief, createdAt: nowIso(), updatedAt: nowIso(),
+        members: [s.viewer.personId, 'claude'], versionIds: [], hasCanvas: input.canvas ?? true,
+        shareId: `${s.workspaceId.slice(0, 2)}-${id.slice(4)}`,
+      };
+      s.projects.unshift(p);
+      // every project starts with one timeline, ready for its first cut
+      s.timelines.push({ id: `tl_${id.slice(4)}`, projectId: id, name: 'Main', aspect: p.aspect, order: 0, createdAt: nowIso() });
+      s.recent = [id, ...s.recent.filter((x) => x !== id)].slice(0, 12);
+    });
+    return id;
+  },
+  /** Delete a project with everything in it (timelines, versions, notes). Returns what Undo needs to put it back. */
+  deleteProject(id: string): DeletedProject | null {
+    let out: DeletedProject | null = null;
+    update((s) => {
+      const index = s.projects.findIndex((x) => x.id === id);
+      if (index < 0) return;
+      const project = s.projects[index];
+      out = {
+        project, index,
+        timelines: s.timelines.filter((t) => t.projectId === id),
+        versions: s.versions.filter((v) => v.projectId === id),
+        notes: s.notes.filter((n) => n.projectId === id),
+        pinned: s.pinned.includes(id), favorite: s.favorites.includes(id), recent: s.recent.indexOf(id),
+      };
+      s.projects.splice(index, 1);
+      s.timelines = s.timelines.filter((t) => t.projectId !== id);
+      s.versions = s.versions.filter((v) => v.projectId !== id);
+      s.notes = s.notes.filter((n) => n.projectId !== id);
+      s.pinned = s.pinned.filter((x) => x !== id);
+      s.favorites = s.favorites.filter((x) => x !== id);
+      s.recent = s.recent.filter((x) => x !== id);
+    });
+    return out ? structuredClone(out) : null;
+  },
+  restoreProject(d: DeletedProject) {
+    update((s) => {
+      if (s.projects.some((x) => x.id === d.project.id)) return;
+      s.projects.splice(Math.min(d.index, s.projects.length), 0, d.project);
+      s.timelines.push(...d.timelines);
+      s.versions.push(...d.versions);
+      s.notes.push(...d.notes);
+      if (d.pinned) s.pinned.push(d.project.id);
+      if (d.favorite) s.favorites.push(d.project.id);
+      if (d.recent >= 0) s.recent.splice(Math.min(d.recent, s.recent.length), 0, d.project.id);
+    });
+  },
+  renameProject(id: string, title: string) { update((s) => { const p = s.projects.find((x) => x.id === id); if (p && title.trim()) { p.title = title.trim(); p.updatedAt = nowIso(); } }); },
+  /** studio sends a version to the client */
+  requestReview(projectId: string, versionId: string) {
+    update((s) => {
+      const p = s.projects.find((x) => x.id === projectId); if (!p) return;
+      const v = s.versions.find((x) => x.id === versionId);
+      const tls = s.timelines.filter((t) => t.projectId === projectId).sort((a, b) => a.order - b.order);
+      const tl = tls.find((t) => t.id === v?.timelineId);
+      if (tl) tl.reviewVersionId = versionId;
+      if (!tl || tl === tls[0]) p.reviewVersionId = versionId; // the main timeline mirrors onto the project
+      p.updatedAt = nowIso();
+      const name = tl && tls.length > 1 ? `${p.title} · ${tl.name}` : p.title;
+      s.activity.unshift({ id: uid('act'), workspaceId: p.workspaceId, projectId, actorId: s.viewer.personId, verb: 'shared', text: `${name} v${v?.n ?? ''} for review`, versionId, createdAt: nowIso(), thumb: v?.poster });
+    });
+  },
+  approve(projectId: string, versionId: string) {
+    update((s) => {
+      const p = s.projects.find((x) => x.id === projectId); if (!p) return;
+      const v = s.versions.find((x) => x.id === versionId);
+      const tls = s.timelines.filter((t) => t.projectId === projectId).sort((a, b) => a.order - b.order);
+      const tl = tls.find((t) => t.id === v?.timelineId);
+      if (tl) tl.approvedVersionId = versionId;
+      if (!tl || tl === tls[0]) p.approvedVersionId = versionId;
+      p.updatedAt = nowIso();
+      const name = tl && tls.length > 1 ? `${p.title} · ${tl.name}` : p.title;
+      s.activity.unshift({ id: uid('act'), workspaceId: p.workspaceId, projectId, actorId: s.viewer.personId, verb: 'approved', text: `v${v?.n ?? ''} of ${name}`, versionId, createdAt: nowIso(), thumb: v?.poster });
+    });
+  },
+  /** Either side sets a video's status by hand: studio or client, any direction (un-approve included). */
+  setTimelineStatus(projectId: string, timelineId: string, status: 'progress' | 'review' | 'changes' | 'approved') {
+    update((s) => {
+      const p = s.projects.find((x) => x.id === projectId); if (!p) return;
+      const tls = s.timelines.filter((t) => t.projectId === projectId).sort((a, b) => a.order - b.order);
+      const tl = tls.find((t) => t.id === timelineId); if (!tl) return;
+      const v = s.versions.filter((x) => x.timelineId === tl.id).sort((a, b) => b.n - a.n)[0];
+      if (!v) return;
+      tl.reviewVersionId = status === 'progress' ? undefined : v.id;
+      tl.approvedVersionId = status === 'approved' ? v.id : undefined;
+      tl.changesVersionId = status === 'changes' ? v.id : undefined;
+      tl.reviewSetVersionId = status === 'review' ? v.id : undefined;
+      if (tl === tls[0]) { p.reviewVersionId = tl.reviewVersionId; p.approvedVersionId = tl.approvedVersionId; }
+      p.updatedAt = nowIso();
+      const name = tls.length > 1 ? `${p.title} · ${tl.name}` : p.title;
+      if (status === 'progress') return; // back to work: nothing to tell anyone
+      const verb = status === 'approved' ? 'approved' : status === 'changes' ? 'requested' : 'shared';
+      const text = status === 'approved' ? `v${v.n} of ${name}` : status === 'changes' ? `${name} v${v.n}` : `${name} v${v.n} for review`;
+      s.activity.unshift({ id: uid('act'), workspaceId: p.workspaceId, projectId, actorId: s.viewer.personId, verb, text, versionId: v.id, createdAt: nowIso(), thumb: v.poster });
+    });
+  },
+  /** Footage dropped on an empty timeline becomes its first cut (v1), so the Editor turns into the player at once. */
+  firstCut(projectId: string, timelineId: string, m: { src: string; poster?: string; duration: number; label: string }): string | null {
+    let made: string | null = null;
+    update((s) => {
+      const p = s.projects.find((x) => x.id === projectId); if (!p) return;
+      if (s.versions.some((v) => v.timelineId === timelineId)) return; // only the first one
+      const id = uid('ver');
+      s.versions.push({ id, projectId, timelineId, n: 1, src: m.src, poster: m.poster ?? '', duration: m.duration, createdAt: nowIso(), by: s.viewer.personId, changes: [{ text: `Started from ${m.label}.` }] });
+      p.versionIds.push(id);
+      if (!p.poster && m.poster) p.poster = m.poster;
+      p.updatedAt = nowIso();
+      made = id;
+    });
+    return made;
+  },
+  /** a new timeline (a new video) in the project; optionally starting from another timeline's latest cut */
+  createTimeline(projectId: string, input: { name: string; aspect?: Aspect; from?: string }): string {
+    const id = uid('tl');
+    update((s) => {
+      const p = s.projects.find((x) => x.id === projectId); if (!p) return;
+      const tls = s.timelines.filter((t) => t.projectId === projectId);
+      s.timelines.push({ id, projectId, name: input.name.trim() || `Video ${tls.length + 1}`, aspect: input.aspect ?? p.aspect, order: tls.length, createdAt: nowIso() });
+      const src = input.from ? s.versions.filter((v) => v.timelineId === input.from).sort((a, b) => b.n - a.n)[0] : undefined;
+      if (src) {
+        const vid = uid('ver');
+        const from = tls.find((t) => t.id === input.from);
+        s.versions.push({ ...src, id: vid, timelineId: id, n: 1, createdAt: nowIso(), by: s.viewer.personId, via: undefined, changes: [{ text: `Started from ${from?.name ?? 'another timeline'} v${src.n}.` }] });
+        p.versionIds.push(vid);
+      }
+      p.updatedAt = nowIso();
+    });
+    return id;
+  },
+  renameTimeline(id: string, name: string) { update((s) => { const t = s.timelines.find((x) => x.id === id); if (t && name.trim()) t.name = name.trim(); }); },
+
+  /* --- notes --- */
+  addNote(input: { projectId: string; versionId: string; t: number; tEnd?: number; body: string; drawing?: Stroke[]; visibility?: 'everyone' | 'studio' }): string {
+    const id = uid('nte');
+    update((s) => {
+      const author = s.viewer.personId;
+      const n: Note = { id, projectId: input.projectId, versionId: input.versionId, t: input.t, tEnd: input.tEnd, authorId: author, body: input.body.trim(), createdAt: nowIso(), drawing: input.drawing?.length ? input.drawing : undefined, visibility: input.visibility ?? 'everyone', status: 'open', replies: [] };
+      s.notes.push(n);
+      const p = s.projects.find((x) => x.id === input.projectId);
+      if (p) {
+        p.updatedAt = nowIso();
+        if (n.visibility === 'everyone') {
+          const v = s.versions.find((x) => x.id === input.versionId);
+          s.activity.unshift({ id: uid('act'), workspaceId: p.workspaceId, projectId: p.id, actorId: author, verb: 'commented', text: p.title, quote: n.body, t: n.t, noteId: id, versionId: input.versionId, createdAt: nowIso(), thumb: v?.poster });
+        }
+      }
+    });
+    return id;
+  },
+  reply(noteId: string, body: string, authorId?: string) {
+    update((s) => {
+      const n = s.notes.find((x) => x.id === noteId); if (!n || !body.trim()) return;
+      n.replies.push({ id: uid('rep'), authorId: authorId ?? s.viewer.personId, body: body.trim(), createdAt: nowIso() });
+    });
+  },
+  setNoteStatus(noteId: string, status: NoteStatus) {
+    update((s) => {
+      const n = s.notes.find((x) => x.id === noteId); if (!n) return;
+      const was = n.status;
+      n.status = status;
+      // reopening (or undoing) a resolve takes its line back out of the feed
+      if (was === 'resolved' && status !== 'resolved') {
+        const i = s.activity.findIndex((a) => a.verb === 'resolved' && a.noteId === noteId);
+        if (i >= 0) s.activity.splice(i, 1);
+      }
+      if (status === 'resolved') {
+        const p = s.projects.find((x) => x.id === n.projectId);
+        if (p) s.activity.unshift({ id: uid('act'), workspaceId: p.workspaceId, projectId: p.id, actorId: s.viewer.personId, verb: 'resolved', text: p.title, quote: n.body, t: n.t, noteId: n.id, createdAt: nowIso() });
+      }
+    });
+  },
+  editNote(noteId: string, body: string) { update((s) => { const n = s.notes.find((x) => x.id === noteId); if (n && body.trim()) n.body = body.trim(); }); },
+  deleteNote(noteId: string) { update((s) => { s.notes = s.notes.filter((x) => x.id !== noteId); s.tray = s.tray.filter((t) => !(t.kind === 'note' && t.id === noteId)); }); },
+
+  /* --- the Claude tray --- */
+  trayToggle(item: TrayItem) {
+    update((s) => {
+      const has = s.tray.some((t) => t.kind === item.kind && t.id === item.id);
+      s.tray = has ? s.tray.filter((t) => !(t.kind === item.kind && t.id === item.id)) : [...s.tray, item];
+    });
+  },
+  trayAdd(items: TrayItem[]) {
+    update((s) => { items.forEach((it) => { if (!s.tray.some((t) => t.kind === it.kind && t.id === it.id)) s.tray.push(it); }); });
+  },
+  trayRemove(item: TrayItem) { update((s) => { s.tray = s.tray.filter((t) => !(t.kind === item.kind && t.id === item.id)); }); },
+  trayClear() { update((s) => { s.tray = []; }); },
+  setClaudeTarget(t: ClaudeTarget) { update((s) => { s.claudeTarget = t; }); },
+  /** applies to the current client only */
+  setPermissions(patch: Partial<Permissions>, workspaceId?: string) {
+    update((s) => {
+      const ws = workspaceId ?? s.workspaceId;
+      s.permissionsBy = { ...(s.permissionsBy ?? {}), [ws]: { ...(s.permissionsBy?.[ws] ?? s.permissions), ...patch } };
+    });
+  },
+  /** someone handed a project to Claude (from Home or a project); cleared when a version lands */
+  setWorking(projectId: string, working: Project['working']) {
+    update((s) => { const p = s.projects.find((x) => x.id === projectId); if (p) { p.working = working; p.updatedAt = nowIso(); } });
+  },
+
+  /** Hand the tray to Claude: notes go "With Claude", the project shows Claude working. */
+  handedOff(items: TrayItem[], via: string) {
+    update((s) => {
+      const noteIds = items.filter((i) => i.kind === 'note').map((i) => i.id);
+      const projectIds = new Set<string>();
+      s.notes.forEach((n) => { if (noteIds.includes(n.id)) { n.status = 'claude'; projectIds.add(n.projectId); } });
+      projectIds.forEach((pid) => {
+        const p = s.projects.find((x) => x.id === pid);
+        if (p) p.working = { by: 'claude', via, what: `Working on ${noteIds.filter((id) => s.notes.find((n) => n.id === id)?.projectId === pid).length} notes for the next version`, since: nowIso() };
+      });
+      s.tray = [];
+    });
+  },
+
+  /** DEMO ONLY: what Claude does through the MCP when it finishes (render_project_video + reply_to_comment).
+      Creates the next version, links the changes to the notes, marks those notes fixed. */
+  simulateDelivery(projectId: string, via = 'Eduardo’s Claude Code', timelineId?: string): string | undefined {
+    let newId: string | undefined;
+    update((s) => {
+      const p = s.projects.find((x) => x.id === projectId); if (!p) return;
+      const allWorking = s.notes.filter((n) => n.projectId === projectId && n.status === 'claude');
+      const tlOf = (versionId: string) => s.versions.find((v) => v.id === versionId)?.timelineId;
+      const mainTl = s.timelines.filter((t) => t.projectId === projectId).sort((a, b) => a.order - b.order)[0]?.id;
+      const tl = timelineId ?? (allWorking[0] ? tlOf(allWorking[0].versionId) : undefined) ?? mainTl;
+      const vs = s.versions.filter((v) => v.projectId === projectId && v.timelineId === tl).sort((a, b) => a.n - b.n);
+      const last = vs[vs.length - 1]; if (!last) return;
+      const working = allWorking.filter((n) => tlOf(n.versionId) === tl);
+      // AVA works inside AIVideo; Claude works from someone's computer. Each signs its own work.
+      const actor = via === 'AVA' ? 'ava' : 'claude';
+      newId = `ver_${(tl ?? projectId).replace(/^(prj|tl)_/, '')}_${last.n + 1}_${Math.random().toString(36).slice(2, 5)}`;
+      const v: Version = {
+        ...last, id: newId, n: last.n + 1, createdAt: nowIso(), by: actor, via: actor === 'ava' ? undefined : via,
+        changes: working.length ? working.map((n) => ({ text: claudeSummary(n), noteId: n.id })) : [{ text: 'Re-rendered with the latest library.' }],
+      };
+      s.versions.push(v);
+      p.versionIds.push(newId);
+      p.updatedAt = nowIso();
+      if (!s.notes.some((n) => n.projectId === projectId && n.status === 'claude' && !working.includes(n))) p.working = undefined;
+      working.forEach((n) => {
+        n.status = 'fixed'; n.fixedInVersionId = newId;
+        n.replies.push({ id: uid('rep'), authorId: actor, body: `${claudeSummary(n)} Fixed in v${v.n}.`, createdAt: nowIso() });
+      });
+      // the feed is read by the client too, so it only quotes changes made for notes everyone can see
+      const publicChanges = v.changes.filter((c) => !c.noteId || working.find((n) => n.id === c.noteId)?.visibility !== 'studio');
+      s.activity.unshift({ id: uid('act'), workspaceId: p.workspaceId, projectId, actorId: actor, verb: 'delivered', text: `v${v.n} of ${p.title}`, quote: publicChanges.map((c) => c.text).join(' '), versionId: newId, createdAt: nowIso(), thumb: v.poster });
+    });
+    return newId;
+  },
+
+  /* --- formats --- */
+  /** keep a project as a format the team can make again */
+  saveAsFormat(projectId: string, input: { name: string; category: string; description: string; timelineId?: string }): string | undefined {
+    const p = state.projects.find((x) => x.id === projectId); if (!p) return undefined;
+    const v = sel.latest(state, projectId, input.timelineId);
+    const id = uid('fmt');
+    const dur = v?.duration;
+    const scenes = dur ? Math.max(2, Math.min(9, Math.round(dur / 10) + 2)) : Math.max(1, sel.directions(state, projectId).length);
+    const kindName: Record<string, string> = { ugc: 'UGC review', explainer: 'Explainer', ad: 'Ad', concept: 'Key art', music: 'Music video', podcast: 'Podcast clip' };
+    update((s) => {
+      s.formats.unshift({
+        id, workspaceId: p.workspaceId, name: input.name.trim() || p.title, category: input.category, description: input.description.trim() || p.brief,
+        summary: `${kindName[p.kind] ?? 'Video'}, ${scenes} ${scenes === 1 ? 'scene' : 'scenes'}${dur ? `, ${Math.round(dur)} s` : ''}`,
+        sourceProjectId: p.id, poster: v?.poster ?? p.poster, video: v?.src, aspect: p.aspect, scenes, duration: dur, by: s.viewer.personId, createdAt: nowIso(), uses: 0,
+      });
+      s.activity.unshift({ id: uid('act'), workspaceId: p.workspaceId, projectId: p.id, actorId: s.viewer.personId, verb: 'added', text: `${input.name.trim() || p.title} to the formats`, createdAt: nowIso(), thumb: v?.poster ?? p.poster });
+    });
+    return id;
+  },
+  /** start a new project from a format */
+  useFormat(formatId: string): string | undefined {
+    const f = state.formats.find((x) => x.id === formatId); if (!f) return undefined;
+    const src = f.sourceProjectId ? state.projects.find((p) => p.id === f.sourceProjectId) : undefined;
+    const id = actions.createProject({ title: `${f.name}: new`, kind: src?.kind ?? 'ad', aspect: f.aspect, brief: `Made from the “${f.name}” format. ${f.description}`, canvas: true, poster: f.poster });
+    update((s) => { const x = s.formats.find((q) => q.id === formatId); if (x) x.uses += 1; });
+    return id;
+  },
+  deleteFormat(id: string) { update((s) => { s.formats = s.formats.filter((f) => f.id !== id); }); },
+  restoreFormat(format: Format, index = 0) {
+    update((s) => { if (!s.formats.some((f) => f.id === format.id)) s.formats.splice(Math.max(0, Math.min(index, s.formats.length)), 0, format); });
+  },
+
+  /* --- libraries (canvases of sections) --- */
+  createLibrary(name: string, description?: string): string {
+    const id = uid('lbr');
+    update((s) => { s.libraries.push({ id, workspaceId: s.workspaceId, name: name.trim() || 'Untitled library', description, createdAt: nowIso(), updatedAt: nowIso(), by: s.viewer.personId, sections: [] }); });
+    return id;
+  },
+  updateLibrary(id: string, patch: { name?: string; description?: string }) {
+    update((s) => {
+      const l = s.libraries.find((x) => x.id === id); if (!l) return;
+      if (patch.name?.trim()) l.name = patch.name.trim();
+      if (patch.description !== undefined) l.description = patch.description.trim() || undefined;
+      l.updatedAt = nowIso();
+    });
+  },
+  renameLibrary(id: string, name: string) { update((s) => { const l = s.libraries.find((x) => x.id === id); if (l && name.trim()) { l.name = name.trim(); l.updatedAt = nowIso(); } }); },
+  deleteLibrary(id: string) { update((s) => { s.libraries = s.libraries.filter((l) => l.id !== id); s.library = s.library.filter((i) => i.libraryId !== id); }); },
+  addSection(libraryId: string, input: { kind: LibrarySection['kind']; title?: string; x: number; y: number; w?: number; h?: number }): string {
+    const id = uid('sec');
+    update((s) => {
+      const l = s.libraries.find((x) => x.id === libraryId); if (!l) return;
+      l.sections.push({ id, kind: input.kind, title: input.title?.trim() || (input.kind === 'custom' ? 'New section' : KIND_LABEL[input.kind].many), x: input.x, y: input.y, w: input.w ?? 720, h: input.h ?? 420 });
+      l.updatedAt = nowIso();
+    });
+    return id;
+  },
+  updateSection(libraryId: string, sectionId: string, patch: Partial<Omit<LibrarySection, 'id'>>) {
+    update((s) => { const sec = s.libraries.find((x) => x.id === libraryId)?.sections.find((q) => q.id === sectionId); if (sec) Object.assign(sec, patch); });
+  },
+  /** removes the section and what's in it; returns what's needed to undo */
+  removeSection(libraryId: string, sectionId: string): { section?: LibrarySection; items: LibraryItem[]; index: number } {
+    const l = state.libraries.find((x) => x.id === libraryId);
+    const index = l?.sections.findIndex((q) => q.id === sectionId) ?? -1;
+    const out = { section: l?.sections[index], items: state.library.filter((i) => i.libraryId === libraryId && i.sectionId === sectionId), index };
+    update((s) => {
+      const lib = s.libraries.find((x) => x.id === libraryId); if (!lib) return;
+      lib.sections = lib.sections.filter((q) => q.id !== sectionId);
+      s.library = s.library.filter((i) => !(i.libraryId === libraryId && i.sectionId === sectionId));
+      s.tray = s.tray.filter((t) => !(t.kind === 'library' && out.items.some((i) => i.id === t.id)));
+    });
+    return out;
+  },
+  restoreSection(libraryId: string, section: LibrarySection, items: LibraryItem[], index: number) {
+    update((s) => {
+      const lib = s.libraries.find((x) => x.id === libraryId); if (!lib || lib.sections.some((q) => q.id === section.id)) return;
+      lib.sections.splice(Math.max(0, Math.min(index, lib.sections.length)), 0, section);
+      items.forEach((i) => { if (!s.library.some((x) => x.id === i.id)) s.library.push(i); });
+    });
+  },
+  /** move an item to another section (and library); in a preset section it takes that section's kind */
+  placeItem(itemId: string, libraryId: string, sectionId: string) {
+    update((s) => {
+      const i = s.library.find((x) => x.id === itemId); if (!i) return;
+      const sec = s.libraries.find((x) => x.id === libraryId)?.sections.find((q) => q.id === sectionId);
+      i.libraryId = libraryId; i.sectionId = sectionId;
+      if (sec && sec.kind !== 'custom') i.kind = sec.kind;
+      i.updatedAt = nowIso();
+    });
+  },
+
+  /* --- Playground --- */
+  /** Start generations. In this prototype each one resolves to existing media after a few seconds. */
+  generate(input: { projectId: string; kind: GenKind; prompt: string; model: string; aspect?: Aspect; count?: number; folder?: string; by?: string }): string[] {
+    const ids: string[] = [];
+    update((s) => {
+      for (let i = 0; i < (input.count ?? 1); i++) {
+        const id = uid('gen');
+        ids.push(id);
+        s.generations.unshift({ id, projectId: input.projectId, kind: input.kind, prompt: input.prompt.trim(), model: input.model, src: '', aspect: input.aspect ?? '9:16', status: 'generating', createdAt: nowIso(), by: input.by ?? s.viewer.personId, folder: input.folder });
+      }
+    });
+    ids.forEach((id, i) => window.setTimeout(() => resolveGeneration(id), 3200 + i * 900 + Math.random() * 1600));
+    return ids;
+  },
+  toggleGenFavorite(id: string) { update((s) => { const g = s.generations.find((x) => x.id === id); if (g) g.favorite = !g.favorite; }); },
+  setGenFolder(id: string, folder?: string) { update((s) => { const g = s.generations.find((x) => x.id === id); if (g) g.folder = folder; }); },
+  deleteGeneration(id: string) { update((s) => { s.generations = s.generations.filter((g) => g.id !== id); }); },
+  /** keep a generation in the Library as a typed item */
+  saveGenerationToLibrary(id: string, kind: LibraryKind, name: string): string | undefined {
+    const g = state.generations.find((x) => x.id === id);
+    if (!g || g.status !== 'ready') return undefined;
+    const libId = actions.addLibraryItem({
+      kind, name, description: g.prompt,
+      images: g.kind === 'audio' ? [] : [g.poster ?? g.src],
+      video: g.kind === 'video' ? g.src : undefined,
+      audio: g.kind === 'audio' ? g.src : undefined,
+      voice: kind === 'voice' ? { accent: 'US', settings: { stability: 0.6, style: 0.3, speed: 1 }, takes: [] } : undefined,
+      usedIn: [g.projectId],
+    });
+    update((s) => { const x = s.generations.find((q) => q.id === id); if (x) x.libraryId = libId; });
+    return libId;
+  },
+
+  /* --- AVA, the in-app copilot --- */
+  avaToggle(open?: boolean) { update((s) => { s.avaOpen = open ?? !s.avaOpen; }); },
+  avaPush(thread: string, msg: Omit<AvaMessage, 'id' | 'createdAt'> & { id?: string }): string {
+    const id = msg.id ?? uid('am');
+    update((s) => { (s.ava[thread] ??= []).push({ ...msg, id, createdAt: nowIso() }); });
+    return id;
+  },
+  avaPatch(thread: string, id: string, patch: Partial<AvaMessage>) {
+    update((s) => { const m = s.ava[thread]?.find((x) => x.id === id); if (m) Object.assign(m, patch); });
+  },
+  avaStep(thread: string, msgId: string, step: AvaStep) {
+    update((s) => {
+      const m = s.ava[thread]?.find((x) => x.id === msgId); if (!m) return;
+      m.steps ??= [];
+      const i = m.steps.findIndex((x) => x.id === step.id);
+      if (i >= 0) m.steps[i] = step; else m.steps.push(step);
+    });
+  },
+  avaClear(thread: string) { update((s) => { delete s.ava[thread]; }); },
+
+  /* --- directions (concepts on the canvas) --- */
+  chooseDirection(id: string) {
+    update((s) => {
+      const d = s.directions.find((x) => x.id === id); if (!d) return;
+      s.directions.forEach((x) => {
+        if (x.projectId !== d.projectId) return;
+        if (x.id === id) { x.status = 'chosen'; x.chosenBy = s.viewer.personId; x.chosenAt = nowIso(); }
+        else if (x.status === 'chosen') { x.status = 'proposed'; x.chosenBy = undefined; x.chosenAt = undefined; }
+      });
+      const p = s.projects.find((x) => x.id === d.projectId);
+      if (p) { p.updatedAt = nowIso(); s.activity.unshift({ id: uid('act'), workspaceId: p.workspaceId, projectId: p.id, actorId: s.viewer.personId, verb: 'chose', text: `${d.code} ${d.title} for ${p.title}`, createdAt: nowIso(), thumb: d.images[0] }); }
+    });
+  },
+  /** undo a choice; its line leaves the feed too */
+  unchooseDirection(id: string) {
+    update((s) => {
+      const d = s.directions.find((x) => x.id === id); if (!d) return;
+      d.status = 'proposed'; d.chosenBy = undefined; d.chosenAt = undefined;
+      const i = s.activity.findIndex((a) => a.verb === 'chose' && a.projectId === d.projectId && a.text.startsWith(`${d.code} ${d.title}`));
+      if (i >= 0) s.activity.splice(i, 1);
+    });
+  },
+  setDirectionStatus(id: string, status: Direction['status']) { update((s) => { const d = s.directions.find((x) => x.id === id); if (d) d.status = status; }); },
+  toggleLike(id: string) {
+    update((s) => {
+      const d = s.directions.find((x) => x.id === id); if (!d) return;
+      const me = s.viewer.personId;
+      d.likes = d.likes.includes(me) ? d.likes.filter((x) => x !== me) : [...d.likes, me];
+    });
+  },
+  commentDirection(id: string, body: string) {
+    update((s) => { const d = s.directions.find((x) => x.id === id); if (d && body.trim()) d.comments.push({ id: uid('dc'), authorId: s.viewer.personId, body: body.trim(), createdAt: nowIso() }); });
+  },
+  moveDirection(id: string, x: number, y: number) { update((s) => { const d = s.directions.find((q) => q.id === id); if (d) { d.frame.x = x; d.frame.y = y; } }); },
+
+  /* --- library --- */
+  addLibraryItem(input: Pick<LibraryItem, 'kind' | 'name' | 'description'> & Partial<LibraryItem>): string {
+    const id = uid('lib');
+    update((s) => {
+      // things made elsewhere (Playground, AVA) are filed into the workspace's first library with a fitting section
+      let placed: { libraryId?: string; sectionId?: string } = {};
+      if (!input.libraryId) {
+        const libs = s.libraries.filter((l) => l.workspaceId === s.workspaceId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+        for (const l of libs) {
+          const sec = l.sections.find((q) => q.kind === input.kind) ?? l.sections.find((q) => q.kind === 'custom');
+          if (sec) { placed = { libraryId: l.id, sectionId: sec.id }; break; }
+        }
+      }
+      s.library.unshift({ id, workspaceId: s.workspaceId, images: [], tags: [], usedIn: [], createdAt: nowIso(), updatedAt: nowIso(), by: s.viewer.personId, ...placed, ...input });
+      s.activity.unshift({ id: uid('act'), workspaceId: s.workspaceId, actorId: s.viewer.personId, verb: 'added', text: `${input.name} to the Library`, createdAt: nowIso(), thumb: input.images?.[0] });
+    });
+    return id;
+  },
+  /** undo for deleteLibraryItem: puts the item back where it was, without a new feed line */
+  restoreLibraryItem(item: LibraryItem, index = 0) {
+    update((s) => { if (!s.library.some((i) => i.id === item.id)) s.library.splice(Math.max(0, Math.min(index, s.library.length)), 0, item); });
+  },
+  deleteLibraryItem(id: string) {
+    update((s) => {
+      s.library = s.library.filter((i) => i.id !== id);
+      s.tray = s.tray.filter((t) => !(t.kind === 'library' && t.id === id));
+    });
+  },
+  updateLibraryItem(id: string, patch: Partial<LibraryItem>) {
+    update((s) => { const i = s.library.find((x) => x.id === id); if (i) Object.assign(i, patch, { updatedAt: nowIso() }); });
+  },
+  moveOnBoard(id: string, x: number, y: number) {
+    update((s) => { const i = s.library.find((q) => q.id === id); if (i) i.board = { w: i.board?.w ?? 240, x, y }; });
+  },
+  /** DEMO ONLY: a generated take reuses the voice's sample audio. */
+  addVoiceTake(id: string, text: string) {
+    update((s) => {
+      const i = s.library.find((x) => x.id === id); if (!i || !i.voice || !text.trim()) return;
+      i.voice.takes.unshift({ id: uid('tk'), text: text.trim(), src: i.audio ?? '', duration: Math.max(1.2, text.trim().split(/\s+/).length / 2.5), createdAt: nowIso(), by: s.viewer.personId });
+    });
+  },
+};
+
+/** DEMO ONLY: a generation "finishes" by borrowing a piece of existing media of the same kind. */
+let poolTurn = 0;
+function resolveGeneration(id: string) {
+  const g = state.generations.find((x) => x.id === id);
+  if (!g || g.status !== 'generating') return;
+  const k = poolTurn++;
+  update((s) => {
+    const x = s.generations.find((q) => q.id === id); if (!x) return;
+    if (x.kind === 'image') { const src = POOLS.image[k % POOLS.image.length]; x.src = src; x.poster = src; x.aspect = '1:1'; }
+    else if (x.kind === 'audio') { x.src = POOLS.audio[k % POOLS.audio.length]; x.duration = 4 + (k % 5); }
+    else { const v = POOLS.video[k % POOLS.video.length]; x.src = v.src; x.poster = v.poster; x.duration = v.duration; }
+    x.status = 'ready';
+  });
+}
+/** Generations still running when the page was closed finish shortly after it opens again. */
+export function resumeGenerations() {
+  state.generations.filter((g) => g.status === 'generating').forEach((g, i) => window.setTimeout(() => resolveGeneration(g.id), 4000 + i * 2500));
+}
+
+function claudeSummary(n: Note): string {
+  const b = n.body.toLowerCase();
+  if (b.includes('first frame') || b.includes('hook')) return '“Spent last month: $???” is on screen from the first frame.';
+  if (b.includes('strike')) return 'Old prices now strike through one at a time, with a tick and a soft click on each.';
+  if (b.includes('plus tax')) return 'Added “plus tax” under $17.99/mo at the same size.';
+  if (b.includes('palette') || b.includes('pie')) return 'Pie redrawn in Lesson blue, Lesson yellow and Lavender.';
+  if (b.includes('vo') || b.includes('music')) return 'Music ducked 3 dB under the narrator from 0:58 to 1:03.';
+  return `Addressed: “${n.body.length > 60 ? n.body.slice(0, 57) + '…' : n.body}”`;
+}
+
+/* ====================================================================================================
+   formatting helpers
+   ==================================================================================================== */
+
+export function fmtTime(t: number, precise = false): string {
+  if (!isFinite(t) || t < 0) t = 0;
+  const m = Math.floor(t / 60);
+  const s = t - m * 60;
+  if (precise) return `${m}:${s.toFixed(1).padStart(4, '0')}`;
+  return `${m}:${Math.floor(s).toString().padStart(2, '0')}`;
+}
+
+export function fmtAgo(iso: string, now = Date.now()): string {
+  const d = Math.max(0, now - new Date(iso).getTime()) / 1000;
+  if (d < 45) return 'now';
+  if (d < 3600) return `${Math.round(d / 60)}m`;
+  if (d < 86400) return `${Math.round(d / 3600)}h`;
+  if (d < 86400 * 7) return `${Math.round(d / 86400)}d`;
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+export function fmtAgoLong(iso: string): string {
+  const s = fmtAgo(iso);
+  if (s === 'now') return 'just now';
+  if (/^\d+m$/.test(s)) return `${s.slice(0, -1)} min ago`;
+  if (/^\d+h$/.test(s)) return `${s.slice(0, -1)} h ago`;
+  if (/^\d+d$/.test(s)) return s === '1d' ? 'yesterday' : `${s.slice(0, -1)} days ago`;
+  return s;
+}
+
+export const KIND_LABEL: Record<LibraryKind, { one: string; many: string; icon: string }> = {
+  brand: { one: 'Brand', many: 'Brand', icon: 'brand' },
+  character: { one: 'Character', many: 'Characters', icon: 'character' },
+  product: { one: 'Product', many: 'Products', icon: 'product' },
+  style: { one: 'Style', many: 'Styles', icon: 'style' },
+  voice: { one: 'Voice', many: 'Voices', icon: 'voice' },
+  skill: { one: 'Skill', many: 'Skills', icon: 'skill' },
+};
+export const LIBRARY_KINDS: LibraryKind[] = ['brand', 'character', 'product', 'style', 'voice', 'skill'];

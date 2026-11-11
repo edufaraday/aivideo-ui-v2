@@ -1,0 +1,321 @@
+/* Canvas: the studio's working board, on the shared CanvasKit (src/canvaskit, prefix ck2-). The kit draws the
+   viewport, the island, the zoom pill and everything people add; this file styles only the project's own content:
+   the title block, direction frames, the storyboard and the references. World content is drawn in world units and
+   scaled; anything that must stay crisp at every zoom divides by --ck-z. Prefix: cv- */
+
+.cv { position: relative; display: flex; height: 100%; min-height: 0; min-width: 0; }
+.cv-stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+
+/* ---------- the project's nodes ---------- */
+.cv-node { position: absolute; }
+
+/* title block at the world origin */
+.cv-title { position: absolute; left: 0; top: 0; width: 980px; display: grid; gap: 14px; pointer-events: none; }
+.cv-title-k { font: 600 13px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.cv-title h2 {
+  font: 300 48px/1.05 var(--font-display); letter-spacing: -.03em; font-variation-settings: 'opsz' 72; color: var(--ink);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.cv-title p:not(.cv-title-k) {
+  font-size: 16px; line-height: 1.55; color: var(--mute); max-width: 760px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+}
+
+/* frames: directions, storyboard, references */
+.cv-frame {
+  display: grid; grid-template-rows: 36px minmax(0, 1fr); gap: 16px; padding: 20px;
+  border-radius: var(--r-panel); background: var(--surface); color: var(--ink);
+}
+.cv-frame-h { display: flex; align-items: center; gap: 10px; min-width: 0; height: 36px; }
+.cv-frame-t { font: 600 20px/1.2 var(--font-ui); letter-spacing: -.015em; min-width: 0; }
+.cv-frame-h .label { font-size: 12px; }
+.cv-frame-h .cv-n { font-size: 13px; color: var(--mute); }
+.cv-code {
+  display: inline-grid; place-items: center; flex: none; height: 24px; padding: 0 9px; border-radius: var(--r-pill);
+  background: var(--surface-3); color: var(--ink-2); font-size: 12px; font-weight: 500;
+}
+.cv-st { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 13px; font-weight: 600; color: var(--mute); }
+.cv-st.on { color: var(--ink); }
+.cv-st .ic { width: 16px; height: 16px; stroke-width: 2.2; }
+.cv-likes { display: inline-flex; flex: none; }
+.cv-likes .avs .av { box-shadow: 0 0 0 2px var(--surface); }
+
+/* direction body: words left, the work right (same reading order as Present) */
+.cv-dir-b { display: grid; gap: 24px; min-height: 0; align-items: start; }
+.cv-dir-txt { display: grid; gap: 18px; align-content: start; min-width: 0; }
+.cv-rat {
+  font-size: 14px; line-height: 1.55; color: var(--mute);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 9; line-clamp: 9; overflow: hidden;
+}
+.cv-quote { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: start; padding-top: 16px; border-top: 1px solid var(--line); }
+.cv-quote blockquote {
+  margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-2);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden;
+}
+.cv-quote figcaption { grid-column: 2; font-size: 12px; color: var(--mute); }
+.cv-imgs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cv-img { position: relative; overflow: hidden; border-radius: var(--r-media); background: var(--surface-2); }
+.cv-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; }
+/* fewer than four images still fill the grid: no empty cells */
+.cv-imgs[data-n="1"] .cv-img { grid-area: 1 / 1 / 3 / 3; }
+.cv-imgs[data-n="2"] .cv-img { grid-row: 1 / 3; }
+.cv-imgs[data-n="3"] .cv-img:first-child { grid-row: 1 / 3; }
+.cv-dir.passed .cv-imgs { opacity: .42; }
+.cv-dir.passed .cv-frame-t { color: var(--mute); }
+
+/* square frames: every thumbnail on the board (versions, references) is the same square tile on a matte, with the
+   media whole and centred inside it, so 9:16, 16:9 and product shots line up as one even row */
+.cv-sq { position: relative; display: grid; place-items: center; flex: none; overflow: hidden; border-radius: var(--r-media); background: var(--surface-2); }
+.cv-sq img { display: block; max-width: none; border-radius: 6px; object-fit: contain; -webkit-user-drag: none; box-shadow: 0 1px 2px rgb(0 0 0 / .18); }
+.cv-sq img.is-unsized { object-fit: contain; box-shadow: none; border-radius: 0; }
+.cv-sq-ic { display: grid; place-items: center; color: var(--mute); }
+.cv-sq-ic .ic { width: 30px; height: 30px; }
+
+/* storyboard */
+.cv-story { display: flex; gap: 16px; align-items: start; }
+.cv-story li { display: grid; gap: 8px; flex: none; }
+.cv-cap { display: grid; gap: 2px; min-width: 0; font-size: 13px; line-height: 1.35; }
+.cv-cap a { font-weight: 600; color: var(--ink); justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-cap a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.cv-cap .mute { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* references */
+.cv-refs { display: grid; gap: 16px; align-content: start; }
+.cv-refs li { display: grid; gap: 8px; min-width: 0; }
+
+.cv-empty { position: absolute; isolation: isolate; display: grid; gap: 28px; width: 680px; animation: cv-empty-in var(--t-med) var(--ease); }
+@keyframes cv-empty-in { from { opacity: 0; transform: translateY(6px); } }
+.cv-empty.is-ro { width: 560px; }
+.cv-empty-h { position: relative; display: grid; gap: 10px; }
+.cv-empty-k { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.cv-empty-h b { font: 300 44px/1.04 var(--font-display); letter-spacing: -.03em; font-variation-settings: 'opsz' 72; color: var(--ink); }
+.cv-empty-h span { max-width: 440px; font-size: 16px; line-height: 1.5; color: var(--mute); }
+
+/* the scenery: a frame, a card, a sticky and AVA's cursor, drawn in flat hairline */
+.cv-empty-art { position: absolute; z-index: -1; right: -96px; top: -168px; width: 420px; height: 300px; pointer-events: none; }
+.cv-art-l { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.cv-art-line { stroke: var(--line-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.cv-art-mark { stroke: var(--faint); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.cv-art-face { fill: var(--surface); }
+.cv-art-fill { fill: var(--line-2); }
+.cv-art-well { fill: var(--surface-2); }
+.cv-art-link { stroke: var(--faint); stroke-width: 1.25; stroke-dasharray: 3 4; }
+.cv-art-dot { fill: var(--bg); stroke: var(--faint); stroke-width: 1.25; }
+.cv-art-sticky { fill: var(--yellow-soft); }
+.cv-art-ink { stroke: var(--faint); stroke-width: 1.5; stroke-linecap: round; }
+.cv-art-ptr { fill: var(--ava); stroke: var(--bg); stroke-width: 1.25; stroke-linejoin: round; }
+.cv-art-tag { fill: var(--ava); }
+.cv-art-tagt { font: 700 9px/1 var(--font-ui); letter-spacing: .06em; fill: #fff; }
+
+/* the ways in: flat cards, the same family as the Editor's blank stage */
+.cv-starts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cv-start {
+  position: relative;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; gap: 4px 16px; align-items: center;
+  min-height: 96px; padding: 18px 44px 18px 18px; border: 0; border-radius: var(--r-card);
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink); text-align: left; cursor: pointer;
+  transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+.cv-start:hover { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); transform: translateY(-1px); }
+.cv-start:active { transform: none; }
+.cv-start:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.cv-start-ic {
+  grid-row: 1 / 3; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-media);
+  color: var(--ink-2); background: var(--surface-2); transition: background var(--t-fast) var(--ease);
+}
+.cv-start:hover .cv-start-ic { background: var(--surface-3); }
+.cv-start.ava .cv-start-ic { color: var(--ava); background: var(--ava-soft); }
+.cv-start.note .cv-start-ic { color: var(--yellow); background: var(--yellow-soft); }
+:root[data-theme="light"] .cv-start.note .cv-start-ic { color: color-mix(in srgb, var(--yellow) 55%, #000); }
+.cv-start-ic .ic { width: 20px; height: 20px; }
+.cv-start-t { align-self: end; font: 600 15.5px/1.25 var(--font-ui); letter-spacing: -.01em; }
+.cv-start-l { align-self: start; font-size: 13px; line-height: 1.4; color: var(--mute); }
+.cv-start-go { position: absolute; right: 18px; top: 50%; margin-top: -7px; color: var(--mute); opacity: 0; transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.cv-start:hover .cv-start-go, .cv-start:focus-visible .cv-start-go { opacity: 1; color: var(--ink); }
+
+/* ---------- the project's own floating chrome (the kit draws the rest) ---------- */
+.cv-actions { position: absolute; z-index: 21; right: 16px; top: 16px; display: flex; align-items: flex-start; gap: 8px; }
+.cv-actions .btn { height: 40px; background: var(--bg-raise); box-shadow: inset 0 0 0 1px var(--line), var(--shadow-1); }
+.cv-actions .btn:hover { background: var(--surface-2); }
+
+/* ---------- search (/): the Library canvas's field, flat; the list of what it found drops under it ---------- */
+.cv-search-w { position: relative; }
+.cv-search {
+  display: flex; align-items: center; gap: 8px; width: 280px; height: 40px; padding: 0 8px 0 13px;
+  border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--bg-raise); box-shadow: var(--shadow-1);
+  color: var(--mute); cursor: text; transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), width var(--t-fast) var(--ease);
+}
+.cv-search:focus-within { border-color: var(--ink-2); box-shadow: 0 0 0 3px var(--pink-soft), var(--shadow-1); }
+.cv-search .ic { width: 16px; height: 16px; flex: none; }
+.cv-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; color: var(--ink); font: 400 14px/1 var(--font-ui); }
+.cv-search input::placeholder { color: var(--faint); }
+.cv-search input::-webkit-search-cancel-button { display: none; }
+.cv-search kbd { flex: none; margin-right: 2px; }
+.cv-search-x { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--mute); }
+.cv-search-x:hover { background: var(--surface-3); color: var(--ink); }
+
+.cv-results {
+  position: absolute; right: 0; top: calc(100% + 8px); width: 380px; max-width: calc(100vw - 32px); padding: 6px;
+  border-radius: 14px; background: var(--bg-raise); border: 1px solid var(--line-2); box-shadow: var(--shadow-2);
+  animation: pop var(--t-fast) var(--ease);
+}
+.cv-results ul { margin: 0; padding: 0; list-style: none; max-height: min(56vh, 440px); overflow-y: auto; overscroll-behavior: contain; }
+.cv-results-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 6px 10px 6px; font-size: 12px; color: var(--mute); }
+.cv-results-h > span:first-child { font-weight: 600; letter-spacing: .06em; text-transform: uppercase; font-size: 11px; }
+.cv-results-k { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.cv-results-k kbd { min-width: 18px; height: 18px; font-size: 10.5px; }
+.cv-result {
+  display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  min-height: 48px; padding: 6px 10px 6px 6px; border-radius: 9px; cursor: pointer; color: var(--ink);
+}
+.cv-result.is-on { background: var(--surface-2); }
+.cv-result-ic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--surface); color: var(--mute); }
+.cv-result.is-on .cv-result-ic { background: var(--surface-3); color: var(--ink); }
+.cv-result-ic .ic { width: 16px; height: 16px; }
+.cv-result-b { display: grid; gap: 2px; min-width: 0; }
+.cv-result-t { font-size: 14px; font-weight: 500; }
+.cv-result-s { font-size: 12.5px; color: var(--mute); }
+.cv-result-k { font-size: 11.5px; color: var(--faint); white-space: nowrap; }
+.cv-results mark { background: none; color: var(--ink); font-weight: 650; box-shadow: inset 0 -1px 0 currentColor; }
+.cv-results-more, .cv-results-none { margin: 0; padding: 8px 10px 6px; font-size: 12.5px; line-height: 1.45; color: var(--mute); }
+.cv-results-more { border-top: 1px solid var(--line); margin-top: 4px; }
+.cv-results-none { padding: 10px; }
+
+/* what doesn't match fades (the rules come from the search itself); this eases it */
+.cv.has-q :is([data-ck-obj], [data-ck-node], .cv-title) { transition: opacity var(--t-fast) var(--ease); }
+
+/* the thing a result flew to: one soft ring, then gone */
+.cv-pulse {
+  position: absolute; z-index: 30; pointer-events: none; border-radius: 16px;
+  border: 2px solid var(--ink); opacity: 0; animation: cv-pulse 1.6s var(--ease) forwards;
+}
+@keyframes cv-pulse {
+  0% { opacity: 0; transform: scale(1.04); }
+  18% { opacity: .9; transform: scale(1); }
+  55% { opacity: .5; }
+  100% { opacity: 0; transform: scale(1.01); }
+}
+@media (prefers-reduced-motion: reduce) { .cv-pulse { animation-duration: 1.2s; transform: none; } }
+
+@media (max-width: 1080px) { .cv-search { width: 220px; } }
+@media (max-width: 900px) { .cv-search { width: 180px; } .cv-search kbd { display: none; } }
+
+
+/* ====================================================================================================
+   phones: the board as a list (CanvasList). The work leads every card; Present floats at the bottom.
+   ==================================================================================================== */
+.cv-m { position: relative; height: 100%; min-height: 0; background: var(--bg); }
+.cv-m-scroll {
+  height: 100%; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-content: start;
+  padding: 20px var(--gut) calc(104px + env(safe-area-inset-bottom, 0px));
+}
+.cv-m.tray-on .cv-m-scroll { padding-bottom: calc(232px + env(safe-area-inset-bottom, 0px)); }
+
+.cv-m-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: start; min-width: 0; }
+.cv-m-title { font: 300 32px/1.06 var(--font-display); letter-spacing: -.025em; font-variation-settings: 'opsz' 60; overflow-wrap: anywhere; }
+.cv-m-brief {
+  font-size: 15px; line-height: 1.5; color: var(--mute);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden;
+}
+.cv-m-head .status { margin-top: 2px; font-size: 13px; max-width: 100%; }
+
+/* direction cards */
+.cv-m-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.cv-m-card { border-radius: var(--r-panel); background: var(--surface); overflow: hidden; }
+.cv-m-hit {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 14px 12px; color: inherit; -webkit-tap-highlight-color: transparent;
+  transition: transform var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.cv-m-hit:active { transform: scale(.985); background: var(--surface-2); }
+.cv-m-hit:focus-visible { outline-offset: -2px; border-radius: var(--r-panel); }
+.cv-m-card-h { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 28px; }
+.cv-m-card-h h3 { flex: 1; min-width: 0; font: 600 17px/1.25 var(--font-ui); letter-spacing: -.01em; }
+.cv-m-card-h .cv-st { font-size: 13px; }
+.cv-m-imgs { aspect-ratio: var(--cv-ar, .8); gap: 6px; }
+.cv-m-imgs .cv-img { border-radius: 10px; }
+.cv-m-card.passed .cv-m-imgs { opacity: .42; }
+.cv-m-card.passed h3 { color: var(--mute); }
+.cv-m-rat {
+  font-size: 14px; line-height: 1.5; color: var(--ink-2);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+}
+.cv-m-card-f { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 28px; color: var(--mute); font-size: 13px; }
+.cv-m-meta { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.cv-m-meta .ic { width: 15px; height: 15px; }
+.cv-m-meta .avs .av { box-shadow: 0 0 0 2px var(--surface); }
+.cv-m-go { display: grid; place-items: center; flex: none; width: 28px; height: 28px; margin-left: auto; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); }
+.cv-m-go .ic { width: 16px; height: 16px; }
+
+/* sections without directions */
+.cv-m-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.cv-m-sec > .label { display: flex; align-items: center; gap: 8px; }
+.cv-m-n { color: var(--faint); font-variant-numeric: tabular-nums; }
+
+.cv-m-story { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.cv-m-ver {
+  display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 14px 10px 10px;
+  border-radius: var(--r-card); background: var(--surface); color: var(--ink); -webkit-tap-highlight-color: transparent;
+  transition: background var(--t-fast) var(--ease);
+}
+.cv-m-ver:active { background: var(--surface-2); }
+/* the same square frame as on the desktop board: the poster whole on a matte */
+.cv-m-ver-img { position: relative; flex: none; width: 56px; aspect-ratio: 1; overflow: hidden; border-radius: 9px; background: var(--surface-2); }
+.cv-m-ver-img img {
+  position: absolute; inset: 5px; margin: auto; width: auto; height: auto; max-width: calc(100% - 10px); max-height: calc(100% - 10px);
+  object-fit: contain; border-radius: 4px;
+}
+.cv-m-ver-b { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.cv-m-ver-t { display: flex; align-items: center; gap: 8px; }
+.cv-m-ver-t b { font-size: 14px; font-weight: 600; }
+.cv-m-ver-c {
+  font-size: 13.5px; line-height: 1.4; color: var(--ink-2);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.cv-m-ver-m { font-size: 12.5px; color: var(--mute); }
+.cv-m-ver > .ic { width: 16px; height: 16px; color: var(--faint); }
+
+.cv-m-refs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+.cv-m-ref { display: grid; gap: 2px; min-width: 0; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+.cv-m-ref-img {
+  position: relative; display: grid; place-items: center; aspect-ratio: 1; margin-bottom: 6px; overflow: hidden;
+  border-radius: var(--r-media); background: var(--surface-2); color: var(--mute); transition: transform var(--t-fast) var(--ease);
+}
+.cv-m-ref:active .cv-m-ref-img { transform: scale(.97); }
+.cv-m-ref-img img {
+  position: absolute; inset: 10px; margin: auto; width: auto; height: auto; max-width: calc(100% - 20px); max-height: calc(100% - 20px);
+  object-fit: contain; border-radius: 6px;
+}
+.cv-m-ref-img .ic { width: 28px; height: 28px; }
+.cv-m-ref-t { font-size: 14px; font-weight: 600; }
+.cv-m-ref-k { font-size: 12.5px; color: var(--mute); }
+
+.cv-m-notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.cv-m-sticky {
+  padding: 14px 16px; border-radius: var(--r-card); font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+  background-color: var(--surface); background-image: linear-gradient(var(--yellow-soft), var(--yellow-soft));
+}
+.cv-m-text { font: 500 19px/1.3 var(--font-ui); letter-spacing: -.01em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cv-m-pics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.cv-m-pics li { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 10px; background: var(--surface-2); }
+.cv-m-pics img {
+  position: absolute; inset: 6px; margin: auto; width: auto; height: auto; max-width: calc(100% - 12px); max-height: calc(100% - 12px);
+  object-fit: contain; border-radius: 4px;
+}
+.cv-m-comments { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.cv-m-comment { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: start; padding: 12px 14px; border-radius: var(--r-card); background: var(--surface); }
+.cv-m-comment.is-resolved { opacity: .6; }
+.cv-m-comment-t { font-size: 14px; line-height: 1.45; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cv-m-comment-m { grid-column: 2; font-size: 12.5px; color: var(--mute); }
+
+.cv-m-empty { margin-top: 8px; }
+
+/* the one action, always reachable; it steps up above the Claude tray when that is open */
+.cv-m-bar {
+  position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; display: flex;
+  padding: 10px var(--gut) calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line);
+  transition: padding var(--t-med) var(--ease);
+}
+.cv-m-bar .btn { flex: 1; min-height: 48px; }
+.cv-m.tray-on .cv-m-bar { padding-bottom: calc(128px + env(safe-area-inset-bottom, 0px)); }

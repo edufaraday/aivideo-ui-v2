@@ -1,0 +1,836 @@
+/* Video view (prefix vv-). The work is the loudest thing; chrome is flat and greyscale.
+   Pink: playhead and the one primary action. Yellow: moments people talked about. Periwinkle: Claude.
+   .editor is the studio's Editor: media panel and stage, no notes panel (AVA is the right column); notes open as
+   floating cards over the stage. Elsewhere (review link, clients) the comments panel sits on the right, and width
+   decides its size: .w-m and .w-s narrow it, .stacked puts it under the player. .phone is the one-handed phone layout.
+   Roles only, no raw greys. */
+
+.vv {
+  --vv-panel-w: 384px;
+  /* the timeline's own default height (timeline.css reads the same variable) */
+  --vv-tlh: 264px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--vv-panel-w);
+  height: 100%;
+  min-height: 0;
+  background: var(--bg);
+  overflow: hidden;
+}
+.vv.with-assets { grid-template-columns: auto minmax(0, 1fr) var(--vv-panel-w); }
+/* the Editor: no notes panel; AVA (outside this view) is the only column on the right */
+.vv.editor { grid-template-columns: minmax(0, 1fr); }
+.vv.editor.with-assets { grid-template-columns: auto minmax(0, 1fr); }
+.vv.w-m { --vv-panel-w: 340px; }
+.vv.w-s { --vv-panel-w: 300px; }
+/* the Claude tray floats 20px above the bottom edge (about 58px tall): keep the composer and transport clear of it */
+.vv.tray-on { padding-bottom: 84px; }
+
+/* no room for two columns (a narrow window with AVA open): the notes go under the player */
+.vv.stacked { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 56fr) minmax(0, 44fr); }
+.vv.stacked.with-assets { grid-template-columns: auto minmax(0, 1fr); }
+.vv.stacked.with-assets > .ad { grid-column: 1; grid-row: 1 / span 2; }
+.vv.stacked.with-assets > .vv-stage { grid-column: 2; grid-row: 1; }
+.vv.stacked.with-assets > .vv-panel { grid-column: 2; grid-row: 2; }
+.vv.stacked > .vv-panel { border-left: 0; border-top: 1px solid var(--line); }
+
+/* ---------- stage ---------- */
+.vv-stage {
+  /* rows: timeline tabs · player · transport · timeline toggle · timeline. Every part has its row, so a missing one
+     (no tabs on a review link, no timeline for clients) simply collapses. */
+  position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto 0px 0px;
+  min-width: 0; min-height: 0; height: 100%; padding-bottom: 12px; background: var(--bg);
+  container: vv-stage / inline-size;
+}
+.vv-stage > .vv-tabs { grid-row: 1; }
+.vv-stage > .vv-area { grid-row: 2; }
+.vv-stage > .vv-tr-row { grid-row: 3; }
+.vv-stage > .vv-tlsec { grid-row: 4; }
+.vv-stage > .vv-tl-wrap { grid-row: 5; }
+.vv-stage.has-tl { grid-template-rows: auto minmax(0, 1fr) auto auto 0px; padding-bottom: 0; }
+.vv-stage.has-tl.tl-open { grid-template-rows: auto minmax(0, 1fr) auto auto var(--vv-tlh); }
+.vv-stage.has-tabs > .vv-area { padding-top: 12px; }
+.vv-stage:fullscreen { background: var(--bg); padding: 16px 0; overflow: hidden; }
+.vv-stage:fullscreen > .vv-tabs { display: none; }
+
+.vv-area { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; padding: 22px 28px 10px; }
+.vv-area.comparing { grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding-top: 14px; }
+.vv-frames { position: relative; display: flex; align-items: center; justify-content: center; gap: 16px; min-width: 0; min-height: 0; }
+.vv-frame {
+  position: relative; flex: none; overflow: hidden; border-radius: 14px; background: var(--stage); cursor: pointer; isolation: isolate;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.vv-frame.drawing { cursor: crosshair; box-shadow: 0 0 0 2px var(--yellow-soft); }
+.vv-video { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: contain; background: var(--stage); }
+.vv-flabel { position: absolute; left: 10px; top: 10px; z-index: 3; pointer-events: none; }
+
+/* over the picture, so these stay dark in both themes */
+.vv-bigplay {
+  position: absolute; left: 50%; top: 50%; z-index: 3; translate: -50% -50%;
+  display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%;
+  background: rgb(0 0 0 / .46); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  pointer-events: none; transition: background var(--t-fast) var(--ease);
+}
+.vv-bigplay .ic { width: 26px; height: 26px; margin-left: 3px; }
+@media (hover: hover) { .vv-frame:hover .vv-bigplay { background: rgb(0 0 0 / .62); } }
+
+/* double-tap to jump: a soft ring on the side that was tapped, with how far it went */
+.vv-ripple {
+  position: absolute; top: 50%; z-index: 4; display: grid; justify-items: center; gap: 8px; translate: 0 -50%;
+  color: #fff; pointer-events: none; animation: vv-ripple 700ms var(--ease) forwards;
+}
+.vv-ripple.l { left: 12%; }
+.vv-ripple.r { right: 12%; }
+.vv-ripple-c { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: rgb(0 0 0 / .42); animation: vv-ripple-c 700ms var(--ease) forwards; }
+.vv-ripple-c .ic { width: 26px; height: 26px; stroke-width: 2.2; }
+.vv-ripple-t { padding: 4px 9px; border-radius: var(--r-pill); background: rgb(0 0 0 / .42); font: 600 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+/* a tap that plays or pauses says which it did */
+.vv-flash {
+  position: absolute; left: 50%; top: 50%; z-index: 4; display: grid; place-items: center; width: 64px; height: 64px; margin: -32px 0 0 -32px;
+  border-radius: 50%; background: rgb(0 0 0 / .46); color: #fff; pointer-events: none; animation: vv-flash 600ms var(--ease) forwards;
+}
+.vv-flash .ic { width: 26px; height: 26px; }
+.vv-flash .ic.fill { margin-left: 3px; }
+/* sound off (phones): one tap turns it on */
+.vv-sound {
+  position: absolute; right: 10px; top: 10px; z-index: 5; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 34px; padding: 0 12px 0 10px; border: 0; border-radius: var(--r-pill);
+  background: rgb(0 0 0 / .6); color: #fff; font: 600 12.5px/1 var(--font-ui); -webkit-tap-highlight-color: transparent;
+}
+.vv-sound::before { content: ""; position: absolute; inset: -5px; }
+.vv-sound .ic { width: 16px; height: 16px; }
+
+.vv-err {
+  position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 12px;
+  background: rgb(0 0 0 / .62); color: #fff; font-size: 14px; cursor: default;
+}
+
+.vv-cmpbar {
+  justify-self: center; display: inline-flex; align-items: center; gap: 10px; height: 38px; padding: 0 6px 0 14px;
+  border: 1px solid var(--line); border-radius: var(--r-pill); color: var(--ink-2); font-size: 13px; font-weight: 500;
+}
+.vv-cmpbar > .ic { color: var(--mute); }
+/* phones compare by flipping between the two versions */
+.vv-ab { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; }
+.vv-ab .seg button { min-height: 36px; padding: 0 18px; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vv-ab-new { margin-left: 2px; color: var(--mute); font-size: 12px; font-weight: 500; }
+.vv-ab .seg button[aria-pressed="true"] .vv-ab-new { color: var(--ink-2); }
+.vv-ab-x { color: var(--mute); }
+
+/* drawings */
+.vv-draw { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; max-width: none; overflow: visible; pointer-events: none; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .45)); }
+.vv-draw.on { pointer-events: auto; cursor: crosshair; touch-action: none; }
+.vv-draw path { fill: none; stroke-width: 3; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.vv-draw-g { animation: vv-fade var(--t-fast) var(--ease); }
+
+/* ---------- transport ---------- */
+.vv-tr-row { display: flex; justify-content: center; min-width: 0; padding: 0 28px; }
+.vv-transport { display: flex; align-items: center; gap: 4px; height: 44px; min-width: 0; }
+.vv-time { flex: none; display: inline-flex; gap: 5px; padding: 0 4px 0 2px; color: var(--mute); font-size: 12px; }
+.vv-time-now { color: var(--ink); }
+.vv-time-dur { display: inline-flex; gap: 5px; }
+.vv-time-sep { color: var(--faint); }
+.vv-play { color: var(--ink); }
+.vv-play .ic { width: 20px; height: 20px; }
+.vv-rate { min-width: 40px; padding: 0 8px; color: var(--ink-2); font-size: 12px; font-weight: 500; }
+
+.vv-scrub { position: relative; flex: 1; min-width: 72px; height: 32px; margin: 0 8px; }
+.vv-scrub-hit { position: absolute; inset: 0; display: flex; align-items: center; cursor: pointer; touch-action: none; border-radius: 6px; }
+.vv-scrub-hit:focus-visible { outline-offset: 2px; }
+.vv-scrub-track { position: relative; width: 100%; height: 4px; border-radius: 4px; background: var(--surface-3); transition: transform var(--t-fast) var(--ease); }
+@media (hover: hover) { .vv-scrub:hover .vv-scrub-track { transform: scaleY(1.5); } }
+.vv-scrub-hit:focus-visible .vv-scrub-track { transform: scaleY(1.5); }
+.vv-scrub-fill { position: absolute; inset: 0; z-index: 0; border-radius: inherit; background: var(--pink); transform-origin: 0 50%; will-change: transform; }
+.vv-scrub-range { position: absolute; top: 0; bottom: 0; z-index: 1; border-radius: 2px; background: color-mix(in srgb, var(--yellow) 45%, transparent); }
+/* the knob rides a full-width carrier moved with translateX(%), so playback never triggers layout */
+.vv-scrub-kw { position: absolute; left: 0; right: 0; top: 50%; z-index: 4; height: 0; pointer-events: none; will-change: transform; }
+.vv-scrub-knob { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 0 2px var(--bg); }
+.vv-mks { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.vv-mk {
+  position: absolute; top: 50%; display: grid; place-items: center; width: 16px; height: 16px; margin: -8px 0 0 -8px;
+  padding: 0; border: 0; border-radius: 50%; background: none; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.vv-mk::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 2px var(--bg); transition: transform var(--t-fast) var(--ease); }
+.vv-mk.done::after { background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--ink-2), 0 0 0 2px var(--bg); }
+.vv-mk.sel::after { transform: scale(1.35); }
+@media (hover: hover) { .vv-mk:hover::after { transform: scale(1.35); } }
+.vv-mk.sel::after { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--yellow); }
+.vv-scrub-tip {
+  position: absolute; bottom: calc(100% + 2px); z-index: 6; translate: -50% 0; max-width: 280px;
+  padding: 5px 10px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; box-shadow: var(--shadow-1);
+}
+.vv-scrub-tip.time { padding: 3px 7px; background: var(--surface-2); color: var(--ink); font-size: 11px; }
+
+/* a narrow stage (AVA open on a laptop) keeps play, time, scrubber, speed, sound and full screen; it drops the length */
+@container vv-stage (max-width: 540px) {
+  .vv-area { padding: 14px 14px 8px; }
+  .vv-tr-row { padding: 0 8px; }
+  .vv-time-dur { display: none; }
+  .vv-scrub { margin: 0 6px; }
+}
+@container vv-stage (max-width: 340px) {
+  .vv-rate { display: none; }
+}
+
+/* ---------- drawing bar (replaces the transport while drawing) ---------- */
+.vv-drawbar { display: flex; align-items: center; gap: 4px; height: 44px; min-width: 0; padding: 0 2px 0 4px; animation: vv-fade var(--t-fast) var(--ease); }
+.vv-drawbar-l { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink-2); font-size: 13px; font-weight: 500; }
+.vv-drawbar-l .tc { flex: none; }
+.vv-drawbar-ic { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--yellow-soft); color: var(--yellow); }
+:root[data-theme="light"] .vv-drawbar-ic { color: #7a5b00; }
+.vv-drawbar .btn { flex: none; }
+.vv-drawbar .btn.ghost { color: var(--ink-2); }
+.vv-drawbar .btn .ic { width: 15px; height: 15px; }
+.vv-drawbar-done { min-width: 68px; }
+
+/* ---------- timeline frame (the timeline itself, a rounded panel, is drawn by Timeline.tsx) ---------- */
+/* ---------- the timeline section: its header is the project's timelines, as tabs ----------
+   Collapsed, it's a slim bar under the transport, so switching timelines is always one click. Open, the same bar
+   becomes the top edge of the timeline panel, with the tools row under it, like sequence tabs in an editing program. */
+.vv-tlsec { min-width: 0; padding: 0 14px 12px; }
+.vv-stage.tl-open .vv-tlsec { padding-bottom: 0; }
+.vv-tabs.seq {
+  padding: 5px 6px; gap: 2px; border-radius: 14px; background: var(--surface);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 0 0 1px rgb(255 255 255 / .025), 0 1px 2px rgb(0 0 0 / .35);
+  transition: border-radius var(--t-med) var(--ease);
+}
+:root[data-theme="light"] .vv-tabs.seq { box-shadow: inset 0 1px 0 #fff, 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / .04); }
+.vv-stage.tl-open .vv-tabs.seq { border-radius: 18px 18px 0 0; box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 0 0 1px rgb(255 255 255 / .025); }
+:root[data-theme="light"] .vv-stage.tl-open .vv-tabs.seq { box-shadow: inset 0 1px 0 #fff, 0 0 0 1px var(--line); }
+.vv-stage.tl-open .vv-tabs.seq::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 1px; background: var(--line); }
+/* the panel hangs from the strip: no gap, no top corners */
+.vv-stage.tl-open .tl-dock { padding-top: 0; }
+.vv-stage.tl-open .tl-panel { border-radius: 0 0 18px 18px; }
+:root[data-theme="light"] .vv-stage.tl-open .tl-panel { box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / .04); }
+.vv-tabs.seq .vv-tab { height: 30px; padding: 0 11px 0 10px; border-radius: 10px; }
+.vv-tabs.seq .vv-tab:hover { background: var(--surface-2); }
+.vv-tabs.seq .vv-tab[aria-selected="true"] { background: var(--surface-3); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .3); }
+:root[data-theme="light"] .vv-tabs.seq .vv-tab[aria-selected="true"] { background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .12), 0 0 0 1px var(--line); }
+.vv-tabs.seq .vv-tab[aria-selected="true"] .vv-tab-d { color: var(--mute); }
+.vv-tabs.seq .vv-tab[aria-selected="true"] .vv-tab-dot.review { background: var(--yellow); }
+.vv-tabs.seq .vv-tab[aria-selected="true"] .vv-tab-dot.progress { box-shadow: inset 0 0 0 1.5px var(--faint); }
+.vv-tabs.seq .vv-tab-add.ib { width: 30px; height: 30px; border-radius: 10px; }
+.vv-tabs.seq .vv-about { padding-left: 8px; }
+.vv-tabs.seq .vv-about-btn { min-height: 30px; }
+/* the strip can sit at the bottom of the window, so what-changed opens upward */
+.vv-tabs.seq .vv-about-pop { top: auto; bottom: calc(100% + 8px); transform-origin: 100% 100%; }
+.vv-tlsec-toggle { flex: none; min-height: 30px; margin-left: 2px; padding: 0 10px; color: var(--mute); font-weight: 500; }
+.vv-tlsec-toggle:hover, .vv-tlsec-toggle[aria-expanded="true"] { color: var(--ink); }
+.vv-tlsec-toggle .ic:last-child { width: 14px; height: 14px; }
+.vv-tabs.seq:not(:has(.vv-about)) .vv-tlsec-toggle { margin-left: auto; }
+.vv-stage-empty.has-tlsec { grid-template-rows: auto minmax(0, 1fr) auto; }
+.vv-stage-empty .vv-tlsec { padding-top: 8px; }
+.vv-tl-wrap { min-height: 0; overflow: hidden; }
+
+/* ---------- notes panel ---------- */
+.vv-panel {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0;
+  border-left: 1px solid var(--line); background: var(--bg); container: vv-panel / inline-size;
+}
+.vv-panel-none { padding: 22px 20px; color: var(--mute); font-size: 13px; }
+.vv-ph { display: grid; gap: 10px; padding: 14px 16px 12px; border-bottom: 1px solid var(--line); min-width: 0; }
+.vv-ph-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.vv-ph-row:nth-child(2) { justify-content: flex-start; }
+.vv-ph .btn.claude .ic { width: 14px; height: 14px; }
+.vv-segn { margin-left: 1px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.vv .seg button[aria-pressed="true"] .vv-segn { color: var(--mute); }
+
+.vv-list { display: grid; align-content: start; gap: 10px; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 12px 10px 28px; -webkit-overflow-scrolling: touch; }
+.vv-notes { display: grid; gap: 2px; }
+
+/* version card: what changed, and which notes it answered */
+.vv-vc { margin: 0 2px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-card); }
+.vv-ph .vv-vc { margin: 0; }
+.vv-vc-h {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px;
+  border: 0; border-radius: 12px; background: none; color: var(--mute); font-size: 12.5px; text-align: left;
+}
+.vv-vc-h:hover { background: var(--surface); }
+.vv-vc-n { flex: none; color: var(--ink); font-size: 13px; font-weight: 600; }
+.vv-vc-by { flex: 1; }
+.vv-vc-chev { color: var(--faint); }
+.vv-vc-list { display: grid; gap: 9px; padding: 4px 12px 10px; }
+.vv-vc-list li { position: relative; display: grid; gap: 4px; padding-left: 14px; color: var(--ink-2); font-size: 13px; line-height: 1.45; }
+.vv-vc-t { overflow-wrap: anywhere; text-wrap: pretty; }
+.vv-vc-list li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 4px; height: 4px; border-radius: 50%; background: var(--faint); }
+.vv-ref { justify-self: start; display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: var(--mute); font-size: 12px; font-weight: 500; }
+.vv-ref:hover { color: var(--ink); }
+.vv-ref .mono { font-size: 11.5px; }
+.vv-ref .ic { width: 13px; height: 13px; }
+.vv-id { display: inline-flex; align-items: center; gap: 6px; margin: 0 12px 8px; padding: 0; border: 0; background: none; color: var(--faint); font-size: 11px; }
+.vv-id:hover { color: var(--mute); }
+
+/* fixed in this version */
+.vv-fixed { margin: 0 2px; }
+.vv-fixed-h {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 12px;
+  border: 0; border-radius: 12px; background: none; color: var(--mute); font-size: 13px; font-weight: 500; text-align: left;
+}
+.vv-fixed-h:hover { background: var(--surface); color: var(--ink); }
+.vv-fixed-chev { margin-left: auto; color: var(--faint); }
+.vv-fixed-list { display: grid; gap: 4px; padding: 4px 0 6px; }
+.vv-fx { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.vv-fx-h { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; }
+.vv-fx-h b { font-weight: 600; }
+.vv-fx-b { color: var(--mute); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.vv-fx-a { display: flex; gap: 6px; color: var(--ink-2); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.vv-fx-a .ic { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--mute); }
+.vv-fx-a .ic.claude-mark { color: var(--claude); }
+
+/* one note */
+.vv-n { position: relative; display: grid; gap: 6px; padding: 12px 12px 10px; border-radius: 14px; cursor: pointer; scroll-margin: 12px; transition: background var(--t-fast) var(--ease), opacity var(--t-fast); -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) { .vv-n:hover { background: color-mix(in srgb, var(--surface) 55%, transparent); } }
+.vv-n.sel { background: var(--surface); }
+.vv-n.now::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 2px; border-radius: 2px; background: var(--yellow); }
+.vv-n.resolved { opacity: .55; }
+.vv-n.resolved.sel { opacity: .85; }
+@media (hover: hover) { .vv-n.resolved:hover { opacity: .85; } }
+.vv-n-h { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vv-n-h > .t-micro { flex: none; }
+.vv-n-name { color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.vv-n-ago { flex: none; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.vv-n-more { width: 26px; height: 26px; margin: -4px -6px -4px -2px; color: var(--mute); opacity: 0; transition: opacity var(--t-fast); }
+.vv-n:hover .vv-n-more, .vv-n.sel .vv-n-more, .vv-n-more:focus-visible, .vv-n-more[aria-expanded="true"] { opacity: 1; }
+@media (hover: none) { .vv-n-more { opacity: 1; } }
+.vv-n-b { display: grid; gap: 8px; min-width: 0; padding-left: 32px; }
+.vv-n-text { color: var(--ink-2); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.vv-n-text .tc { margin-right: 3px; vertical-align: 1px; }
+.vv-n-meta { display: flex; flex-wrap: wrap; gap: 14px; }
+.vv-meta { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: var(--mute); font-size: 12px; font-weight: 500; }
+.vv-meta:is(button):hover { color: var(--ink); }
+.vv-meta .ic { width: 14px; height: 14px; }
+.vv-n-st { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.vv-n-st .btn.ghost { color: var(--mute); }
+.vv-n-st .btn.ghost:hover { color: var(--ink); }
+.vv-n-st .btn .ic { width: 14px; height: 14px; }
+.vv-with-claude {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--r-pill);
+  background: var(--surface-2); color: var(--mute); font-size: 12px; font-weight: 600;
+}
+.vv-with-claude .vv-spin { display: inline-grid; color: var(--ava); }
+/* Fix with AVA: a quiet secondary action, the AVA mark carries the colour, the words stay ink */
+.btn.line.vv-fix-ava { color: var(--ink); }
+.btn.line.vv-fix-ava svg { color: var(--ava); }
+.vv-with-claude .ic { width: 14px; height: 14px; }
+.vv-spin { animation: vv-spin 6s linear infinite; }
+.vv-fixedchip {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border: 0; border-radius: var(--r-pill);
+  background: transparent; box-shadow: inset 0 0 0 1px var(--ink-2); color: var(--ink); font-size: 12px; font-weight: 600;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.vv-fixedchip:is(button):hover { background: var(--ink); color: var(--bg); }
+.vv-fixedchip.static { box-shadow: inset 0 0 0 1px var(--line-2); color: var(--mute); }
+.vv-resolved { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 6px 0 2px; color: var(--mute); font-size: 12px; font-weight: 500; }
+
+/* replies (phones fold them into one line first) */
+.vv-rt {
+  justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 10px 0 4px;
+  border: 0; border-radius: var(--r-pill); background: none; color: var(--mute); font-size: 12.5px; font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+}
+.vv-rt:hover { color: var(--ink); }
+.vv-rt[aria-expanded="true"] { color: var(--ink-2); }
+.vv-rt .ic { color: var(--faint); }
+.vv-n.sel .vv-rt .avs .av { box-shadow: 0 0 0 2px var(--surface); }
+.vv-replies { display: grid; gap: 10px; padding: 2px 0 2px 12px; border-left: 1px solid var(--line-2); }
+.vv-r { display: flex; gap: 8px; min-width: 0; }
+.vv-r > .av { margin-top: 1px; }
+.vv-r-b { display: grid; gap: 1px; min-width: 0; }
+.vv-r-h { display: flex; align-items: baseline; gap: 6px; }
+.vv-r-name { color: var(--ink); font-size: 12.5px; font-weight: 600; }
+.vv-r-name.claude-mark { color: var(--claude); }
+.vv-r p { color: var(--ink-2); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.vv-reply { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.vv-reply .input { height: 34px; padding: 0 14px; border-radius: var(--r-pill); font-size: 13px; }
+.vv-reply .ib:disabled { opacity: .35; pointer-events: none; }
+.vv-edit { display: grid; gap: 6px; }
+.vv-edit .textarea { min-height: 40px; resize: none; font-size: 14px; }
+.vv-edit-row { display: flex; justify-content: flex-end; gap: 6px; }
+
+.vv-none { display: grid; justify-items: start; gap: 6px; padding: 14px 14px; color: var(--mute); font-size: 13px; }
+.vv-none kbd { margin-left: 4px; }
+
+/* ---------- composer ---------- */
+.vv-comp { display: grid; gap: 8px; min-width: 0; padding: 12px 14px 14px; border-top: 1px solid var(--line); background: var(--bg); }
+.vv-comp-in { display: flex; align-items: flex-start; gap: 10px; }
+.vv-comp-in > .av { margin-top: 8px; }
+.vv-comp-ta { min-height: 40px; max-height: 168px; padding: 9px 12px; resize: none; overflow-y: auto; line-height: 1.45; }
+.vv-comp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; padding-left: 34px; }
+.vv-comp-tc { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.vv-comp-tc .tc { height: 24px; }
+.vv .vv-comp-tc:not(.held) .tc { background: var(--surface); color: var(--mute); }
+.vv .vv-comp-tc:not(.held) .tc:hover { background: var(--surface-2); color: var(--ink); }
+.vv-x { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); }
+.vv-x:hover { background: var(--surface-2); color: var(--ink); }
+.vv-comp-draw { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.vv-comp-strokes { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 2px 0 8px; border-radius: var(--r-pill); background: var(--yellow-soft); color: var(--ink-2); font-size: 12px; }
+.vv-comp-strokes > .ic { color: var(--yellow); }
+:root[data-theme="light"] .vv-comp-strokes > .ic { color: #7a5b00; }
+.vv-vis { padding: 0 8px; color: var(--mute); font-weight: 500; }
+.vv-vis.studio { color: var(--ink); }
+.vv-vis .ic { width: 14px; height: 14px; }
+.vv-comp-row .btn.pri { flex: none; }
+/* pink only once there's something to add, so a resting composer never competes with the top bar's Approve or Send */
+.vv-comp .btn.pri:disabled { background: var(--surface-2); color: var(--faint); opacity: 1; }
+.vv-comp-hint { color: var(--faint); font-size: 12px; }
+.vv-guest { gap: 10px; }
+.vv-guest-l { color: var(--ink); font-size: 13px; font-weight: 600; }
+.vv-guest-row { display: flex; gap: 8px; min-width: 0; }
+.vv-guest-row .input { height: 36px; padding: 0 14px; border-radius: var(--r-pill); }
+
+/* a narrow notes panel (AVA open): the visibility menu keeps its icon, the row loses its indent */
+@container vv-panel (max-width: 350px) {
+  .vv-ph { padding-inline: 12px; }
+  .vv-comp { padding-inline: 12px; }
+  .vv-comp-row { padding-left: 0; }
+  .vv-vis-l { display: none; }
+  .vv-list { padding-inline: 6px; }
+}
+
+/* ---------- nothing rendered yet ---------- */
+.vv-stage-empty { grid-template-rows: auto minmax(0, 1fr); padding: 0 0 32px; }
+.vv-stage-empty > .vv-empty { grid-row: 2; align-self: center; justify-self: center; width: calc(100% - 64px); max-width: 480px; margin: 24px 0 0; }
+.vv-empty { padding: 56px 32px; }
+.vv-empty b { text-wrap: balance; }
+.vv-empty-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.vv-ava-btn { background: var(--ava-soft); color: var(--ava); }
+.vv-ava-btn:hover { background: color-mix(in srgb, var(--ava) 22%, transparent); }
+
+/* ====================================================================================================
+   Phones (≤760px): one hand, top to bottom. Player, a thumb-row transport, the notes, the composer at the bottom.
+   While the composer is in use it moves up under a smaller player, so it sits above the keyboard and the frame
+   being talked about stays in view. While a keyboard is up, useKeyboardRoom (hooks.ts) sets data-kb and the visible
+   height on the root, and the rules at the end of this section fit the view into what the keyboard leaves.
+   ==================================================================================================== */
+.vv.phone {
+  /* room the rest of the page needs: top bar, transport, notes header, a few notes, the composer, safe areas */
+  --vv-chrome: calc(424px + env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
+  --vv-player-max: clamp(180px, calc(100dvh - var(--vv-chrome)), 52dvh);
+  display: flex;
+  flex-direction: column;
+}
+.vv.phone.share { --vv-chrome: calc(372px + env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px)); }
+/* a project with several videos: their tabs take a row above the player */
+.vv.phone.has-tabs { --vv-chrome: calc(472px + env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px)); }
+/* the client's Approve above the composer takes 56px: the player gives them, so a note still shows in the list */
+.vv.phone.share:has(.vv-approve) { --vv-chrome: calc(428px + env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px)); }
+.vv.phone.tray-on { padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
+/* the tray already clears the home indicator; the composer above it doesn't need to again */
+.vv.phone.tray-on .vv-panel > .vv-comp.m { padding-bottom: 8px; }
+
+.vv.phone > .vv-stage { flex: none; display: block; height: auto; padding: 0; }
+.vv.phone > .vv-stage.typing { --vv-player-max: min(30dvh, 240px); }
+/* the guest's name card is taller than the composer: the player gives it the room */
+.vv.phone > .vv-stage.naming { --vv-player-max: clamp(160px, calc(100dvh - var(--vv-chrome) - 140px), 44dvh); }
+.vv.phone .vv-area { display: block; padding: 8px 12px 0; }
+.vv.phone .vv-area.comparing { display: grid; grid-template-rows: auto auto; gap: 8px; }
+.vv.phone .vv-frames { width: 100%; min-height: 0; aspect-ratio: var(--vv-ar, 1.7778); max-height: var(--vv-player-max); }
+.vv.phone .vv-draw.on { filter: none; } /* no filter work while a finger draws */
+
+.vv.phone .vv-tr-row { padding: 2px 6px 0 4px; }
+.vv.phone .vv-play { width: 44px; height: 44px; }
+.vv.phone .vv-play .ic { width: 22px; height: 22px; }
+.vv-transport.m { width: 100%; height: 48px; gap: 0; }
+.vv-time-m { flex: none; min-width: 36px; color: var(--ink); font-size: 12px; text-align: center; }
+.vv-time-m.end { color: var(--mute); }
+.vv.phone .vv-scrub { height: 44px; min-width: 60px; margin: 0 8px; }
+.vv.phone .vv-scrub-knob { left: -8px; top: -8px; width: 16px; height: 16px; }
+.vv.phone .vv-mk { width: 26px; height: 40px; margin: -20px 0 0 -13px; border-radius: 8px; }
+.vv.phone .vv-mk::after { width: 10px; height: 10px; }
+.vv.phone .vv-scrub-tip.time { bottom: calc(100% - 2px); padding: 4px 8px; font-size: 12px; }
+.vv-drawbar.m { width: 100%; height: 48px; padding: 0 0 0 6px; gap: 6px; }
+.vv-drawbar.m .btn { min-height: 40px; }
+
+.vv.phone > .vv-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; margin-top: 4px; border-left: 0; border-top: 1px solid var(--line); }
+.vv.phone .vv-ph { flex: none; order: 1; gap: 8px; padding: 8px 12px 8px 16px; }
+.vv.phone .vv-ph .seg button { min-height: 40px; padding: 0 14px; }
+.vv.phone .vv-ph .btn.claude.xs { min-height: 40px; padding: 0 14px; font-size: 13px; }
+.vv.phone .vv-list { flex: 1; order: 2; gap: 6px; padding: 6px 4px 20px; }
+.vv.phone .vv-panel > .vv-comp { flex: none; order: 3; }
+.vv.phone .vv-panel.typing > .vv-comp { order: 0; border-top: 0; border-bottom: 1px solid var(--line); }
+.vv.phone .vv-panel-none { order: 1; padding: 16px; }
+
+/* notes: thumb-sized rows */
+.vv.phone .vv-vc-h, .vv.phone .vv-fixed-h { min-height: 44px; }
+.vv.phone .vv-ref { min-height: 40px; }
+.vv.phone .vv-id { min-height: 40px; margin-bottom: 0; }
+.vv.phone .vv-ab .seg button { min-height: 40px; }
+.vv.phone .vv-n { gap: 4px; padding: 12px 12px 6px; border-radius: 16px; }
+.vv.phone .vv-n-more { width: 40px; height: 40px; margin: -10px -8px -10px 0; opacity: 1; }
+.vv.phone .vv-n-b { gap: 4px; }
+.vv.phone .vv-n-text { padding-bottom: 2px; }
+.vv.phone .vv-n-text .tc { height: 24px; }
+.vv.phone .vv-n-meta { gap: 0 16px; }
+.vv.phone .vv-meta { min-height: 40px; }
+.vv.phone .vv-n-st { gap: 4px; margin-left: -8px; }
+.vv.phone .vv-n-st .btn.xs { min-height: 44px; padding: 0 12px; font-size: 13px; }
+.vv.phone .vv-n-st .btn.claude.xs { min-height: 40px; margin: 2px 4px 2px 8px; padding: 0 14px; }
+.vv.phone .vv-with-claude, .vv.phone .vv-fixedchip { min-height: 40px; margin: 2px 4px 2px 8px; padding: 0 14px; }
+.vv.phone .vv-resolved { min-height: 44px; padding-left: 8px; }
+.vv.phone .vv-rt { min-height: 40px; margin-left: -6px; padding: 0 12px 0 6px; }
+.vv.phone .vv-replies { margin-bottom: 6px; }
+.vv.phone .vv-reply { margin-bottom: 6px; }
+.vv.phone .vv-reply .input { height: 44px; font-size: 16px; }
+.vv.phone .vv-reply .ib { width: 44px; height: 44px; }
+.vv.phone .vv-edit .textarea { font-size: 16px; }
+.vv.phone .vv-edit-row .btn.xs { min-height: 40px; padding: 0 14px; }
+.vv.phone .vv-fx { padding: 12px; }
+/* small timecodes keep their look but get a thumb-sized hit area */
+.vv.phone .vv-fx-h .tc { position: relative; }
+.vv.phone .vv-fx-h .tc::after { content: ""; position: absolute; inset: -9px -6px; }
+.vv.phone .vv-err .btn, .vv.phone .vv-empty .btn { min-height: 40px; padding: 0 16px; }
+.vv.phone .vv-none { padding: 12px; }
+.vv.phone .vv-none .link { min-height: 40px; }
+
+/* composer: one line with draw and send; opens into a row with the held moment, the drawing and who sees it */
+.vv-comp.m { gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); }
+.vv.phone .vv-panel.typing > .vv-comp.m { padding-bottom: 8px; }
+.vv-comp-line {
+  display: flex; align-items: flex-end; min-width: 0; padding: 2px 2px 2px 6px; border-radius: 23px;
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow var(--t-fast) var(--ease);
+}
+.vv-comp-line:focus-within { box-shadow: inset 0 0 0 1px var(--line-2), 0 0 0 3px var(--pink-soft); }
+.vv-comp.m .vv-comp-ta {
+  flex: 1; min-width: 0; min-height: 42px; max-height: 132px; padding: 10px 8px; border: 0; border-radius: 0;
+  background: none; box-shadow: none; font-size: 16px; line-height: 1.375;
+}
+.vv-comp.m .vv-comp-ta:focus { border: 0; box-shadow: none; }
+.vv-comp-line .vv-comp-pen { width: 42px; height: 42px; color: var(--mute); }
+.vv-comp-line .vv-comp-pen[aria-pressed="true"] { background: var(--yellow); color: var(--on-yellow); }
+.vv-comp-line .vv-send { width: 42px; height: 42px; background: var(--pink); color: var(--on-pink); transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast) var(--ease); }
+.vv-comp-line .vv-send:active { transform: scale(.94); }
+.vv-comp-line .vv-send:disabled { background: transparent; color: var(--faint); }
+.vv-comp-line .vv-send .ic { stroke-width: 2.1; }
+.vv-comp.m .vv-comp-row { padding: 0 0 0 2px; gap: 6px; animation: vv-fade var(--t-fast) var(--ease); }
+.vv-comp.m .vv-comp-tc .tc { height: 40px; padding: 0 12px; border-radius: 12px; font-size: 13px; }
+.vv-comp.m .vv-x { width: 40px; height: 40px; border-radius: 12px; }
+.vv-comp.m .vv-comp-strokes { height: 40px; padding: 0 0 0 12px; border-radius: 12px; }
+.vv-comp.m .vv-vis { min-height: 40px; padding: 0 12px; }
+.vv-approve { width: 100%; min-height: 48px; font-size: 15px; }
+.vv-approve .ic { width: 18px; height: 18px; stroke-width: 2.1; }
+
+/* guests: a friendly card that can wait */
+.vv-comp.vv-guest.m {
+  gap: 10px; padding: 18px 16px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 0; border-radius: 22px 22px 0 0;
+  background: var(--bg-raise); box-shadow: 0 -1px 0 var(--line), 0 -16px 40px rgb(0 0 0 / .22); animation: vv-rise var(--t-med) var(--ease);
+}
+.vv-guest-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.vv-guest-t { color: var(--ink); font: 600 18px/1.25 var(--font-ui); letter-spacing: -.01em; }
+.vv-guest-later { margin-right: -6px; color: var(--mute); font-weight: 500; }
+.vv-guest.m .vv-guest-later { min-height: 40px; padding: 0 14px; }
+.vv-guest-sub { color: var(--mute); font-size: 14px; line-height: 1.45; }
+.vv-guest.m .vv-guest-row { margin-top: 4px; }
+.vv-guest.m .vv-guest-row .input { flex: 1; height: 48px; padding: 0 16px; font-size: 16px; }
+.vv-guest.m .vv-guest-row .btn { flex: none; min-height: 48px; }
+.vv-guest-pill {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 14px 0 16px; border: 0; border-radius: 23px;
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); font-size: 15px; font-weight: 500; text-align: left;
+}
+.vv-guest-pill > span { flex: 1; }
+.vv-guest-pill > .ic { color: var(--mute); }
+:root[data-theme="light"] .vv-comp.vv-guest.m { box-shadow: 0 -1px 0 var(--line), 0 -12px 32px rgb(0 0 0 / .08); }
+
+/* full screen on a phone: just the work */
+.vv.phone .vv-stage:fullscreen { display: flex; flex-direction: column; justify-content: center; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); background: #000; }
+.vv.phone .vv-stage:fullscreen .vv-area { flex: 1; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; padding: 0; }
+.vv.phone .vv-stage:fullscreen .vv-area.comparing { grid-template-rows: auto minmax(0, 1fr); padding-top: 8px; }
+.vv.phone .vv-stage:fullscreen .vv-frames { height: 100%; max-height: none; aspect-ratio: auto; }
+.vv.phone .vv-stage:fullscreen .vv-frame { border-radius: 0; }
+
+.vv.phone > .vv-stage.vv-stage-empty { display: grid; padding: 0 0 16px; }
+.vv.phone .vv-stage-empty > .vv-empty { width: calc(100% - 24px); margin-top: 12px; }
+.vv.phone .vv-empty { padding: 36px 20px; }
+.vv.phone .vv-empty-row .btn { min-height: 40px; }
+
+/* keyboard up: the root takes only what's visible, the transport steps aside (the composer holds the moment) and
+   the player shrinks to leave room for the field in use. comp: the composer, under the player. name: the guest's
+   name card, alone under the player. list: a reply or an edit inside a note. */
+.vv.phone[data-kb] { height: calc(var(--vv-vvh, 100dvh) - var(--vv-top, 0px)); }
+.vv.phone[data-kb] .vv-tr-row { display: none; }
+.vv.phone[data-kb] > .vv-stage { --vv-player-max: clamp(64px, calc(var(--vv-vvh, 100dvh) - var(--vv-top, 0px) - var(--vv-kb-rest, 140px)), min(30dvh, 240px)); }
+.vv.phone[data-kb="comp"] { --vv-kb-rest: 164px; }
+.vv.phone[data-kb="comp"] .vv-comp.m .vv-comp-ta { max-height: 86px; }
+.vv.phone[data-kb="name"] { --vv-kb-rest: 204px; }
+.vv.phone[data-kb="name"] .vv-ph, .vv.phone[data-kb="name"] .vv-list { display: none; }
+.vv.phone[data-kb="name"] .vv-comp.vv-guest.m { animation: none; padding-bottom: 14px; border-radius: 0; box-shadow: none; }
+.vv.phone[data-kb="list"] { --vv-kb-rest: 220px; }
+.vv.phone[data-kb="list"] .vv-panel > .vv-comp { display: none; }
+.vv.phone.tray-on[data-kb] { padding-bottom: 0; }
+
+@keyframes vv-fade { from { opacity: 0; } }
+@keyframes vv-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@keyframes vv-rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes vv-spin { to { rotate: 360deg; } }
+@keyframes vv-ripple { 0% { opacity: 0; } 14% { opacity: 1; } 72% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes vv-ripple-c { from { transform: scale(.72); } to { transform: scale(1.06); } }
+@keyframes vv-flash { 0% { opacity: 0; transform: scale(.82); } 22% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.12); } }
+
+/* reduced motion: feedback stays, still (JS removes it when its moment is over) */
+@media (prefers-reduced-motion: reduce) {
+  .vv-ripple, .vv-ripple-c, .vv-flash, .vv-comp.vv-guest.m, .vv-float { animation: none; }
+}
+
+
+/* ====================================================================================================
+   Timeline tabs: the project's videos, above the player
+   ==================================================================================================== */
+.vv-tabs { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 10px 20px 0; }
+.vv-tabs-scroll {
+  position: relative; display: flex; flex: 0 1 auto; align-items: center; gap: 2px; min-width: 0; max-width: 100%; padding: 2px;
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.vv-tabs-scroll::-webkit-scrollbar { display: none; }
+.vv-tabs-scroll.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.vv-tabs-scroll.fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+.vv-tabs-scroll.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+.vv-tab {
+  display: inline-flex; align-items: center; gap: 8px; flex: none; height: 32px; padding: 0 12px 0 11px;
+  border: 0; border-radius: var(--r-pill); background: none; color: var(--mute);
+  font: 500 13px/1 var(--font-ui); white-space: nowrap; -webkit-tap-highlight-color: transparent;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.vv-tab:hover { background: var(--surface); color: var(--ink); }
+.vv-tab[aria-selected="true"] { background: var(--ink); color: var(--bg); font-weight: 600; }
+.vv-tab-n { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.vv-tab-d { color: var(--faint); font-size: 11.5px; font-weight: 500; }
+.vv-tab[aria-selected="true"] .vv-tab-d { color: color-mix(in srgb, var(--bg) 55%, transparent); }
+.vv-tab-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.vv-tab-dot.review { background: var(--yellow); box-shadow: none; }
+.vv-tab-dot.changes { background: var(--pink); box-shadow: none; }
+.vv-tab-dot.ok { display: grid; place-items: center; width: 13px; height: 13px; margin: 0 -3px 0 -2px; box-shadow: none; color: inherit; }
+.vv-tab-dot.ok .ic { stroke-width: 2.4; }
+/* on the ink tab, yellow needs more weight to read */
+.vv-tab[aria-selected="true"] .vv-tab-dot.review { background: color-mix(in srgb, var(--yellow) 62%, #6b4e00); }
+.vv-tab[aria-selected="true"] .vv-tab-dot.progress { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--bg) 45%, transparent); }
+:root[data-theme="light"] .vv-tab[aria-selected="true"] .vv-tab-dot.review { background: var(--yellow); }
+.vv-tab-add { flex: none; color: var(--mute); }
+.vv-tab-add:hover { color: var(--ink); }
+.vv-tab-add.btn { padding: 0 12px 0 8px; }
+
+/* what changed in this version: at the far end of the bar, a small glass card under it */
+.vv-about { position: relative; flex: none; margin-left: auto; padding-left: 12px; }
+.vv-about-btn { gap: 6px; padding: 0 10px 0 12px; color: var(--mute); font-weight: 500; }
+.vv-about-btn:hover, .vv-about-btn[aria-expanded="true"] { color: var(--ink); }
+.vv-about-btn .mono { color: var(--ink-2); font-size: 12px; font-weight: 600; }
+.vv-about-btn > .ic:last-child { width: 14px; height: 14px; color: var(--faint); }
+.vv-about-n { display: inline-flex; align-items: center; gap: 3px; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.vv-about-n .ic { stroke-width: 2.2; }
+.vv-about-pop {
+  position: absolute; z-index: 45; top: calc(100% + 8px); right: 0; display: grid; gap: 12px; align-content: start;
+  width: min(360px, calc(100vw - 32px)); max-height: min(62vh, 520px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 14px 14px 8px 16px; border: 1px solid var(--line-2); border-radius: 18px; color: var(--ink);
+  box-shadow: var(--shadow-2); animation: vv-drop var(--t-fast) var(--ease); transform-origin: 100% 0;
+}
+.vv-about-h { color: var(--mute); font-size: 12.5px; }
+.vv-about-h .mono { margin-right: 2px; color: var(--ink); font-size: 12.5px; font-weight: 600; }
+.vv-about-list { padding: 0; }
+.vv-about-fx { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.vv-about-fx ul { display: grid; gap: 6px; }
+.vv-about-fx li { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.vv-about-fx li > .av { margin-top: 2px; }
+.vv-about-fx li > .ib { margin: -2px -4px 0 auto; color: var(--mute); }
+.vv-about-fx-b { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.vv-about-fx-t { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; white-space: nowrap; }
+.vv-about-fx-t b { font-weight: 600; }
+.vv-about-fx-t .tc { height: 20px; padding: 0 6px; font-size: 11.5px; }
+.vv-about-fx-q { overflow: hidden; color: var(--mute); font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.vv-about-pop .vv-id { justify-self: start; margin: 0; }
+@container vv-stage (max-width: 560px) { .vv-about-l { display: none; } }
+@keyframes vv-drop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .vv-about-pop { animation: none; } }
+.vv-tab-in {
+  flex: none; height: 32px; padding: 0 12px; border: 1px solid var(--ink-2); border-radius: var(--r-pill);
+  background: var(--surface); color: var(--ink); font: 600 13px/1 var(--font-ui); outline: none; box-shadow: 0 0 0 3px var(--pink-soft);
+}
+/* phones: thumb-sized tabs, a little tighter to the player */
+.vv-tabs.m { padding: 6px 8px 0; }
+.vv-tabs.m .vv-tab { height: 40px; padding: 0 14px 0 12px; }
+.vv-tabs.m .vv-tab-add { width: 40px; height: 40px; }
+
+/* new timeline (a dialog, so it lives outside .vv) */
+.vv-nt-opts { display: grid; gap: 8px; }
+.vv-nt-opt {
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 14px;
+  background: none; color: var(--ink); text-align: left; font-weight: 400;
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.vv-nt-opt .ic { flex: none; margin-top: 2px; color: var(--mute); }
+.vv-nt-opt > span { display: grid; gap: 2px; }
+.vv-nt-opt b { font-size: 14px; font-weight: 600; }
+.vv-nt-opt small { color: var(--mute); font-size: 13px; }
+.vv-nt-opt:hover { border-color: var(--faint); }
+.vv-nt-opt[aria-checked="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.vv-nt-opt[aria-checked="true"] .ic { color: var(--ink); }
+.vv-nt-opt:disabled { opacity: .45; cursor: default; }
+
+/* ====================================================================================================
+   The Editor's note tools in the transport: how many are open, and Note (N)
+   ==================================================================================================== */
+.vv-nchip {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; height: 28px; margin: 0 4px 0 2px; padding: 0 11px 0 10px;
+  border: 0; border-radius: var(--r-pill); background: var(--yellow-soft); color: var(--ink-2);
+  font: 500 12.5px/1 var(--font-ui); white-space: nowrap; -webkit-tap-highlight-color: transparent;
+  transition: background var(--t-fast) var(--ease);
+}
+.vv-nchip:hover { background: color-mix(in srgb, var(--yellow) 26%, transparent); color: var(--ink); }
+.vv-nchip .mono { color: var(--ink); font-size: 12px; font-weight: 600; }
+.vv-nchip-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--yellow); }
+.vv-nchip.done { background: var(--surface); color: var(--mute); }
+.vv-nchip.done:hover { background: var(--surface-2); }
+.vv-nchip.done .ic { color: var(--mute); }
+.vv-notebtn { color: var(--ink-2); }
+.vv-notebtn[aria-pressed="true"] { background: var(--yellow); color: var(--on-yellow); }
+@container vv-stage (max-width: 760px) { .vv-nchip-t { display: none; } .vv-nchip { padding: 0 10px 0 9px; } }
+
+/* ====================================================================================================
+   Floating cards over the stage: a note, or a new note. Glass, a caret pointing at the marker or pin.
+   ==================================================================================================== */
+.vv-float {
+  position: absolute; z-index: 40; display: flex; flex-direction: column; min-height: 0; width: min(340px, calc(100% - 24px));
+  border: 1px solid var(--line-2); border-radius: 18px; color: var(--ink); box-shadow: var(--shadow-2);
+  outline: none; animation: vv-pop var(--t-fast) var(--ease); transform-origin: var(--caret, 50%) 100%;
+}
+.vv-float.unplaced { left: 0; bottom: 0; opacity: 0; pointer-events: none; animation: none; }
+.vv-float::after {
+  content: ""; position: absolute; bottom: -7px; left: var(--caret, 50%); width: 12px; height: 12px; margin-left: -6px;
+  background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: inset -1px -1px 0 var(--line-2); transform: rotate(45deg); clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+.vv-float:focus-visible { box-shadow: var(--shadow-2), 0 0 0 2px var(--pink); }
+
+/* a note */
+.vv-nc-scroll { display: grid; gap: 10px; align-content: start; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 10px 16px; }
+.vv-nc-h { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.vv-nc-who { display: grid; gap: 2px; flex: 1; min-width: 0; line-height: 1.2; }
+.vv-nc-name { color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.vv-nc-org { display: flex; align-items: center; min-width: 0; font-size: 12px; white-space: nowrap; }
+.vv-nc-x { margin: -6px -6px -6px 0; color: var(--mute); }
+.vv-nc-x:hover { color: var(--ink); }
+.vv-nc-body { color: var(--ink); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; text-wrap: pretty; }
+.vv-nc-body .tc { margin-right: 3px; vertical-align: 1px; }
+.vv-nc-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.vv-ncard .vv-replies { max-height: 220px; overflow-y: auto; overscroll-behavior: contain; }
+.vv-ncard .vv-rt { margin-left: -4px; }
+.vv-nc-act { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px -6px 0; }
+.vv-nc-act .btn.ghost { color: var(--mute); }
+.vv-nc-act .btn.ghost:hover { color: var(--ink); }
+.vv-nc-act .btn .ic { width: 14px; height: 14px; }
+.vv-nc-act .btn.claude.in { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--claude) 55%, transparent); }
+.vv-nc-act .vv-with-claude, .vv-nc-act .vv-fixedchip { margin-left: 6px; }
+.vv-nc-more { color: var(--mute); }
+.vv-ncard.resolved .vv-nc-body { color: var(--ink-2); }
+.vv-nc-f {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none;
+  padding: 4px 8px 4px 6px; border-top: 1px solid var(--line);
+}
+.vv-nc-step { display: inline-flex; align-items: center; gap: 2px; color: var(--mute); font-size: 11.5px; }
+.vv-nc-step .ib { color: var(--mute); }
+.vv-nc-step .ib:hover { color: var(--ink); }
+.vv-nc-step .ib:disabled { opacity: .35; pointer-events: none; }
+.vv-nc-pv {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-pill);
+  background: none; color: var(--ink-2); font: 600 12.5px/1 var(--font-ui); white-space: nowrap;
+}
+button.vv-nc-pv:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+.vv-nc-pv .ic { color: var(--mute); }
+.vv-nc-pv.off { color: var(--faint); font-weight: 500; cursor: default; }
+
+/* a new note: the composer, floating at the moment it holds */
+.vv-ccard { width: min(400px, calc(100% - 24px)); }
+.vv-cc-h { display: flex; align-items: center; gap: 8px; padding: 10px 10px 0 16px; }
+.vv-cc-h kbd { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.vv-ccard .vv-comp { border-top: 0; background: none; padding: 8px 14px 14px; }
+
+@media (pointer: coarse) {
+  .vv-nchip { height: 34px; }
+  .vv-nc-act .btn.xs { min-height: 34px; }
+}
+
+/* ---------- a blank stage: a viewfinder frame, a name, four ways in ---------- */
+.vv-stage-empty.has-tlsec { grid-template-rows: auto minmax(0, 1fr) auto 0px; padding-bottom: 0; }
+.vv-stage-empty.has-tlsec.tl-open { grid-template-rows: auto minmax(0, 1fr) auto var(--vv-tlh, 300px); }
+.vv-stage-empty > .vv-start { grid-row: 2; }
+.vv-stage-empty > .vv-tlsec { grid-row: 3; }
+.vv-stage-empty > .vv-tl-wrap { grid-row: 4; }
+.vv-start {
+  /* one layout at every stage width (no side-by-side flip): opening or closing the AVA dock only re-centres
+     a capped column, so the composition glides with the stage instead of jumping between arrangements */
+  position: relative; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 840px);
+  align-items: center; justify-content: center; justify-items: center; align-content: safe center; gap: 40px; padding: 32px 28px;
+  animation: vv-start-in var(--t-med) var(--ease);
+}
+@keyframes vv-start-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* the stage: a flat frame with two ghost frames fanned behind it */
+.vv-start-stage { --ar: 1.777; position: relative; justify-self: center; width: min(100%, calc(28dvh * var(--ar)), 440px); max-height: 28dvh; aspect-ratio: var(--ar); }
+.vv-start-ghost, .vv-start-frame { position: absolute; inset: 0; border-radius: var(--r-card); }
+.vv-start-ghost { background: var(--bg); box-shadow: inset 0 0 0 1px var(--line-2); }
+.vv-start-ghost.g1 { transform: translate(4%, -5%) scale(.95) rotate(2deg); }
+.vv-start-ghost.g2 { transform: translate(8%, -10%) scale(.9) rotate(4deg); box-shadow: inset 0 0 0 1px var(--line); }
+.vv-start-frame {
+  overflow: hidden; display: grid; place-items: center; align-content: center; gap: 10px; color: var(--ink);
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2);
+  transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+/* crop marks, timecode and aspect: the frame reads as a viewfinder */
+.vv-start-c { position: absolute; width: 14px; height: 14px; border: 0 solid var(--faint); }
+.vv-start-c.tl { left: 14px; top: 14px; border-left-width: 1.5px; border-top-width: 1.5px; border-top-left-radius: 4px; }
+.vv-start-c.tr { right: 14px; top: 14px; border-right-width: 1.5px; border-top-width: 1.5px; border-top-right-radius: 4px; }
+.vv-start-c.bl { left: 14px; bottom: 14px; border-left-width: 1.5px; border-bottom-width: 1.5px; border-bottom-left-radius: 4px; }
+.vv-start-c.br { right: 14px; bottom: 14px; border-right-width: 1.5px; border-bottom-width: 1.5px; border-bottom-right-radius: 4px; }
+.vv-start-tc { position: absolute; top: 15px; left: 38px; font-size: 10.5px; letter-spacing: .06em; color: var(--faint); font-variant-numeric: tabular-nums; }
+.vv-start-tc::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--ava); vertical-align: 1px; }
+.vv-start-focus { display: grid; place-items: center; width: 64px; height: 64px; color: var(--ink-2); transition: transform var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.vv-start-focus .r1 { stroke: var(--line-2); }
+.vv-start-focus .r2 { stroke: var(--faint); }
+.vv-start-focus .pl { fill: currentColor; }
+.vv-start-frame-l { font-size: 12px; color: var(--mute); letter-spacing: .01em; }
+.vv-start-wave { position: absolute; left: 12%; bottom: 13%; width: 76%; height: 9%; fill: var(--line-2); }
+.vv-start.over .vv-start-frame { background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.vv-start.over .vv-start-focus { transform: scale(1.06); color: var(--ink); }
+.vv-start.over .vv-start-frame-l { color: var(--ink); }
+
+/* the words: a quiet kicker, a confident name, one line */
+.vv-start-copy { display: grid; gap: 8px; min-width: 0; width: 100%; text-align: center; justify-items: center; }
+.vv-start-k { margin: 0 0 2px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
+.vv-start-h { margin: 0; font: 600 34px/1.08 var(--font-ui); letter-spacing: -.03em; color: var(--ink); text-wrap: balance; }
+.vv-start-p { margin: 0 0 24px; font-size: 15px; line-height: 1.45; color: var(--mute); }
+.vv-start-grid { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+/* the ways in: flat cards, the same as the rest of the app; AVA's mark sits on its own soft tile */
+.vv-start-card {
+  position: relative;
+  display: grid; grid-template-rows: auto auto auto; justify-items: start; gap: 4px; min-height: 148px; padding: 16px 16px 18px;
+  text-align: left; font: inherit; color: var(--ink); cursor: pointer; border: 0; border-radius: var(--r-card);
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
+  transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+.vv-start-card:hover { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); transform: translateY(-1px); }
+.vv-start-card:active { transform: none; }
+.vv-start-card:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.vv-start-ic {
+  display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 10px; border-radius: var(--r-media);
+  color: var(--ink-2); background: var(--surface-2); transition: background var(--t-fast) var(--ease);
+}
+.vv-start-card:hover .vv-start-ic { background: var(--surface-3); }
+.vv-start-card.ava .vv-start-ic { color: var(--ava); background: var(--ava-soft); }
+.vv-start-t { font-size: 14.5px; font-weight: 600; letter-spacing: -.01em; }
+.vv-start-l { font-size: 12.5px; line-height: 1.42; color: var(--mute); }
+.vv-start-go { position: absolute; top: 16px; right: 16px; color: var(--mute); opacity: 0; transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.vv-start-card:hover .vv-start-go, .vv-start-card:focus-visible .vv-start-go { opacity: 1; color: var(--ink); }
+@container vv-stage (max-width: 720px) {
+  .vv-start-grid { max-width: 440px; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .vv-start-card { min-height: 0; grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 14px; row-gap: 2px; padding: 14px 40px 14px 14px; text-align: left; }
+  .vv-start-ic { grid-row: 1 / 3; margin: 0; align-self: center; }
+  .vv-start-go { top: 50%; margin-top: -7px; }
+}
+.vv.phone .vv-start { padding: 20px 16px; gap: 20px; align-content: start; }
+.vv.phone .vv-start-stage { display: none; }
+.vv.phone .vv-start-h { font-size: 26px; }
+.vv.phone .vv-start-p { margin-bottom: 12px; }
+.vv.phone .vv-start-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.vv.phone .vv-start-card { min-height: 0; grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 14px; row-gap: 2px; padding: 14px 40px 14px 14px; }
+.vv.phone .vv-start-ic { grid-row: 1 / 3; margin: 0; align-self: center; }
+.vv.phone .vv-start-go { top: 50%; margin-top: -7px; opacity: .6; }
+/* with the timeline open the stage is shorter: the frame gives the cards the room */
+.vv-stage-empty.tl-open .vv-start-stage { width: min(100%, calc(24dvh * var(--ar)), 420px); max-height: 24dvh; }
+.vv-stage-empty.tl-open .vv-start { padding-block: 16px; }

@@ -1,0 +1,50 @@
+# AIVideo (app)
+
+> Where a studio and its clients review video drafts, leave notes pinned to a moment, and hand those notes to
+> Claude for the next version. Claude makes; AIVideo is where the video gets decided.
+
+Everything here is also reachable through the AIVideo MCP at https://mcp.aivideo.com. Prefer the MCP; use these
+pages when a person sends you a link.
+
+## Objects and IDs
+
+- Workspace — a client (e.g. `greenlight`). Everything below belongs to one.
+- Project — `prj_…`. MCP: `get_context(project_id)`, `rename_project`, `update_context`.
+- Timeline — `tl_…`, one video in a project (a project can hold several: a main cut, cut-downs, Ad 1–4). Each has
+  its own versions and its own review and approval.
+- Version — `ver_…`, numbered v1, v2… within a timeline. Each has a list of changes, often linked to the notes it
+  addressed.
+  MCP: `render_project_video`, `check_render_video_progress`.
+- Note — `nte_…`, a review comment at a timecode (seconds), optionally a range and a drawing.
+  Status: open → claude (handed to Claude) → fixed (in a later version) or resolved (by a person).
+  Visibility: everyone, or studio (never shown to clients). MCP: `list_comments`, `add_comment`,
+  `reply_to_comment`, `resolve_comment`, `render_frame(review_comment_id)` to see a drawing.
+- Library item — `lib_…` of kind brand, character, product, style, voice, skill. Its `description` says when and
+  how to use it. MCP: `get_context(types=["library"], kind=[…])`, `create_library_reference`.
+- Format — `fmt_…`, a project saved to be made again (name, category, summary, source project).
+- Direction — `dir_…`, a concept on a project's canvas (V1, V2…), status proposed, chosen or passed.
+  MCP: `get_canvas_scene`, `update_canvas_nodes`.
+
+## Pages
+
+- `/` Home: what needs the viewer, recent projects, recent feedback.
+- `/projects` All projects in the workspace, filterable by status.
+- `/p/{project_id}?tl={timeline_id}&v={n}&t={seconds}&note={note_id}` The Editor on one timeline and version.
+- `/p/{project_id}/playground` Everything generated for the project (`generations`), with the generation console.
+- `/p/{project_id}/canvas` The project's canvas (directions, references).
+- `/p/{project_id}/present?d={direction_id}` Directions, one per page, for the client to choose.
+- `/library/{library_id}`, `/library/{library_id}/item/{id}` A library: a canvas of sections. Preset sections give
+  items their kind (brand, character, product, style, voice, skill); custom sections hold any kind.
+- `/share/{share_id}` A review link. With several videos it lists them; `/share/{share_id}/{timeline_id}` is one
+  video's preview with its comments.
+- `/claude` Connected Claude sessions and what Claude may do here.
+
+## Rules for agents
+
+- Reply to a note with what you changed; don't resolve it. The person who wrote it resolves it.
+- Never quote a studio-only note to a client, in a reply, a caption or a version's change list.
+- Follow the workspace's skills, especially the brand rules, before generating anything.
+- Generations spend the account's credits; ask first above the limit set on `/claude`.
+
+AVA is AIVideo's own in-app copilot. You are Claude: work arrives as a handoff message that names the project, the
+version and the notes by ID. Deliver the next version into the same project, then reply to each note.
