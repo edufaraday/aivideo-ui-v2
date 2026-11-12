@@ -1,8 +1,8 @@
 /* A tiny history router. State lives in the URL so people and Claude can link to an exact moment:
    /p/prj_money_lesson?v=3&t=42.1&note=nte_m3 */
-import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from 'react';
+import { createContext, useContext, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from 'react';
 
-type Loc = { path: string; search: string; hash: string };
+export type Loc = { path: string; search: string; hash: string };
 
 /* Where the site lives: '' locally, '/aivideo-ui-v2' on GitHub Pages. App paths never include it. */
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -21,6 +21,11 @@ function read(): Loc {
 function emit() {
   loc = read();
   subs.forEach((f) => f());
+}
+/** call `f` whenever the address changes (outside React); returns how to stop */
+export function onNavigate(f: () => void): () => void {
+  subs.add(f);
+  return () => { subs.delete(f); };
 }
 window.addEventListener('popstate', emit);
 
@@ -46,9 +51,16 @@ export function setQuery(patch: Record<string, string | number | null | undefine
 
 function subscribe(f: () => void) { subs.add(f); return () => { subs.delete(f); }; }
 const get = () => loc;
+/** where the app is right now (outside React) */
+export const getLocation = get;
+
+/** The Flow (src/flow): while the dashboard is the outgoing layer of a transition, everything under this provider
+    keeps reading the address it had when the transition began, so it never redraws for the project's URL. */
+export const FrozenLocation = createContext<Loc | null>(null);
 
 export function useLocation() {
-  const l = useSyncExternalStore(subscribe, get, get);
+  const live = useSyncExternalStore(subscribe, get, get);
+  const l = useContext(FrozenLocation) ?? live;
   return { path: l.path, query: new URLSearchParams(l.search), hash: l.hash, href: l.path + l.search + l.hash };
 }
 

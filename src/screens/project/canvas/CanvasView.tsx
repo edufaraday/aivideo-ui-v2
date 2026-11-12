@@ -17,7 +17,9 @@ import {
   type BoardObject, type CanvasStageHandle, type LayerEntry, type MenuEntry, type Rect,
 } from '@/canvaskit';
 import { AssetsDrawer, mediaPanelId, type AssetRef } from '../AssetsDrawer';
+import { flowSeed } from '@/flow/flow';
 import { CanvasList } from './CanvasList';
+import { BOARD_Y, onBoardLaid, openBoard } from './boardPort';
 import { BOARD_KEY, boardObjects, legacyObjects, loadDoc, savePos, type Doc } from './canvasDoc';
 import { usePhone } from './usePhone';
 import './canvas.css';
@@ -28,9 +30,8 @@ import './canvas.css';
 
 type Box = { x: number; y: number; w: number; h: number };
 
-/** directions sit below the title block; d.frame is relative to this board origin.
-    The title block is capped (2-line title, 3-line brief) so it always ends above this line. */
-const BOARD_Y = 248;
+/* Directions sit below the title block; d.frame is relative to the board origin BOARD_Y (boardPort.ts).
+   The title block is capped (2-line title, 3-line brief) so it always ends above that line. */
 const ASSETS_KEY = 'aivideo.canvas.assets';
 const AR: Record<string, number> = { '9:16': 9 / 16, '16:9': 16 / 9, '1:1': 1, '4:5': 4 / 5 };
 /** every thumbnail on the board is a square frame: the media sits whole inside it, whatever its shape */
@@ -83,6 +84,19 @@ function Canvas({ project }: { project: Project }) {
   );
   const ar = AR[project.aspect] ?? 0.8;
   const stage = useRef<CanvasStageHandle>(null);
+  // code outside React (the Flow, when it brings this project in) can reach this board's stage
+  useEffect(() => openBoard(project.id, () => stage.current), [project.id]);
+  // The Flow is bringing this project in and AVA is about to lay a storyboard here: the empty board's ways in
+  // would arrive only to be replaced, so they wait. They show again as soon as the board is empty and nobody is
+  // about to fill it (the storyboard was laid and then deleted, or it never came).
+  const [awaiting, setAwaiting] = useState(() => !!flowSeed(project.id, 'canvas'));
+  useEffect(() => {
+    if (!awaiting) return;
+    const off = onBoardLaid(project.id, () => setAwaiting(false));
+    // the Flow lays the board in the same breath as it settles; if it ended any other way, nothing is coming
+    const t = window.setInterval(() => { if (!flowSeed(project.id, 'canvas')) setAwaiting(false); }, 400);
+    return () => { off(); window.clearInterval(t); };
+  }, [awaiting, project.id]);
 
   /* ---------- state ---------- */
   const [pos, setPos] = useState<Doc['pos']>(() => loadDoc(project.id).pos);
@@ -329,7 +343,7 @@ function Canvas({ project }: { project: Project }) {
   /* ---------- chrome ---------- */
   const presentDir = selDir ? dirs.find((d) => d.id === selDir) : undefined;
   const trayOn = false;
-  const empty = !dirs.length && !layout.story && !layout.refs && !objCount;
+  const empty = !dirs.length && !layout.story && !layout.refs && !objCount && !awaiting;
 
   return (
     <div className={`cv${found ? ' has-q' : ''}`}>

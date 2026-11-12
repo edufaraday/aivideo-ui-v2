@@ -241,6 +241,32 @@ export function avaSend(thread: string, raw: string, opts: { model?: AvaModel; t
   })();
 }
 
+/** AVA speaks first in a thread (nothing was asked just now): the typing dots, then the text typed out, then its
+    suggestions. Used when AVA explains something it did on its own, like why a new project opened in a view. */
+export function avaReply(thread: string, raw: string, extra: Pick<AvaMessage, 'link' | 'suggestions'> = {}, opts: { model?: AvaModel; delay?: number } = {}) {
+  const text = raw.trim();
+  if (!text) return;
+  const prev = runs.get(thread);
+  if (prev) cancelRun(prev);
+  const id = actions.avaPush(thread, { role: 'ava', text: '', steps: [], streaming: true });
+  const run: Run = { thread, cur: id, ids: [id], pending: new Map(), cancelled: false, speed: SPEED[opts.model ?? 'Smartest'] ?? 1, undo: [] };
+  runs.set(thread, run);
+  emitLive();
+  void (async () => {
+    let stopped = false;
+    try {
+      await wait(run, opts.delay ?? 420);
+      await say(run, text);
+      finish(run, extra);
+    } catch (e) {
+      if (e === CANCEL) stopped = true;
+      else console.error(e);
+    } finally {
+      finalize(run, stopped);
+    }
+  })();
+}
+
 /** Stop whatever AVA is doing in a thread. What it already did stays done. */
 export function avaStop(thread: string) {
   const r = runs.get(thread);

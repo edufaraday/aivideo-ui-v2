@@ -1,0 +1,85 @@
+/* The Flow (prefix flow-). The few styles the dashboard → workspace transition needs; everything that moves is a
+   track on the FlowTimeline (src/flow), not a CSS animation. See MOTION.md. */
+
+/* ---------- while a flow runs: nothing in the app transitions on its own, and nothing takes a click ---------- */
+.app.flow-on,
+.app.flow-on .prj-body { transition: none !important; }
+.app.flow-on > * { pointer-events: none; }
+
+/* ---------- the two layers ----------
+   The project is laid out by the app grid exactly as it will be after the flow (so settling moves nothing).
+   The dashboard (the left menu and Home's <main>) is lifted out of the grid and pinned where it was: same boxes,
+   same React instances, drawn above the project until it has let go of everything. */
+.app.flow-layered > .sb {
+  position: fixed; z-index: 61; left: 0; top: 0; width: var(--flow-sb-w, var(--sidebar-w)); height: 100dvh;
+  background: transparent;
+}
+.app.flow-layered > .main[data-flow-layer="out"] {
+  position: fixed; z-index: 60; left: var(--flow-out-x, 0px); top: 0; width: var(--flow-out-w, 100%); height: 100dvh;
+}
+/* mounted, measured later: not drawn until its tracks exist */
+[data-flow-wait] { visibility: hidden !important; }
+
+/* phones: there is no left menu, the dashboard is the whole window */
+@media (max-width: 760px) {
+  .app.flow-layered > .main[data-flow-layer="out"] { left: 0; width: 100%; }
+}
+
+/* ---------- the travelers' layer: above everything, takes no input ---------- */
+.flow-layer { position: fixed; z-index: 400; inset: 0; overflow: hidden; pointer-events: none; contain: layout style; }
+.flow-layer > * { position: fixed; margin: 0; }
+
+/* the input on its way to the destination input */
+.flow-shell { z-index: 3; box-sizing: border-box; overflow: hidden; visibility: hidden; }
+
+/* the words that decided the view: a soft underline in AVA's colour, one piece per word so it can be swept in
+   with a transform (see fillText in morph.ts) */
+[data-flow-mark] { position: relative; }
+[data-flow-mark] > i {
+  position: absolute; left: 0; right: 0; bottom: 1px; height: 2px; pointer-events: none;
+  background: color-mix(in srgb, var(--ava) 40%, transparent); transform-origin: 0 50%;
+}
+/* over the real field during Phase A: only the underlines show, and they start undrawn */
+.flow-marks { z-index: 4; color: transparent !important; -webkit-text-fill-color: transparent !important; background: none !important; }
+.flow-marks [data-flow-mark] > i { transform: scaleX(0); }
+
+/* the decision: the active tab, before it is the active tab */
+/* above the input in this layer: where their paths cross, the chip passes over the pill and is never lost */
+.flow-chip { z-index: 5; visibility: visible; opacity: 0; will-change: transform, opacity; }
+.flow-chip > * { position: static !important; margin: 0 !important; opacity: 1 !important; }
+
+/* hairlines that travel or draw: the left edge, the header's, the dock's */
+.flow-edge, .flow-line { visibility: hidden; }
+
+/* ---------- the dashboard's send button: the arrow gives way to AVA's mark while AVA reads ---------- */
+.hm-send > * { grid-area: 1 / 1; }
+.hm-send-spark { opacity: 0; pointer-events: none; }
+
+/* canvas */
+/* ---------- the hero's dot field on its way to being the board's grid (src/flow/arrive/canvas.ts) ----------
+   A copy of the board's grid over the board, under every other traveler, clipped around the floating chrome.
+   It is cut into rings (<i>) whose masks add up to 1 everywhere; they blend by addition, so with every ring shown
+   the copy is the grid, exactly. Shown from the start (its rings wait at opacity 0), so it is painted long before
+   it is needed; hidden by a track at the hand-over. Where chrome will float it is cut out and kept as a patch,
+   which fades out as the chrome fades in. */
+.flow-field { overflow: hidden; contain: strict; }
+.flow-field div { position: absolute; }
+/* the window the sidebar's edge opens as it leaves, and the field inside it (they travel in opposite directions) */
+.flow-field-wipe { inset: 0; overflow: hidden; will-change: transform; }
+.flow-field-in { inset: 0; will-change: transform; }
+/* the rings, as one group (they add up inside it); a patch is the same group, cut to a piece of chrome */
+.flow-field-main { inset: 0; isolation: isolate; }
+.flow-field-patch { overflow: hidden; isolation: isolate; will-change: opacity; }
+.flow-field i { position: absolute; inset: 0; display: block; background-repeat: repeat; mix-blend-mode: plus-lighter; will-change: opacity; }
+
+/* editor */
+/* ---------- the Editor: what is left of the travelling edge is not the stage yet ----------
+   A cover in the page's colour, between the tool rail and the edge, riding with the edge (src/flow/arrive/editor.ts).
+   Under the edge and the other travelers; drawn only while the edge is on its way. */
+.flow-cover { z-index: -1; overflow: hidden; visibility: hidden; }
+.flow-cover > i { position: absolute; inset: 0; }
+
+/* playground */
+/* after settle: the words the console has just sent, staying a beat over its field before they lift away
+   (src/flow/arrive/playground.ts). Removed when they have gone. */
+.flow-echo { position: fixed; z-index: 400; margin: 0; overflow: hidden; pointer-events: none; }

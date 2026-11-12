@@ -288,7 +288,7 @@ function EmptyStage({ project: p, tl, mode, editor, tabs, seqTabs: seqTabsFor, o
               <p className="vv-start-p">Nothing on the timeline yet. Pick a way in.</p>
               <div className="vv-start-grid">
                 {starts.map((c) => (
-                  <button key={c.id} type="button" className={`vv-start-card ${c.cls}`} onClick={c.go}>
+                  <button key={c.id} type="button" className={`vv-start-card ${c.cls}`} data-start={c.id} onClick={c.go}>
                     <span className="vv-start-ic">{c.icon}</span>
                     <span className="vv-start-t">{c.title}</span>
                     <span className="vv-start-l">{c.line}</span>

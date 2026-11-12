@@ -2,13 +2,14 @@
    top to bottom: the brief, then one card per direction (or the storyboard and references), then whatever people
    wrote on the board and the comments left on it. Present stays one tap away at the bottom. Read-only: arranging
    happens on a computer. Thumbnails are the same square frames as on the desktop board. */
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { fmtAgo, KIND_LABEL, sel, useAppState } from '@/data/store';
 import type { Direction, Project, State, Version } from '@/data/types';
 import { Link, navigate, routes, useLocation } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { Avatar, AvatarStack } from '@/ui/parts';
 import type { CommentObj, ImageObj, StickyObj, TextObj } from '@/canvaskit';
+import { onBoardLaid } from './boardPort';
 import { boardObjects } from './canvasDoc';
 import './canvas.css';
 
@@ -26,7 +27,9 @@ export function CanvasList({ project }: { project: Project }) {
     [s, project.id, project.workspaceId, dirs.length],
   );
   // what people put on the board (the CanvasKit board), in reading order (top to bottom, then left to right)
-  const [objects] = useState(() => boardObjects(project.id));
+  const [objects, setObjects] = useState(() => boardObjects(project.id));
+  // something outside this list put things on the board (AVA's storyboard, when the Flow brings the project in)
+  useEffect(() => onBoardLaid(project.id, () => setObjects(boardObjects(project.id))), [project.id]);
   const board = useMemo(() => objects.filter((o) => !o.hidden).sort((a, b) => a.y - b.y || a.x - b.x), [objects]);
   const notes = board.filter((o): o is TextObj | StickyObj => (o.kind === 'text' || o.kind === 'sticky') && !!o.text.trim());
   const pics = board.filter((o): o is ImageObj => o.kind === 'image' && !!o.src);

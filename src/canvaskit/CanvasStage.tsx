@@ -74,8 +74,9 @@
    content's moves go through your store as usual.
 
    HANDLE (CanvasStageHandle)
-     flyTo(rect, { animate?, maxZoom?, pad? })  fit(opts?)  fitKeys(keys)  reveal(rect)  zoomBy(f)  zoomTo(z)
-     screenToWorld(clientX, clientY)  worldToScreen(x, y) (client px)  viewCenter()  getCamera()
+     flyTo(rect, { animate?, maxZoom?, pad?, ms? })  fit({ animate?, ms? })  fitKeys(keys)  reveal(rect)  zoomBy(f)
+     zoomTo(z)  screenToWorld(clientX, clientY)  worldToScreen(x, y) (client px)  viewCenter()  getCamera()
+     setCamera(cam) (put the camera somewhere at once: no glide, written to the DOM before it returns)
      getTool()  setTool(tool)  getSelection()  select(keys)  rectOf(key)
      addImage({ src, name, w?, ratio? }, at?) → id     addObjects(objects) (undoable, selected)
 
@@ -137,8 +138,9 @@ export type MenuEntry =
   | 'sep';
 
 export type CanvasStageHandle = {
-  flyTo: (rect: Rect, opts?: { animate?: boolean; maxZoom?: number; pad?: number }) => void;
-  fit: (opts?: { animate?: boolean }) => void;
+  /** `ms` is how long the glide takes (default 460) */
+  flyTo: (rect: Rect, opts?: { animate?: boolean; maxZoom?: number; pad?: number; ms?: number }) => void;
+  fit: (opts?: { animate?: boolean; ms?: number }) => void;
   fitKeys: (keys: string[]) => void;
   /** fly only if the rect isn't already in view */
   reveal: (rect: Rect) => void;
@@ -149,6 +151,8 @@ export type CanvasStageHandle = {
   worldToScreen: (x: number, y: number) => Point;
   viewCenter: () => Point;
   getCamera: () => Cam;
+  /** put the camera here now: no glide, and the DOM shows it before this returns */
+  setCamera: (cam: Cam) => void;
   getTool: () => Tool;
   setTool: (t: Tool) => void;
   getSelection: () => string[];
@@ -448,15 +452,25 @@ function Stage(props: CanvasStageProps) {
   };
   const contentRect = () => union([hostBounds(), ...board.live.current.filter((o) => !o.hidden).map(objRect)]);
 
-  const flyTo = (r: Rect, o: { animate?: boolean; maxZoom?: number; pad?: number } = {}) => {
+  const flyTo = (r: Rect, o: { animate?: boolean; maxZoom?: number; pad?: number; ms?: number } = {}) => {
     const { w, h } = size.current;
     const to = fitCam(grow(r, o.pad ?? 32), w, h, insets(), o.maxZoom ?? 1);
-    if (o.animate === false) { cancelFly(); set(to); } else fly(to);
+    if (o.animate === false) { cancelFly(); set(to); } else fly(to, o.ms);
   };
-  const fit = (o: { animate?: boolean } = {}) => {
+  const fit = (o: { animate?: boolean; ms?: number } = {}) => {
     const r = contentRect();
-    if (r) flyTo(r, { animate: o.animate, pad: 24 });
-    else { const i = insets(); const to = { x: i.l + 40, y: i.t + 40, z: 1 }; if (o.animate === false) set(to); else fly(to); }
+    if (r) flyTo(r, { animate: o.animate, pad: 24, ms: o.ms });
+    else { const i = insets(); const to = { x: i.l + 40, y: i.t + 40, z: 1 }; if (o.animate === false) set(to); else fly(to, o.ms); }
+  };
+  /** the camera, placed at once (nothing glides, and nothing waits for a frame) */
+  const setCamera = (c: Cam) => {
+    if (!Number.isFinite(c.x) || !Number.isFinite(c.y) || !Number.isFinite(c.z)) return;
+    cancelFly();
+    if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0; }
+    const next = { x: c.x, y: c.y, z: clamp(c.z, Z_MIN, Z_MAX) };
+    placed.current = true;
+    cam.current = next;
+    write(next);
   };
   const fitKeys = (keys: string[]) => {
     const r = union(keys.map(rectOf));
@@ -1466,6 +1480,7 @@ function Stage(props: CanvasStageProps) {
     flyTo, fit, fitKeys, reveal, zoomBy, zoomTo,
     screenToWorld: toWorld, worldToScreen: toScreen, viewCenter,
     getCamera: () => ({ ...cam.current }),
+    setCamera,
     getTool: () => toolRef.current,
     setTool,
     getSelection: () => [...selRef.current],
@@ -1491,6 +1506,7 @@ function Stage(props: CanvasStageProps) {
     worldToScreen: (...a) => api.current!.worldToScreen(...a),
     viewCenter: () => api.current!.viewCenter(),
     getCamera: () => api.current!.getCamera(),
+    setCamera: (c) => api.current!.setCamera(c),
     getTool: () => api.current!.getTool(),
     setTool: (t) => api.current!.setTool(t),
     getSelection: () => api.current!.getSelection(),

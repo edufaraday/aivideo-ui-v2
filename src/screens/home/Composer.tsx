@@ -3,13 +3,16 @@
    On a wide stage the destination sits inside the pill; on phones it moves to a row under it (.hm-under), so the
    pill keeps its room for words. Both are the same control; CSS shows one. */
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { actions, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
 import type { LibraryItem, TrayItem } from '@/data/types';
 import { navigate, routes } from '@/app/router';
 import { ClaudeGlyph, Icon } from '@/ui/Icon';
+import { NavIcon } from '@/ui/NavIcon';
 import { Menu } from '@/ui/parts';
 import { toast } from '@/ui/toast';
 import { buildPrompt, openInClaude, TARGETS } from '@/claude/handoff';
+import { flowBusy, registerDashboard, startFlow, useFlow, type StartOpts } from '@/flow/flow';
 import { titleFrom, type Intent } from './intents';
 import { LibraryPicker, type PickerClose } from './LibraryPicker';
 
@@ -60,6 +63,9 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const [picker, setPicker] = useState<PickerState | null>(null);
   const [destPref, setDestPref] = useState(() => readLS(DEST_KEY));
   const [dropping, setDropping] = useState(false);
+  // The Flow (src/flow): from Enter until the project has settled the field is locked, with its words still in it
+  const flow = useFlow();
+  const locked = flow.phase === 'letgo' || flow.phase === 'assemble';
   const fileRef = useRef<HTMLInputElement>(null);
   const plusRef = useRef<HTMLElement | null>(null);
   const atRef = useRef<HTMLButtonElement>(null);
@@ -136,7 +142,8 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     if (e.nativeEvent.isComposing) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      void submit();
+      // motion lab: hold Option to watch the flow at quarter speed
+      void submit(e.altKey ? { slow: 4 } : undefined);
       return;
     }
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !text && !e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
@@ -152,9 +159,9 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     writeLS(DRAFT_KEY, null);
   };
 
-  async function submit() {
+  async function submit(lab?: Pick<StartOpts, 'slow' | 'hold' | 'view' | 'lab'>) {
     const body = text.trim();
-    if (!body) return;
+    if (!body || flowBusy()) return;
     const st = getState();
     const lib = refItems;
     const me = sel.me(st);
@@ -163,7 +170,17 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     if (lib.length) extra.push(`From the Library: ${lib.map((i) => `${i.name} (${KIND_LABEL[i.kind].one.toLowerCase()})`).join(', ')}.`);
     if (files.length) extra.push(`Files ${me.short} has for this: ${files.map((f) => f.name).join(', ')}.`);
     const poster = lib.find((i) => i.images[0])?.images[0] ?? '';
-    const id = actions.createProject({ title, kind: intent.kind, aspect: intent.aspect, brief: [body, ...extra].join('\n\n'), canvas: intent.canvas, poster });
+    const brief = [body, ...extra].join('\n\n');
+
+    // The studio's way in is the Flow (MOTION.md): AVA reads the prompt, picks the view that suits it (Editor, Canvas
+    // or Playground), and the dashboard becomes that view around the words just typed. The flow creates the project
+    // itself; the field keeps its words until it has settled (Esc brings everything back).
+    if (!client && dest === 'aivideo') {
+      const started = startFlow({ prompt: body, files, heroIntent: intent, brief, poster, ...lab, onSettle: () => writeLS(DRAFT_KEY, null) });
+      if (started) return;
+    }
+
+    const id = actions.createProject({ title, kind: intent.kind, aspect: intent.aspect, brief, canvas: intent.canvas, poster });
     reset();
 
     if (client) {
@@ -186,6 +203,17 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     await openInClaude(dest, prompt);
     actions.setWorking(id, { by: 'claude', via: `${me.short}’s ${destLabel}`, what: intent.canvas ? 'Drafting the first directions' : 'Making the first cut', since: new Date().toISOString() });
   }
+
+  // the motion lab (window.__flow) types and sends through the real composer
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
+  useEffect(() => {
+    registerDashboard({
+      setText: (t) => flushSync(() => setText(t)),
+      submit: (o) => { void submitRef.current(o); },
+    });
+    return () => registerDashboard(null);
+  }, []);
 
   const shelf = sel.library(s, intent.shelf).slice(0, 6);
   const plusItems: MenuItems = [
@@ -301,6 +329,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
             value={text}
             onChange={onChange}
             onKeyDown={onKeyDown}
+            readOnly={locked}
             placeholder={intent.placeholder(s)}
             aria-label={client ? 'Your brief for AIVideo Studio' : `Describe it: ${intent.label.toLowerCase()}`}
             aria-describedby="hm-comp-hint"
@@ -328,6 +357,8 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
 
             <button type="submit" className="ib pri lg hm-send" disabled={!canSend} aria-label={sendLabel} title={sendLabel}>
               <Icon name="arrowUp" />
+              {/* AVA's mark, in the arrow's place while AVA reads the prompt (a track of the Flow; hidden otherwise) */}
+              <span className="hm-send-spark" aria-hidden="true"><NavIcon name="ava" active size={22} /></span>
             </button>
           </div>
         </div>

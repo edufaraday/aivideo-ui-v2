@@ -1,8 +1,8 @@
 import type React from 'react';
-import { Suspense, lazy, useEffect } from 'react';
-import { actions, getState, LIBRARY_KINDS, resumeGenerations, useAppState } from '@/data/store';
+import { Suspense, lazy, useEffect, type CSSProperties } from 'react';
+import { actions, FrozenState, getState, LIBRARY_KINDS, resumeGenerations, useAppState } from '@/data/store';
 import type { LibraryKind } from '@/data/types';
-import { match, navigate, routes, useLocation } from './router';
+import { FrozenLocation, match, navigate, routes, useLocation } from './router';
 import { Sidebar } from '@/shell/Sidebar';
 import { CommandK } from '@/shell/CommandK';
 import { TabBar } from '@/shell/TabBar';
@@ -13,6 +13,7 @@ import { Home } from '@/screens/home/Home';
 import { Projects } from '@/screens/projects/Projects';
 import { ProjectScreen } from '@/screens/project/ProjectScreen';
 import { Share } from '@/screens/share/Share';
+import { useFlow } from '@/flow/flow';
 
 // the Library is the heaviest screen (a whole canvas): it loads when it is opened, not with the app.
 // It stays out of the left menu and search; AVA's "/" menu opens it.
@@ -24,6 +25,7 @@ const RETIRED = (path: string) => path === '/claude' || path.startsWith('/claude
 export function App() {
   const s = useAppState();
   const { path } = useLocation();
+  const flow = useFlow();
 
   // theme
   useEffect(() => {
@@ -87,14 +89,36 @@ export function App() {
   // phones: the tab bar is for moving between places
   const tabbar = !bare;
 
+  /* The Flow (src/flow, MOTION.md): from Enter on the dashboard until the project has settled, the dashboard stays
+     mounted (the same Sidebar and Home instances, frozen on the address and state they had) as the outgoing layer,
+     lifted out of the grid by flow.css, while the project is laid out by the grid exactly as it will be afterwards.
+     The keys keep each <main> the same element across that switch, so settling moves and remounts nothing. */
+  const flowOn = flow.phase === 'letgo' || flow.phase === 'assemble';
+  const out = flowOn ? flow.out : null;
+  const inProject = isProject && !share;
+  const layered = !!out && flow.layered && inProject;
+  const flowVars = layered && out ? ({ '--flow-sb-w': `${out.sbW}px`, '--flow-out-x': `${out.mainX}px`, '--flow-out-w': `${out.mainW}px` } as CSSProperties) : undefined;
+
   return (
     <>
-      <div className={`app${bare ? ' bare' : rail ? ' collapsed' : ''}${isProject && !share ? ' in-prj' : ''}${avaOn ? ' ava-on' : ''}${tabbar ? ' has-tabbar' : ''}`}>
-        {!bare ? <Sidebar rail={rail} /> : null}
-        <main className="main" id="main"><Suspense fallback={null}>{screen}</Suspense></main>
-        {avaOn ? <AvaPanel /> : null}
+      <div
+        className={`app${bare ? ' bare' : rail ? ' collapsed' : ''}${inProject ? ' in-prj' : ''}${avaOn ? ' ava-on' : ''}${tabbar ? ' has-tabbar' : ''}${flowOn ? ' flow-on' : ''}${layered ? ' flow-layered' : ''}`}
+        style={flowVars}
+      >
+        <FrozenLocation.Provider value={out ? out.loc : null}>
+          <FrozenState.Provider value={out ? out.state : null}>
+            {!bare || layered ? <Sidebar key="sb" rail={rail} /> : null}
+            {layered ? (
+              <main key="page" className="main" data-flow-layer="out" aria-hidden="true"><Suspense fallback={null}><Home /></Suspense></main>
+            ) : !inProject ? (
+              <main key="page" className="main" id="main"><Suspense fallback={null}>{screen}</Suspense></main>
+            ) : null}
+          </FrozenState.Provider>
+        </FrozenLocation.Provider>
+        {inProject ? <main key="prj" className="main" id="main"><Suspense fallback={null}>{screen}</Suspense></main> : null}
+        {avaOn ? <AvaPanel key="ava" /> : null}
       </div>
-      {tabbar ? <TabBar /> : null}
+      {tabbar || layered ? <TabBar /> : null}
       <CommandK />
       <SaveFormatDialog />
       <Toasts />

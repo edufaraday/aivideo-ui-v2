@@ -8,6 +8,8 @@ import {
 import { actions, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
 import type { Aspect, GenKind, LibraryItem, LibraryKind, Project } from '@/data/types';
 import { Link, routes } from '@/app/router';
+import { flowSeed } from '@/flow/flow';
+import { firstTakes } from '@/flow/arrive/playground';
 import { Icon } from '@/ui/Icon';
 import { AspectIcon, Menu, Segmented } from '@/ui/parts';
 import { toast } from '@/ui/toast';
@@ -57,14 +59,18 @@ type Props = {
 export function Console({ project: p, folder, apiRef, onGenerated, phone, lift }: Props) {
   const s = useAppState();
   const [init] = useState(loadSaved);
-  const [kind, setKind] = useState<ConKind>(init.kind);
+  // arriving from the dashboard (src/flow): the words typed there are already in the console, and it is set to make
+  // what they ask for (a first set of takes, stills or clips)
+  const [seed] = useState(() => flowSeed(p.id, 'playground'));
+  const [first] = useState(() => (seed ? firstTakes(seed) : null));
+  const [kind, setKind] = useState<ConKind>(first?.kind ?? init.kind);
   const [models, setModels] = useState(init.models);
   const [len, setLen] = useState<Len>(init.len);
   const [res, setRes] = useState<Res>(init.res);
-  const [count, setCount] = useState(init.count);
+  const [count, setCount] = useState(first?.count ?? init.count);
   const [aspect, setAspect] = useState<Aspect>(p.aspect);
   const [refs, setRefs] = useState<string[]>([]);
-  const [prompt, setPrompt] = useState('');
+  const [prompt, setPrompt] = useState(seed ?? '');
   const [sheet, setSheet] = useState(false);
   const [picker, setPicker] = useState(false);
   const [drop, setDrop] = useState(false);
@@ -73,7 +79,14 @@ export function Console({ project: p, folder, apiRef, onGenerated, phone, lift }
   const closeRef = useRef<HTMLButtonElement>(null);
   const last = useRef('');
 
-  useEffect(() => { writeLS(KEY, { kind, models, len, res, count }); }, [kind, models, len, res, count]);
+  // what the flow chose for its first takes is not a preference: it is only kept once you change a setting yourself
+  const chosen = useRef(first ? { kind, models, len, res, count } : null);
+  useEffect(() => {
+    const c = chosen.current;
+    if (c && c.kind === kind && c.models === models && c.len === len && c.res === res && c.count === count) return;
+    chosen.current = null;
+    writeLS(KEY, { kind, models, len, res, count });
+  }, [kind, models, len, res, count]);
   useEffect(() => { if (!phone) setSheet(false); }, [phone]);
 
   const voices = sel.library(s, 'voice', p.workspaceId);

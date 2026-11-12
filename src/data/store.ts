@@ -1,6 +1,6 @@
 /* One store for the whole prototype. Components read with useAppState() and derive with the selectors below;
    they change things only through the actions exported here, so every mutation has a name Claude could call. */
-import { useMemo, useSyncExternalStore } from 'react';
+import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
 import { POOLS, media, seed, seedFolders } from './seed';
 import type {
   AvaMessage, AvaStep, GenKind, Generation, Timeline, Folder, Format, Library, LibrarySection,
@@ -125,9 +125,14 @@ export function update(fn: (draft: State) => void) {
 
 function subscribe(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; }
 
+/** The Flow (src/flow): the dashboard, while it is the outgoing layer of a transition, keeps drawing the state it
+    had when the transition began (the new project must not pop into its lists while it fades). */
+export const FrozenState = createContext<State | null>(null);
+
 /** The whole state. Stable reference until something changes. */
 export function useAppState(): State {
-  return useSyncExternalStore(subscribe, getState, getState);
+  const live = useSyncExternalStore(subscribe, getState, getState);
+  return useContext(FrozenState) ?? live;
 }
 
 /** Derive something from state; recomputes when state or deps change. */
