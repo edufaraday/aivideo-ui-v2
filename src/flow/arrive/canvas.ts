@@ -367,6 +367,9 @@ function fieldToGrid(
 
 export function arrive(ctx: ArriveCtx) {
   const { tl, T, E, dash, projectId } = ctx;
+  // A plain start (the Canvas button on Home, without asking AVA): the board opens as it is, with its own ways in.
+  // Nobody asked for a storyboard, so none is laid.
+  if (!ctx.thread) { ctx.after(() => boardLaid(projectId)); return; }
   const vp = ctx.q('.ck2-vp');
   const stage = boardOf(projectId);
   const aspect = getState().projects.find((p) => p.id === projectId)?.aspect ?? '16:9';

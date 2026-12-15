@@ -70,7 +70,8 @@
   background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
   box-shadow: var(--shadow-1);
 }
-.ad.is-float .ad-panel { width: min(var(--ad-w, 392px), calc(100vw - 104px)); }
+/* no tab header here (it is hidden), so the media takes the whole height */
+.ad.is-float .ad-panel { grid-template-rows: minmax(0, 1fr); width: min(var(--ad-w, 392px), calc(100vw - 104px)); }
 .ad.is-float .ad-head { padding: 0 8px 0 6px; }
 .ad.is-float .ad-grip { right: 0; }
 @media (max-height: 620px) and (min-width: 761px) {

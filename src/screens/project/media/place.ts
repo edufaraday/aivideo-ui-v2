@@ -1,6 +1,7 @@
 /* Putting things on the timeline. The media panel only fires TIMELINE_ADD; the Editor's timeline inserts at the
    playhead. On the Canvas there is no timeline, so the panel opens the Editor first and then adds it there. */
 import { navigate, routes } from '@/app/router';
+import { getState } from '@/data/store';
 import { addToTimeline, type TimelineAdd } from '@/shell/events';
 import { toast } from '@/ui/toast';
 
@@ -24,7 +25,9 @@ export function place(items: TimelineAdd | TimelineAdd[], where: Where, what?: s
     navigate(routes.project(where.projectId, { tl: where.tl ?? undefined }));
     // the Editor mounts its timeline on the next frames; add once it is listening
     window.setTimeout(() => list.forEach(addToTimeline), 450);
-    toast(say ? `${say}, in the Editor` : `${cap(name)} added to the timeline in the Editor`);
+    // a project with nothing cut yet says it its own way: the first footage becomes v1, and the Editor says so
+    const cut = (getState().projects.find((p) => p.id === where.projectId)?.versionIds.length ?? 0) > 0;
+    if (cut || !list.some((x) => x.lane === 'video' && x.src && x.poster !== x.src)) toast(say ? `${say}, in the Editor` : `${cap(name)} added to the timeline in the Editor`);
     return;
   }
   // In the Editor the Timeline confirms each insert itself (with Undo), so the panel stays quiet unless there's no cut.

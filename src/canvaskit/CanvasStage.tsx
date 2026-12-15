@@ -54,7 +54,11 @@
      onMoveNodes(keys, dx, dy)       your nodes were dragged (or nudged with the arrow keys) by dx, dy world units
      onActivate(key)                 Enter or double-click on one of your nodes
      onSelectionChange(keys)         every change, objects ("ck_…") and your keys together
-     contextMenu(key | null, target) → MenuEntry[]   your rows in the right-click menu (null: empty canvas)
+     contextMenu(key | null, target) → MenuEntry[]   your rows in the right-click menu (null: empty canvas; a board
+                       object's id: your rows come first, above the kit's own)
+     selActions(objs)  → ReactNode   your verbs for the selected board objects, first in the selection toolbar
+                       (buttons with className "ck2-tbb is-wide"). With them the toolbar keeps only Duplicate and
+                       Delete beside them; order and lock stay in the right-click menu and on their keys.
      onKeyDown(e) → boolean          your own shortcuts, asked first; return true when you handled the key
      initialSelection  string[]      selected when the canvas opens
      initialFocus()    → Rect | null fly here when the canvas opens (instead of the stored camera)
@@ -79,6 +83,7 @@
      setCamera(cam) (put the camera somewhere at once: no glide, written to the DOM before it returns)
      getTool()  setTool(tool)  getSelection()  select(keys)  rectOf(key)
      addImage({ src, name, w?, ratio? }, at?) → id     addObjects(objects) (undoable, selected)
+     place(objects) (undoable, selection untouched)    getObjects()
 
    IMPORTS  everything comes from '@/canvaskit' (CanvasStage, useCkSelected, useCkSelection, IslandButton,
    IslandPopover, usePopover, keepCanvasFocus, CkIcon, the board types and helpers). IslandButton's tooltip is its
@@ -161,6 +166,10 @@ export type CanvasStageHandle = {
   rectOf: (key: string) => Rect | null;
   addImage: (img: { src: string; name: string; w?: number; ratio?: number }, at?: Point) => string;
   addObjects: (objects: BoardObject[]) => void;
+  /** put things on the board without touching the selection (something that arrives while the person works) */
+  place: (objects: BoardObject[]) => void;
+  /** the board as it is now */
+  getObjects: () => BoardObject[];
 };
 
 export type CanvasStageProps = {
@@ -186,6 +195,8 @@ export type CanvasStageProps = {
   onActivate?: (key: string) => void;
   onSelectionChange?: (keys: string[]) => void;
   contextMenu?: (key: string | null, target: HTMLElement) => MenuEntry[];
+  /** your own verbs for the selected board objects, shown first in the selection toolbar (return null for none) */
+  selActions?: (objs: BoardObject[]) => ReactNode;
   onKeyDown?: (e: KeyboardEvent) => boolean | void;
   initialSelection?: string[];
   initialFocus?: () => Rect | null;
@@ -1316,6 +1327,9 @@ function Stage(props: CanvasStageProps) {
         }
         items.push({ label: 'Hide', icon: 'eye', onSelect: () => many.forEach(toggleHidden) });
         items.push('sep', { label: many.length > 1 ? `Delete ${many.length} items` : 'Delete', icon: 'trash', hint: '⌫', danger: true, onSelect: () => deleteObjs(many) });
+        // what the host can do with it comes first
+        const mine = host?.(o.id, t) ?? [];
+        if (mine.length) items.unshift(...mine, 'sep');
       } else if (o.locked && mayChange(o)) {
         // locked: the one thing to offer is a way back
         items.push({ label: 'Unlock', icon: <CkIcon name="unlock" />, onSelect: () => toggleLock(many) });
@@ -1494,6 +1508,8 @@ function Stage(props: CanvasStageProps) {
       return o.id;
     },
     addObjects: (list) => addObjects(list),
+    place: (list) => { if (list.length) board.update((cur) => [...cur, ...list], 'push'); },
+    getObjects: () => board.live.current,
   };
   useImperativeHandle(handle, () => ({
     flyTo: (...a) => api.current!.flyTo(...a),
@@ -1514,6 +1530,8 @@ function Stage(props: CanvasStageProps) {
     rectOf: (k) => api.current!.rectOf(k),
     addImage: (...a) => api.current!.addImage(...a),
     addObjects: (l) => api.current!.addObjects(l),
+    place: (l) => api.current!.place(l),
+    getObjects: () => api.current!.getObjects(),
   }), []);
 
   /* ---------- where the selection toolbar goes ---------- */
@@ -1605,6 +1623,7 @@ function Stage(props: CanvasStageProps) {
           <Anchored stage={anchorStage} rect={selBox} place="above">
             <SelToolbar
               objs={selObjs}
+              extra={P.current.selActions?.(selObjs) ?? null}
               onColor={recolor}
               onDuplicate={duplicate}
               onForward={() => reorder(1)}

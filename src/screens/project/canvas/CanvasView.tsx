@@ -3,24 +3,38 @@
    client chooses from in Present) or, for projects without directions, a Storyboard of its versions and the Library
    References it uses. Everything people draw and drop on top (shapes, frames, text, sticky notes, images, comments,
    stamps) is the kit's board. Clients can open it read-only (they comment and stamp); they normally get Present.
-   On phones a free board is awkward, so the same content becomes a vertical list of cards (CanvasList). */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { actions, fmtAgo, KIND_LABEL, sel, useAppState } from '@/data/store';
-import type { Direction, LibraryItem, Project, State, Version } from '@/data/types';
+   On phones a free board is awkward, so the same content becomes a vertical list of cards (CanvasList).
+
+   The board is also where pictures and clips are made (the Playground is gone). The island's pink + opens the media
+   panel, whose prompt box makes takes; a take asked for while the board is open lands on the board (landing.ts) as
+   well as in the panel. A selected picture has two verbs of its own, first in the selection toolbar: Reference
+   (it goes into the prompt box, to make more like it) and To timeline (it goes to the Editor, in reading order
+   when several are selected, or the pictures inside the selected frames). Someone who was asked to do something
+   here sees that line under the brief, with its day, and can tick it. */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { actions, docText, fmtAgo, fmtDue, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
+import type { Direction, DocBlock, LibraryItem, Project, State, Version } from '@/data/types';
 import { Link, navigate, routes, setQuery, useLocation, siteRoot } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
 import { Avatar, AvatarStack } from '@/ui/parts';
 import { copyText, toast } from '@/ui/toast';
 import {
-  CanvasStage, isObjKey, KIND_NAME, objLabel, useCkSelected,
-  type BoardObject, type CanvasStageHandle, type LayerEntry, type MenuEntry, type Rect,
+  CanvasStage, isObjKey, KIND_NAME, objLabel, roughRect, uid, union, useCkSelected,
+  type BoardObject, type CanvasStageHandle, type ImageObj, type LayerEntry, type MenuEntry, type Rect,
 } from '@/canvaskit';
-import { AssetsDrawer, mediaPanelId, type AssetRef } from '../AssetsDrawer';
+import { AssetsDrawer, mediaPanelId, useProjectAssets, type AssetRef, type DrawerAsset } from '../AssetsDrawer';
+import { laneItem, uploadAsset } from '../media/assets';
+import { useLocal } from '../media/local';
+import { place } from '../media/place';
+import type { PromptRef } from '../media/shared';
+import { shortName } from '../playground/model';
+import type { TimelineAdd } from '@/shell/events';
 import { flowSeed } from '@/flow/flow';
 import { CanvasList } from './CanvasList';
 import { BOARD_Y, onBoardLaid, openBoard } from './boardPort';
 import { BOARD_KEY, boardObjects, legacyObjects, loadDoc, savePos, type Doc } from './canvasDoc';
+import { CAPTION, findRow, lastRowOf, readingOrder, release, reserve, setLastRow, takeSize, useSpots } from './landing';
 import { usePhone } from './usePhone';
 import './canvas.css';
 
@@ -144,6 +158,159 @@ function Canvas({ project }: { project: Project }) {
   const live = useRef({ dirs, layout });
   live.current = { dirs, layout };
 
+  /* ---------- the open media panel floats over the left of the board: Fit and fly-to keep clear of it ---------- */
+  const stageEl = useRef<HTMLElement>(null);
+  const [panelEdge, setPanelEdge] = useState(0);
+  useLayoutEffect(() => {
+    if (!assetsOpen) { setPanelEdge(0); return; }
+    const measure = () => {
+      const panel = document.querySelector<HTMLElement>('.ad.is-float')?.getBoundingClientRect();
+      const box = stageEl.current?.getBoundingClientRect();
+      setPanelEdge(panel && box ? Math.round(panel.right - box.left) : 0);
+    };
+    measure();
+    // its edge can be dragged
+    window.addEventListener('pointerup', measure);
+    return () => window.removeEventListener('pointerup', measure);
+  }, [assetsOpen]);
+  const insets = useMemo(() => (panelEdge ? { l: panelEdge + 24 } : undefined), [panelEdge]);
+
+  /* ---------- takes land on the board (landing.ts) ---------- */
+  const spots = useSpots(project.id);
+  /** the takes that were there when the board opened: only what is asked for from now on gets a place */
+  const known = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!studio) return;
+    const gens = s.generations.filter((g) => g.projectId === project.id && !g.upload && g.kind !== 'audio');
+    if (!known.current) known.current = new Set(gens.map((g) => g.id));
+    const st = stage.current;
+    const box = stageEl.current?.getBoundingClientRect();
+    if (!st || !box) return;
+    // a new take gets its place: a row in the part of the board that is on screen, clear of what is there
+    const fresh = gens.filter((g) => g.status === 'generating' && !known.current!.has(g.id));
+    if (fresh.length) {
+      fresh.forEach((g) => known.current!.add(g.id));
+      const panel = document.querySelector<HTMLElement>('.ad.is-float')?.getBoundingClientRect();
+      const left = Math.max(box.left + 96, panel ? panel.right + 24 : 0);
+      const a = st.screenToWorld(left, box.top + 72);
+      const b = st.screenToWorld(Math.max(left + 200, box.right - 32), box.bottom - 76);
+      const title = document.querySelector<HTMLElement>('.cv-title');
+      const { dirs: ds, layout: lay } = live.current;
+      const taken: Rect[] = [
+        ...st.getObjects().filter((o) => !o.hidden).map((o) => { const r = roughRect(o); return o.kind === 'image' ? { ...r, h: r.h + CAPTION } : r; }),
+        ...ds.map((d) => ({ x: d.frame.x, y: d.frame.y + BOARD_Y, w: d.frame.w, h: d.frame.h })),
+        ...(lay.story ? [lay.story] : []), ...(lay.refs ? [lay.refs] : []),
+        ...(title ? [{ x: title.offsetLeft, y: title.offsetTop, w: title.offsetWidth, h: title.offsetHeight }] : []),
+        ...spots.map((x) => ({ ...x, h: x.h + CAPTION })),
+      ];
+      // newest first in the store: the row reads in the order they were asked for
+      const row = [...fresh].reverse();
+      const free = { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
+      // beside what they follow: under the selected pictures (the take they are a variation of), else under the
+      // row before this one while that is still in sight, else in the middle of what is on screen
+      const chosen = union(st.getSelection().filter(isObjKey).map((k) => { const o = st.getObjects().find((x) => x.id === k); return o?.kind === 'image' ? { ...roughRect(o), h: roughRect(o).h + CAPTION } : null; }));
+      const last = lastRowOf(project.id);
+      const near = (r: Rect) => r.x < free.x + free.w * 1.5 && r.x + r.w > free.x - free.w * 0.5 && r.y < free.y + free.h * 1.5 && r.y + r.h > free.y - free.h * 0.5;
+      const rects = findRow(row.map(takeSize), free, taken, { beside: chosen, under: last && near(last) ? last : null });
+      reserve(project.id, row.map((g, i) => ({ id: g.id, ...rects[i] })));
+      const all = union(rects);
+      if (all) {
+        const whole = { ...all, h: all.h + CAPTION };
+        // a variation joins its picture's line; only a row of its own is one the next row goes under
+        if (!chosen || whole.y !== Math.round(chosen.y)) setLastRow(project.id, whole);
+        st.reveal(whole);
+      }
+      return;
+    }
+    // a take that is ready becomes a picture on the board, where its tile was
+    const done: string[] = [];
+    const land: BoardObject[] = [];
+    spots.forEach((sp) => {
+      const g = gens.find((x) => x.id === sp.id);
+      if (g && g.status === 'generating') return;
+      done.push(sp.id);
+      const src = g ? g.poster ?? (g.kind === 'image' ? g.src : '') : '';
+      if (g && src) land.push({ id: uid(), kind: 'image', x: sp.x, y: sp.y, w: sp.w, src, name: shortName(g.prompt), ratio: sp.h / sp.w, by: g.by, at: new Date().toISOString() });
+    });
+    if (land.length) st.place(land);
+    if (done.length) release(project.id, done);
+  }, [s.generations, spots, studio, project.id]);
+
+  /* ---------- ?g=: "Open in the Canvas" from the media panel. The take is found on the board, or put there ---------- */
+  const wanted = query.get('g');
+  useEffect(() => {
+    if (!wanted || !studio) return;
+    const t = window.setTimeout(() => {
+      const st = stage.current;
+      const g = getState().generations.find((x) => x.id === wanted && x.projectId === project.id);
+      setQuery({ g: null });
+      if (!st || !g || g.status !== 'ready') return;
+      const src = g.poster ?? (g.kind === 'image' ? g.src : '');
+      if (!src) return;
+      const on = st.getObjects().find((o) => o.kind === 'image' && o.src === src && !o.hidden);
+      if (on) {
+        st.select([on.id]);
+        const r = st.rectOf(on.id);
+        if (r) st.reveal(r);
+      } else {
+        const sz = takeSize(g);
+        st.addImage({ src, name: shortName(g.prompt), w: sz.w, ratio: sz.h / sz.w });
+      }
+    }, 80);
+    return () => window.clearTimeout(t);
+  }, [wanted, studio, project.id]);
+
+  /* ---------- a picture's own verbs: into the prompt as a reference, or onto the timeline ---------- */
+  const stored = useProjectAssets(project);
+  const local = useLocal(project.id);
+  const assetOf = useCallback((o: ImageObj): DrawerAsset | undefined => {
+    const all = [...local.uploads.map(uploadAsset), ...stored];
+    return all.find((a) => a.kind !== 'audio' && (a.poster === o.src || a.src === o.src));
+  }, [stored, local.uploads]);
+  /** the pictures a selection means: the selected ones, and the ones inside selected frames, in reading order */
+  const picturesIn = useCallback((picked: BoardObject[]): ImageObj[] => {
+    const all = stage.current?.getObjects() ?? [];
+    const frames = picked.filter((o) => o.kind === 'frame').map(roughRect);
+    const inside = (o: BoardObject) => {
+      const r = roughRect(o);
+      const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+      return frames.some((f) => cx >= f.x && cx <= f.x + f.w && cy >= f.y && cy <= f.y + f.h);
+    };
+    const pics = all.filter((o): o is ImageObj => o.kind === 'image' && !o.hidden && (picked.some((x) => x.id === o.id) || inside(o)));
+    return readingOrder(pics.map((o) => ({ ...roughRect(o), o }))).map((x) => x.o);
+  }, []);
+  const [refsReq, setRefsReq] = useState<{ n: number; refs: PromptRef[] } | null>(null);
+  const asReference = useCallback((pics: ImageObj[]) => {
+    if (!pics.length) return;
+    setAssetsOpen(true);
+    setRefsReq({ n: Date.now(), refs: pics.map((o) => ({ id: assetOf(o)?.id ?? o.id, name: o.name || 'Picture', thumb: o.src })) });
+  }, [assetOf]);
+  const toTimeline = useCallback((pics: ImageObj[]) => {
+    if (!pics.length) return;
+    const items: TimelineAdd[] = pics.map((o) => {
+      const a = assetOf(o);
+      // a clip's still on the board stands for the clip
+      return a ? laneItem(a) : { lane: 'video', label: o.name || 'Picture', src: o.src, poster: o.src, duration: 5 };
+    });
+    place(items, { projectId: project.id, onCanvas: true, tl: null }, items.length === 1 ? undefined : `${items.length} pictures`);
+  }, [assetOf, project.id]);
+  const selActions = useCallback((picked: BoardObject[]) => {
+    if (!studio || !picked.some((o) => o.kind === 'image' || o.kind === 'frame')) return null;
+    const pics = picturesIn(picked);
+    if (!pics.length) return null;
+    const many = pics.length > 1;
+    return (
+      <>
+        <button type="button" className="ck2-tbb is-wide" title={many ? `Use these ${pics.length} as references in the prompt` : 'Use as a reference in the prompt'} onClick={() => asReference(pics)}>
+          <Icon name="sparkle" /><span>Reference</span>
+        </button>
+        <button type="button" className="ck2-tbb is-wide" title={many ? `Add these ${pics.length} to the timeline, in this order` : 'Add to the timeline in the Editor'} onClick={() => toTimeline(pics)}>
+          <Icon name="film" /><span>To timeline</span>
+        </button>
+      </>
+    );
+  }, [studio, picturesIn, asReference, toTimeline]);
+
   /* ---------- what the kit asks of this host ---------- */
   const onSelectionChange = useCallback((keys: string[]) => {
     const ds = keys.filter((k) => k.startsWith('dir:'));
@@ -208,9 +375,19 @@ function Canvas({ project }: { project: Project }) {
       }
     } else if (key === null) {
       items.push({ label: 'Copy link to this canvas', icon: 'link', onSelect: () => void copyText(`${siteRoot()}${routes.canvas(project.id)}`, 'Link copied') });
+    } else if (isObjKey(key) && st.viewer.role === 'studio') {
+      // a picture, or a frame with pictures in it (the whole selection when it is part of one)
+      const all = stage.current?.getObjects() ?? [];
+      const chosen = stage.current?.getSelection() ?? [];
+      const picked = all.filter((o) => (chosen.includes(key) ? chosen.includes(o.id) : o.id === key));
+      const pics = picked.some((o) => o.kind === 'image' || o.kind === 'frame') ? picturesIn(picked) : [];
+      if (pics.length) {
+        items.push({ label: pics.length > 1 ? `Use ${pics.length} as references` : 'Use as a reference', icon: 'sparkle', onSelect: () => asReference(pics) });
+        items.push({ label: pics.length > 1 ? `Add ${pics.length} to the timeline` : 'Add to the timeline', icon: 'film', onSelect: () => toTimeline(pics) });
+      }
     }
     return items;
-  }, [s, project.id, openRef]);
+  }, [s, project.id, openRef, picturesIn, asReference, toTimeline]);
 
   const onDropAsset = useCallback((raw: string, at: { x: number; y: number }) => {
     let a: AssetRef;
@@ -343,18 +520,22 @@ function Canvas({ project }: { project: Project }) {
   /* ---------- chrome ---------- */
   const presentDir = selDir ? dirs.find((d) => d.id === selDir) : undefined;
   const trayOn = false;
-  const empty = !dirs.length && !layout.story && !layout.refs && !objCount && !awaiting;
+  const empty = !dirs.length && !layout.story && !layout.refs && !objCount && !awaiting && !spots.length;
+  // what this person was asked to do here: the line from the Doc, under the brief
+  const me = s.viewer.personId;
+  const ask = studio ? sel.tasks(s, project.id).find((b) => !b.done && b.assigneeId === me && b.target?.view !== 'editor') : undefined;
 
   return (
     <div className={`cv${found ? ' has-q' : ''}`}>
       {dimCss ? <style>{dimCss}</style> : null}
-      <AssetsDrawer project={project} open={assetsOpen} onToggle={togglePanel} floating />
-      <section className="cv-stage" aria-label={`Canvas for ${project.title}`}>
+      <AssetsDrawer project={project} open={assetsOpen} onToggle={togglePanel} floating refsRequest={refsReq} />
+      <section ref={stageEl} className="cv-stage" aria-label={`Canvas for ${project.title}`}>
         <CanvasStage
           handle={stage}
           storageKey={BOARD_KEY(project.id)}
           label={`${project.title}, canvas`}
           readOnly={!studio}
+          insets={insets}
           seedObjects={seed}
           initialSelection={initialDir ? [`dir:${initialDir}`] : undefined}
           initialFocus={initialFocus}
@@ -363,6 +544,7 @@ function Canvas({ project }: { project: Project }) {
           onMoveNodes={onMoveNodes}
           onActivate={onActivate}
           contextMenu={contextMenu}
+          selActions={selActions}
           onDropAsset={onDropAsset}
           onKeyDown={onKeyDown}
           layers={layers}
@@ -385,7 +567,16 @@ function Canvas({ project }: { project: Project }) {
             </div>
           )}
         >
-          <TitleBlock project={project} count={dirs.length} />
+          <TitleBlock project={project} count={dirs.length} ask={ask} />
+          {spots.map((sp) => {
+            const g = s.generations.find((x) => x.id === sp.id);
+            return (
+              <div key={sp.id} className="cv-take" data-ck-bounds="" role="img" aria-label={`Generating: ${g ? shortName(g.prompt) : 'a take'}`} style={{ left: sp.x, top: sp.y, width: sp.w }}>
+                <span className="cv-take-m" style={{ height: sp.h }}><Icon name={g?.kind === 'image' ? 'image' : 'film'} /><i aria-hidden="true" /></span>
+                <span className="cv-take-c">{g ? shortName(g.prompt) : ''}</span>
+              </div>
+            );
+          })}
           {dirs.map((d) => <DirectionFrame key={d.id} d={d} s={s} ar={ar} x={d.frame.x} y={d.frame.y + BOARD_Y} />)}
           {layout.story ? <StoryFrame project={project} s={s} versions={versions} box={layout.story} onOpen={openRef} /> : null}
           {layout.refs ? <RefsFrame items={refs} box={layout.refs} onOpen={openRef} /> : null}
@@ -595,12 +786,20 @@ function EmptyArt() {
 }
 
 /* no client or workspace name here: v2 never shows who the work is for, only the work */
-function TitleBlock({ project, count }: { project: Project; count: number }) {
+function TitleBlock({ project, count, ask }: { project: Project; count: number; /** the viewer's own open task here */ ask?: DocBlock }) {
+  const due = fmtDue(ask?.due);
   return (
-    <header className="cv-title" data-ck-bounds="">
+    <header className={`cv-title${ask ? ' has-ask' : ''}`} data-ck-bounds="">
       {count ? <p className="cv-title-k">{count} directions</p> : null}
       <h2>{project.title}</h2>
       {project.brief ? <p>{project.brief}</p> : null}
+      {ask ? (
+        <div className="cv-ask">
+          <button type="button" className="cv-ask-ck" aria-label="Mark as done" title="Mark as done" onClick={() => { actions.toggleTask(project.id, ask.id, true); toast('Done. It’s off your list.', { action: { label: 'Undo', run: () => actions.toggleTask(project.id, ask.id, false) } }); }} />
+          <Link to={routes.doc(project.id, ask.id)} className="cv-ask-t" title="Open it in the Doc">{docText(ask.html)}</Link>
+          {due ? <span className={`cv-ask-d${due.late ? ' late' : ''}`}>{due.label}</span> : null}
+        </div>
+      ) : null}
     </header>
   );
 }

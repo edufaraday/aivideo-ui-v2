@@ -21,6 +21,42 @@
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
 }
 
+/* what this person was asked to do here: one line from the Doc, with its day (the brief gives it a line of room) */
+.cv-title.has-ask p:not(.cv-title-k) { -webkit-line-clamp: 2; line-clamp: 2; }
+.cv-ask { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 760px; pointer-events: auto; }
+.cv-ask-ck {
+  flex: none; width: 18px; height: 18px; padding: 0; border: 1.5px solid var(--mute); border-radius: 50%; background: none;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.cv-ask-ck:hover { border-color: var(--ink); background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.cv-ask-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 16px; font-weight: 500; }
+.cv-ask-t:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cv-ask-d { flex: none; color: var(--mute); font-size: 14px; }
+.cv-ask-d.late { color: var(--pink-2); }
+
+/* a take on its way: it holds its place on the board until the picture is there */
+.cv-take { position: absolute; display: grid; gap: 8px; pointer-events: none; animation: fade var(--t-med) var(--ease); }
+.cv-take-m {
+  position: relative; display: grid; place-items: center; overflow: hidden; border-radius: var(--r-media);
+  background: var(--surface-2); color: var(--faint);
+}
+.cv-take-m .ic { width: 22px; height: 22px; animation: cv-breathe 2.4s var(--ease) infinite; }
+.cv-take-m::before {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / .06) 50%, transparent 70%);
+  animation: cv-sheen 1.8s var(--ease) infinite;
+}
+:root[data-theme="light"] .cv-take-m::before { background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / .85) 50%, transparent 70%); }
+.cv-take-m i { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 2px; overflow: hidden; border-radius: 2px; background: var(--line-2); }
+.cv-take-m i::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; border-radius: inherit; background: var(--ink-2); animation: cv-indet 1.5s var(--ease) infinite; }
+.cv-take-c { height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font-size: 13px; }
+@keyframes cv-sheen { to { transform: translateX(100%); } }
+@keyframes cv-indet { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes cv-breathe { 50% { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) {
+  .cv-take, .cv-take-m .ic, .cv-take-m::before, .cv-take-m i::after { animation: none; }
+}
+
 /* frames: directions, storyboard, references */
 .cv-frame {
   display: grid; grid-template-rows: 36px minmax(0, 1fr); gap: 16px; padding: 20px;

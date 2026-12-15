@@ -17,7 +17,7 @@ import { CaptionsTab } from './media/CaptionsTab';
 import { TransitionsTab } from './media/TransitionsTab';
 import { EffectsTab } from './media/EffectsTab';
 import { AudioTab } from './media/AudioTab';
-import { LS, type PromptApi, type PromptPrefill, type TabProps } from './media/shared';
+import { LS, type PromptApi, type PromptPrefill, type PromptRef, type TabProps } from './media/shared';
 import type { Where } from './media/place';
 import './assets.css';
 import './media/media.css';
@@ -46,7 +46,13 @@ export const mediaPanelId = (projectId: string) => `ad-panel-${projectId}`;
 
 /** floating: the Canvas's version. No rail; open, it floats over the board to the right of the canvas island
     (whose pink + opens it), with only the tools that make sense on a canvas. Starts closed on every visit. */
-export function AssetsDrawer({ project, open, onToggle, floating = false, startOpen = false }: { project: Project; open: boolean; onToggle: () => void; floating?: boolean; /** the Editor of a project with footage and no cut yet: the panel is open on the way in */ startOpen?: boolean }) {
+export function AssetsDrawer({ project, open, onToggle, floating = false, startOpen = false, refsRequest = null }: {
+  project: Project; open: boolean; onToggle: () => void; floating?: boolean;
+  /** the Editor of a project with footage and no cut yet: the panel is open on the way in */
+  startOpen?: boolean;
+  /** pictures picked outside the panel (on the board) to follow in the prompt box; a new `n` is a new request */
+  refsRequest?: { n: number; refs: PromptRef[] } | null;
+}) {
   const s = useAppState();
   const phone = usePhone();
   /** studio people on a computer; everyone else never sees the panel, so it leaves their memory alone */
@@ -112,6 +118,16 @@ export function AssetsDrawer({ project, open, onToggle, floating = false, startO
       pendingPrompt.current = null;
       requestAnimationFrame(() => promptApi.current?.prefill(x));
     }
+  });
+
+  /* references picked on the board go into the prompt box once it is there (the panel may have to open first) */
+  const refsDone = useRef(0);
+  useEffect(() => {
+    if (!refsRequest || refsRequest.n === refsDone.current || !open || !promptApi.current) return;
+    refsDone.current = refsRequest.n;
+    const refs = refsRequest.refs;
+    setTab('media');
+    requestAnimationFrame(() => promptApi.current?.addRefs(refs));
   });
 
   if (!shown || (floating && !open)) return null;

@@ -11,6 +11,7 @@ import type { AvaMessage, AvaStep, AvaStepKind, Aspect, GenKind, LibraryItem, No
 import { match, routes } from '@/app/router';
 import { notePlan } from './notes';
 import { draftBrief } from './draft';
+import { boardOf } from '@/screens/project/canvas/boardPort';
 
 /* ====================================================================================================
    threads
@@ -795,7 +796,7 @@ async function directions(c: Ctx) {
   await answer(c, L.join('\n'), { link: { label: c.client ? 'Open the directions' : `Open ${shortTitle(waiting[0])}`, to: c.client ? routes.present(waiting[0].id) : routes.canvas(waiting[0].id) } });
 }
 
-/* ---------- generating: what AVA makes lands in the project's media, in the From AVA folder ---------- */
+/* ---------- generating: what AVA makes lands in the project's media (the From AVA folder), and on the board when it is open ---------- */
 
 function cleanPrompt(text: string): string {
   return text
@@ -858,9 +859,13 @@ async function generate(c: Ctx) {
       return { media: m, label: ready === n ? `Generated ${n} ${noun}` : `${ready} of ${n} ${many} ready` };
     },
   });
-  const where = 'in the project’s media, in the From AVA folder';
-  await answer(c, ready === n ? `${Num(n)} ${noun} ${n === 1 ? 'is' : 'are'} ${where}. Drag the ones you like onto the board or the timeline.` : `${Num(ready)} of ${num(n)} ${many} are ready ${where}. The rest will land there in a moment.`, {
-    link: { label: 'Open the Canvas', to: routes.canvas(p.id) },
+  // with the project's board on screen they landed on it (the Canvas places what is made while it is open), as
+  // well as in the media panel; anywhere else they wait in the panel
+  const onBoard = kind !== 'audio' && !!boardOf(p.id);
+  const where = onBoard ? 'on the board' : 'in the project’s media, in the From AVA folder';
+  const next = onBoard ? 'Select one to make more like it, or send it to the timeline.' : 'Drag the ones you like onto the board or the timeline.';
+  await answer(c, ready === n ? `${Num(n)} ${noun} ${n === 1 ? 'is' : 'are'} ${where}. ${next}` : `${Num(ready)} of ${num(n)} ${many} are ready ${where}. The rest will land there in a moment.`, {
+    ...(onBoard ? null : { link: { label: 'Open the Canvas', to: routes.canvas(p.id) } }),
     suggestions: [`Generate ${n} more like these`],
   });
 }

@@ -366,8 +366,10 @@ export function ThreadCard({ comment, me, canModerate, ops, onSend, onResolve, o
   );
 }
 
-export function SelToolbar({ objs, onColor, onDuplicate, onForward, onBackward, onLock, onDelete }: {
+export function SelToolbar({ objs, extra, onColor, onDuplicate, onForward, onBackward, onLock, onDelete }: {
   objs: BoardObject[];
+  /** the host's own verbs for this selection: they lead, and the toolbar keeps to Duplicate and Delete beside them */
+  extra?: ReactNode;
   onColor: (c: ColorKey) => void;
   onDuplicate: () => void;
   onForward: () => void;
@@ -411,7 +413,10 @@ export function SelToolbar({ objs, onColor, onDuplicate, onForward, onBackward, 
           <span className="ck2-sw is-cur" data-color={cur} aria-hidden="true" />
         </button>
       ) : null}
-      {stampsOnly ? null : (
+      {extra ? <>{extra}<span className="ck2-tb-sep" aria-hidden="true" /></> : null}
+      {stampsOnly ? null : extra ? (
+        <button type="button" className="ck2-tbb" aria-label="Duplicate" title="Duplicate  ⌘D" onClick={onDuplicate}><CkIcon name="duplicate" /></button>
+      ) : (
         <>
           <button type="button" className="ck2-tbb" aria-label="Duplicate" title="Duplicate  ⌘D" onClick={onDuplicate}><CkIcon name="duplicate" /></button>
           <button type="button" className="ck2-tbb" aria-label="Bring forward" title="Bring forward  ]" onClick={onForward}><CkIcon name="forward" /></button>

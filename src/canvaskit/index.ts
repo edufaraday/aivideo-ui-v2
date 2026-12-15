@@ -7,6 +7,6 @@ export { IslandButton, IslandPopover, keepCanvasFocus, usePopover, type AddMenuI
 export type { LayerEntry } from './Layers';
 export { CkIcon } from './icons';
 export {
-  readBoard, writeBoard, uid, union, fitCam, clamp, measureImage, objLabel, KIND_NAME, STAMPS,
+  readBoard, writeBoard, uid, union, fitCam, clamp, measureImage, objLabel, KIND_NAME, STAMPS, roughRect, intersects, grow,
   type BoardObject, type Cam, type CommentObj, type ImageObj, type Insets, type Point, type Rect, type StickyObj, type TextObj,
 } from './board';
