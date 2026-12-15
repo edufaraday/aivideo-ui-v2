@@ -31,6 +31,7 @@ import type { PromptRef } from '../media/shared';
 import { shortName } from '../playground/model';
 import type { TimelineAdd } from '@/shell/events';
 import { flowSeed } from '@/flow/flow';
+import { keepInLibrary } from '@/screens/library/Keep';
 import { CanvasList } from './CanvasList';
 import { BOARD_Y, onBoardLaid, openBoard } from './boardPort';
 import { BOARD_KEY, boardObjects, legacyObjects, loadDoc, savePos, type Doc } from './canvasDoc';
@@ -384,10 +385,17 @@ function Canvas({ project }: { project: Project }) {
       if (pics.length) {
         items.push({ label: pics.length > 1 ? `Use ${pics.length} as references` : 'Use as a reference', icon: 'sparkle', onSelect: () => asReference(pics) });
         items.push({ label: pics.length > 1 ? `Add ${pics.length} to the timeline` : 'Add to the timeline', icon: 'film', onSelect: () => toTimeline(pics) });
+        // one picture that worked can be kept: from then on it answers to its name after an @
+        if (pics.length === 1) {
+          const o = pics[0];
+          const a = assetOf(o);
+          const g = a?.kept ? st.generations.find((x) => x.id === a.id) : undefined;
+          items.push({ label: 'Keep in the Library', icon: 'library', onSelect: () => keepInLibrary({ src: o.src, name: o.name || a?.name || 'Untitled', projectId: project.id, prompt: g?.prompt, video: a?.kind === 'video' ? a.src : undefined, generationId: g?.id }) });
+        }
       }
     }
     return items;
-  }, [s, project.id, openRef, picturesIn, asReference, toTimeline]);
+  }, [s, project.id, openRef, picturesIn, asReference, toTimeline, assetOf]);
 
   const onDropAsset = useCallback((raw: string, at: { x: number; y: number }) => {
     let a: AssetRef;

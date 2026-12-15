@@ -12,6 +12,16 @@
 .dv-ed { flex: 1; min-width: 0; outline: none; font-size: 16.5px; line-height: 1.65; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--pink); cursor: text; }
 .dv-ed b { font-weight: 650; color: var(--ink); }
 .dv-ed a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+/* a Library thing named in the sentence: a name with weight, not a link to somewhere else */
+.dv-ed a[href^="/library/item/"] { text-decoration: none; font-weight: 560; color: var(--ink); background: var(--surface-2); border-radius: 6px; padding: 1px 6px; margin: 0 1px; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background var(--t-fast) var(--ease); }
+.dv-ed a[href^="/library/item/"]:hover { background: var(--surface-3); }
+.dv-thing { position: fixed; z-index: 380; width: 260px; display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); box-shadow: var(--shadow-1); pointer-events: none; animation: pop var(--t-fast) var(--ease); }
+.dv-thing-th { flex: none; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; background: var(--surface-3); display: grid; place-items: center; color: var(--mute); }
+.dv-thing-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dv-thing-tx { min-width: 0; display: grid; gap: 1px; }
+.dv-thing-tx b { font-size: 14px; font-weight: 600; color: var(--ink); }
+.dv-thing-tx small { font-size: 12px; color: var(--mute); }
+.dv-thing-tx .dv-thing-do { color: var(--faint); }
 .dv-ed::selection, .dv-ed *::selection, .dv-title::selection { background: var(--pink-soft); }
 /* the hint shows where the caret is (and on a page with nothing on it yet); a typed line always says what it is */
 .dv-ed:empty:focus::before, .dv-b:only-of-type .dv-ed:empty::before, .dv-b:not(.t-p) .dv-ed:empty::before { content: attr(data-ph); color: var(--faint); pointer-events: none; }

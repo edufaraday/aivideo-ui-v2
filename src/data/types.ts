@@ -189,6 +189,8 @@ export interface LibrarySection {
 export interface Library {
   id: string; // lbr_…
   workspaceId: string;
+  /** set on a library that is one person's own: only they see it and what is in it */
+  ownerId?: string;
   name: string;
   description?: string;
   createdAt: string;

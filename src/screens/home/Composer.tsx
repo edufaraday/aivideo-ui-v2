@@ -18,8 +18,9 @@ import { AtMenu, atKey, atMatch, atQuery, type AtOption, type AtState } from '@/
 import { buildPrompt, openInClaude, TARGETS } from '@/claude/handoff';
 import { flowBusy, registerDashboard, startFlow, useFlow, type StartOpts } from '@/flow/flow';
 import { titleFrom, type Intent } from './intents';
-import { pageFrom } from './assign';
+import { pageFrom, withLibrary } from './assign';
 import { LibraryPicker, type PickerClose } from './LibraryPicker';
+import { libraryAt } from '@/screens/library/at';
 
 type Dest = 'aivideo' | 'code' | 'chat';
 type Attached = { id: string; name: string; type: string; file?: File };
@@ -148,16 +149,27 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     };
   }, [inputRef]);
 
-  // "@": the people this can be given to
+  // "@": the people this can be given to, and the Library things it should use
   const me = sel.me(s);
   const atOptions = useMemo<AtOption[]>(() => {
     if (!at) return [];
-    return s.people
+    const people: AtOption[] = s.people
       .filter((x) => x.org === 'studio' && x.id !== me.id && atMatch(at.query, x.name))
-      .map((x) => ({ id: x.id, label: x.short, hint: x.title, person: x }));
-  }, [at, s.people, me.id]);
+      .map((x) => ({ id: x.id, label: x.short, hint: x.title, person: x, group: 'Give it to' }));
+    return [...people, ...libraryAt(s, at.query, { max: at.query ? 6 : 4 }).filter((o) => !refs.includes(o.id))];
+  }, [at, s, me.id, refs]);
   const pickAt = (o: AtOption) => {
     if (!at) return;
+    if (!o.person) {
+      // a Library thing: its name stays in the sentence, and the thing itself rides along as a chip
+      const ins = `${o.label} `;
+      const next = text.slice(0, at.start) + ins + text.slice(at.start + 1 + at.query.length).replace(/^ /, '');
+      setText(next);
+      setAt(null);
+      setRefs((r) => (r.includes(o.id) ? r : [...r, o.id]));
+      focusInput(at.start + ins.length);
+      return;
+    }
     const ins = `@${o.label} `;
     const next = text.slice(0, at.start) + ins + text.slice(at.start + 1 + at.query.length).replace(/^ /, '');
     setText(next);
@@ -223,7 +235,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     const lib = refItems;
     const me = sel.me(st);
     // what the message becomes on the project's page; a name in it ("@Marco … by Friday") makes it their task
-    const page = pageFrom(st, body, files);
+    const page = withLibrary(pageFrom(st, body, files), lib);
     const title = page.title ?? titleFrom(body, intent.label);
     const extra: string[] = [];
     if (lib.length) extra.push(`From the Library: ${lib.map((i) => `${i.name} (${KIND_LABEL[i.kind].one.toLowerCase()})`).join(', ')}.`);
@@ -273,7 +285,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     if (flowBusy()) return;
     const body = text.trim();
     const st = getState();
-    const page = pageFrom(st, body, files);
+    const page = withLibrary(pageFrom(st, body, files), refItems);
     const title = page.title ?? (body ? titleFrom(body, 'Untitled') : 'Untitled');
     const blocks = page.blocks.length ? page.blocks : undefined;
     const started = startFlow({ prompt: body, files, view, plain: true, title, brief: body, blocks, members: page.members, onSettle: () => writeLS(DRAFT_KEY, null) });
@@ -412,7 +424,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
             aria-describedby="hm-comp-hint"
             spellCheck
           />
-          <span id="hm-comp-hint" className="vh">Enter to send, Shift and Enter for a new line. Type @ to give it to someone. With the field empty, left and right arrows change the idea.</span>
+          <span id="hm-comp-hint" className="vh">Enter to send, Shift and Enter for a new line. Type @ to give it to someone or to use something from the Library. With the field empty, left and right arrows change the idea.</span>
 
           <div className="hm-tools">
             {/* v2: no Library, no destination picker */}

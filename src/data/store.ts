@@ -9,7 +9,7 @@ import type {
 } from './types';
 
 const KEY = 'aivideo.state';
-const VERSION = 8;
+const VERSION = 9;
 
 function load(): State {
   try {
@@ -247,8 +247,11 @@ export const sel = {
     return out;
   },
   directions: (s: State, projectId: string): Direction[] => s.directions.filter((d) => d.projectId === projectId),
-  library: (s: State, kind?: LibraryKind, workspaceId = s.workspaceId): LibraryItem[] =>
-    s.library.filter((i) => i.workspaceId === workspaceId && (!kind || i.kind === kind)),
+  library: (s: State, kind?: LibraryKind, workspaceId = s.workspaceId): LibraryItem[] => {
+    // what sits in someone else's own library is theirs alone
+    const hidden = new Set(s.libraries.filter((l) => l.ownerId && l.ownerId !== s.viewer.personId).map((l) => l.id));
+    return s.library.filter((i) => i.workspaceId === workspaceId && (!kind || i.kind === kind) && !(i.libraryId && hidden.has(i.libraryId)));
+  },
   libraryItem: (s: State, id: string) => s.library.find((i) => i.id === id),
   activity: (s: State, workspaceId = s.workspaceId): Activity[] =>
     s.activity.filter((a) => a.workspaceId === workspaceId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
@@ -318,8 +321,10 @@ export const sel = {
   folder: (s: State, id?: string | null): Folder | undefined => (id ? (s.folders ?? []).find((f) => f.id === id) : undefined),
   formats: (s: State, workspaceId = s.workspaceId): Format[] =>
     s.formats.filter((f) => f.workspaceId === workspaceId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  /** the libraries this person can open for a client: the shared ones, then their own */
   libraries: (s: State, workspaceId = s.workspaceId): Library[] =>
-    s.libraries.filter((l) => l.workspaceId === workspaceId).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    s.libraries.filter((l) => l.workspaceId === workspaceId && (!l.ownerId || l.ownerId === s.viewer.personId))
+      .sort((a, b) => Number(!!a.ownerId) - Number(!!b.ownerId) || a.createdAt.localeCompare(b.createdAt)),
   libraryById: (s: State, id?: string | null): Library | undefined => (id ? s.libraries.find((l) => l.id === id) : undefined),
   /** items placed in one section of one library */
   sectionItems: (s: State, libraryId: string, sectionId: string): LibraryItem[] =>
@@ -358,6 +363,10 @@ const plain = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, 
 export const docText = plain;
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export const docHtml = esc;
+/** a Library thing named in a sentence: its name, as a link to itself */
+export const libraryLink = (i: { id: string; name: string }) => `<a href="/library/item/${i.id}">${esc(i.name)}</a>`;
+/** the Library things a page names */
+export const libraryIdsIn = (blocks: { html: string }[]): string[] => [...new Set(blocks.flatMap((b) => [...b.html.matchAll(/href="\/library\/item\/([\w-]+)"/g)].map((m) => m[1])))];
 
 /** Before a page changes: if someone else left it, or it was left a while ago, what it said is kept in its history. */
 function touchDoc(s: State, d: Doc) {
@@ -460,6 +469,8 @@ export const actions = {
         .map((b) => ({ ...b, id: uid('blk') }));
       if (!blocks.length || blocks[blocks.length - 1].type !== 'p' || plain(blocks[blocks.length - 1].html)) blocks.push({ id: uid('blk'), type: 'p', html: '' });
       s.docs.push({ projectId: id, blocks, updatedAt: nowIso(), updatedBy: s.viewer.personId, history: [] });
+      // Library things named on the page know they are used here
+      libraryIdsIn(blocks).forEach((lid) => { const it = s.library.find((x) => x.id === lid); if (it && !it.usedIn.includes(id)) it.usedIn.push(id); });
       // every project starts with one timeline, ready for its first cut
       s.timelines.push({ id: `tl_${id.slice(4)}`, projectId: id, name: 'Main', aspect: p.aspect, order: 0, createdAt: nowIso() });
       s.recent = [id, ...s.recent.filter((x) => x !== id)].slice(0, 12);
@@ -867,6 +878,26 @@ export const actions = {
     update((s) => { s.libraries.push({ id, workspaceId: s.workspaceId, name: name.trim() || 'Untitled library', description, createdAt: nowIso(), updatedAt: nowIso(), by: s.viewer.personId, sections: [] }); });
     return id;
   },
+  /** this person's own library for a client (made the first time they keep something for themselves) */
+  myLibrary(workspaceId = state.workspaceId): string {
+    const me = state.viewer.personId;
+    const have = state.libraries.find((l) => l.workspaceId === workspaceId && l.ownerId === me);
+    if (have) return have.id;
+    const id = uid('lbr');
+    update((s) => {
+      s.libraries.push({
+        id, workspaceId, ownerId: me, name: 'My library', description: 'Only you see this. Move a thing to a shared library when the team should have it.',
+        createdAt: nowIso(), updatedAt: nowIso(), by: me, sections: [{ id: uid('sec'), kind: 'custom', title: 'Keeps', x: 0, y: 0, w: 1000, h: 520 }],
+      });
+    });
+    return id;
+  },
+  /** a Library thing was used in a project (cast, placed, applied, mentioned): it knows where it works */
+  useLibraryItem(itemId: string, projectId: string) {
+    const i = state.library.find((x) => x.id === itemId);
+    if (!i || i.usedIn.includes(projectId)) return;
+    update((s) => { const x = s.library.find((q) => q.id === itemId); if (x) { x.usedIn.push(projectId); x.updatedAt = nowIso(); } });
+  },
   updateLibrary(id: string, patch: { name?: string; description?: string }) {
     update((s) => {
       const l = s.libraries.find((x) => x.id === id); if (!l) return;
@@ -946,6 +977,8 @@ export const actions = {
   restoreGenerations(items: { at: number; g: Generation }[]) {
     update((s) => { [...items].sort((a, b) => a.at - b.at).forEach(({ at, g }) => { if (!s.generations.some((x) => x.id === g.id)) s.generations.splice(Math.min(at, s.generations.length), 0, g); }); });
   },
+  /** a take that was kept in the Library knows where it went */
+  markGenerationKept(id: string, libraryId: string) { update((s) => { const g = s.generations.find((x) => x.id === id); if (g) g.libraryId = libraryId; }); },
   /** keep a generation in the Library as a typed item */
   saveGenerationToLibrary(id: string, kind: LibraryKind, name: string): string | undefined {
     const g = state.generations.find((x) => x.id === id);
@@ -1023,8 +1056,14 @@ export const actions = {
     update((s) => {
       // things made elsewhere (Playground, AVA) are filed into the workspace's first library with a fitting section
       let placed: { libraryId?: string; sectionId?: string } = {};
+      if (input.libraryId && !input.sectionId) {
+        // a library was named but not a section: the section of its kind, else the first that holds anything
+        const l = s.libraries.find((x) => x.id === input.libraryId);
+        const sec = l?.sections.find((q) => q.kind === input.kind) ?? l?.sections.find((q) => q.kind === 'custom');
+        if (sec) placed = { sectionId: sec.id };
+      }
       if (!input.libraryId) {
-        const libs = s.libraries.filter((l) => l.workspaceId === s.workspaceId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+        const libs = s.libraries.filter((l) => l.workspaceId === s.workspaceId && !l.ownerId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
         for (const l of libs) {
           const sec = l.sections.find((q) => q.kind === input.kind) ?? l.sections.find((q) => q.kind === 'custom');
           if (sec) { placed = { libraryId: l.id, sectionId: sec.id }; break; }

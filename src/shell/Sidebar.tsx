@@ -1,4 +1,4 @@
-/* The left menu. The brand, two places (Home, Projects), then the projects you pinned and the ones you
+/* The left menu. The brand, three places (Home, Projects, Library), then the projects you pinned and the ones you
    opened lately, one click away. You at the bottom. Nothing else.
    New opens a blank page at once: a project starts by being written in, not by being set up.
    It is not shown inside a project: the project takes the whole width and its header leads back. */
@@ -63,6 +63,12 @@ export function Sidebar({ rail }: { rail: boolean }) {
         <Link to="/projects" className="sb-i" aria-current={isActive('/projects') ? 'page' : undefined} title="Projects">
           <NavIcon name="projects" active={isActive('/projects')} /><span className="sb-label">Projects</span>
         </Link>
+        {studio ? (
+          // the cast, the voices, the products and the looks the work is made with (reached by @ everywhere; kept here)
+          <Link to="/library" className="sb-i" aria-current={isActive('/library') ? 'page' : undefined} title="Library">
+            <NavIcon name="library" active={isActive('/library')} /><span className="sb-label">Library</span>
+          </Link>
+        ) : null}
       </div>
 
       <div className="sb-scroll">

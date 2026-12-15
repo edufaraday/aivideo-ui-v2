@@ -5,17 +5,22 @@
    timeline, AVA or Claude.
    Most people open these from email or Slack on a phone, so the phone bar is one compact row: the logo (or the way
    back to all videos), the title with its version underneath (tap it to change version or compare), a ⋯ menu and,
-   for the client, Approve. */
-import { actions, fmtAgoLong, sel, useAppState } from '@/data/store';
+   for the client, Approve.
+   /share/:shareId/brief is the project's page, to read: what the work is for, under the same bar. A reviewer can
+   leave a note on a line the way they do on a moment of a video. When nothing has been sent yet, the link opens
+   there, so a brief can go out for a yes before anything is made. */
+import { actions, docText, fmtAgoLong, sel, useAppState } from '@/data/store';
 import type { Project, Timeline } from '@/data/types';
 import { Link, navigate, routes, setQuery, useLocation } from '@/app/router';
 import { Icon, Logo } from '@/ui/Icon';
 import { Menu } from '@/ui/parts';
 import { copyText, toast } from '@/ui/toast';
 import { VideoView } from '@/screens/project/video/VideoView';
+import { DocView } from '@/screens/project/doc/DocView';
 import { approvedIdOf, chooseVersion, isOpen, notesFor, reviewIdOf, shareTimelines, versionsFor } from '@/screens/project/video/model';
 import { usePhone } from '@/screens/project/video/hooks';
 import { ShareList } from './ShareList';
+import { BRIEF, BriefLink, hasBrief } from './brief';
 import './share.css';
 
 export function Share({ shareId, timelineId }: { shareId: string; timelineId?: string }) {
@@ -24,6 +29,9 @@ export function Share({ shareId, timelineId }: { shareId: string; timelineId?: s
   if (!p) return <ShareNotFound guest={s.viewer.role === 'guest'} />;
 
   const visible = shareTimelines(s, p);
+  const written = hasBrief(s, p.id);
+  // the brief: asked for by name, or all there is to see so far
+  if (timelineId === BRIEF || (!timelineId && !visible.length && written && s.viewer.role !== 'studio')) return <ShareBrief project={p} videos={visible.length} />;
   let tl: Timeline | undefined;
   if (timelineId) {
     const byId = sel.timeline(s, timelineId);
@@ -32,6 +40,63 @@ export function Share({ shareId, timelineId }: { shareId: string; timelineId?: s
   }
   if (!tl && visible.length > 1) return <ShareList project={p} timelines={visible} staleLink={!!timelineId} />;
   return <SharePreview key={tl?.id ?? visible[0]?.id ?? 'none'} project={p} tl={tl ?? visible[0]} several={visible.length > 1} />;
+}
+
+function ShareBrief({ project: p, videos }: { project: Project; videos: number }) {
+  const s = useAppState();
+  const phone = usePhone();
+  const role = s.viewer.role;
+  const studio = role === 'studio';
+  const guest = role === 'guest';
+  const name = guest ? s.guestName || 'Guest' : sel.me(s).name;
+  const back = p.shareId ? routes.share(p.shareId) : '/';
+  const more = [
+    { header: `Reviewing as ${name}` },
+    { label: 'Copy link to the brief', icon: 'link', onSelect: () => void copyText(window.location.href, 'Link copied') },
+    ...(guest && s.guestName ? [{ label: 'Change your name', icon: 'user', onSelect: () => actions.setGuestName('') }] : []),
+    ...(studio ? [{ label: 'Back to the project', icon: 'arrowLeft', onSelect: () => navigate(routes.doc(p.id)) }] : []),
+    ...(guest ? ['sep' as const, { label: 'Leave guest preview', icon: 'logout', onSelect: () => { actions.viewAs('studio'); navigate(routes.doc(p.id)); } }] : []),
+  ];
+  return (
+    <div className={`sh sh-doc${studio ? ' has-banner' : ''}${phone ? ' m' : ''}`} data-id={p.id}>
+      <header className="sh-bar glass">
+        <div className="sh-l">
+          {phone && videos ? (
+            <Link to={back} className="ib sh-back-m" aria-label={videos > 1 ? 'All videos' : 'The video'}><Icon name="chevronLeft" /></Link>
+          ) : guest ? <span className="sh-logo"><Logo height={phone ? 11 : 14} /></span> : <Link to="/" className="sh-logo" aria-label="aivideo.com, Home"><Logo height={phone ? 11 : 14} /></Link>}
+          {videos && !phone ? (
+            <>
+              <span className="sh-div" aria-hidden="true" />
+              <Link to={back} className="btn ghost sm sh-back"><Icon name="chevronLeft" size={16} />{videos > 1 ? 'All videos' : 'The video'}</Link>
+            </>
+          ) : null}
+          <span className="sh-div" aria-hidden="true" />
+          <h1 className="sh-title ellipsis" title={p.title}>{p.title}</h1>
+        </div>
+        <div className="sh-r">
+          {!phone ? <span className="sh-who">Reviewing as <b>{name}</b></span> : null}
+          {guest && !phone ? (
+            <button type="button" className="btn xs ghost" title="This prototype lets you step into a guest’s shoes; this takes you back" onClick={() => { actions.viewAs('studio'); navigate(routes.doc(p.id)); }}>
+              Leave guest preview
+            </button>
+          ) : null}
+          <Menu align="end" width={260} items={more} trigger={(t) => <button type="button" className="ib sh-more" {...t} aria-label="More"><Icon name="more" /></button>} />
+        </div>
+      </header>
+
+      {studio ? (
+        <div className="sh-banner" role="note">
+          <Icon name="eye" size={16} />
+          <span>{phone ? 'You’re seeing what reviewers see.' : 'You’re seeing the brief as reviewers see it. They can read it and leave a note on any line. Tasks and the page’s history are hidden.'}</span>
+          <button type="button" className="btn xs line" onClick={() => navigate(routes.doc(p.id))}>{phone ? 'Back' : 'Back to the project'}</button>
+        </div>
+      ) : null}
+
+      <div className="sh-body">
+        <DocView project={p} readOnly share />
+      </div>
+    </div>
+  );
 }
 
 function SharePreview({ project: p, tl, several }: { project: Project; tl?: Timeline; several: boolean }) {
@@ -159,6 +224,7 @@ function SharePreview({ project: p, tl, several }: { project: Project; tl?: Time
           )}
         </div>
         <div className="sh-r">
+          {hasBrief(s, p.id) ? <BriefLink project={p} phone={phone} /> : null}
           {!phone ? <span className="sh-who">Reviewing as <b>{name}</b></span> : null}
           {guest && !phone ? (
             <button type="button" className="btn xs ghost" title="This prototype lets you step into a guest’s shoes; this takes you back" onClick={() => { actions.viewAs('studio'); navigate(routes.project(p.id)); }}>

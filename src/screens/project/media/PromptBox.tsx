@@ -1,5 +1,7 @@
 /* The prompt box at the foot of the media panel: references, the prompt, what to make and with which model, an
-   honest credit estimate and the pink send (the panel's one primary action). Results land in the grid right above. */
+   honest credit estimate and the pink send (the panel's one primary action). Results land in the grid right above.
+   "@" reaches the Library from inside the sentence: a character to cast, a product to place, a style to apply
+   become references the take follows (the name stays in the words); a voice becomes the voice that reads the line. */
 import {
   useEffect, useImperativeHandle, useLayoutEffect, useRef, useState,
   type DragEvent, type KeyboardEvent as RKeyboardEvent, type Ref,
@@ -14,6 +16,8 @@ import {
   type ConKind, type Len, type Res,
 } from '../playground/model';
 import { isAssetDrag, readDrag, stillOf, type DrawerAsset } from './assets';
+import { AtMenu, atKey, atQuery, type AtOption, type AtState } from '@/ui/AtMenu';
+import { libraryAt } from '@/screens/library/at';
 import { AddRefIcon, CreditsIcon, SlidersIcon } from './icons';
 import { LS, type PromptApi, type PromptPrefill, type PromptRef } from './shared';
 
@@ -36,8 +40,8 @@ function loadSaved(): Saved {
 }
 
 const PLACEHOLDER: Record<ConKind, string> = {
-  video: 'Describe a shot…',
-  image: 'Describe an image…',
+  video: 'Describe a shot… @ for the Library',
+  image: 'Describe an image… @ for the Library',
   voice: 'Type the line to read…',
 };
 const ASPECT_WORD: Record<Aspect, string> = { '9:16': 'Vertical', '16:9': 'Wide', '1:1': 'Square', '4:5': 'Portrait' };
@@ -62,6 +66,7 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, pickable }:
   const [prompt, setPrompt] = useState('');
   const [refs, setRefs] = useState<PromptRef[]>([]);
   const [picker, setPicker] = useState(false);
+  const [at, setAt] = useState<AtState | null>(null);
   const [drop, setDrop] = useState(false);
   const [live, setLive] = useState('');
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -161,7 +166,27 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, pickable }:
     onSubmitted(ids, gk);
   };
 
+  /* "@": the Library, by name. Voices when a line is being read, else what a picture or a clip can follow. */
+  const atOptions: AtOption[] = at ? libraryAt(s, at.query, { workspaceId: p.workspaceId, projectId: p.id, kinds: kind === 'voice' ? ['voice'] : ['character', 'product', 'style', 'brand'] }) : [];
+  const pickAt = (o: AtOption) => {
+    if (!at) return;
+    const item = sel.libraryItem(s, o.id);
+    if (!item) return;
+    // the name stays in the sentence; what it stands for goes where the model reads it
+    const ins = kind === 'voice' ? '' : `${item.name} `;
+    const next = prompt.slice(0, at.start) + ins + prompt.slice(at.start + 1 + at.query.length).replace(/^ /, '');
+    setPrompt(next);
+    setAt(null);
+    if (item.kind === 'voice') setModels((m) => ({ ...m, voice: VOICE_PREFIX + item.name }));
+    else if (item.images[0]) addRefs([{ id: item.id, name: item.name, thumb: item.images[0] }]);
+    actions.useLibraryItem(item.id, p.id);
+    const caret = at.start + ins.length;
+    requestAnimationFrame(() => { const el = ta.current; if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(caret, caret); } });
+  };
+
   const onKey = (e: RKeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if (atKey(e, at, atOptions, setAt, pickAt)) return;
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go(); return; }
     if (e.key === 'ArrowUp' && !prompt && last.current) { e.preventDefault(); setPrompt(last.current); focusEnd(); return; }
     if (e.key === 'Escape' && !picker) e.currentTarget.blur();
@@ -260,8 +285,7 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, pickable }:
                 </ul>
               </section>
             ) : null}
-            {/* v2: the Library is hidden for now */}
-            {false && libRefs.length ? (
+            {libRefs.length ? (
               <section aria-label="From the Library">
                 <h4 className="md-pick-sh">From the Library</h4>
                 <ul className="md-pick-g">
@@ -270,7 +294,7 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, pickable }:
                     const on = refs.some((x) => x.id === i.id);
                     return (
                       <li key={i.id}>
-                        <button type="button" className="md-pick-i" aria-pressed={on} title={`${i.name} · ${KIND_LABEL[i.kind].one}`} aria-label={`${on ? 'Remove' : 'Use'} ${i.name}, ${KIND_LABEL[i.kind].one}`} onClick={() => toggleRef(r)}>
+                        <button type="button" className="md-pick-i" aria-pressed={on} title={`${i.name} · ${KIND_LABEL[i.kind].one}`} aria-label={`${on ? 'Remove' : 'Use'} ${i.name}, ${KIND_LABEL[i.kind].one}`} onClick={() => { toggleRef(r); if (!on) actions.useLibraryItem(i.id, p.id); }}>
                           <img src={i.images[0]} alt="" loading="lazy" decoding="async" />
                           {on ? <span className="md-pick-on" aria-hidden="true"><Icon name="check" size={13} /></span> : null}
                         </button>
@@ -290,13 +314,15 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, pickable }:
           ref={ta}
           rows={2}
           value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
+          onChange={(e) => { setPrompt(e.target.value); const q = atQuery(e.target.value, e.target.selectionStart ?? e.target.value.length); setAt(q ? { ...q, i: 0 } : null); }}
+          onBlur={() => setAt(null)}
           onKeyDown={onKey}
           placeholder={kind === 'voice' && model ? `Type a line for ${modelLabel(model).replace(/^Voice · /, '')} to read…` : PLACEHOLDER[kind]}
           aria-label={`Prompt for ${meta.noun[0]}`}
           enterKeyHint="send"
         />
         {!prompt ? <button type="button" className="md-pb-sur" onClick={surpriseMe}>or surprise me</button> : null}
+        {at ? <AtMenu anchor={ta.current} options={atOptions} index={at.i} onIndex={(i) => setAt({ ...at, i })} onPick={pickAt} /> : null}
       </div>
 
       <div className="md-pb-row">

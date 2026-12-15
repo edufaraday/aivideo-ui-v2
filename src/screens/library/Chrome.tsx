@@ -3,6 +3,7 @@
    "Library Section" button, directly below the pink +, with the popover that adds a section. */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { actions } from '@/data/store';
 import type { Library } from '@/data/types';
 import { Icon } from '@/ui/Icon';
 import { NavIcon } from '@/ui/NavIcon';
@@ -149,7 +150,6 @@ export function LibrarySwitcher({ lib, libs, counts, studio, variant, onSwitch, 
       )}
       {p.open ? (
         <Pop anchor={p.btn} onClose={p.close} label="Libraries" className="lb-swm">
-          <div className="menu-h">{libs.length === 1 ? '1 library' : `${libs.length} libraries`}</div>
           {libs.map((l) => (
             <button
               key={l.id}
@@ -162,10 +162,16 @@ export function LibrarySwitcher({ lib, libs, counts, studio, variant, onSwitch, 
             >
               <span className="lb-swm-t">
                 <b className="ellipsis">{l.name}</b>
-                <small>{l.sections.length} {l.sections.length === 1 ? 'section' : 'sections'} · {things(counts.get(l.id) ?? 0)}</small>
+                <small>{l.ownerId ? 'Only you' : 'Team'} · {things(counts.get(l.id) ?? 0)}</small>
               </span>
             </button>
           ))}
+          {studio && !libs.some((l) => l.ownerId) ? (
+            // everyone has a library of their own; it exists from the first time it is opened or kept into
+            <button type="button" role="menuitemradio" aria-checked={false} className="menu-i lb-swm-i" onClick={pick(() => onSwitch(actions.myLibrary()))}>
+              <span className="lb-swm-t"><b className="ellipsis">My library</b><small>Only you</small></span>
+            </button>
+          ) : null}
           {studio ? (
             <>
               <hr />

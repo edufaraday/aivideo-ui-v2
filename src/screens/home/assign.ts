@@ -3,8 +3,8 @@
    The words are the brief, as they were said. Files that came with them show on the page as the project's footage.
    If the message names someone ("… @Marco by Friday"), the sentence that carries the name is their task, with its
    day; everything else is the context they will read above it. Nothing is asked: the sentence is the form. */
-import { docHtml, parseDue } from '@/data/store';
-import type { DocBlock, Person, State } from '@/data/types';
+import { docHtml, libraryLink, parseDue } from '@/data/store';
+import type { DocBlock, LibraryItem, Person, State } from '@/data/types';
 import { UPLOADS } from '@/screens/project/media/local';
 import { sameName } from '@/ui/AtMenu';
 import { titleFrom } from './intents';
@@ -77,4 +77,35 @@ export function pageFrom(s: State, body: string, files: { type: string }[]): Pag
       { type: 'task', html: docHtml(task), assigneeId: person.id, due: due?.day, by: me, target },
     ],
   };
+}
+
+const list = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+const rx = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Library things that came with the message stay on the page as names that lead to themselves. A name that was
+    written in the sentence becomes the link where it stands; a thing that was attached without being named gets
+    a line of its own, right under what was said and above the footage and the task. */
+export function withLibrary(page: Page, things: LibraryItem[]): Page {
+  if (!things.length) return page;
+  const blocks = page.blocks.map((b) => ({ ...b }));
+  const loose: LibraryItem[] = [];
+  things.forEach((thing) => {
+    const name = new RegExp(`(^|[^\\p{L}\\p{N}])${rx(docHtml(thing.name))}(?![\\p{L}\\p{N}])`, 'iu');
+    const placed = blocks.some((b) => {
+      if (b.type === 'media' || b.type === 'frame') return false;
+      // only the words between links: a name that is already a link stays as it is
+      const parts = b.html.split(/(<a [^>]*>.*?<\/a>)/);
+      const at = parts.findIndex((part, i) => i % 2 === 0 && name.test(part));
+      if (at < 0) return false;
+      parts[at] = parts[at].replace(name, (_m, lead: string) => `${lead}${libraryLink(thing)}`);
+      b.html = parts.join('');
+      return true;
+    });
+    if (!placed) loose.push(thing);
+  });
+  if (loose.length) {
+    const at = blocks.findIndex((b) => b.type !== 'p');
+    blocks.splice(at < 0 ? blocks.length : at, 0, { type: 'p', html: `With ${list(loose.map(libraryLink))}.` });
+  }
+  return { ...page, blocks };
 }

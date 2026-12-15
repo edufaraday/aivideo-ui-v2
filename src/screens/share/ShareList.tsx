@@ -12,6 +12,7 @@ import { Menu, Segmented } from '@/ui/parts';
 import { copyText } from '@/ui/toast';
 import { isOpen, notesFor, prefersReducedMotion, readLS, versionsFor, writeLS } from '@/screens/project/video/model';
 import { usePhone } from '@/screens/project/video/hooks';
+import { BriefLink, hasBrief } from './brief';
 import { arOf, arStyle, useTrueShape } from '@/screens/project/media/frame';
 
 type View = 'grid' | 'list';
@@ -90,6 +91,7 @@ export function ShareList({ project: p, timelines, staleLink }: { project: Proje
           <span className="sh-title ellipsis" title={p.title}>{p.title}</span>
         </div>
         <div className="sh-r">
+          {hasBrief(s, p.id) ? <BriefLink project={p} phone={phone} /> : null}
           {!phone ? <span className="sh-who">Reviewing as <b>{name}</b></span> : null}
           {guest && !phone ? (
             <button type="button" className="btn xs ghost" onClick={() => { actions.viewAs('studio'); navigate(routes.project(p.id)); }}>Leave guest preview</button>

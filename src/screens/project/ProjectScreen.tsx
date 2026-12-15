@@ -15,6 +15,7 @@ import { setEditing as setTools, useEditingPref } from './video/editing';
 import { DocView } from './doc/DocView';
 import { CanvasView } from './canvas/CanvasView';
 import { Present } from './canvas/Present';
+import { BRIEF } from '@/screens/share/brief';
 import './project.css';
 
 export type ProjectViewName = 'doc' | 'video' | 'canvas' | 'present';
@@ -159,26 +160,28 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
           <NavIcon name="ava" active={s.avaOpen} />
         </button> : null}
       </div>
-      <ShareDialog project={p} open={sharing} onClose={() => setSharing(false)} />
+      <ShareDialog project={p} open={sharing} onClose={() => setSharing(false)} brief={view === 'doc'} />
     </header>
   );
 }
 
-export function ShareDialog({ project: p, open, onClose }: { project: Project; open: boolean; onClose: () => void }) {
+/** Share shares what you are looking at: from the Doc the link opens on the brief, from anywhere else on the video. */
+export function ShareDialog({ project: p, open, onClose, brief = false }: { project: Project; open: boolean; onClose: () => void; brief?: boolean }) {
   const s = useAppState();
   const [access, setAccess] = useState<'link' | 'team'>('link');
-  const url = `${siteRoot()}/share/${p.shareId}`;
+  const path = routes.share(p.shareId ?? '', brief ? { tl: BRIEF } : undefined);
+  const url = `${siteRoot()}${path}`;
   const reviewers = p.members.map((id) => sel.person(s, id)).filter((x) => x.role === 'client');
   const studio = p.members.map((id) => sel.person(s, id)).filter((x) => x.org === 'studio');
   const rv = sel.version(s, p.reviewVersionId);
   const sharedTls = sel.sharedTimelines(s, p.id);
   return (
-    <Dialog open={open} onClose={onClose} title={`Share ${p.title}`} footer={<><button className="btn ghost" onClick={() => { onClose(); navigate(routes.share(p.shareId!)); }}><Icon name="eye" />Open the review link</button><button className="btn ink" onClick={() => void copyText(url, 'Review link copied')}><Icon name="link" />Copy link</button></>}>
+    <Dialog open={open} onClose={onClose} title={`Share ${p.title}`} footer={<><button className="btn ghost" onClick={() => { onClose(); navigate(path); }}><Icon name="eye" />Open the review link</button><button className="btn ink" onClick={() => void copyText(url, 'Review link copied')}><Icon name="link" />Copy link</button></>}>
       <div className="share-link">
         <Icon name="link" />
         <input className="input mono" readOnly value={url} aria-label="Review link" onFocus={(e) => e.currentTarget.select()} />
       </div>
-      {sharedTls.length > 1 ? (
+      {sharedTls.length > 1 && !brief ? (
         <div className="share-vids">
           <span className="label">The link opens on {sharedTls.length} videos</span>
           <div className="share-vids-row">
@@ -197,14 +200,16 @@ export function ShareDialog({ project: p, open, onClose }: { project: Project; o
       ) : null}
       <div className="share-opts" role="radiogroup" aria-label="Who can open it">
         <button role="radio" aria-checked={access === 'link'} className="share-opt" onClick={() => setAccess('link')}>
-          <Icon name="globe" /><span><b>Anyone with the link</b><small>Can watch and leave notes. They’re asked for a name.</small></span>
+          <Icon name="globe" /><span><b>Anyone with the link</b><small>Can {brief ? 'read' : 'watch'} and leave notes. They’re asked for a name.</small></span>
         </button>
         <button role="radio" aria-checked={access === 'team'} className="share-opt" onClick={() => setAccess('team')}>
-          <Icon name="lock" /><span><b>Only people on this project</b><small>People sign in to watch.</small></span>
+          <Icon name="lock" /><span><b>Only people on this project</b><small>People sign in to {brief ? 'read' : 'watch'}.</small></span>
         </button>
       </div>
       <p className="t-small mute">
-        {sharedTls.length > 1
+        {brief
+          ? <>The link opens on the brief. Reviewers read it and leave a note on any line{sharedTls.length ? '; the videos you sent are one click away' : ''}. Tasks and the page’s history stay with the studio.</>
+          : sharedTls.length > 1
           ? <>Reviewers see a page with a card for each video, then that video with its comments. Each shows only the versions you sent. Studio-only notes stay hidden.</>
           : <>Reviewers only see {rv ? <>versions up to <b style={{ color: 'var(--ink)' }}>v{rv.n}</b>, the one you sent</> : 'versions you send for review'}. Studio-only notes stay hidden.</>}
       </p>

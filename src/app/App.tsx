@@ -8,6 +8,7 @@ import { CommandK } from '@/shell/CommandK';
 import { TabBar } from '@/shell/TabBar';
 import { AvaPanel } from '@/ava/AvaPanel';
 import { Toasts } from '@/ui/toast';
+import { KeepHost } from '@/screens/library/Keep';
 import { SaveFormatDialog } from '@/formats/SaveFormatDialog';
 import { Home } from '@/screens/home/Home';
 import { More } from '@/screens/home/More';
@@ -126,6 +127,7 @@ export function App() {
       {tabbar || layered ? <TabBar /> : null}
       <CommandK />
       <SaveFormatDialog />
+      <KeepHost />
       <Toasts />
     </>
   );

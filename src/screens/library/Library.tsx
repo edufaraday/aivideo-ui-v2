@@ -38,7 +38,7 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
   const phone = useMedia(PHONE);
   const studio = s.viewer.role === 'studio';
   const ws = sel.workspace(s);
-  const libs = useMemo(() => sel.libraries(s), [s.libraries, s.workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const libs = useMemo(() => sel.libraries(s), [s.libraries, s.workspaceId, s.viewer.personId]); // eslint-disable-line react-hooks/exhaustive-deps
   const counts = useMemo(() => {
     const m = new Map<string, number>();
     s.library.forEach((i) => { if (i.libraryId) m.set(i.libraryId, (m.get(i.libraryId) ?? 0) + 1); });
@@ -47,7 +47,9 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
 
   /* ---------- which library is open ---------- */
 
-  const asked = sel.libraryById(s, libraryId);
+  // someone else's own library is not a place this person can be
+  const found = sel.libraryById(s, libraryId);
+  const asked = found?.ownerId && found.ownerId !== s.viewer.personId ? undefined : found;
   const foreign = asked && asked.workspaceId !== s.workspaceId ? asked : undefined;
   const own = asked && !foreign ? asked : undefined;
   const fallback = libs.find((l) => l.id === lsGet(lastKey(s.workspaceId))) ?? libs[0];

@@ -407,6 +407,16 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     },
   ];
   library.forEach((i) => { if (i.workspaceId === 'greenlight') { i.libraryId = 'lbr_gl_brand'; i.sectionId = `sec_gl_${i.kind}`; } });
+  // a library of one's own: only its owner sees it, until a thing is moved to a shared one
+  libraries.push(
+    { id: 'lbr_me_eduardo', workspaceId: 'greenlight', ownerId: 'eduardo', name: 'My library', description: 'Only you see this. Move a thing to a shared library when the team should have it.', createdAt: ago(20 * D), updatedAt: ago(2 * D), by: 'eduardo', sections: [{ id: 'sec_me_ed', kind: 'custom', title: 'Keeps', x: 0, y: 0, w: 1000, h: 520 }] },
+    { id: 'lbr_me_ana', workspaceId: 'greenlight', ownerId: 'ana', name: 'My library', description: 'Only you see this. Move a thing to a shared library when the team should have it.', createdAt: ago(12 * D), updatedAt: ago(1 * D), by: 'ana', sections: [{ id: 'sec_me_ana', kind: 'custom', title: 'Keeps', x: 0, y: 0, w: 1000, h: 520 }] },
+  );
+  library.push(
+    { ...lib({ id: 'lib_me_grain', kind: 'style', name: 'Soft grain, late light', images: [media.img('ai_hub2.jpg')], tags: ['look'], by: 'eduardo', description: 'A look I keep coming back to: low sun, soft grain, nothing glossy.' }), libraryId: 'lbr_me_eduardo', sectionId: 'sec_me_ed' },
+    { ...lib({ id: 'lib_me_hands', kind: 'style', name: 'Hands and objects', images: [media.img('hub_2.jpg')], tags: ['framing'], by: 'eduardo', description: 'Close on hands doing the thing. No faces.' }), libraryId: 'lbr_me_eduardo', sectionId: 'sec_me_ed' },
+    { ...lib({ id: 'lib_me_paper', kind: 'style', name: 'Paper snow test', images: [media.img('ai_collage1.jpg')], tags: ['test'], by: 'ana', description: 'Cut-paper snow over a photo. Not ready for the kit yet.' }), libraryId: 'lbr_me_ana', sectionId: 'sec_me_ana' },
+  );
   library.push(
     { ...lib({ id: 'lib_hol_snow', kind: 'style', name: 'Snow at the window', images: [media.img('gl_10.jpg')], tags: ['mood'], description: 'Warm kitchen light against a cold blue window. Laura asked for snow outside.' }), libraryId: 'lbr_gl_holiday', sectionId: 'sec_hol_mood' },
     { ...lib({ id: 'lib_hol_collage', kind: 'style', name: 'Cut-paper trees', images: [media.img('ai_collage2.jpg')], tags: ['mood'], description: 'Paper trees and houses around a real photo.' }), libraryId: 'lbr_gl_holiday', sectionId: 'sec_hol_mood' },
@@ -565,7 +575,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
 
   const folderSeed = seedFolders(now);
   return {
-    v: 8,
+    v: 9,
     viewer: { personId: 'eduardo', role: 'studio' },
     workspaceId: 'greenlight',
     theme: 'dark',

@@ -14,6 +14,7 @@ import { navigate } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { Menu } from '@/ui/parts';
 import { toast } from '@/ui/toast';
+import { keepInLibrary } from '@/screens/library/Keep';
 import { stopAudio, toggleAudio, useAudio } from '../playground/audio';
 import { reducedMotion } from '../playground/model';
 import {
@@ -267,6 +268,8 @@ export function MediaTab({ project: p, where, cols, apiRef, uploadRef }: {
   const moreItems = [
     ...(one?.href ? [{ label: `Open in ${one.group === 'versions' ? 'the Editor' : one.group === 'library' ? 'the Library' : one.group === 'directions' ? 'Present' : 'the Canvas'}`, icon: 'external', onSelect: () => navigate(one.href) }] : []),
     ...(one && one.kind !== 'audio' ? [{ label: 'Open the file', icon: 'eye', onSelect: () => window.open(one.src, '_blank', 'noopener') }] : []),
+    // one picture or clip that worked can be kept: from then on it answers to its name after an @
+    ...(one && one.kind !== 'audio' && one.group !== 'library' && stillOf(one) ? [{ label: 'Keep in the Library', icon: 'library', onSelect: () => keepInLibrary({ src: stillOf(one)!, name: one.name, projectId: p.id, prompt: one.prompt, video: one.kind === 'video' ? one.src : undefined, generationId: one.kept ? one.id : undefined }) }] : []),
     ...moveItems(folders.filter((f) => selAssets.some((a) => folderOf(a) !== f)).slice(0, 8), (f) => moveTo(selAssets.map((a) => a.id), f)),
     ...(selUploads.length ? ['sep' as const, { label: selUploads.length === 1 ? 'Remove upload' : 'Remove uploads', icon: 'trash', danger: true, onSelect: () => removeSelectedUploads(selUploads) }] : []),
   ];

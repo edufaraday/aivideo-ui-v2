@@ -2,16 +2,21 @@
 
    It is a sheet of text and nothing else. A line becomes a task when it gets a name (@) and a day; a line takes a
    note the way a moment of a video does. Every tool shows up when it is called and leaves after: "/" on an empty
-   line, a selection, "@". The caret is the page's one accent. */
+   line, a selection, "@". The caret is the page's one accent.
+
+   "@" reaches people and the Library alike. A person's name leaves the sentence and becomes whose line it is; a
+   Library thing stays in the sentence as its name, shows its face when pointed at, and from then on comes first
+   wherever this project generates. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { actions, dayFromNow, docText, fmtAgoLong, fmtDue, parseDue, sel, useAppState } from '@/data/store';
-import type { DocBlock, DocBlockType, Note, Person, Project, State } from '@/data/types';
+import { actions, dayFromNow, docText, fmtAgoLong, fmtDue, KIND_LABEL, libraryLink, parseDue, sel, useAppState } from '@/data/store';
+import type { DocBlock, DocBlockType, LibraryItem, Note, Person, Project, State } from '@/data/types';
 import { navigate, routes, setQuery, useLocation } from '@/app/router';
 import { avaSend, threadKeyFor } from '@/ava/engine';
 import { Icon } from '@/ui/Icon';
 import { Avatar, Menu } from '@/ui/parts';
 import { toast } from '@/ui/toast';
+import { libraryAt, VERB } from '@/screens/library/at';
 import { FrameBlock, MediaBlock } from './blocks';
 import { clean, caretAt, setCaret, splitAtCaret, caretRect, mentionQuery, dropMention } from './text';
 import './doc.css';
@@ -19,7 +24,8 @@ import './doc.css';
 type Pick =
   | { kind: 'type'; type: DocBlockType; label: string; icon: string; keys: string }
   | { kind: 'ava'; label: string; icon: string; keys: string }
-  | { kind: 'person'; person: Person; label: string; keys: string };
+  | { kind: 'person'; person: Person; label: string; keys: string }
+  | { kind: 'lib'; id: string; label: string; hint?: string; image?: string; icon?: string; keys: string };
 type Picker = { via: 'slash' | 'at'; blockId: string; query: string; x: number; y: number; i: number };
 
 const KINDS: Extract<Pick, { kind: 'type' }>[] = [
@@ -132,6 +138,8 @@ function LineNotes({ p, blockId, notes, anchor, onClose }: { p: Project; blockId
   const s = useAppState();
   const ref = useRef<HTMLDivElement>(null);
   const [text, setText] = useState('');
+  const [who, setWho] = useState('');
+  const needsName = s.viewer.role === 'guest' && !s.guestName;
   const open = notes.filter((n) => n.status !== 'resolved');
   useEffect(() => {
     const down = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
@@ -157,37 +165,73 @@ function LineNotes({ p, blockId, notes, anchor, onClose }: { p: Project; blockId
         return (
           <div key={n.id} className="dv-note">
             <div className="dv-note-h"><Avatar person={a} size="xs" /><b>{a.short}</b><span className="mute">{fmtAgoLong(n.createdAt)}</span>
-              <button type="button" className="ib sm dv-note-ok" aria-label="Resolve" title="Resolve" onClick={() => { actions.setNoteStatus(n.id, 'resolved'); toast('Resolved', { action: { label: 'Undo', run: () => actions.setNoteStatus(n.id, 'open') } }); }}><Icon name="check" size={15} /></button>
+              {s.viewer.role === 'studio' || n.authorId === s.viewer.personId ? <button type="button" className="ib sm dv-note-ok" aria-label="Resolve" title="Resolve" onClick={() => { actions.setNoteStatus(n.id, 'resolved'); toast('Resolved', { action: { label: 'Undo', run: () => actions.setNoteStatus(n.id, 'open') } }); }}><Icon name="check" size={15} /></button> : null}
             </div>
             <p>{n.body}</p>
             {n.replies.map((r) => { const ra = sel.person(s, r.authorId); return <div key={r.id} className="dv-reply"><Avatar person={ra} size="xs" /><p><b>{ra.short}</b> {r.body}</p></div>; })}
           </div>
         );
       })}
-      <form className="dv-note-f" onSubmit={(e) => { e.preventDefault(); send(); }}>
-        <textarea
-          className="dv-note-in" rows={1} autoFocus value={text} placeholder={open.length ? 'Reply' : 'Note on this line'} aria-label={open.length ? 'Reply' : 'Note on this line'}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
-        />
-        <button type="submit" className="ib sm pri" disabled={!text.trim()} aria-label="Send"><Icon name="arrowUp" size={15} /></button>
-      </form>
+      {needsName ? (
+        // someone who came by a link says who they are once, so the studio knows who is talking
+        <form className="dv-note-f" onSubmit={(e) => { e.preventDefault(); const n = who.trim(); if (n) actions.setGuestName(n); }}>
+          <input className="dv-note-in" autoFocus value={who} maxLength={40} placeholder="Your name, so the studio knows who’s talking" aria-label="Your name" onChange={(e) => setWho(e.target.value)} />
+          <button type="submit" className="ib sm pri" disabled={!who.trim()} aria-label="Continue"><Icon name="arrowRight" size={15} /></button>
+        </form>
+      ) : (
+        <form className="dv-note-f" onSubmit={(e) => { e.preventDefault(); send(); }}>
+          <textarea
+            className="dv-note-in" rows={1} autoFocus value={text} placeholder={open.length ? 'Reply' : 'Note on this line'} aria-label={open.length ? 'Reply' : 'Note on this line'}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
+          />
+          <button type="submit" className="ib sm pri" disabled={!text.trim()} aria-label="Send"><Icon name="arrowUp" size={15} /></button>
+        </form>
+      )}
     </div>,
     document.body,
   );
 }
 
 /* ====================================================================================================
+   a Library thing, seen from the sentence that names it: its face, what it is, and where else it works
+   ==================================================================================================== */
+function Peek({ item, rect, studio }: { item: LibraryItem; rect: DOMRect; studio: boolean }) {
+  const n = item.usedIn.length;
+  const below = rect.bottom + 132 < window.innerHeight;
+  return (
+    <div className="dv-thing" role="tooltip" style={{ left: Math.max(12, Math.min(rect.left, window.innerWidth - 272)), ...(below ? { top: rect.bottom + 8 } : { bottom: window.innerHeight - rect.top + 8 }) }}>
+      <span className="dv-thing-th">{item.images[0] ? <img src={item.images[0]} alt="" /> : <Icon name={KIND_LABEL[item.kind].icon} size={20} />}</span>
+      <span className="dv-thing-tx">
+        <b className="ellipsis">{item.name}</b>
+        <small>{KIND_LABEL[item.kind].one}{studio && n ? ` · in ${n} ${n === 1 ? 'project' : 'projects'}` : ''}</small>
+        {studio ? <small className="dv-thing-do">{VERB[item.kind]} it with @ wherever you generate</small> : null}
+      </span>
+    </div>
+  );
+}
+
+/* ====================================================================================================
    the page
    ==================================================================================================== */
-export function DocView({ project: p, readOnly = false }: { project: Project; readOnly?: boolean }) {
+export function DocView({ project: p, readOnly = false, share = false }: {
+  project: Project; readOnly?: boolean;
+  /** read through a review link: the page without the studio's own to-dos or its history */
+  share?: boolean;
+}) {
   const s = useAppState();
   const { query, hash } = useLocation();
   const doc = sel.doc(s, p.id);
   const studio = s.viewer.role === 'studio';
-  const snap = doc?.history.find((h) => h.id === query.get('h'));
+  const snap = share ? undefined : doc?.history.find((h) => h.id === query.get('h'));
   const ro = readOnly || !studio || !!snap;
-  const blocks = snap ? snap.blocks : doc?.blocks ?? [];
+  const blocks = useMemo(() => {
+    const all = snap ? snap.blocks : doc?.blocks ?? [];
+    if (!share) return all;
+    const kept = all.filter((b, i) => b.type !== 'task' && (i < all.length - 1 || b.type !== 'p' || docText(b.html)));
+    // a heading that only held to-dos goes with them
+    return kept.filter((b, i) => b.type !== 'h' || (!!kept[i + 1] && kept[i + 1].type !== 'h'));
+  }, [snap, doc?.blocks, share]);
   const notes = sel.docNotes(s, p.id);
   const people = team(s);
   const dirs = sel.directions(s, p.id);
@@ -198,11 +242,19 @@ export function DocView({ project: p, readOnly = false }: { project: Project; re
   const [bar, setBar] = useState<{ x: number; y: number; blockId: string } | null>(null);
   const [thread, setThread] = useState<{ blockId: string; rect: DOMRect } | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  const [peek, setPeek] = useState<{ item: LibraryItem; rect: DOMRect } | null>(null);
   const page = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const timers = useRef(new Map<string, number>());
 
   const lineEl = (id: string) => page.current?.querySelector<HTMLDivElement>(`[data-edit="${id}"]`) ?? null;
+
+  /* ---------- a Library thing named in a sentence: point at it to see it, click to open it ---------- */
+  const thingAt = (target: EventTarget | null) => {
+    const a = target instanceof Element ? target.closest<HTMLAnchorElement>('a[href^="/library/item/"]') : null;
+    const id = a?.getAttribute('href')?.split('/').pop();
+    return a ? { a, item: id ? sel.libraryItem(s, id) : undefined } : null;
+  };
 
   /* ---------- typing reaches the store a beat later; structure changes flush first ---------- */
   const commit = useCallback((id: string, el?: HTMLElement | null) => {
@@ -275,12 +327,15 @@ export function DocView({ project: p, readOnly = false }: { project: Project; re
     if (!picker) return [];
     const q = picker.query.toLowerCase();
     if (picker.via === 'at') {
-      return people.filter((x) => !q || x.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)) || x.title.toLowerCase().startsWith(q))
+      const who = people.filter((x) => !q || x.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)) || x.title.toLowerCase().startsWith(q))
         .map((x): Pick => ({ kind: 'person', person: x, label: x.short, keys: x.name }));
+      const things = libraryAt(s, picker.query, { workspaceId: p.workspaceId, projectId: p.id, max: q ? 6 : 4 })
+        .map((o): Pick => ({ kind: 'lib', id: o.id, label: o.label, hint: o.hint, image: o.image, icon: o.icon, keys: o.label }));
+      return [...who, ...things];
     }
     const all: Pick[] = [...KINDS.filter((k) => k.type !== 'frame' || dirs.length > 0), { kind: 'ava', label: 'Ask AVA to write it', icon: 'sparkle', keys: 'ava write draft ai' }];
     return q ? all.filter((k) => k.label.toLowerCase().includes(q) || k.keys.includes(q)) : all;
-  }, [picker, people, dirs.length]);
+  }, [picker, people, dirs.length, s, p.id, p.workspaceId]);
 
   const choose = (pick: Pick | undefined) => {
     const pk = picker;
@@ -296,6 +351,14 @@ export function DocView({ project: p, readOnly = false }: { project: Project; re
       const due = parseDue(docText(html));
       actions.docPatch(p.id, b.id, { type: 'task', html: due ? clean(html.replace(due.match, '').trimEnd()) : html, assigneeId: pick.person.id, ...(due ? { due: due.day } : {}) });
       setWant({ id: b.id, at: 'end' });
+      return;
+    }
+    if (pick.kind === 'lib') {
+      // the thing stays in the sentence, by name
+      dropMention(el);
+      document.execCommand('insertHTML', false, `${libraryLink({ id: pick.id, name: pick.label })} `);
+      commit(b.id, el);
+      actions.useLibraryItem(pick.id, p.id);
       return;
     }
     if (pick.kind === 'ava') {
@@ -437,7 +500,23 @@ export function DocView({ project: p, readOnly = false }: { project: Project; re
         if (lastIsLine && last && !docText(last.html)) { e.preventDefault(); setWant({ id: last.id, at: 'end' }); }
         else { e.preventDefault(); setWant({ id: actions.docInsert(p.id, blocks.length ? blocks[blocks.length - 1].id : null, { type: 'p' }), at: 0 }); }
       }}>
-        <article ref={page} className="dv-page">
+        <article
+          ref={page} className="dv-page"
+          onClick={(e) => {
+            const t = thingAt(e.target);
+            if (!t) return;
+            e.preventDefault();
+            setPeek(null);
+            // the Library is the studio's; what sits in someone's own library opens for them alone
+            if (studio && t.item && sel.library(s, undefined, t.item.workspaceId).some((i) => i.id === t.item!.id)) navigate(routes.libraryItem(t.item.id));
+          }}
+          onPointerOver={(e) => {
+            if (e.pointerType !== 'mouse') return;
+            const t = thingAt(e.target);
+            setPeek(t?.item ? { item: t.item, rect: t.a.getBoundingClientRect() } : null);
+          }}
+          onPointerLeave={() => setPeek(null)}
+        >
           <h1
             ref={title}
             className="dv-title"
@@ -495,20 +574,30 @@ export function DocView({ project: p, readOnly = false }: { project: Project; re
       </div>
 
       {picker && picks.length ? createPortal(
-        <div className="menu dv-pick" role="listbox" aria-label={picker.via === 'at' ? 'Give this line to' : 'Turn this line into'} style={{ left: Math.max(8, Math.min(picker.x - 8, window.innerWidth - 268)), top: Math.min(picker.y + 6, window.innerHeight - Math.min(picks.length * 36 + 20, 330)), width: 260 }}>
-          {picks.map((k, n) => (
-            <button
-              key={k.label} type="button" role="option" aria-selected={n === picker.i} className={`menu-i${n === picker.i ? ' on' : ''}`}
-              onPointerDown={(e) => { e.preventDefault(); choose(k); }} onPointerEnter={() => setPicker((cur) => (cur ? { ...cur, i: n } : cur))}
-            >
-              {k.kind === 'person' ? <Avatar person={k.person} size="xs" /> : <Icon name={k.icon} />}
-              <span className="ellipsis">{k.label}</span>
-              {k.kind === 'person' ? <small>{k.person.title}</small> : null}
-            </button>
-          ))}
+        <div className="menu dv-pick" role="listbox" aria-label={picker.via === 'at' ? 'People and the Library' : 'Turn this line into'} style={{ left: Math.max(8, Math.min(picker.x - 8, window.innerWidth - 268)), top: Math.min(picker.y + 6, window.innerHeight - Math.min(picks.length * 36 + 64, 330)), width: 260 }}>
+          {picks.map((k, n) => {
+            const head = picker.via === 'at' && k.kind !== picks[n - 1]?.kind ? (k.kind === 'person' ? 'Give this line to' : 'Library') : null;
+            return (
+              <div key={k.kind === 'lib' ? k.id : k.label}>
+                {head ? <div className="menu-h">{head}</div> : null}
+                <button
+                  type="button" role="option" aria-selected={n === picker.i} className={`menu-i${n === picker.i ? ' on' : ''}`}
+                  onPointerDown={(e) => { e.preventDefault(); choose(k); }} onPointerEnter={() => setPicker((cur) => (cur ? { ...cur, i: n } : cur))}
+                >
+                  {k.kind === 'person' ? <Avatar person={k.person} size="xs" />
+                    : k.kind === 'lib' ? <span className="at-th" aria-hidden="true">{k.image ? <img src={k.image} alt="" loading="lazy" /> : <Icon name={k.icon ?? 'library'} size={14} />}</span>
+                    : <Icon name={k.icon} />}
+                  <span className="ellipsis">{k.label}</span>
+                  {k.kind === 'person' ? <small>{k.person.title}</small> : k.kind === 'lib' && k.hint ? <small>{k.hint}</small> : null}
+                </button>
+              </div>
+            );
+          })}
         </div>,
         document.body,
       ) : null}
+
+      {peek && !picker ? createPortal(<Peek item={peek.item} rect={peek.rect} studio={studio} />, document.body) : null}
 
       {bar && !ro ? createPortal(
         <div className="dv-bar" role="toolbar" aria-label="Format" style={{ left: Math.max(96, Math.min(bar.x, window.innerWidth - 96)), top: Math.max(8, bar.y - 46) }} onPointerDown={(e) => e.preventDefault()}>
