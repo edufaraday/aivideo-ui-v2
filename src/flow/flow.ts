@@ -16,17 +16,18 @@
    of the motion. */
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { actions, getState } from '@/data/store';
+import { actions, docHtml, getState } from '@/data/store';
 import type { Aspect, ProjectKind, State } from '@/data/types';
 import { getLocation, navigate, onNavigate, routes, type Loc } from '@/app/router';
 import { threadKeyFor } from '@/ava/engine';
+import { ingest, UPLOADS } from '@/screens/project/media/local';
 import { analyze, type Analysis, type FlowView } from './intent';
 import { FlowTimeline, type TrackOpts } from './timeline';
 import { bake, morph, rectOf, textMirror, type MorphHandle, type MorphOpts, type Rect } from './morph';
 import { EASE, T, type Timing } from './timing';
 import { arrive as arriveEditor } from './arrive/editor';
 import { arrive as arriveCanvas } from './arrive/canvas';
-import { arrive as arrivePlayground } from './arrive/playground';
+import { arrive as arriveDoc } from './arrive/doc';
 import './flow.css';
 
 export type { FlowView, Analysis } from './intent';
@@ -67,7 +68,7 @@ export function useFlow(): FlowSnapshot {
 }
 /** a flow is on screen right now */
 export const flowBusy = () => snap.phase === 'letgo' || snap.phase === 'assemble';
-/** the prompt a view should start with when the flow is bringing it in (the Playground's console) */
+/** the prompt a view should start with when the flow is bringing it in */
 export function flowSeed(projectId: string, view: FlowView): string | undefined {
   return flowBusy() && snap.projectId === projectId && snap.view === view ? snap.prompt : undefined;
 }
@@ -76,7 +77,7 @@ export function flowSeed(projectId: string, view: FlowView): string | undefined 
    contract for src/flow/arrive/*
    ==================================================================================================== */
 
-export interface FlowFile { id: string; name: string; type: string }
+export interface FlowFile { id: string; name: string; type: string; file?: File }
 export type FlowMode = 'full' | 'reduced' | 'phone';
 
 /** the dashboard's parts, as they were at Enter (still mounted, fading, until settle) */
@@ -160,7 +161,7 @@ const VIEWS: Record<FlowView, {
 }> = {
   editor: { route: (id) => routes.project(id), ava: true, input: '.app > .ava-dock .av-comp', root: '.vv', rail: '.vv > .ad', stage: '.vv-start-stage, .vv-stage > :not(.vv-start)', text: 'fade', arrive: arriveEditor },
   canvas: { route: (id) => routes.canvas(id), ava: true, input: '.app > .ava-dock .av-comp', root: '.cv', rail: null, stage: '.ck2-vp', text: 'fade', arrive: arriveCanvas },
-  playground: { route: (id) => routes.playground(id), ava: false, input: '.pg > .pg-con', root: '.pg', rail: null, stage: '.pg-body', text: 'ride', arrive: arrivePlayground },
+  doc: { route: (id) => routes.doc(id), ava: true, input: '.app > .ava-dock .av-comp', root: '.dv', rail: null, stage: '.dv-page', text: 'fade', arrive: arriveDoc },
 };
 
 /* ====================================================================================================
@@ -177,6 +178,13 @@ export interface StartOpts {
   /** the project's brief when it is more than the prompt (attached files listed), and its poster */
   brief?: string;
   poster?: string;
+  /** A start without AVA (the Doc, Canvas and Editor buttons under the field): no reading of the prompt, nothing
+      travels, the dashboard crossfades into a blank project in `view`. The prompt may be empty. */
+  plain?: boolean;
+  /** the project's name when it is not read from the prompt, the lines its page starts with, who else is on it */
+  title?: string;
+  blocks?: Parameters<typeof actions.createProject>[0]['blocks'];
+  members?: string[];
   /** called once the flow has settled (the dashboard is gone) / once Esc has put everything back */
   onSettle?: () => void;
   onCancel?: () => void;
@@ -296,14 +304,16 @@ export function startFlow(o: StartOpts): boolean {
   if (run || flowBusy()) return false;
   const prompt = o.prompt.trim();
   const found = findDash();
-  if (!prompt || !found) return false;
+  if ((!prompt && !o.plain) || !found) return false;
   // the pill is measured and copied as it rests: a hover or focus transition still running on it is done now
   finishCss([found.pill]);
   const dash = findDash() ?? found;
 
-  const mode: FlowMode = media('(max-width: 760px)') ? 'phone' : media('(prefers-reduced-motion: reduce)') ? 'reduced' : 'full';
+  const mode: FlowMode = media('(max-width: 760px)') ? 'phone' : o.plain || media('(prefers-reduced-motion: reduce)') ? 'reduced' : 'full';
   const files = o.files ?? [];
-  const analysis = analyze(prompt, { hasFootage: files.some((f) => f.type.startsWith('video/')), heroIntent: o.heroIntent });
+  const read = analyze(prompt, { hasFootage: files.some((f) => f.type.startsWith('video/')), heroIntent: o.heroIntent });
+  // a view that was chosen, not read: no words decided it, so none are underlined
+  const analysis: Analysis = o.view && o.view !== read.view ? { ...read, view: o.view, matches: [], reason: o.view === 'doc' ? 'this starts with writing it down' : read.reason } : read;
   const view = o.view ?? analysis.view;
   const slow = o.slow ?? sessionSlow() ?? 1;
 
@@ -396,8 +406,8 @@ function letGo(r: Run) {
 
   // Opacity always leaves on SOFT (EXIT still has a fifth left one frame before its end: a blink); EXIT is for
   // the positions only.
-  // 0–200: "Would you like to" and the idea dots
-  [one('.hm-lead'), one('.hm-dots')].forEach((el) => {
+  // 0–200: "Would you like to", the three ways to start and the idea dots
+  [one('.hm-lead'), one('.hm-start'), one('.hm-dots')].forEach((el) => {
     if (!el) return;
     tl.to(el, { opacity: 0 }, { ...T.lead, easing: EASE.SOFT });
     tl.to(el, { transform: 'translateY(-6px)' }, { ...T.lead, easing: EASE.EXIT });
@@ -481,11 +491,16 @@ function mount(r: Run) {
     // sentence as AVA's first bubble beside it, readable twice
     const brief = r.o.brief ?? r.o.prompt;
     const id = actions.createProject({
-      title: r.analysis.title, kind: hero?.kind ?? 'ad', aspect: hero?.aspect, brief: r.view === 'canvas' && brief.trim() === r.o.prompt ? '' : brief,
-      canvas: r.view === 'canvas' || !!hero?.canvas, poster: r.o.poster,
+      title: r.o.title ?? r.analysis.title, kind: hero?.kind ?? 'ad', aspect: hero?.aspect, brief: r.view === 'canvas' && brief.trim() === r.o.prompt ? '' : brief,
+      canvas: r.view === 'canvas' || !!hero?.canvas, poster: r.o.poster, members: r.o.members,
+      // the page keeps what was said, whichever view the project opens in
+      blocks: r.o.blocks ?? (r.o.prompt ? [{ type: 'p', html: docHtml(r.o.prompt) }] : undefined),
     });
     r.projectId = id;
-    if (v.ava) {
+    // what was dropped with the message is the project's media from the first moment, whichever view opens
+    const brought = (r.o.files ?? []).map((f) => f.file).filter((f): f is File => !!f);
+    if (brought.length) ingest(id, brought, UPLOADS);
+    if (v.ava && !r.o.plain) {
       // the prompt is the first thing said in this project's conversation with AVA
       r.thread = threadKeyFor(getState(), id);
       r.messageId = actions.avaPush(r.thread, { role: 'user', authorId: me, text: r.o.prompt });

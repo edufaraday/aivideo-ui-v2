@@ -1,44 +1,33 @@
-/* A project is one page with three views of the same work, one per part of the process:
-   Editor (play it, talk about it, cut it), Playground (generate the pieces) and Canvas (arrange ideas and directions).
+/* A project is one place with three views of the same work, in the order the work happens:
+   Doc (say what it is), Canvas (explore how it looks) and Editor (watch it, talk about it, cut it).
    The top bar is shared so the project always feels like one place. */
 import { useEffect, useRef, useState } from 'react';
 import { actions, fmtAgoLong, getState, sel, useAppState } from '@/data/store';
 import type { Project } from '@/data/types';
-import { Link, navigate, routes, setQuery, useLocation, siteRoot } from '@/app/router';
+import { lastPlace, Link, navigate, routes, setQuery, useLocation, siteRoot } from '@/app/router';
+import { rememberView } from '@/app/open';
 import { Icon } from '@/ui/Icon';
 import { Avatar, Dialog, Menu } from '@/ui/parts';
 import { copyText, toast } from '@/ui/toast';
 import { NavIcon } from '@/ui/NavIcon';
 import { VideoView } from './video/VideoView';
-import { PlaygroundView } from './playground/PlaygroundView';
+import { DocView } from './doc/DocView';
 import { CanvasView } from './canvas/CanvasView';
 import { Present } from './canvas/Present';
 import './project.css';
 
-export type ProjectViewName = 'video' | 'playground' | 'canvas' | 'present';
+export type ProjectViewName = 'doc' | 'video' | 'canvas' | 'present';
 
 export function ProjectScreen({ id, view }: { id: string; view: ProjectViewName }) {
   const s = useAppState();
   const p = sel.project(s, id);
 
-  // every project opens the same way: timeline and media panel closed, only AVA open
+  // every project opens on the work: the timeline, the media panel and AVA come when they are called
   useEffect(() => { if (p) { actions.touchRecent(p.id); actions.setTimelineOpen(false); } }, [p?.id]);
-
-  // In the Editor, AVA is the right-hand panel: it opens on the way in, unless it was closed there this session.
-  useEffect(() => {
-    if (view !== 'video' || s.viewer.role !== 'studio' || window.matchMedia('(max-width: 760px)').matches) return;
-    if (getState().avaOpen) return;
-    actions.avaToggle(true);
-    // AVA opened for the Editor goes away with it, unless someone kept it (closing or reopening it themselves)
-    const opened = getState().ava;
-    return () => { if (getState().avaOpen && getState().ava === opened) actions.avaToggle(false); };
-  }, [view, p?.id]);
-  const wasOpen = useRef(s.avaOpen);
-  useEffect(() => {
-    if (view === 'video' && wasOpen.current && !s.avaOpen) { try { sessionStorage.setItem('aivideo.ava.editorClosed', '1'); } catch { /* ignore */ } }
-    if (view === 'video' && !wasOpen.current && s.avaOpen) { try { sessionStorage.removeItem('aivideo.ava.editorClosed'); } catch { /* ignore */ } }
-    wasOpen.current = s.avaOpen;
-  }, [s.avaOpen, view]);
+  // the view this person had the project in is where it opens next time
+  useEffect(() => { if (p && view !== 'present') rememberView(getState(), p.id, view === 'video' ? 'editor' : view); }, [p?.id, view]);
+  // AVA called inside a project leaves with it
+  useEffect(() => () => { window.setTimeout(() => { if (!window.location.pathname.includes('/p/') && getState().avaOpen) actions.avaToggle(false); }, 0); }, []);
 
   if (!p) {
     return (
@@ -49,7 +38,7 @@ export function ProjectScreen({ id, view }: { id: string; view: ProjectViewName 
   return (
     <div className="prj">
       <ProjectTopBar project={p} view={view} />
-      <div className="prj-body">{view === 'canvas' ? <CanvasView project={p} /> : view === 'playground' ? <PlaygroundView project={p} /> : <VideoView project={p} mode="app" />}</div>
+      <div className="prj-body">{view === 'doc' ? <DocView project={p} /> : view === 'canvas' ? <CanvasView project={p} /> : <VideoView project={p} mode="app" />}</div>
     </div>
   );
 }
@@ -69,13 +58,16 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
   const [editing, setEditing] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const dirs = sel.directions(s, p.id);
+  const doc = sel.doc(s, p.id);
+  const snap = doc?.history.find((h) => h.id === query.get('h'));
+  const back = studio ? lastPlace() : '/';
 
   useEffect(() => { if (editing) titleRef.current?.select(); }, [editing]);
 
   return (
     <header className="ptb">
       <div className="ptb-l">
-        <Link to={studio ? '/projects' : '/'} className="ib ptb-back" aria-label="Back to projects" title="Back to projects"><Icon name="chevronLeft" /></Link>
+        <Link to={back} className="ib ptb-back" aria-label={back === '/' ? 'Back to Home' : 'Back'} title={back === '/' ? 'Home' : back === '/projects' ? 'Projects' : 'Back'}><Icon name="chevronLeft" /></Link>
         {editing && studio ? (
           <input
             ref={titleRef}
@@ -86,7 +78,7 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setEditing(false); }}
           />
         ) : (
-          <h1 className="ptb-title ellipsis" onDoubleClick={() => studio && setEditing(true)} title={studio ? 'Double-click to rename' : p.title}>{p.title}</h1>
+          <h1 className="ptb-title ellipsis" onDoubleClick={() => studio && setEditing(true)} title={studio ? 'Double-click to rename' : p.title}>{p.title.trim() || 'Untitled'}</h1>
         )}
         {view === 'video' && versions.length ? (
           <Menu
@@ -113,15 +105,13 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
 
       <div className="ptb-c">
         <div className="seg ptb-tabs" role="tablist" aria-label="View">
-          <button role="tab" aria-pressed={view === 'video'} aria-selected={view === 'video'} onClick={() => navigate(routes.project(p.id))}><Icon name="film" size={15} />Editor</button>
-          {studio ? (
-            <button role="tab" aria-pressed={view === 'playground'} aria-selected={view === 'playground'} onClick={() => navigate(`/p/${p.id}/playground`)}><Icon name="sparkle" size={15} />Playground</button>
-          ) : null}
+          <button role="tab" aria-pressed={view === 'doc'} aria-selected={view === 'doc'} onClick={() => navigate(routes.doc(p.id))}><Icon name="doc" size={15} />Doc</button>
           {studio ? (
             <button role="tab" aria-pressed={view === 'canvas'} aria-selected={view === 'canvas'} onClick={() => navigate(routes.canvas(p.id))}><Icon name="frame" size={15} />Canvas</button>
           ) : !studio && dirs.length ? (
             <button role="tab" aria-pressed={false} aria-selected={false} onClick={() => navigate(routes.present(p.id))}><Icon name="present" size={15} />Directions</button>
           ) : null}
+          <button role="tab" aria-pressed={view === 'video'} aria-selected={view === 'video'} onClick={() => navigate(routes.project(p.id))}><Icon name="film" size={15} />{studio ? 'Editor' : 'Video'}</button>
         </div>
       </div>
 
@@ -129,6 +119,13 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
         <Menu
           align="end"
           items={[
+            // the page's history lives here: asked for rarely, one click away when it is
+            ...(view === 'doc' && doc && doc.history.length ? [
+              { header: 'The page' } as const,
+              { label: 'Now', hint: `${sel.person(s, doc.updatedBy).short}, ${fmtAgoLong(doc.updatedAt)}`, checked: !snap, onSelect: () => setQuery({ h: null }) },
+              ...[...doc.history].reverse().map((h) => ({ label: `As ${sel.person(s, h.by).short} left it`, hint: fmtAgoLong(h.at), checked: h.id === snap?.id, onSelect: () => setQuery({ h: h.id }) })),
+              'sep' as const,
+            ] : []),
             { label: sel.isPinned(s, p.id) ? 'Unpin from the menu' : 'Pin to the menu', icon: 'pin', onSelect: () => actions.togglePin(p.id) },
             { label: sel.isFavorite(s, p.id) ? 'Remove from favourites' : 'Add to favourites', icon: 'star', onSelect: () => actions.toggleFavorite(p.id) },
             'sep',

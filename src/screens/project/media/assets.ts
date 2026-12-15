@@ -37,7 +37,8 @@ export const GROUPS: { key: AssetGroup; label: string }[] = [
   { key: 'versions', label: 'Versions' },
 ];
 
-const playground = (id: string) => routes.playground(id);
+/** what was generated lives on the project's board */
+const playground = (id: string) => routes.canvas(id);
 
 /** Everything a project can use, newest generations first. */
 export function useProjectAssets(project: Project): DrawerAsset[] {

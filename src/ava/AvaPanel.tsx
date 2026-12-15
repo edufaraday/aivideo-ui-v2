@@ -359,8 +359,8 @@ const STARTER_CARDS: [RegExp, (m: RegExpMatchArray) => StarterCard][] = [
   [/^Which projects are waiting for review/, () => ({ icon: 'clock', line: 'Everything sent for review without an answer yet.' })],
   [/^Draft a note for the studio/, () => ({ icon: 'reply', line: 'AVA writes it; you read it before it goes.', notes: true })],
   [/^Draft a reply to (.+)$/, (m) => ({ icon: 'reply', line: `A reply to ${m[1]}'s note, ready for you to edit.`, notes: true })],
-  [/^Generate 4 images/, () => ({ icon: 'image', line: 'Four stills in the Playground, from this concept.' })],
-  [/^Generate 4 b-roll/, () => ({ icon: 'film', line: 'Four short clips in the Playground, ready to drop in.' })],
+  [/^Generate 4 images/, () => ({ icon: 'image', line: 'Four stills for this concept, in the project’s media.' })],
+  [/^Generate 4 b-roll/, () => ({ icon: 'film', line: 'Four short clips, ready to drop in.' })],
   [/^Find a voice/, () => ({ icon: 'voice', line: 'A few voices to listen to.' })],
   [/^Make the next version/, () => ({ icon: 'wand', line: 'AVA works through the open notes and cuts a new version.' })],
   [/^Send (?:.+ )?v(\d+) for review$/, (m) => ({ icon: 'send', line: `Sends v${m[1]} out for review.` })],
@@ -387,7 +387,7 @@ function Empty({ thread, client, where, onSend }: { thread: string; client: bool
       : `Ask about ${where}, or have AVA generate shots, find a voice and cut the next version.`
     : client
       ? 'Ask what needs you, what changed, or have AVA draft a note for the studio.'
-      : 'Ask about any project, or have AVA start one and generate in the Playground.';
+      : 'Ask what needs you, ask about any project, or have AVA start one.';
   return (
     <div className="av-empty">
       <div className="av-stage" aria-hidden="true">

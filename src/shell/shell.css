@@ -29,13 +29,13 @@
 .sb-new .sb-plus .navic { color: #fff; }
 
 .sb-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-top: 6px; border-top: 1px solid var(--line); margin: 0 -10px; padding-inline: 10px; }
-.sb-sec { display: grid; gap: 2px; padding: 8px 0 6px; }
+.sb-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 8px 0 6px; }
 .sb-h { padding: 4px 10px 6px; font-size: 11px; }
 .sb-p-li { position: relative; }
 .sb-p { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px 0 8px; border-radius: 10px; color: var(--ink-2); font-size: 13.5px; }
 .sb-p:hover { background: var(--surface); color: var(--ink); }
 .sb-p[aria-current="page"] { background: var(--surface); color: var(--ink); font-weight: 600; }
-.sb-thumb { width: 22px; height: 22px; flex: none; border-radius: 6px; background: var(--surface-2) center/cover; box-shadow: inset 0 0 0 1px var(--line); }
+.sb-thumb { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 6px; background: var(--surface-2) center/cover; box-shadow: inset 0 0 0 1px var(--line); color: var(--mute); }
 .sb-unpin { position: absolute; right: 6px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 6px; background: var(--surface-2); color: var(--mute); opacity: 0; transition: opacity var(--t-fast); }
 .sb-p-li:hover .sb-unpin, .sb-unpin:focus-visible { opacity: 1; }
 .sb-unpin:hover { color: var(--ink); }

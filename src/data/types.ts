@@ -123,6 +123,44 @@ export interface Note {
   status: NoteStatus;
   fixedInVersionId?: string;
   replies: Reply[];
+  /** a note on a line of the Doc instead of a moment of a video (versionId is '' and t is 0 then) */
+  blockId?: string;
+}
+
+/* ---------- the Doc: one page per project. The brief, the script, the plan: whatever needs writing down. ---------- */
+export type DocBlockType = 'p' | 'h' | 'task' | 'li' | 'quote' | 'media' | 'frame';
+
+export interface DocBlock {
+  id: string; // blk_…
+  type: DocBlockType;
+  /** the line's text: inline HTML limited to <b>, <i> and <a> */
+  html: string;
+  /** bumped when something other than the person typing changes the text, so the line redraws */
+  rev?: number;
+  /* a task is a line with a name and a date */
+  done?: boolean;
+  assigneeId?: string;
+  /** the day it is due, as an ISO date */
+  due?: string;
+  /** who asked */
+  by?: string;
+  /** where the work happens, when it is not the page itself */
+  target?: { view: 'editor' | 'canvas'; tl?: string };
+  /** media: everything in this folder of the project's media, shown as a strip */
+  folder?: string;
+  /** frame: a direction on the board, shown as a picture */
+  directionId?: string;
+}
+
+export interface DocSnapshot { id: string; at: string; by: string; title: string; blocks: DocBlock[] }
+
+export interface Doc {
+  projectId: string;
+  blocks: DocBlock[];
+  updatedAt: string;
+  updatedBy: string;
+  /** kept by itself whenever someone starts changing a page that another person, or an earlier day, left */
+  history: DocSnapshot[];
 }
 
 export type LibraryKind = 'brand' | 'character' | 'product' | 'style' | 'voice' | 'skill';
@@ -279,6 +317,8 @@ export interface Generation {
   favorite?: boolean;
   /** set when it was saved to the Library */
   libraryId?: string;
+  /** brought in by a person (footage, pictures, sound), not generated */
+  upload?: boolean;
 }
 
 /* ---------- AVA: the in-app copilot ---------- */
@@ -348,6 +388,8 @@ export interface State {
   formats: Format[];
   folders: Folder[];
   libraries: Library[];
+  /** one page per project */
+  docs: Doc[];
   /** AVA dock open/closed, and one thread per project (key = project id) or 'home' */
   avaOpen: boolean;
   ava: Record<string, AvaMessage[]>;

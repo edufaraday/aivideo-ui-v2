@@ -1,16 +1,15 @@
-/* Home (v2). One question and one field, nothing behind them. Under it: recent projects across the full row, the
-   desktop app, AIVideo in your AI tools (MCP) with its tutorial, and a row of short tutorials. */
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { sel, useAppState } from '@/data/store';
-import type { Project } from '@/data/types';
-import { Link, routes, setQuery, useLocation } from '@/app/router';
+/* Home. One question and one field. Under it, what waits for the person looking (their tasks, by day, then the
+   notes clients left on their videos), and their recent projects. Nothing else lives here: the desktop app, the
+   AI tools and the tutorials are a page of their own (More.tsx), one click from the account menu. */
+import { useCallback, useRef, useState } from 'react';
+import { actions, docText, fmtDue, sel, useAppState, type Need } from '@/data/store';
+import type { Project, State } from '@/data/types';
+import { Link, routes } from '@/app/router';
 import { Icon } from '@/ui/Icon';
+import { Avatar } from '@/ui/parts';
 import { ProjectCard } from '@/ui/ProjectCard';
-import { INTENTS, type IntentId } from './intents';
+import { toast } from '@/ui/toast';
 import { Stage } from './Stage';
-import { AppBanner } from './AppBanner';
-import { McpBanner } from './McpBanner';
-import { Tutorials } from './Tutorials';
 import './home.css';
 
 export function Home() {
@@ -27,16 +26,103 @@ export function Home() {
     <div className="page hm-page" ref={pageRef}>
       <Stage composerRef={composerRef} />
       <div className="hm-below">
+        <NeedsSection />
         <ProjectsSection onStart={startProject} />
-        <AppBanner />
-        <McpBanner />
-        <Tutorials />
       </div>
     </div>
   );
 }
 
-/* ---------- projects: what needs you first, then pinned, then latest. One full row. ---------- */
+/* ---------- what needs you: the work that waits for this person, and one click into it ---------- */
+
+const FIRST = 4;
+
+/** where a row leads: the work itself (the video, the board), or the line of the page when the task is words */
+function needHref(n: Need): string {
+  if (n.kind === 'task') {
+    const t = n.block.target;
+    if (t?.view === 'canvas') return routes.canvas(n.project.id);
+    if (t?.view === 'editor') return routes.project(n.project.id, { tl: t.tl });
+    return routes.doc(n.project.id, n.block.id);
+  }
+  if (n.kind === 'notes') return routes.project(n.project.id, { tl: n.timeline.id, note: n.notes[0]?.id });
+  if (n.kind === 'review') return routes.project(n.project.id, { tl: n.timeline.id });
+  return routes.present(n.project.id);
+}
+
+/** a project with several videos names the one a row is about */
+const several = (s: State, p: Project) => sel.timelines(s, p.id).length > 1;
+
+function NeedRow({ n, s }: { n: Need; s: State }) {
+  const href = needHref(n);
+  if (n.kind === 'task') {
+    const b = n.block;
+    const due = fmtDue(b.due);
+    const from = b.by && b.by !== s.viewer.personId ? sel.person(s, b.by) : null;
+    const text = docText(b.html);
+    return (
+      <li className="hm-need">
+        <button
+          type="button" className="hm-need-ck" role="checkbox" aria-checked={false} aria-label={`Done: ${text}`} title="Done"
+          onClick={() => {
+            actions.toggleTask(n.project.id, b.id, true);
+            toast('Done', { action: { label: 'Undo', run: () => actions.toggleTask(n.project.id, b.id, false) } });
+          }}
+        ><Icon name="check" size={13} /></button>
+        <Link to={href} className="hm-need-a">
+          <span className="hm-need-t ellipsis">{text}</span>
+          <span className="hm-need-s ellipsis">{n.project.title}</span>
+        </Link>
+        {due ? <span className={`hm-need-d${due.soon ? ' soon' : ''}`}>{due.label}</span> : null}
+        {from ? <Avatar person={from} size="xs" title={`From ${from.name}`} /> : null}
+      </li>
+    );
+  }
+  if (n.kind === 'notes') {
+    const who = [...new Set(n.notes.map((x) => x.authorId))].map((id) => sel.person(s, id));
+    const names = who.length === 1 ? who[0].short : who.length === 2 ? `${who[0].short} and ${who[1].short}` : `${who[0].short} and ${who.length - 1} others`;
+    return (
+      <li className="hm-need">
+        <span className="hm-need-dot" aria-hidden="true" />
+        <Link to={href} className="hm-need-a">
+          <span className="hm-need-t ellipsis">{n.notes.length === 1 ? 'A note' : `${n.notes.length} notes`} from {names} on v{n.version.n}{several(s, n.project) ? `, ${n.timeline.name}` : ''}</span>
+          <span className="hm-need-s ellipsis">{n.project.title}</span>
+        </Link>
+        <Avatar person={who[0]} size="xs" />
+      </li>
+    );
+  }
+  return (
+    <li className="hm-need">
+      <span className="hm-need-play" aria-hidden="true"><Icon name={n.kind === 'review' ? 'play' : 'present'} size={13} /></span>
+      <Link to={href} className="hm-need-a">
+        <span className="hm-need-t ellipsis">{n.kind === 'review' ? `Watch v${n.version.n}${several(s, n.project) ? `, ${n.timeline.name}` : ''}` : 'Pick a direction'}</span>
+        <span className="hm-need-s ellipsis">{n.project.title}</span>
+      </Link>
+    </li>
+  );
+}
+
+function NeedsSection() {
+  const s = useAppState();
+  const needs = sel.needs(s);
+  const [all, setAll] = useState(false);
+  if (!needs.length) return null;
+  const shown = all ? needs : needs.slice(0, FIRST);
+  return (
+    <section className="hm-sec hm-needs" aria-labelledby="hm-needs-h">
+      <div className="hm-sec-h">
+        <h2 id="hm-needs-h" className="hm-h">Needs you</h2>
+        {needs.length > FIRST ? (
+          <button type="button" className="link hm-more" onClick={() => setAll((v) => !v)}>{all ? 'Show fewer' : `All ${needs.length}`}</button>
+        ) : null}
+      </div>
+      <ul className="hm-needl">{shown.map((n) => <NeedRow key={n.key} n={n} s={s} />)}</ul>
+    </section>
+  );
+}
+
+/* ---------- projects: pinned, then latest. One full row. ---------- */
 
 const SHOWN = 10;
 
@@ -44,10 +130,9 @@ function ProjectsSection({ onStart }: { onStart: () => void }) {
   const s = useAppState();
   const client = s.viewer.role !== 'studio';
   const all = sel.projects(s);
-  const needs = sel.needsMe(s);
   const pinned = s.pinned.map((id) => all.find((p) => p.id === id)).filter((p): p is Project => !!p);
   const seen = new Set<string>();
-  const top = [...needs, ...pinned, ...all].filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true))).slice(0, SHOWN);
+  const top = [...pinned, ...all].filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true))).slice(0, SHOWN);
 
   return (
     <section className="hm-sec hm-projects" aria-labelledby="hm-projects-h">

@@ -1,6 +1,6 @@
 /* The conversation: what people asked (right, in a quiet bubble), and what AVA did and said (left).
    AVA's work shows as a short list of steps on a thin line; generated media sits under its step as a grid
-   that opens the Playground. Suggestions follow AVA's last answer. */
+   that opens the Canvas. Suggestions follow AVA's last answer. */
 import { useId, useState } from 'react';
 import { fmtAgoLong, sel, useAppState } from '@/data/store';
 import type { AvaMessage, AvaStep, AvaStepKind } from '@/data/types';
@@ -159,7 +159,7 @@ function Thumbs({ media, projectId, canOpen, go }: { media: string[]; projectId?
         const more = extra > 0 && i === shown.length - 1 ? <span className="av-th-more">+{extra}</span> : null;
         const img = <img src={u} alt="" loading="lazy" decoding="async" draggable={false} />;
         return canOpen && pid ? (
-          <button key={i} type="button" className="av-th av-th-btn" data-id={g?.id} title={g?.prompt} aria-label={g ? `Open “${g.prompt}” in the Playground` : 'Open in the Playground'} onClick={() => go(`/p/${pid}/playground`)}>
+          <button key={i} type="button" className="av-th av-th-btn" data-id={g?.id} title={g?.prompt} aria-label={g ? `Open “${g.prompt}” on the Canvas` : 'Open on the Canvas'} onClick={() => go(`/p/${pid}/canvas`)}>
             {img}{more}
           </button>
         ) : (

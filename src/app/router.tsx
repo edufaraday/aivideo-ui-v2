@@ -29,6 +29,12 @@ export function onNavigate(f: () => void): () => void {
 }
 window.addEventListener('popstate', emit);
 
+/* The last place that was not inside a project or a review link: where a project's back arrow returns to. */
+const isPlace = (p: string) => !p.startsWith('/p/') && !p.startsWith('/share/');
+let place = isPlace(loc.path) ? loc.path : '/';
+subs.add(() => { if (isPlace(loc.path)) place = loc.path; });
+export const lastPlace = () => place;
+
 export function navigate(to: string, opts: { replace?: boolean; keepScroll?: boolean } = {}) {
   const url = new URL(to, window.location.origin);
   const next = withBase(url.pathname) + url.search + url.hash;
@@ -90,6 +96,8 @@ export function Link({ to, onClick, replace, ...rest }: AnchorHTMLAttributes<HTM
 export const routes = {
   home: () => '/',
   projects: () => '/projects',
+  /** the desktop app, the AI tools and the tutorials */
+  more: () => '/more',
   project: (id: string, q?: { v?: number; t?: number; note?: string; tl?: string }) => {
     const sp = new URLSearchParams();
     if (q?.tl) sp.set('tl', q.tl);
@@ -99,6 +107,8 @@ export const routes = {
     const s = sp.toString();
     return `/p/${id}${s ? '?' + s : ''}`;
   },
+  /** the project's page; with a line's id the page opens on that line */
+  doc: (id: string, block?: string) => `/p/${id}/doc${block ? '#' + block : ''}`,
   canvas: (id: string) => `/p/${id}/canvas`,
   present: (id: string, dir?: string) => `/p/${id}/present${dir ? '?d=' + dir : ''}`,
   /** a library canvas (the last one opened when no id), or a section kind in the main library */
@@ -112,6 +122,5 @@ export const routes = {
     const s = sp.toString();
     return `/share/${shareId}${q?.tl ? '/' + q.tl : ''}${s ? '?' + s : ''}`;
   },
-  playground: (id: string) => `/p/${id}/playground`,
   claude: () => '/claude',
 };

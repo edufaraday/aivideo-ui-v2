@@ -4,12 +4,12 @@ import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 import { POOLS, media, seed, seedFolders } from './seed';
 import type {
   AvaMessage, AvaStep, GenKind, Generation, Timeline, Folder, Format, Library, LibrarySection,
-  Activity, ClaudeTarget, Direction, LibraryItem, LibraryKind, Note, NoteStatus, Permissions, Person, Project,
+  Activity, ClaudeTarget, Direction, Doc, DocBlock, LibraryItem, LibraryKind, Note, NoteStatus, Permissions, Person, Project,
   ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect,
 } from './types';
 
 const KEY = 'aivideo.state';
-const VERSION = 7;
+const VERSION = 8;
 
 function load(): State {
   try {
@@ -19,8 +19,11 @@ function load(): State {
       if (s && s.v === VERSION) return withoutClientNames(withFolders(withMoneyCuts(withFirstTimelines({ ...s, avaOpen: false })))); // panels open when asked, not because they were open last time
     }
   } catch { /* private mode or bad JSON: start fresh */ }
-  return withoutClientNames(withMoneyCuts(seed()));
+  return fresh();
 }
+
+/** the demo as it ships */
+function fresh(): State { return withoutClientNames(withMoneyCuts(seed())); }
 
 /** The Money lesson goes out as three videos (the lesson, an illustrated cut, a short hook), so its review link opens
     on the page of video cards. Added in place, so saved demos keep everything else (including who you're viewing as). */
@@ -185,9 +188,64 @@ export const sel = {
   /** notes on a project the viewer may see; studio-only notes are hidden from clients and guests */
   notes: (s: State, projectId: string, versionId?: string): Note[] =>
     s.notes
-      .filter((n) => n.projectId === projectId && (!versionId || n.versionId === versionId))
+      .filter((n) => n.projectId === projectId && !n.blockId && (!versionId || n.versionId === versionId))
       .filter((n) => s.viewer.role === 'studio' || n.visibility === 'everyone')
       .sort((a, b) => a.t - b.t),
+  /* --- the Doc: one page per project; a task is a line of it --- */
+  doc: (s: State, projectId: string): Doc | undefined => s.docs.find((d) => d.projectId === projectId),
+  tasks: (s: State, projectId: string): DocBlock[] => (sel.doc(s, projectId)?.blocks ?? []).filter((b) => b.type === 'task'),
+  /** notes on the lines of a project's Doc (or on one line), oldest first */
+  docNotes: (s: State, projectId: string, blockId?: string): Note[] =>
+    s.notes
+      .filter((n) => n.projectId === projectId && !!n.blockId && (!blockId || n.blockId === blockId))
+      .filter((n) => s.viewer.role === 'studio' || n.visibility === 'everyone')
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+  /** the view a project opens on: the work itself. A video once there is one, else the board if it has directions, else the page. */
+  landing: (s: State, p: Project): 'doc' | 'canvas' | 'editor' => {
+    if (s.viewer.role !== 'studio') return 'editor';
+    if (p.versionIds.length) return 'editor';
+    if (sel.directions(s, p.id).length) return 'canvas';
+    return 'doc';
+  },
+  /** who answers for a project in the studio: the first studio person on it */
+  lead: (s: State, p: Project): string | undefined => p.members.find((id) => { const x = s.people.find((q) => q.id === id); return !!x && x.org === 'studio'; }),
+  /** What needs the person looking at Home, most pressing first: their tasks, then notes waiting on their videos.
+      For a client: what was sent to them. */
+  needs: (s: State, workspaceId = s.workspaceId): Need[] => {
+    const me = s.viewer.personId;
+    const out: Need[] = [];
+    const projects = sel.projects(s, workspaceId);
+    if (s.viewer.role !== 'studio') {
+      projects.forEach((p) => {
+        if (!p.members.includes(me) && s.viewer.role === 'client') return;
+        sel.sharedTimelines(s, p.id).forEach((t) => {
+          const st = sel.timelineStatus(s, t);
+          const v = sel.version(s, t.reviewVersionId);
+          if (v && st === 'review') out.push({ kind: 'review', key: `rv_${t.id}`, project: p, timeline: t, version: v });
+        });
+        const dirs = sel.directions(s, p.id);
+        if (dirs.length && !dirs.some((d) => d.status === 'chosen') && !p.versionIds.length) out.push({ kind: 'choose', key: `ch_${p.id}`, project: p });
+      });
+      return out;
+    }
+    const tasks: Need[] = [];
+    projects.forEach((p) => sel.tasks(s, p.id).forEach((b) => {
+      if (b.assigneeId === me && !b.done) tasks.push({ kind: 'task', key: b.id, project: p, block: b });
+    }));
+    tasks.sort((a, b) => (a.kind === 'task' && b.kind === 'task' ? (a.block.due ?? '9999').localeCompare(b.block.due ?? '9999') : 0));
+    out.push(...tasks);
+    projects.forEach((p) => {
+      if (sel.lead(s, p) !== me) return;
+      sel.timelines(s, p.id).forEach((t) => {
+        if (sel.timelineStatus(s, t) !== 'changes') return;
+        const v = sel.latest(s, p.id, t.id);
+        if (!v) return;
+        const notes = s.notes.filter((n) => n.versionId === v.id && (n.status === 'open' || n.status === 'claude') && sel.isClientAuthor(s, n.authorId));
+        if (notes.length) out.push({ kind: 'notes', key: `nt_${t.id}`, project: p, timeline: t, version: v, notes });
+      });
+    });
+    return out;
+  },
   directions: (s: State, projectId: string): Direction[] => s.directions.filter((d) => d.projectId === projectId),
   library: (s: State, kind?: LibraryKind, workspaceId = s.workspaceId): LibraryItem[] =>
     s.library.filter((i) => i.workspaceId === workspaceId && (!kind || i.kind === kind)),
@@ -286,16 +344,62 @@ function unknownPerson(id: string): Person {
    ==================================================================================================== */
 
 const VIEW_AS: Record<Role, string> = { studio: 'eduardo', client: 'laura', guest: 'guest' };
+/** the people the demo can be seen as: the studio's four roles, a client, and a guest with a link */
+export const VIEWERS = ['eduardo', 'sofia', 'ana', 'marco', 'laura', 'guest'] as const;
 
-export type DeletedProject = { project: Project; index: number; timelines: Timeline[]; versions: Version[]; notes: Note[]; pinned: boolean; favorite: boolean; recent: number };
+/** one thing on Home that waits for the person looking */
+export type Need =
+  | { kind: 'task'; key: string; project: Project; block: DocBlock }
+  | { kind: 'notes'; key: string; project: Project; timeline: Timeline; version: Version; notes: Note[] }
+  | { kind: 'review'; key: string; project: Project; timeline: Timeline; version: Version }
+  | { kind: 'choose'; key: string; project: Project };
+
+const plain = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+export const docText = plain;
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export const docHtml = esc;
+
+/** Before a page changes: if someone else left it, or it was left a while ago, what it said is kept in its history. */
+function touchDoc(s: State, d: Doc) {
+  const me = s.viewer.personId;
+  const stale = Date.now() - new Date(d.updatedAt).getTime() > 30 * 60_000;
+  const has = d.blocks.some((b) => plain(b.html) || b.type === 'media' || b.type === 'frame');
+  if (has && (d.updatedBy !== me || stale)) {
+    const p = s.projects.find((x) => x.id === d.projectId);
+    d.history.push({ id: uid('snap'), at: d.updatedAt, by: d.updatedBy, title: p?.title ?? '', blocks: structuredClone(d.blocks) });
+    if (d.history.length > 20) d.history.shift();
+  }
+  d.updatedAt = nowIso();
+  d.updatedBy = me;
+}
+/** after a page changed: the board's title block and AVA read the brief, which is the page's first paragraph */
+function touchBrief(s: State, d: Doc) {
+  const p = s.projects.find((x) => x.id === d.projectId);
+  if (!p) return;
+  p.updatedAt = d.updatedAt;
+  const first = d.blocks.find((b) => b.type === 'p' && plain(b.html));
+  p.brief = first ? plain(first.html) : '';
+}
+function docOf(s: State, projectId: string): Doc {
+  let d = s.docs.find((x) => x.projectId === projectId);
+  if (!d) { d = { projectId, blocks: [], updatedAt: nowIso(), updatedBy: s.viewer.personId, history: [] }; s.docs.push(d); }
+  return d;
+}
+
+export type DeletedProject = { project: Project; index: number; timelines: Timeline[]; versions: Version[]; notes: Note[]; pinned: boolean; favorite: boolean; recent: number; doc?: Doc };
 
 export const actions = {
   /* --- session --- */
-  viewAs(role: Role) {
+  /** see the demo as a role (its first person) or as one person */
+  viewAs(who: Role | string) {
     update((s) => {
-      s.viewer = { role, personId: VIEW_AS[role] };
+      const id = who in VIEW_AS ? VIEW_AS[who as Role] : who;
+      const person = s.people.find((x) => x.id === id);
+      const role: Role = id === 'guest' ? 'guest' : person?.role ?? 'studio';
+      s.viewer = { role, personId: id };
       if (role !== 'studio') s.workspaceId = 'greenlight';
       s.tray = [];
+      s.avaOpen = false;
     });
   },
   setWorkspace(id: string) { update((s) => { s.workspaceId = id; }); },
@@ -305,7 +409,7 @@ export const actions = {
   setGuestName(name: string) { update((s) => { s.guestName = name.trim() || undefined; }); },
   resetDemo() {
     try { localStorage.removeItem(KEY); } catch { /* ignore */ }
-    state = withoutClientNames(seed());
+    state = fresh();
     emit();
   },
 
@@ -341,16 +445,21 @@ export const actions = {
       else delete p.folderId;
     });
   },
-  createProject(input: { title: string; kind: ProjectKind; aspect?: Aspect; brief: string; canvas?: boolean; poster?: string }): string {
+  createProject(input: { title: string; kind: ProjectKind; aspect?: Aspect; brief: string; canvas?: boolean; poster?: string; blocks?: Omit<DocBlock, 'id'>[]; members?: string[] }): string {
     const id = uid('prj');
     update((s) => {
       const p: Project = {
         id, workspaceId: s.workspaceId, title: input.title, kind: input.kind, aspect: input.aspect ?? '9:16',
         poster: input.poster ?? '', brief: input.brief, createdAt: nowIso(), updatedAt: nowIso(),
-        members: [s.viewer.personId, 'claude'], versionIds: [], hasCanvas: input.canvas ?? true,
+        members: [...new Set([s.viewer.personId, ...(input.members ?? []), 'claude'])], versionIds: [], hasCanvas: input.canvas ?? true,
         shareId: `${s.workspaceId.slice(0, 2)}-${id.slice(4)}`,
       };
       s.projects.unshift(p);
+      // its page: what was said to start it, then a line to keep writing on
+      const blocks: DocBlock[] = (input.blocks ?? (input.brief.trim() ? input.brief.trim().split(/\n{2,}/).map((t) => ({ type: 'p' as const, html: esc(t) })) : []))
+        .map((b) => ({ ...b, id: uid('blk') }));
+      if (!blocks.length || blocks[blocks.length - 1].type !== 'p' || plain(blocks[blocks.length - 1].html)) blocks.push({ id: uid('blk'), type: 'p', html: '' });
+      s.docs.push({ projectId: id, blocks, updatedAt: nowIso(), updatedBy: s.viewer.personId, history: [] });
       // every project starts with one timeline, ready for its first cut
       s.timelines.push({ id: `tl_${id.slice(4)}`, projectId: id, name: 'Main', aspect: p.aspect, order: 0, createdAt: nowIso() });
       s.recent = [id, ...s.recent.filter((x) => x !== id)].slice(0, 12);
@@ -370,8 +479,10 @@ export const actions = {
         versions: s.versions.filter((v) => v.projectId === id),
         notes: s.notes.filter((n) => n.projectId === id),
         pinned: s.pinned.includes(id), favorite: s.favorites.includes(id), recent: s.recent.indexOf(id),
+        doc: s.docs.find((d) => d.projectId === id),
       };
       s.projects.splice(index, 1);
+      s.docs = s.docs.filter((d) => d.projectId !== id);
       s.timelines = s.timelines.filter((t) => t.projectId !== id);
       s.versions = s.versions.filter((v) => v.projectId !== id);
       s.notes = s.notes.filter((n) => n.projectId !== id);
@@ -388,6 +499,7 @@ export const actions = {
       s.timelines.push(...d.timelines);
       s.versions.push(...d.versions);
       s.notes.push(...d.notes);
+      if (d.doc && !s.docs.some((x) => x.projectId === d.project.id)) s.docs.push(d.doc);
       if (d.pinned) s.pinned.push(d.project.id);
       if (d.favorite) s.favorites.push(d.project.id);
       if (d.recent >= 0) s.recent.splice(Math.min(d.recent, s.recent.length), 0, d.project.id);
@@ -476,6 +588,129 @@ export const actions = {
     return id;
   },
   renameTimeline(id: string, name: string) { update((s) => { const t = s.timelines.find((x) => x.id === id); if (t && name.trim()) t.name = name.trim(); }); },
+
+  /* --- the Doc --- */
+  /** the person typed in a line (the line on screen is already right, so it does not redraw) */
+  docType(projectId: string, blockId: string, html: string) {
+    update((s) => {
+      const d = docOf(s, projectId);
+      const b = d.blocks.find((x) => x.id === blockId);
+      if (!b || b.html === html) return;
+      touchDoc(s, d);
+      b.html = html;
+      touchBrief(s, d);
+    });
+  },
+  /** change a line from outside it: its kind, who it is for, when it is due, its text */
+  docPatch(projectId: string, blockId: string, patch: Partial<Omit<DocBlock, 'id'>>) {
+    update((s) => {
+      const d = docOf(s, projectId);
+      const b = d.blocks.find((x) => x.id === blockId);
+      if (!b) return;
+      touchDoc(s, d);
+      const redraw = patch.html !== undefined || (patch.type !== undefined && patch.type !== b.type);
+      Object.assign(b, patch);
+      if (patch.assigneeId && !b.by) b.by = s.viewer.personId;
+      if (b.type !== 'task') { delete b.done; delete b.assigneeId; delete b.due; delete b.by; delete b.target; }
+      if (redraw) b.rev = (b.rev ?? 0) + 1;
+      // whoever a task is for is on the project
+      const p = s.projects.find((x) => x.id === projectId);
+      if (p && b.assigneeId && !p.members.includes(b.assigneeId)) p.members.push(b.assigneeId);
+      touchBrief(s, d);
+    });
+  },
+  /** a new line after another (or first when afterId is null); returns its id */
+  docInsert(projectId: string, afterId: string | null, block: Partial<Omit<DocBlock, 'id'>> & { type: DocBlock['type'] }): string {
+    const id = uid('blk');
+    update((s) => {
+      const d = docOf(s, projectId);
+      touchDoc(s, d);
+      const i = afterId ? d.blocks.findIndex((x) => x.id === afterId) : -1;
+      const nb: DocBlock = { html: '', ...block, id };
+      if (nb.type === 'task' && nb.assigneeId && !nb.by) nb.by = s.viewer.personId;
+      d.blocks.splice(i + 1, 0, nb);
+      const p = s.projects.find((x) => x.id === projectId);
+      if (p && nb.assigneeId && !p.members.includes(nb.assigneeId)) p.members.push(nb.assigneeId);
+      touchBrief(s, d);
+    });
+    return id;
+  },
+  docRemove(projectId: string, blockId: string) {
+    update((s) => {
+      const d = docOf(s, projectId);
+      if (!d.blocks.some((x) => x.id === blockId)) return;
+      touchDoc(s, d);
+      d.blocks = d.blocks.filter((x) => x.id !== blockId);
+      if (!d.blocks.length) d.blocks.push({ id: uid('blk'), type: 'p', html: '' });
+      touchBrief(s, d);
+    });
+  },
+  /** Backspace at the start of a line: its text joins the line above */
+  docJoin(projectId: string, blockId: string, html: string): string | null {
+    let into: string | null = null;
+    update((s) => {
+      const d = docOf(s, projectId);
+      const i = d.blocks.findIndex((x) => x.id === blockId);
+      let j = i - 1;
+      while (j >= 0 && (d.blocks[j].type === 'media' || d.blocks[j].type === 'frame')) j--;
+      if (i < 0 || j < 0) return;
+      touchDoc(s, d);
+      const prev = d.blocks[j];
+      prev.html += html;
+      prev.rev = (prev.rev ?? 0) + 1;
+      d.blocks.splice(i, 1);
+      into = prev.id;
+      touchBrief(s, d);
+    });
+    return into;
+  },
+  docMove(projectId: string, blockId: string, toIndex: number) {
+    update((s) => {
+      const d = docOf(s, projectId);
+      const i = d.blocks.findIndex((x) => x.id === blockId);
+      if (i < 0) return;
+      touchDoc(s, d);
+      const [b] = d.blocks.splice(i, 1);
+      d.blocks.splice(Math.max(0, Math.min(toIndex > i ? toIndex - 1 : toIndex, d.blocks.length)), 0, b);
+      touchBrief(s, d);
+    });
+  },
+  /** tick a task, from the page or from Home */
+  toggleTask(projectId: string, blockId: string, done?: boolean) {
+    update((s) => {
+      const d = docOf(s, projectId);
+      const b = d.blocks.find((x) => x.id === blockId);
+      if (!b || b.type !== 'task') return;
+      b.done = done ?? !b.done;
+      const p = s.projects.find((x) => x.id === projectId);
+      if (p) p.updatedAt = nowIso();
+    });
+  },
+  /** put the page back the way it was at one point of its history (what it says now is kept first) */
+  docRestore(projectId: string, snapshotId: string) {
+    update((s) => {
+      const d = docOf(s, projectId);
+      const snap = d.history.find((h) => h.id === snapshotId);
+      if (!snap) return;
+      const p = s.projects.find((x) => x.id === projectId);
+      d.history.push({ id: uid('snap'), at: d.updatedAt, by: d.updatedBy, title: p?.title ?? '', blocks: structuredClone(d.blocks) });
+      d.blocks = structuredClone(snap.blocks).map((b) => ({ ...b, rev: (b.rev ?? 0) + 1 }));
+      d.updatedAt = nowIso();
+      d.updatedBy = s.viewer.personId;
+      touchBrief(s, d);
+    });
+  },
+  /** a note on a line of the Doc */
+  docNote(projectId: string, blockId: string, body: string, visibility: 'everyone' | 'studio' = 'everyone'): string {
+    const id = uid('nte');
+    update((s) => {
+      if (!body.trim()) return;
+      s.notes.push({ id, projectId, versionId: '', t: 0, blockId, authorId: s.viewer.personId, body: body.trim(), createdAt: nowIso(), visibility, status: 'open', replies: [] });
+      const p = s.projects.find((x) => x.id === projectId);
+      if (p) p.updatedAt = nowIso();
+    });
+    return id;
+  },
 
   /* --- notes --- */
   addNote(input: { projectId: string; versionId: string; t: number; tEnd?: number; body: string; drawing?: Stroke[]; visibility?: 'everyone' | 'studio' }): string {
@@ -864,6 +1099,40 @@ export function fmtAgo(iso: string, now = Date.now()): string {
   if (d < 86400) return `${Math.round(d / 3600)}h`;
   if (d < 86400 * 7) return `${Math.round(d / 86400)}d`;
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/** an ISO day (2026-12-18) n days from today */
+export function dayFromNow(n: number): string {
+  const d = new Date(); d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+/** a due day the way people say it: Today, Tomorrow, Friday, Dec 24. `late` when it has passed. */
+export function fmtDue(day?: string): { label: string; late: boolean; soon: boolean } | null {
+  if (!day) return null;
+  const [y, m, d] = day.split('-').map(Number);
+  const due = new Date(y, (m || 1) - 1, d || 1);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const diff = Math.round((due.getTime() - today.getTime()) / 86_400_000);
+  const label = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday'
+    : diff > 1 && diff < 7 ? due.toLocaleDateString(undefined, { weekday: 'long' })
+    : due.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return { label, late: diff < 0, soon: diff <= 1 };
+}
+/** "by Friday", "tomorrow", "today", "next week" at the end of a sentence → an ISO day */
+export function parseDue(text: string): { day: string; match: string } | null {
+  const m = /\b(?:by|due|before|for)?\s*(today|tonight|tomorrow|next week|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b[.!]?\s*$/i.exec(text.trim());
+  if (!m) return null;
+  const w = m[1].toLowerCase();
+  let n = 0;
+  if (w === 'today' || w === 'tonight') n = 0;
+  else if (w === 'tomorrow') n = 1;
+  else if (w === 'next week') n = 7;
+  else {
+    const idx = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(w.slice(0, 3));
+    const today = new Date().getDay();
+    n = (idx - today + 7) % 7 || 7;
+  }
+  return { day: dayFromNow(n), match: m[0] };
 }
 
 export function fmtAgoLong(iso: string): string {

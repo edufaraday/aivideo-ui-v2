@@ -7,6 +7,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type D
 import { actions, fmtAgoLong, sel, useAppState } from '@/data/store';
 import type { Folder, Project, ProjectKind, State, Version } from '@/data/types';
 import { Link, navigate, routes, setQuery, useLocation, siteRoot } from '@/app/router';
+import { openPath } from '@/app/open';
 import { Icon } from '@/ui/Icon';
 import { AvatarStack, Menu } from '@/ui/parts';
 import { ProjectCard } from '@/ui/ProjectCard';
@@ -53,10 +54,8 @@ function readParams(query: URLSearchParams): Params {
   };
 }
 
-/** Same rule as ProjectCard: clients open a concept with no versions on Present. */
-function hrefFor(s: State, p: Project): string {
-  return p.versionIds.length ? routes.project(p.id) : s.viewer.role === 'studio' ? routes.canvas(p.id) : routes.present(p.id);
-}
+/** Same rule as ProjectCard: a project opens where this person left it (src/app/open.ts). */
+const hrefFor = (s: State, p: Project): string => openPath(s, p);
 
 /** The newest version this viewer may see (clients only see what was sent for review). */
 function shownVersion(s: State, p: Project): Version | undefined {
@@ -371,7 +370,7 @@ export function Projects() {
                 : 'When AIVideo Studio shares a draft or a set of directions with you, it shows up here.'}
             </span>
             {studio ? (
-              <button type="button" className="btn pri" onClick={() => navigate('/?new=1')}>
+              <button type="button" className="btn pri" onClick={() => navigate(routes.doc(actions.createProject({ title: 'Untitled', kind: 'ad', brief: '' })))}>
                 <Icon name="plus" />New project
               </button>
             ) : null}

@@ -115,7 +115,7 @@ if (!store.__flowFootageOn) {
   }, true);
   document.addEventListener('drop', (e) => {
     const t = e.target instanceof Element ? e.target : null;
-    if (t?.closest('.hm-comp')) [...(e.dataTransfer?.files ?? [])].forEach(hold);
+    if (t?.closest('.hm-page')) [...(e.dataTransfer?.files ?? [])].forEach(hold);
   }, true);
 }
 

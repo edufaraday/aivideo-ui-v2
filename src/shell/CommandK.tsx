@@ -2,9 +2,10 @@
    Opens on ⌘K / Ctrl+K anywhere and on the OPEN_CMDK window event (the sidebar's Search).
    On phones it takes the whole screen: the field at the top, big rows under the thumb, Cancel to leave. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { actions, fmtTime, sel, useAppState } from '@/data/store';
+import { actions, fmtTime, getState, sel, useAppState, VIEWERS } from '@/data/store';
 import type { Note, Person, Project, State, Version } from '@/data/types';
 import { match, navigate, routes, useLocation } from '@/app/router';
+import { openPath, viewPath } from '@/app/open';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
 import { Timecode } from '@/ui/parts';
@@ -19,10 +20,10 @@ const LIMIT = 6;
 type Action = { id: string; label: string; icon?: string; ava?: boolean; hint?: string; keys: string; run: () => void };
 
 /** The project a path is inside, if any: /p/:id and its views. */
-function projectInPath(path: string): { id: string; view: 'video' | 'playground' | 'canvas' | 'present' } | null {
+function projectInPath(path: string): { id: string; view: 'video' | 'doc' | 'canvas' | 'present' } | null {
   let m: Record<string, string> | null;
   if ((m = match('/p/:id', path))) return { id: m.id, view: 'video' };
-  if ((m = match('/p/:id/playground', path))) return { id: m.id, view: 'playground' };
+  if ((m = match('/p/:id/doc', path))) return { id: m.id, view: 'doc' };
   if ((m = match('/p/:id/canvas', path))) return { id: m.id, view: 'canvas' };
   if ((m = match('/p/:id/present', path))) return { id: m.id, view: 'present' };
   return null;
@@ -92,24 +93,33 @@ function buildActions(s: State, path: string): Action[] {
   const here = (to: string) => (to === '/' ? path === '/' : path.startsWith(to));
   const A: Action[] = [];
 
-  if (studio) A.push({ id: 'new', label: 'New project', icon: 'plus', keys: 'create start add make', run: () => navigate('/?new=1') });
+  // a project starts by being written in, drawn on or cut: each of the three opens blank, at once
+  if (studio) {
+    const blank = (view: 'doc' | 'canvas' | 'editor') => () => {
+      const id = actions.createProject({ title: 'Untitled', kind: 'ad', brief: '', canvas: view === 'canvas' });
+      navigate(viewPath(id, view));
+    };
+    A.push({ id: 'new', label: 'New Doc', icon: 'doc', keys: 'create start add make new project brief page write blank', run: blank('doc') });
+    A.push({ id: 'new-canvas', label: 'New Canvas', icon: 'frame', keys: 'create start add make new project board moodboard storyboard blank', run: blank('canvas') });
+    A.push({ id: 'new-editor', label: 'New edit', icon: 'film', keys: 'create start add make new project video editor timeline cut blank', run: blank('editor') });
+  }
   if (!guest) {
     A.push(s.avaOpen
       ? { id: 'ava', label: 'Close AVA', ava: true, hint: '⌘J', keys: 'ava copilot assistant chat hide panel', run: () => actions.avaToggle(false) }
       : { id: 'ava', label: 'Open AVA', ava: true, hint: '⌘J', keys: 'ava copilot assistant chat ask help generate edit', run: () => actions.avaToggle(true) });
   }
-  // inside a project: its other views, Playground first (the one people look for)
+  // inside a project: its other views
   const inP = guest ? null : projectInPath(path);
   const p = inP ? sel.project(s, inP.id) : undefined;
   if (inP && p) {
     const name = p.title.toLowerCase();
-    if (studio && inP.view !== 'playground') {
-      A.push({ id: 'go-playground', label: 'Go to Playground', icon: 'sparkle', keys: `go open playground generate images video audio ${name}`, run: () => navigate(`/p/${p.id}/playground`) });
+    if (inP.view !== 'doc') {
+      A.push({ id: 'go-doc', label: 'Go to Doc', icon: 'doc', keys: `go open doc page brief script tasks ${name}`, run: () => navigate(routes.doc(p.id)) });
     }
     if (inP.view !== 'video' && (studio || p.versionIds.length)) {
       A.push({ id: 'go-editor', label: 'Go to Editor', icon: 'film', keys: `go open editor video player notes cut ${name}`, run: () => navigate(routes.project(p.id)) });
     }
-    if (studio && inP.view !== 'canvas' && (p.hasCanvas || sel.directions(s, p.id).length)) {
+    if (studio && inP.view !== 'canvas') {
       A.push({ id: 'go-canvas', label: 'Go to Canvas', icon: 'frame', keys: `go open canvas board directions ${name}`, run: () => navigate(routes.canvas(p.id)) });
     }
     if (!studio && inP.view !== 'present' && sel.directions(s, p.id).length) {
@@ -127,9 +137,14 @@ function buildActions(s: State, path: string): Action[] {
     id: 'theme', label: dark ? 'Switch to light appearance' : 'Switch to dark appearance', icon: dark ? 'sun' : 'moon',
     keys: 'toggle appearance theme dark light mode', run: () => actions.setTheme(dark ? 'light' : 'dark'),
   });
-  if (role !== 'studio') A.push({ id: 'as-studio', label: 'View as studio (Eduardo)', icon: 'user', hint: 'Demo', keys: 'view as role switch user', run: () => { actions.viewAs('studio'); navigate('/'); } });
-  if (role !== 'client') A.push({ id: 'as-client', label: 'View as client (Laura)', icon: 'user', hint: 'Demo', keys: 'view as role switch user', run: () => { actions.viewAs('client'); navigate('/'); } });
-  if (role !== 'guest') A.push({ id: 'as-guest', label: 'View as a guest with a review link', icon: 'link', hint: 'Demo', keys: 'view as role switch user share', run: () => { actions.viewAs('guest'); navigate(routes.share('gl-money-lesson')); } });
+  VIEWERS.filter((id) => id !== s.viewer.personId).forEach((id) => {
+    if (id === 'guest') {
+      if (role !== 'guest') A.push({ id: 'as-guest', label: 'View as a guest with a review link', icon: 'link', hint: 'Demo', keys: 'view as role switch user share', run: () => { actions.viewAs('guest'); navigate(routes.share('gl-money-lesson')); } });
+      return;
+    }
+    const x = sel.person(s, id);
+    A.push({ id: `as-${id}`, label: `View as ${x.short}, ${x.role === 'client' ? 'client' : x.title.toLowerCase()}`, icon: 'user', hint: 'Demo', keys: `view as role switch user person ${x.name} ${x.title}`, run: () => { actions.viewAs(id); navigate('/'); } });
+  });
   A.push({
     id: 'reset', label: 'Reset the demo', icon: 'history', hint: 'Demo', keys: 'restart start over clear seed',
     run: () => { actions.resetDemo(); navigate('/'); toast('The demo is back where it started'); },
@@ -137,7 +152,7 @@ function buildActions(s: State, path: string): Action[] {
   return A;
 }
 
-const SUGGESTED = ['go-playground', 'go-present', 'go-editor', 'new', 'ava', 'go-projects', 'theme', 'go-home', 'as-studio', 'as-client'];
+const SUGGESTED = ['new', 'go-doc', 'go-canvas', 'go-present', 'go-editor', 'ava', 'go-projects', 'go-home', 'theme'];
 
 /* ====================================================================================================
    results
@@ -204,7 +219,8 @@ function folderName(s: State, p: Project): string {
 function runRow(row: Row, role: State['viewer']['role']) {
   switch (row.kind) {
     case 'project':
-      navigate(row.p.versionIds.length || role === 'studio' ? routes.project(row.p.id) : routes.present(row.p.id));
+      void role;
+      navigate(openPath(getState(), row.p));
       return;
     case 'note':
       navigate(routes.project(row.p.id, { v: row.v?.n, t: row.n.t, note: row.n.id }));

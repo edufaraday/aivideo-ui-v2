@@ -1,23 +1,28 @@
-/* The one composer. It says where the work will run (AIVideo, Claude Code or Claude), takes references from the
-   Library and files, and starts a project. For a client it is a brief to the studio.
-   On a wide stage the destination sits inside the pill; on phones it moves to a row under it (.hm-under), so the
-   pill keeps its room for words. Both are the same control; CSS shows one. */
-import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react';
+/* The one field. Everything starts here, and nothing has to be set up first.
+
+   Enter asks AVA: it reads what was said and opens the project in the view that suits it. The three names under the
+   field open a project in that view at once, blank or with what is already in the field. Files dropped anywhere on
+   Home travel with it. "@Marco … by Friday" gives the work to Marco: the sentence is the form (see assign.ts).
+   For a client the field is a brief to the studio. */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { actions, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
 import type { LibraryItem, TrayItem } from '@/data/types';
 import { navigate, routes } from '@/app/router';
+import { viewPath, type ProjectView } from '@/app/open';
 import { ClaudeGlyph, Icon } from '@/ui/Icon';
 import { NavIcon } from '@/ui/NavIcon';
 import { Menu } from '@/ui/parts';
 import { toast } from '@/ui/toast';
+import { AtMenu, atKey, atMatch, atQuery, type AtOption, type AtState } from '@/ui/AtMenu';
 import { buildPrompt, openInClaude, TARGETS } from '@/claude/handoff';
 import { flowBusy, registerDashboard, startFlow, useFlow, type StartOpts } from '@/flow/flow';
 import { titleFrom, type Intent } from './intents';
+import { pageFrom } from './assign';
 import { LibraryPicker, type PickerClose } from './LibraryPicker';
 
 type Dest = 'aivideo' | 'code' | 'chat';
-type Attached = { id: string; name: string; type: string };
+type Attached = { id: string; name: string; type: string; file?: File };
 type PickerState = { via: 'plus' | 'button' | 'at'; at?: number };
 type MenuItems = Parameters<typeof Menu>[0]['items'];
 
@@ -63,6 +68,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const [picker, setPicker] = useState<PickerState | null>(null);
   const [destPref, setDestPref] = useState(() => readLS(DEST_KEY));
   const [dropping, setDropping] = useState(false);
+  const [at, setAt] = useState<AtState | null>(null);
   // The Flow (src/flow): from Enter until the project has settled the field is locked, with its words still in it
   const flow = useFlow();
   const locked = flow.phase === 'letgo' || flow.phase === 'assemble';
@@ -105,10 +111,58 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
 
   const toggleRef = (id: string) => setRefs((r) => (r.includes(id) ? r.filter((x) => x !== id) : [...r, id]));
 
-  const addFiles = (list: FileList | null) => {
+  const addFiles = (list: FileList | File[] | null) => {
     if (!list?.length) return;
-    const next = [...list].map((f) => ({ id: `${f.name}-${f.size}-${f.lastModified}`, name: f.name, type: f.type }));
+    const next = [...list].map((f): Attached => ({ id: `${f.name}-${f.size}-${f.lastModified}`, name: f.name, type: f.type, file: f }));
     setFiles((cur) => [...cur, ...next.filter((n) => !cur.some((c) => c.id === n.id))]);
+  };
+
+  // files dropped anywhere on Home land in the field
+  const addRef = useRef(addFiles);
+  addRef.current = addFiles;
+  useEffect(() => {
+    const page = formRef.current?.closest<HTMLElement>('.hm-page');
+    if (!page) return;
+    let depth = 0;
+    const has = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+    const enter = (e: DragEvent) => { if (has(e)) { depth++; setDropping(true); } };
+    const over = (e: DragEvent) => { if (has(e)) e.preventDefault(); };
+    const leave = (e: DragEvent) => { if (has(e) && --depth <= 0) { depth = 0; setDropping(false); } };
+    const drop = (e: DragEvent) => {
+      if (!has(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setDropping(false);
+      addRef.current(e.dataTransfer?.files ?? null);
+      inputRef.current?.focus();
+    };
+    page.addEventListener('dragenter', enter);
+    page.addEventListener('dragover', over);
+    page.addEventListener('dragleave', leave);
+    page.addEventListener('drop', drop);
+    return () => {
+      page.removeEventListener('dragenter', enter);
+      page.removeEventListener('dragover', over);
+      page.removeEventListener('dragleave', leave);
+      page.removeEventListener('drop', drop);
+    };
+  }, [inputRef]);
+
+  // "@": the people this can be given to
+  const me = sel.me(s);
+  const atOptions = useMemo<AtOption[]>(() => {
+    if (!at) return [];
+    return s.people
+      .filter((x) => x.org === 'studio' && x.id !== me.id && atMatch(at.query, x.name))
+      .map((x) => ({ id: x.id, label: x.short, hint: x.title, person: x }));
+  }, [at, s.people, me.id]);
+  const pickAt = (o: AtOption) => {
+    if (!at) return;
+    const ins = `@${o.label} `;
+    const next = text.slice(0, at.start) + ins + text.slice(at.start + 1 + at.query.length).replace(/^ /, '');
+    setText(next);
+    setAt(null);
+    focusInput(at.start + ins.length);
   };
 
   const openPicker = (via: PickerState['via'], at?: number) => setPicker({ via, at });
@@ -135,11 +189,14 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     const caret = e.target.selectionStart ?? v.length;
     const typedAt = v.length === text.length + 1 && v[caret - 1] === '@' && (caret === 1 || /\s/.test(v[caret - 2] ?? ''));
     setText(v);
-    void typedAt; // v2: no Library to reference
+    void typedAt;
+    const q = client ? null : atQuery(v, caret);
+    setAt(q ? { ...q, i: 0 } : null);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) return;
+    if (atKey(e, at, atOptions, setAt, pickAt)) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       // motion lab: hold Option to watch the flow at quarter speed
@@ -165,7 +222,9 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     const st = getState();
     const lib = refItems;
     const me = sel.me(st);
-    const title = titleFrom(body, intent.label);
+    // what the message becomes on the project's page; a name in it ("@Marco … by Friday") makes it their task
+    const page = pageFrom(st, body, files);
+    const title = page.title ?? titleFrom(body, intent.label);
     const extra: string[] = [];
     if (lib.length) extra.push(`From the Library: ${lib.map((i) => `${i.name} (${KIND_LABEL[i.kind].one.toLowerCase()})`).join(', ')}.`);
     if (files.length) extra.push(`Files ${me.short} has for this: ${files.map((f) => f.name).join(', ')}.`);
@@ -176,11 +235,16 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     // or Playground), and the dashboard becomes that view around the words just typed. The flow creates the project
     // itself; the field keeps its words until it has settled (Esc brings everything back).
     if (!client && dest === 'aivideo') {
-      const started = startFlow({ prompt: body, files, heroIntent: intent, brief, poster, ...lab, onSettle: () => writeLS(DRAFT_KEY, null) });
+      const started = startFlow({
+        prompt: body, files, heroIntent: intent, brief, poster, blocks: page.blocks, members: page.members,
+        // work given to someone opens on the page that holds their task
+        ...(page.assignee ? { view: 'doc' as const, title } : null),
+        ...lab, onSettle: () => writeLS(DRAFT_KEY, null),
+      });
       if (started) return;
     }
 
-    const id = actions.createProject({ title, kind: intent.kind, aspect: intent.aspect, brief, canvas: intent.canvas, poster });
+    const id = actions.createProject({ title, kind: intent.kind, aspect: intent.aspect, brief, canvas: intent.canvas, poster, blocks: client ? undefined : page.blocks, members: page.members });
     reset();
 
     if (client) {
@@ -202,6 +266,21 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     });
     await openInClaude(dest, prompt);
     actions.setWorking(id, { by: 'claude', via: `${me.short}’s ${destLabel}`, what: intent.canvas ? 'Drafting the first directions' : 'Making the first cut', since: new Date().toISOString() });
+  }
+
+  /** Doc, Canvas or Editor: a project in that view, now. Blank, or holding what is already in the field. */
+  function start(view: ProjectView) {
+    if (flowBusy()) return;
+    const body = text.trim();
+    const st = getState();
+    const page = pageFrom(st, body, files);
+    const title = page.title ?? (body ? titleFrom(body, 'Untitled') : 'Untitled');
+    const blocks = page.blocks.length ? page.blocks : undefined;
+    const started = startFlow({ prompt: body, files, view, plain: true, title, brief: body, blocks, members: page.members, onSettle: () => writeLS(DRAFT_KEY, null) });
+    if (started) return;
+    const id = actions.createProject({ title, kind: 'ad', brief: body, canvas: view === 'canvas', blocks, members: page.members });
+    reset();
+    navigate(viewPath(id, view));
   }
 
   // the motion lab (window.__flow) types and sends through the real composer
@@ -270,9 +349,6 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
         onSubmit={(e) => { e.preventDefault(); void submit(); }}
         onFocus={() => setFocused(true)}
         onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
-        onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDropping(true); } }}
-        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false); }}
-        onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setDropping(false); addFiles(e.dataTransfer.files); }}
       >
         {attached ? (
           <ul className="hm-refs" aria-label="Attached">
@@ -329,13 +405,14 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
             value={text}
             onChange={onChange}
             onKeyDown={onKeyDown}
+            onBlur={() => setAt(null)}
             readOnly={locked}
             placeholder={intent.placeholder(s)}
             aria-label={client ? 'Your brief for AIVideo Studio' : `Describe it: ${intent.label.toLowerCase()}`}
             aria-describedby="hm-comp-hint"
             spellCheck
           />
-          <span id="hm-comp-hint" className="vh">Enter to send, Shift and Enter for a new line. With the field empty, left and right arrows change the idea.</span>
+          <span id="hm-comp-hint" className="vh">Enter to send, Shift and Enter for a new line. Type @ to give it to someone. With the field empty, left and right arrows change the idea.</span>
 
           <div className="hm-tools">
             {/* v2: no Library, no destination picker */}
@@ -384,7 +461,25 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
             onClose={closePicker}
           />
         ) : null}
+        {at ? <AtMenu anchor={formRef.current} options={atOptions} index={at.i} onIndex={(i) => setAt({ ...at, i })} onPick={pickAt} /> : null}
       </form>
+
+      {!client ? (
+        <div className="hm-start" role="group" aria-label="Start in">
+          {([['doc', 'Doc', 'doc'], ['canvas', 'Canvas', 'frame'], ['editor', 'Editor', 'film']] as const).map(([view, label, icon]) => (
+            <button
+              key={view}
+              type="button"
+              className="hm-start-b"
+              disabled={locked}
+              title={canSend || files.length ? `Open this in the ${label}` : `Open a blank ${label}`}
+              onClick={() => start(view)}
+            >
+              <Icon name={icon} size={16} />{label}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </>
   );
 }

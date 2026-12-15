@@ -1,8 +1,9 @@
 /* Reading the prompt (simulated). Deterministic keyword scoring, no network: which of the project's three views
-   suits what the person asked for, which of their words decided it, and a short name for the project. */
+   (Doc, Canvas, Editor) suits what the person asked for, which of their words decided it, and a short name for the
+   project. Words open the Doc, pictures the Canvas, footage the Editor. */
 import { titleFrom } from '@/screens/home/intents';
 
-export type FlowView = 'editor' | 'canvas' | 'playground';
+export type FlowView = 'doc' | 'canvas' | 'editor';
 
 export interface Analysis {
   view: FlowView;
@@ -45,21 +46,26 @@ const RULES: Record<FlowView, Rule[]> = {
     { re: /\b(?:script )?beats\b/gi, w: 2, why: 'beats are easier to move around on a board' },
     { re: /\bplan(?:s|ning)?\b/gi, w: 1.5, why: 'you are planning it' },
   ],
-  playground: [
-    { re: /\bstyle frames?\b/gi, w: 3, why: 'style frames are generated, then picked' },
-    { re: /\bgenerat(?:e|es|ing|ed)\b/gi, w: 3, why: 'you asked for things to be generated' },
-    { re: /\bshow me\b/gi, w: 2, why: 'you want to see options' },
-    { re: /\bimages?\b/gi, w: 2, why: 'you asked for images' },
-    { re: /\b(?:pictures?|photos?|stills?)\b/gi, w: 2, why: 'you asked for pictures' },
-    { re: /\bshots?\b/gi, w: 2, why: 'you asked for shots' },
-    { re: /\bb-?roll\b/gi, w: 2, why: 'you asked for b-roll' },
-    { re: /\bvariations?\b/gi, w: 2, why: 'you asked for variations' },
-    { re: /\brender(?:s|ing|ed)?\b/gi, w: 2, why: 'you asked for renders' },
-    { re: /\blooks\b/gi, w: 1.5, why: 'you want looks to compare' },
+  doc: [
+    { re: /\bbriefs?\b/gi, w: 4, why: 'a brief is written before anything is made' },
+    { re: /\bscripts?\b/gi, w: 3, why: 'a script is written first' },
+    { re: /\b(?:treatment|proposal|spec|specs|one-?pager)\b/gi, w: 3, why: 'this is something to write down' },
+    { re: /\b(?:write|draft)(?:s|ing)?\b/gi, w: 2, why: 'you asked for something written' },
+    { re: /\b(?:notes|agenda|recap|summary|to-?do|tasks?)\b/gi, w: 2, why: 'this belongs on a page' },
+    { re: /\b(?:assign|hand off|handoff)\b/gi, w: 2, why: 'someone else is going to pick this up' },
   ],
 };
+// what the Playground used to take: pictures are made and picked on the board now
+RULES.canvas.push(
+  { re: /\bstyle frames?\b/gi, w: 3, why: 'style frames are made and picked on the board' },
+  { re: /\bgenerat(?:e|es|ing|ed)\b/gi, w: 2.5, why: 'what gets generated lands on the board' },
+  { re: /\bshow me\b/gi, w: 2, why: 'you want to see options side by side' },
+  { re: /\b(?:images?|pictures?|photos?|stills?)\b/gi, w: 2, why: 'pictures are laid out on the board' },
+  { re: /\b(?:shots?|b-?roll|variations?|looks)\b/gi, w: 2, why: 'options are compared on the board' },
+  { re: /\b(?:key art|visuals?|references?)\b/gi, w: 2, why: 'visual ideas start on the board' },
+);
 
-const ORDER: FlowView[] = ['editor', 'canvas', 'playground'];
+const ORDER: FlowView[] = ['editor', 'canvas', 'doc'];
 
 /** overlapping or touching ranges become one, in reading order */
 function merge(ranges: Array<[number, number]>): Array<[number, number]> {
@@ -92,8 +98,8 @@ export function flowTitle(prompt: string, fallback: string): string {
 }
 
 export function analyze(prompt: string, o: { hasFootage?: boolean; heroIntent?: { id?: string; canvas?: boolean; label?: string } | null } = {}): Analysis {
-  const scores: Record<FlowView, number> = { editor: 0, canvas: 0, playground: 0 };
-  const hits: Record<FlowView, { range: [number, number]; w: number; why: string }[]> = { editor: [], canvas: [], playground: [] };
+  const scores: Record<FlowView, number> = { editor: 0, canvas: 0, doc: 0 };
+  const hits: Record<FlowView, { range: [number, number]; w: number; why: string }[]> = { editor: [], canvas: [], doc: [] };
 
   ORDER.forEach((view) => {
     RULES[view].forEach((rule) => {
@@ -111,7 +117,7 @@ export function analyze(prompt: string, o: { hasFootage?: boolean; heroIntent?: 
   // an attached video is footage, whatever the words say
   if (o.hasFootage) scores.editor += 5;
 
-  const best = Math.max(scores.editor, scores.canvas, scores.playground);
+  const best = Math.max(scores.editor, scores.canvas, scores.doc);
   const leaders = ORDER.filter((v) => scores[v] === best);
   // ties and no signal: the idea the hero was showing when they pressed Enter
   const heroView: FlowView = o.heroIntent?.canvas ?? o.heroIntent?.id === 'story' ? 'canvas' : 'editor';
@@ -122,7 +128,7 @@ export function analyze(prompt: string, o: { hasFootage?: boolean; heroIntent?: 
   const reason = top?.why
     ?? (view === 'editor' && o.hasFootage ? 'you attached footage'
       : view === 'canvas' ? 'an idea is easiest to shape on a board'
-      : view === 'playground' ? 'this starts with generating the pieces'
+      : view === 'doc' ? 'this starts with writing it down'
       : 'this reads like a video to cut');
 
   return {

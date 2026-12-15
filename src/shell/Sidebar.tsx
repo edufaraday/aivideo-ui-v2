@@ -1,10 +1,12 @@
 /* The left menu. The brand, two places (Home, Projects), then the projects you pinned and the ones you
-   opened lately, one click away. AVA and you at the bottom. Nothing else.
+   opened lately, one click away. You at the bottom. Nothing else.
+   New opens a blank page at once: a project starts by being written in, not by being set up.
    It is not shown inside a project: the project takes the whole width and its header leads back. */
 import type { CSSProperties } from 'react';
-import { actions, sel, useAppState } from '@/data/store';
+import { actions, sel, useAppState, VIEWERS } from '@/data/store';
 import type { Project } from '@/data/types';
 import { Link, navigate, routes, useLocation } from '@/app/router';
+import { openPath } from '@/app/open';
 import { Icon, Logo } from '@/ui/Icon';
 import { NavIcon } from '@/ui/NavIcon';
 import { Avatar, Menu } from '@/ui/parts';
@@ -33,14 +35,14 @@ export function Sidebar({ rail }: { rail: boolean }) {
 
       <div className="sb-group">
         {studio ? (
-          // v2: New opens a fresh, empty project straight away (no detour to the dashboard)
+          // New opens a blank page straight away, the caret in its title (no detour, nothing to fill in first)
           <button
             type="button"
             className="sb-i sb-new"
-            title="New project"
+            title="New: a blank Doc"
             onClick={() => {
-              const id = actions.createProject({ title: 'Untitled project', kind: 'ad', aspect: '9:16', brief: '' });
-              navigate(routes.project(id));
+              const id = actions.createProject({ title: 'Untitled', kind: 'ad', brief: '' });
+              navigate(routes.doc(id));
             }}
           >
             <span className="sb-plus"><NavIcon name="new" size={14} /></span>
@@ -76,10 +78,14 @@ export function Sidebar({ rail }: { rail: boolean }) {
           width={260}
           items={[
             { header: 'View as' },
-            { label: 'Studio — Eduardo', checked: s.viewer.role === 'studio', onSelect: () => { actions.viewAs('studio'); navigate('/'); } },
-            { label: 'Client — Laura', checked: s.viewer.role === 'client', onSelect: () => { actions.viewAs('client'); navigate('/'); } },
-            { label: 'Guest with a review link', checked: false, onSelect: () => { actions.viewAs('guest'); navigate(routes.share('gl-money-lesson')); } },
+            // the demo's people: each one opens on their own Home, with what waits for them
+            ...VIEWERS.map((id) => {
+              if (id === 'guest') return { label: 'Guest', hint: 'Review link', checked: false, onSelect: () => { actions.viewAs('guest'); navigate(routes.share('gl-money-lesson')); } };
+              const x = sel.person(s, id);
+              return { label: x.short, hint: x.role === 'client' ? 'Client' : x.title, checked: s.viewer.personId === id, onSelect: () => { actions.viewAs(id); navigate('/'); } };
+            }),
             'sep',
+            { label: 'Apps and tutorials', icon: 'bolt', onSelect: () => navigate(routes.more()) },
             { label: s.theme === 'light' ? 'Dark appearance' : 'Light appearance', icon: s.theme === 'light' ? 'moon' : 'sun', onSelect: () => actions.setTheme(s.theme === 'light' ? 'dark' : 'light') },
             'sep',
             { label: 'Reset the demo', icon: 'history', onSelect: () => { actions.resetDemo(); navigate('/'); } },
@@ -89,7 +95,7 @@ export function Sidebar({ rail }: { rail: boolean }) {
               <Avatar person={me} size="sm" />
               <span className="sb-label sb-me-t">
                 <span className="ellipsis">{me.name}</span>
-                <small className="ellipsis">{studio ? 'AIVideo Studio' : me.title}</small>
+                <small className="ellipsis">{me.title}</small>
               </span>
             </button>
           )}
@@ -100,6 +106,7 @@ export function Sidebar({ rail }: { rail: boolean }) {
 }
 
 function ProjectList({ title, items, path, pinnedList }: { title: string; items: Project[]; path: string; pinnedList?: boolean }) {
+  const s = useAppState();
   return (
     <div className="sb-sec">
       <div className="sb-h label sb-label">{title}</div>
@@ -108,8 +115,10 @@ function ProjectList({ title, items, path, pinnedList }: { title: string; items:
           const active = path.startsWith(`/p/${p.id}`);
           return (
             <li key={p.id} className="sb-p-li">
-              <Link to={p.versionIds.length ? routes.project(p.id) : routes.canvas(p.id)} className="sb-p" aria-current={active ? 'page' : undefined} title={p.title} data-id={p.id}>
-                <span className="sb-thumb" style={{ backgroundImage: p.poster ? `url(${p.poster})` : undefined } as CSSProperties} aria-hidden="true" />
+              <Link to={openPath(s, p)} className="sb-p" aria-current={active ? 'page' : undefined} title={p.title} data-id={p.id}>
+                <span className="sb-thumb" style={{ backgroundImage: p.poster ? `url(${p.poster})` : undefined } as CSSProperties} aria-hidden="true">
+                  {p.poster ? null : <Icon name="doc" size={13} />}
+                </span>
                 <span className="sb-label ellipsis">{p.title}</span>
               </Link>
               {pinnedList ? (

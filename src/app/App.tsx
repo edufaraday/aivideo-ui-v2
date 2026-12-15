@@ -10,6 +10,7 @@ import { AvaPanel } from '@/ava/AvaPanel';
 import { Toasts } from '@/ui/toast';
 import { SaveFormatDialog } from '@/formats/SaveFormatDialog';
 import { Home } from '@/screens/home/Home';
+import { More } from '@/screens/home/More';
 import { Projects } from '@/screens/projects/Projects';
 import { ProjectScreen } from '@/screens/project/ProjectScreen';
 import { Share } from '@/screens/share/Share';
@@ -63,6 +64,9 @@ export function App() {
   } else if (RETIRED(path)) {
     queueMicrotask(() => navigate(routes.home(), { replace: true }));
   }
+  // the Playground is gone: its prompt box lives in the Media Panel, and what it makes lands on the Canvas
+  const oldPlayground = match('/p/:id/playground', path);
+  if (oldPlayground) queueMicrotask(() => navigate(routes.canvas(oldPlayground.id), { replace: true }));
 
   let screen: React.ReactElement;
   let m: Record<string, string> | null;
@@ -70,17 +74,18 @@ export function App() {
   if (share) screen = <Share shareId={share.sid} timelineId={share.tl} />;
   else if (path === '/' || RETIRED(path)) screen = <Home />;
   else if (path === '/projects') screen = <Projects />;
+  else if (path === '/more') screen = <More />;
   else if (path === '/library') screen = <Library />;
   else if ((m = match('/library/item/:id', path))) screen = <Library itemId={m.id} />;
   else if ((m = match('/library/:lib/item/:id', path))) screen = <Library libraryId={m.lib} itemId={m.id} />;
   else if ((m = match('/library/:x', path))) screen = (LIBRARY_KINDS as string[]).includes(m.x) ? <Library kind={m.x as LibraryKind} /> : <Library libraryId={m.x} />;
   else if ((m = match('/p/:id', path))) screen = <ProjectScreen id={m.id} view="video" />;
+  else if ((m = match('/p/:id/doc', path))) screen = <ProjectScreen id={m.id} view="doc" />;
   else if ((m = match('/p/:id/canvas', path))) screen = <ProjectScreen id={m.id} view="canvas" />;
-  else if ((m = match('/p/:id/playground', path))) screen = <ProjectScreen id={m.id} view="playground" />;
   else if ((m = match('/p/:id/present', path))) screen = <ProjectScreen id={m.id} view="present" />;
   else screen = <NotFound />;
 
-  // inside a project (Editor, Canvas, Playground, Present) and on review links the work takes the whole width:
+  // inside a project (Doc, Canvas, Editor, Present) and on review links the work takes the whole width:
   // no left menu, no tab bar. The project header carries the way back.
   const bare = !!share || isProject;
   const rail = s.sidebarCollapsed;

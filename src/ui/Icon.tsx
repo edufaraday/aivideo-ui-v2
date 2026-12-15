@@ -95,6 +95,13 @@ const P: Record<string, string> = {
   bolt: 'M13 3.5 5.5 13.5H12l-1 7 7.5-10H12z',
   key: 'M8.5 12.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM11 13.5 19.5 5M16 8.5l2.5 2.5M14 10.5l2 2',
   wand: 'M5 19l10-10M14 5.5V3.5M18.5 10H20.5M16.8 7.2l1.4-1.4M17.5 12.5l1 1M11.5 6.5l-1-1',
+  doc: 'M7 3.5h7.5l3.5 3.5v13.5H7zM14.5 3.5V7H18M10 11.5h5M10 15h5',
+  heading: 'M6.5 5.5v13M17.5 5.5v13M6.5 12h11',
+  quote: 'M6 6.5v11M10.5 8.5h8M10.5 12h8M10.5 15.5h5',
+  bold: 'M7.5 5.5h5.2a3.2 3.2 0 0 1 0 6.5H7.5zM7.5 12h6a3.2 3.2 0 0 1 0 6.5h-6z',
+  italic: 'M10.5 5.5h6M7.5 18.5h6M14 5.5l-4 13',
+  calendar: 'M5 6.5h14v13H5zM5 10.5h14M9 4v4M15 4v4',
+  edit: 'M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM14 7l3 3',
 };
 
 export type IconName = keyof typeof P | string;

@@ -1,6 +1,6 @@
 /* Demo data. Greenlight is the client in focus; its media comes from the AIVideo Brain. Times are relative to
    the moment the seed is built, so "2m ago" stays true. */
-import type { Activity, AvaMessage, ClaudeSession, Direction, Folder, Format, Generation, Library, LibraryItem, Note, Person, Project, State, Timeline, Version, Workspace } from './types';
+import type { Activity, AvaMessage, ClaudeSession, Direction, Doc, DocBlock, Folder, Format, Generation, Library, LibraryItem, Note, Person, Project, State, Timeline, Version, Workspace } from './types';
 
 const M = '/media';
 export const media = {
@@ -109,6 +109,13 @@ export function seed(now = Date.now()): State {
       brief: 'Internal. Six hooks on the same line, each with a different effect from the library, to pick two for paid tests.',
       createdAt: ago(5 * D), updatedAt: ago(2 * D), members: ['eduardo', 'marco', 'claude'],
       versionIds: ['ver_fx_1'], hasCanvas: true,
+    },
+    {
+      id: 'prj_hub_launch', workspaceId: 'greenlight', title: 'Family Hub launch teaser', kind: 'ad', aspect: '9:16',
+      poster: media.img('hub_2.jpg'),
+      brief: 'Laura sent the raw footage from the launch shoot. We need a 30-second teaser for paid social: one parent, one problem, Family Hub as the answer.',
+      createdAt: ago(3 * H), updatedAt: ago(2 * H + 20), members: ['sofia', 'marco', 'eduardo'],
+      versionIds: [], shareId: 'gl-hub-launch', hasCanvas: true,
     },
     // other clients
     {
@@ -263,6 +270,16 @@ export function seed(now = Date.now()): State {
     {
       id: 'nte_p1', projectId: 'prj_spend', versionId: 'ver_spend_1', t: 6.0, tEnd: 9.0, authorId: 'marco', createdAt: ago(40),
       body: 'B-roll here: the hourglass prop, slow push-in.', visibility: 'studio', status: 'claude', replies: [{ id: 'rep_8', authorId: 'claude', body: 'Generating with the Isometric lesson style. 2 of 6 shots ready.', createdAt: ago(4) }],
+    },
+    // notes on lines of the Doc: the same note, anchored to a paragraph
+    {
+      id: 'nte_d1', projectId: 'prj_money_lesson', versionId: '', t: 0, blockId: 'blk_ml_hook', authorId: 'laura', createdAt: ago(3 * H + 20),
+      body: 'Can the hook say “bills” instead of “fixed costs”? Parents search for bills.', visibility: 'everyone', status: 'open',
+      replies: [{ id: 'rep_d1', authorId: 'sofia', body: 'Yes for the hook. The lesson itself keeps the real term.', createdAt: ago(3 * H) }],
+    },
+    {
+      id: 'nte_d2', projectId: 'prj_hub_launch', versionId: '', t: 0, blockId: 'blk_hl_ask', authorId: 'eduardo', createdAt: ago(2 * H + 30),
+      body: 'Lead with the kitchen scene. It is the only take where the Hub is on screen from the first second.', visibility: 'studio', status: 'open', replies: [],
     },
     {
       id: 'nte_l1', projectId: 'prj_lumen_serum', versionId: 'ver_lumen_1', t: 1.4, authorId: 'nina', createdAt: ago(80),
@@ -472,6 +489,8 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     gen({ projectId: 'prj_spend', kind: 'video', prompt: 'Hourglass prop, slow push-in, Lesson yellow.', model: 'H3 Max', src: media.video('clip_speed'), poster: media.poster('clip_speed'), duration: 5.17, by: 'claude', folder: 'B-roll', ago: 6 }),
     gen({ projectId: 'prj_spend', kind: 'video', prompt: 'Receipts pile up, isometric.', model: 'H3 Max', src: media.video('clip_misc'), poster: media.poster('clip_misc'), duration: 5.17, by: 'claude', folder: 'B-roll', ago: 5 }),
     ...[0, 1, 2, 3].map((i) => gen({ projectId: 'prj_spend', kind: 'video', prompt: ['Shopping bag tips over, coins spill', 'Calendar with a 24 h ring', 'Phone shows “Add to cart”', 'Wallet closes slowly'][i], model: 'H3 Max', src: '', status: 'generating', by: 'claude', folder: 'B-roll', ago: 1 })),
+    ...([['creator', 'Kitchen interview, take 3', 15.04], ['host', 'Desk walkthrough', 15.04], ['teen', 'Mia on the family calendar', 15.04]] as const).map(([c, name, d], i) => gen({ projectId: 'prj_hub_launch', kind: 'video', prompt: name, model: 'Upload', src: media.video(c), poster: media.poster(c), duration: d, by: 'sofia', folder: 'Client footage', upload: true, ago: 3 * 60 - i })),
+    ...([['hub_1.jpg', 'Family Hub on the counter'], ['hub_3.jpg', 'Family Hub, close'], ['ai_hub1.jpg', 'Family at the Hub']] as const).map(([f, name], i) => gen({ projectId: 'prj_hub_launch', kind: 'image', prompt: name, model: 'Upload', src: media.img(f), poster: media.img(f), aspect: '1:1', by: 'sofia', folder: 'Client footage', upload: true, ago: 3 * 60 - 4 - i })),
     ...(['ui', 'numbers', 'charts', 'flow'] as const).map((c, i) => gen({ projectId: 'prj_aspire_w2', kind: 'video', prompt: ['Business IQ 100 card over the tower', 'Financial IQ 20 counter', 'Gold bars stack', 'Money moves to the right column'][i], model: 'Kling 4.0', src: media.video('clip_' + c), poster: media.poster('clip_' + c), duration: 5.17, by: 'claude', folder: 'Ad 1', ago: 60 + i })),
   ];
 
@@ -490,6 +509,54 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     { id: 'am_5', role: 'ava', text: 'Five notes. Greenlight asked for the hook number on the first frame (0:02), prices that strike through one by one (0:22) and lesson colours on the pie (1:06). Mark needs “plus tax” under $17.99/mo (0:44). You flagged the VO level at 0:58, which only the studio sees.', suggestions: ['Make v4 from these notes', 'Hand them to Claude Code', 'Draft a reply to Laura'], createdAt: ago(29) },
   ];
 
+
+  /* The Doc: one page per project. Tasks are lines of it, with a name and a date. */
+  const day = (n: number) => { const d = new Date(now + n * D * 60_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const b = (id: string, type: DocBlock['type'], html: string, x: Partial<DocBlock> = {}): DocBlock => ({ id, type, html, ...x });
+  const docOf = (projectId: string, by: string, min: number, blocks: DocBlock[], history: Doc['history'] = []): Doc => ({ projectId, blocks, updatedAt: ago(min), updatedBy: by, history });
+  const moneyV1: DocBlock[] = [
+    b('blk_ml_ask', 'p', 'A 90-second lesson for parents and teens on fixed costs: what they are and three everyday examples.'),
+    b('blk_ml_h1', 'h', 'Script'),
+    b('blk_ml_hook', 'li', '<b>Hook.</b> A question with a number on screen from the first frame.'),
+    b('blk_ml_ex', 'li', '<b>Three examples.</b> Rent, phone plan, streaming. Everyday, specific, priced.'),
+  ];
+  const docs: Doc[] = [
+    docOf('prj_money_lesson', 'sofia', 30, [
+      b('blk_ml_ask', 'p', 'A 90-second lesson for parents and teens on fixed costs: what they are, three everyday examples, and the rule of thumb. Isometric lesson style, narrator voice, ends on Family Hub.'),
+      b('blk_ml_h1', 'h', 'Script'),
+      b('blk_ml_hook', 'li', '<b>Hook, 0 to 3 s.</b> A question with a number on screen from the first frame: “Spent last month: $???”'),
+      b('blk_ml_idea', 'li', '<b>The idea, 3 to 15 s.</b> Fixed costs are the bills that stay the same every month.'),
+      b('blk_ml_ex', 'li', '<b>Three examples, 15 to 60 s.</b> Rent, phone plan, streaming. Everyday, specific, priced.'),
+      b('blk_ml_rule', 'li', '<b>The rule of thumb, 60 to 80 s.</b> One chart, three colours from the lesson palette.'),
+      b('blk_ml_close', 'li', '<b>Close.</b> Where Family Hub helps. No hard sell.'),
+      b('blk_ml_h2', 'h', 'To do'),
+      b('blk_ml_t1', 'task', 'Make v4 from the notes on v3', { assigneeId: 'eduardo', due: day(1), by: 'sofia', target: { view: 'editor' } }),
+      b('blk_ml_t2', 'task', 'Duck the music under the narrator at 0:58', { assigneeId: 'marco', due: day(1), by: 'sofia', target: { view: 'editor' } }),
+      b('blk_ml_t3', 'task', 'Rebuild in the isometric lesson style Laura picked', { assigneeId: 'ana', done: true, by: 'eduardo' }),
+    ], [
+      { id: 'snap_ml_1', at: ago(9 * D), by: 'eduardo', title: 'Money lesson: Fixed costs', blocks: moneyV1 },
+    ]),
+    docOf('prj_holiday', 'eduardo', 1 * D, [
+      b('blk_ho_ask', 'p', 'Four directions for the holiday push: Family Hub and the Greenlight Card as gifts. We pick one by Friday so we can produce 12 statics and 3 videos.'),
+      b('blk_ho_f1', 'frame', '', { directionId: 'dir_h1' }),
+      b('blk_ho_p2', 'p', 'Laura leans towards the glossy frame and asked to see one with snow outside the window.'),
+      b('blk_ho_t1', 'task', 'Explore a fifth direction: snow at the window', { assigneeId: 'ana', due: day(1), by: 'eduardo', target: { view: 'canvas' } }),
+      b('blk_ho_t2', 'task', 'Pick a direction with Laura', { assigneeId: 'eduardo', due: day(3), by: 'sofia' }),
+    ]),
+    docOf('prj_hub_launch', 'sofia', 2 * H + 20, [
+      b('blk_hl_ask', 'p', 'Laura sent the raw footage from the launch shoot. We need a 30-second teaser for paid social: one parent, one problem, Family Hub as the answer.'),
+      b('blk_hl_media', 'media', '', { folder: 'Client footage' }),
+      b('blk_hl_p2', 'p', 'Open on the kitchen interview. End on the price card: Family Hub, from $79, with the 30-day guarantee.'),
+      b('blk_hl_t1', 'task', 'Cut the 30-second teaser from this footage', { assigneeId: 'marco', due: day(2), by: 'sofia', target: { view: 'editor' } }),
+    ]),
+    docOf('prj_hub_ugc', 'marco', 3 * H, [
+      b('blk_hu_ask', 'p', 'Jordan talks to camera about the family calendar living in one parent’s head. 15 seconds, captions in brand teal. Dana and Mia read the same script.'),
+      b('blk_hu_t1', 'task', 'Watch Dana’s and Mia’s versions before they go to Laura', { assigneeId: 'sofia', due: day(0), by: 'marco', target: { view: 'editor', tl: 'tl_hub_dana' } }),
+    ]),
+  ];
+  // every other project has its page too: the brief it started from
+  projects.forEach((p) => { if (!docs.some((d) => d.projectId === p.id)) docs.push(docOf(p.id, p.members[0] ?? 'eduardo', 60, [b(`blk_${p.id.slice(4)}_ask`, 'p', p.brief)])); });
+
   const sessions: ClaudeSession[] = [
     { id: 'ses_1', personId: 'eduardo', app: 'Claude Code', device: 'MacBook Pro', lastActive: ago(0), projectId: 'prj_money_lesson', status: 'active' },
     { id: 'ses_2', personId: 'marco', app: 'Claude Code', device: 'Studio iMac', lastActive: ago(4), projectId: 'prj_spend', status: 'active' },
@@ -498,7 +565,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
 
   const folderSeed = seedFolders(now);
   return {
-    v: 7,
+    v: 8,
     viewer: { personId: 'eduardo', role: 'studio' },
     workspaceId: 'greenlight',
     theme: 'dark',
@@ -509,7 +576,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     folders: folderSeed.folders,
     pinned: ['prj_money_lesson', 'prj_holiday'],
     favorites: ['prj_money_lesson'],
-    recent: ['prj_money_lesson', 'prj_holiday', 'prj_hub_ugc', 'prj_spend', 'prj_safekids'],
+    recent: ['prj_money_lesson', 'prj_holiday', 'prj_hub_launch', 'prj_hub_ugc', 'prj_spend', 'prj_safekids'],
     tray: [],
     claudeTarget: 'code',
     permissions: { generate: 'ask', generateLimit: 50, resolveNotes: false, shareWithClient: false, deliverVersions: true },
@@ -517,6 +584,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     timelines,
     formats,
     libraries,
+    docs,
     avaOpen: false,
     ava: { prj_money_lesson: avaMoney },
   };

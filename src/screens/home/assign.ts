@@ -1,0 +1,80 @@
+/* What a message written on Home becomes on the project's page.
+
+   The words are the brief, as they were said. Files that came with them show on the page as the project's footage.
+   If the message names someone ("… @Marco by Friday"), the sentence that carries the name is their task, with its
+   day; everything else is the context they will read above it. Nothing is asked: the sentence is the form. */
+import { docHtml, parseDue } from '@/data/store';
+import type { DocBlock, Person, State } from '@/data/types';
+import { UPLOADS } from '@/screens/project/media/local';
+import { sameName } from '@/ui/AtMenu';
+import { titleFrom } from './intents';
+
+type Block = Omit<DocBlock, 'id'>;
+export interface Page {
+  blocks: Block[];
+  /** the person the message gave the work to, if it named one */
+  assignee?: Person;
+  members?: string[];
+  title?: string;
+}
+
+const MENTION = /(^|[\s(])@([\p{L}]+)[,:]?/gu;
+const ASK = /^(?:please|can you|could you|would you|will you)\b[\s,]*/i;
+const EDIT = /\b(cut|edit|trim|teaser|assemble|subtitles?|captions?|sound|mix|grade|render|export|version)\b/i;
+const BOARD = /\b(explore|directions?|moodboard|design|visuals?|storyboard|key art|look|frames?|sketch|concepts?|ideas?)\b/i;
+
+const tidy = (t: string) => {
+  const out = t.replace(/\s+/g, ' ').replace(ASK, '').replace(/[\s,;:]+$/, '').replace(/^[\s,;:]+/, '').replace(/\s+([,.;:!?])/g, '$1').trim();
+  return out.charAt(0).toUpperCase() + out.slice(1);
+};
+
+export function pageFrom(s: State, body: string, files: { type: string }[]): Page {
+  const me = s.viewer.personId;
+  const team = s.people.filter((x) => x.org === 'studio');
+  const paras = body.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  const media: Block[] = files.length ? [{ type: 'media', html: '', folder: UPLOADS }] : [];
+  const plain = (): Page => ({ blocks: [...paras.map((p): Block => ({ type: 'p', html: docHtml(p) })), ...media] });
+
+  const sentences = paras.flatMap((p, para) => p.split(/(?<=[.!?])\s+/).map((text) => ({ text, para })));
+  let who: Person | undefined;
+  let at = -1;
+  let mention = '';
+  let lead = '';
+  sentences.some((sn, i) => {
+    for (const m of sn.text.matchAll(MENTION)) {
+      const p = team.find((x) => sameName(x.short, m[2]));
+      if (p) { who = p; at = i; mention = m[0]; lead = m[1]; return true; }
+    }
+    return false;
+  });
+  if (!who || at < 0) return plain();
+  const person: Person = who;
+
+  // the sentence with the name, without the name and without its day
+  let task = sentences[at].text.replace(mention, lead).trim().replace(/[.!]+$/, '').trim();
+  const due = parseDue(task);
+  if (due) task = task.slice(0, task.length - due.match.length);
+  task = tidy(task);
+  const taken = new Set([at]);
+  // "@Marco by Friday" on its own points at what was said just before it
+  if (task.replace(/[^\p{L}]/gu, '').length < 3) {
+    const before = at > 0 ? at - 1 : -1;
+    if (before >= 0) { task = tidy(sentences[before].text.replace(/[.!]+$/, '')); taken.add(before); }
+    else task = files.length ? 'Take a look at this' : 'Take this on';
+  }
+  const context = paras.map((_, para) => sentences.filter((sn, i) => sn.para === para && !taken.has(i)).map((sn) => sn.text).join(' ')).filter(Boolean);
+  const footage = files.some((f) => f.type.startsWith('video/'));
+  const target: Block['target'] = footage || EDIT.test(task) ? { view: 'editor' } : BOARD.test(task) ? { view: 'canvas' } : undefined;
+
+  return {
+    assignee: person,
+    members: [...new Set([me, person.id])],
+    // the first clause names the work: "Cut a 30-second teaser, keep it warm" is "Cut a 30-second teaser"
+    title: titleFrom(task.split(/[,;:(]| [–—-] /)[0], 'Untitled'),
+    blocks: [
+      ...context.map((p): Block => ({ type: 'p', html: docHtml(p) })),
+      ...media,
+      { type: 'task', html: docHtml(task), assigneeId: person.id, due: due?.day, by: me, target },
+    ],
+  };
+}

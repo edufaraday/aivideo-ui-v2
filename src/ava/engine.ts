@@ -5,17 +5,18 @@
    Streaming text lives here, outside the app store, so a reply that types itself out re-renders one message,
    not the whole app. It is written to the store once, when the sentence is finished. */
 import { useSyncExternalStore } from 'react';
-import { actions, fmtAgoLong, fmtTime, getState, KIND_LABEL, sel } from '@/data/store';
+import { actions, docText, fmtAgoLong, fmtDue, fmtTime, getState, KIND_LABEL, sel } from '@/data/store';
 import { media, POOLS } from '@/data/seed';
 import type { AvaMessage, AvaStep, AvaStepKind, Aspect, GenKind, LibraryItem, Note, Project, ProjectKind, State, Version } from '@/data/types';
 import { match, routes } from '@/app/router';
 import { notePlan } from './notes';
+import { draftBrief } from './draft';
 
 /* ====================================================================================================
    threads
    ==================================================================================================== */
 
-const PROJECT_ROUTES = ['/p/:id', '/p/:id/playground', '/p/:id/canvas', '/p/:id/present'];
+const PROJECT_ROUTES = ['/p/:id', '/p/:id/doc', '/p/:id/canvas', '/p/:id/present'];
 
 export function projectIdFromPath(path: string): string | undefined {
   for (const r of PROJECT_ROUTES) {
@@ -404,7 +405,8 @@ async function route(c: Ctx) {
   pending.delete(c.run.thread);
   if (c.refs.length) await readRefs(c);
   if (!L) return aboutRefs(c);
-  if (/\bopen\b.*\b(playground|canvas|editor|library|directions)\b/.test(L)) return openPlace(c);
+  if (/\bopen\b.*\b(doc|brief|page|canvas|editor|library|directions)\b/.test(L)) return openPlace(c);
+  if (/\b(write|draft|outline|finish)\b.*\b(brief|doc|page|script|rest)\b/.test(L) && !/\b(reply|note|answer|response)\b/.test(L)) return writeBrief(c);
   // only the comments: say what they ask for
   if (c.comments && !L) return summary(c);
   if (/\bsend\b.*\b(review|v\d+ to|it to|this to)\b|\bshare (it |this |v\d+ )?with\b/.test(L)) return sendForReview(c);
@@ -421,6 +423,16 @@ async function route(c: Ctx) {
   if (c.refs.length) return aboutRefs(c);
   if (c.comments) return /\b(fix|address|apply|do|cut|change|make)\b/.test(L) ? nextVersion(c) : summary(c);
   return help(c);
+}
+
+/** AVA writes on the project's page */
+async function writeBrief(c: Ctx) {
+  const p = await needProject(c, false, (x) => `Write the brief for ${shortTitle(x)}`);
+  if (!p) return;
+  await step(c.run, 'read', 'Reading the page', 'Read the page', { ms: jitter(400, 700) });
+  const n = draftBrief(p.id);
+  await step(c.run, 'edit', 'Writing the outline', `Wrote ${n} lines in the Doc`, { ms: 240 * n + 200 });
+  await answer(c, 'There’s a first outline on the page: the deliverables and a to-do list. Give a task to someone with **@** and a day, and it shows up on their Home.', { link: { label: 'Open the Doc', to: routes.doc(p.id) } });
 }
 
 async function answer(c: Ctx, text: string, extra: Pick<AvaMessage, 'link' | 'suggestions'> = {}) {
@@ -463,9 +475,11 @@ async function openPlace(c: Ctx) {
   const p = c.here ?? findProject(getState(), L);
   if (/library/.test(L)) return answer(c, 'Here’s the Library.', { link: { label: 'Open the Library', to: routes.library() } });
   if (!p) return answer(c, 'Open a project first, or name it in your message.');
+  if (/\b(doc|brief|page|script)\b/.test(L)) return answer(c, `Here’s the Doc for ${p.title}.`, { link: { label: 'Open the Doc', to: routes.doc(p.id) } });
   if (/playground/.test(L)) {
     if (c.client) return decline(c);
-    return answer(c, `Here’s the Playground for ${p.title}.`, { link: { label: 'Open the Playground', to: `/p/${p.id}/playground` } });
+    // the Playground is part of the Canvas now: the prompt box is in its Media panel, and what it makes lands on the board
+    return answer(c, `What you make for ${p.title} is made on its Canvas now: the prompt box is in the Media panel there.`, { link: { label: 'Open the Canvas', to: routes.canvas(p.id) } });
   }
   if (/canvas/.test(L) && !c.client) return answer(c, `Here’s the Canvas for ${p.title}.`, { link: { label: 'Open the Canvas', to: routes.canvas(p.id) } });
   if (/directions|canvas/.test(L)) return answer(c, `Here are the directions for ${p.title}.`, { link: { label: 'Open the directions', to: routes.present(p.id) } });
@@ -490,7 +504,7 @@ async function help(c: Ctx) {
     return answer(c, `I can summarise the notes, explain what changed between versions and draft a note for the studio${c.here ? '' : ', on any project you name'}. The studio makes the changes.`, { suggestions: clientSuggestions(c) });
   }
   if (c.here) {
-    return answer(c, `I work inside ${c.here.title}. Ask me to summarise the notes, make the next version from them, generate shots in the Playground, draft a reply, or send the cut for review.`, { suggestions: starters(s, c.run.thread).slice(0, 3) });
+    return answer(c, `I work inside ${c.here.title}. Ask me to summarise the notes, make the next version from them, generate shots onto the Canvas, write the brief, draft a reply, or send the cut for review.`, { suggestions: starters(s, c.run.thread).slice(0, 3) });
   }
   return answer(c, 'I work inside AIVideo. I can tell you what needs you, start a project from one line, find or make a voice, and check on any project by name.', { suggestions: starters(s, c.run.thread).slice(0, 3) });
 }
@@ -504,7 +518,7 @@ async function summary(c: Ctx) {
   const v = sel.visibleVersions(s, p.id).at(-1);
   if (!v) {
     if (sel.directions(s, p.id).length) return directions(c);
-    return answer(c, `${p.title} has no version yet, so there’s nothing to note on.${c.client ? '' : ' Generate the first pieces in the Playground.'}`, c.client ? {} : { suggestions: ['Generate 4 b-roll shots'] });
+    return answer(c, `${p.title} has no version yet, so there’s nothing to note on.${c.client ? '' : ' Generate the first pieces on the Canvas.'}`, c.client ? {} : { suggestions: ['Generate 4 b-roll shots'] });
   }
   const open = sel.openNotes(s, p.id);
   await step(c.run, 'read', `Reading the notes on v${v.n}`, open.length ? `Read ${open.length} open ${plural(open.length, 'note')} on v${v.n}` : `Read the notes on v${v.n}`, { detail: open.length ? noteNames(s, open) : undefined });
@@ -580,7 +594,7 @@ async function nextVersion(c: Ctx) {
   if (!p) return;
   let s = getState();
   const v = sel.latest(s, p.id);
-  if (!v) return answer(c, `${p.title} has no version yet, so there are no notes to work from. Generate the first pieces in the Playground.`, { link: { label: 'Open the Playground', to: `/p/${p.id}/playground` } });
+  if (!v) return answer(c, `${p.title} has no version yet, so there are no notes to work from. Generate the first pieces on the Canvas.`, { link: { label: 'Open the Canvas', to: routes.canvas(p.id) } });
   const open = sel.openNotes(s, p.id);
   if (!open.length) return answer(c, `There are no open notes on v${v.n}, so there’s nothing to make yet.`, { suggestions: ['Generate 4 b-roll shots', ...(v.n > 1 ? [`What changed since v${v.n - 1}?`] : [])] });
   const next = v.n + 1;
@@ -781,7 +795,7 @@ async function directions(c: Ctx) {
   await answer(c, L.join('\n'), { link: { label: c.client ? 'Open the directions' : `Open ${shortTitle(waiting[0])}`, to: c.client ? routes.present(waiting[0].id) : routes.canvas(waiting[0].id) } });
 }
 
-/* ---------- Playground ---------- */
+/* ---------- generating: what AVA makes lands in the project's media, in the From AVA folder ---------- */
 
 function cleanPrompt(text: string): string {
   return text
@@ -844,9 +858,9 @@ async function generate(c: Ctx) {
       return { media: m, label: ready === n ? `Generated ${n} ${noun}` : `${ready} of ${n} ${many} ready` };
     },
   });
-  const where = 'in the Playground, in the From AVA folder';
-  await answer(c, ready === n ? `${Num(n)} ${noun} ${n === 1 ? 'is' : 'are'} ${where}. Star the ones you like and save them to the Library from there.` : `${Num(ready)} of ${num(n)} ${many} are ready ${where}. The rest will land there in a moment.`, {
-    link: { label: 'Open the Playground', to: `/p/${p.id}/playground` },
+  const where = 'in the project’s media, in the From AVA folder';
+  await answer(c, ready === n ? `${Num(n)} ${noun} ${n === 1 ? 'is' : 'are'} ${where}. Drag the ones you like onto the board or the timeline.` : `${Num(ready)} of ${num(n)} ${many} are ready ${where}. The rest will land there in a moment.`, {
+    link: { label: 'Open the Canvas', to: routes.canvas(p.id) },
     suggestions: [`Generate ${n} more like these`],
   });
 }
@@ -940,7 +954,7 @@ async function startProject(c: Ctx) {
   await step(c.run, 'think', 'Writing the brief', 'Wrote the brief and started the project', { detail: `${secs ? `${secs} s · ` : ''}${shape[aspect]} · ${kindWord[kind] ?? 'video'}` });
   ensureAlive(c.run);
   const id = actions.createProject({ title, kind, aspect, brief, canvas: true, poster: product?.images[0] });
-  await answer(c, `Started **${title}**. The brief:\n\n> ${brief}\n\nGenerate the first shots in its Playground.`, { link: { label: 'Open the Playground', to: `/p/${id}/playground` } });
+  await answer(c, `Started **${title}**. The brief is on its page:\n\n> ${brief}`, { link: { label: 'Open the Doc', to: routes.doc(id) }, suggestions: ['Generate 4 images'] });
 }
 
 /* ---------- what needs you ---------- */
@@ -962,6 +976,16 @@ async function status(c: Ctx) {
     return answer(c, out.join('\n'), needs[0] ? { link: { label: `Open ${shortTitle(needs[0])}`, to: needsLink(s, needs[0], true) } } : {});
   }
 
+  // their own tasks first, by day: the same list Home shows
+  const mine = sel.needs(s).flatMap((n) => (n.kind === 'task' ? [n] : []));
+  if (mine.length) {
+    out.push(`${Num(mine.length)} ${plural(mine.length, 'task is', 'tasks are')} yours:`, '', ...mine.map((n) => {
+      const due = fmtDue(n.block.due);
+      const to = n.block.target?.view === 'canvas' ? routes.canvas(n.project.id) : n.block.target?.view === 'editor' ? routes.project(n.project.id, { tl: n.block.target.tl }) : routes.doc(n.project.id, n.block.id);
+      return `- ${link(docText(n.block.html), to)}, in ${n.project.title}${due ? `. ${due.late ? 'Was due' : 'Due'} ${/^[A-Z][a-z]+day$|^Dec|^Jan/.test(due.label) && !['Today', 'Tomorrow', 'Yesterday'].includes(due.label) ? due.label : due.label.toLowerCase()}` : ''}.`;
+    }), '');
+  }
+
   const waiting = ps.filter((p) => { const st = sel.status(s, p); return st === 'review' || (st === 'concept' && sel.directions(s, p.id).length > 0 && !sel.directions(s, p.id).some((d) => d.status === 'chosen')); });
   const working = ps.filter((p) => p.working);
   const waitingFirst = /\bwaiting\b/.test(L) && !/\b(me|you)\b/.test(L);
@@ -975,7 +999,7 @@ async function status(c: Ctx) {
     if (waiting.length) out.push('', ...waitLines);
     if (needs.length) out.push('', `And ${num(needs.length)} ${plural(needs.length, 'needs', 'need')} you: ${list(needs.map((p) => link(p.title, routes.project(p.id))))}.`);
   } else {
-    out.push(needs.length ? `${Num(needs.length)} ${plural(needs.length, 'project needs', 'projects need')} you:` : 'Nothing needs you right now.');
+    out.push(needs.length ? `${Num(needs.length)} ${plural(needs.length, 'project needs', 'projects need')} you:` : mine.length ? 'No project is waiting on you beyond those.' : 'Nothing needs you right now.');
     if (needs.length) out.push('', ...needLines);
     if (waiting.length) out.push('', 'Waiting for review:', ...waitLines);
   }

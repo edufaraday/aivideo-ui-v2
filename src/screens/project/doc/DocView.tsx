@@ -1,0 +1,529 @@
+/* The Doc: the project's page. The brief, the script, the plan: whatever the project needs written down.
+
+   It is a sheet of text and nothing else. A line becomes a task when it gets a name (@) and a day; a line takes a
+   note the way a moment of a video does. Every tool shows up when it is called and leaves after: "/" on an empty
+   line, a selection, "@". The caret is the page's one accent. */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { actions, dayFromNow, docText, fmtAgoLong, fmtDue, parseDue, sel, useAppState } from '@/data/store';
+import type { DocBlock, DocBlockType, Note, Person, Project, State } from '@/data/types';
+import { navigate, routes, setQuery, useLocation } from '@/app/router';
+import { avaSend, threadKeyFor } from '@/ava/engine';
+import { Icon } from '@/ui/Icon';
+import { Avatar, Menu } from '@/ui/parts';
+import { toast } from '@/ui/toast';
+import { FrameBlock, MediaBlock } from './blocks';
+import { clean, caretAt, setCaret, splitAtCaret, caretRect, mentionQuery, dropMention } from './text';
+import './doc.css';
+
+type Pick =
+  | { kind: 'type'; type: DocBlockType; label: string; icon: string; keys: string }
+  | { kind: 'ava'; label: string; icon: string; keys: string }
+  | { kind: 'person'; person: Person; label: string; keys: string };
+type Picker = { via: 'slash' | 'at'; blockId: string; query: string; x: number; y: number; i: number };
+
+const KINDS: Extract<Pick, { kind: 'type' }>[] = [
+  { kind: 'type', type: 'p', label: 'Text', icon: 'text', keys: 'text paragraph plain' },
+  { kind: 'type', type: 'h', label: 'Heading', icon: 'heading', keys: 'heading title section h1 h2' },
+  { kind: 'type', type: 'task', label: 'Task', icon: 'checkCircle', keys: 'task todo to-do assign check' },
+  { kind: 'type', type: 'li', label: 'Bullet', icon: 'list', keys: 'bullet list point' },
+  { kind: 'type', type: 'quote', label: 'Quote', icon: 'quote', keys: 'quote key line' },
+  { kind: 'type', type: 'media', label: 'Footage', icon: 'film', keys: 'footage media files video pictures upload' },
+  { kind: 'type', type: 'frame', label: 'Frame from the Canvas', icon: 'frame', keys: 'frame canvas board direction picture' },
+];
+const PLACEHOLDER: Partial<Record<DocBlockType, string>> = { h: 'Heading', task: 'To do', li: 'List', quote: 'Quote' };
+const isLine = (b?: DocBlock): boolean => !!b && b.type !== 'media' && b.type !== 'frame';
+
+/** who a task can be given to: the studio's people */
+const team = (s: State): Person[] => s.people.filter((x) => x.org === 'studio');
+
+/* ====================================================================================================
+   one editable line. The DOM is the truth while someone types; the store hears about it a beat later.
+   It only rewrites the DOM when the line changed from outside (b.rev).
+   ==================================================================================================== */
+function Line({ b, ro, placeholder, label, onKeyDown, onInput, onPaste, onBlur }: {
+  b: DocBlock; ro: boolean; placeholder?: string; label: string;
+  onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => void;
+  onInput: (el: HTMLDivElement) => void;
+  onPaste: (e: ClipboardEvent<HTMLDivElement>) => void;
+  onBlur: (el: HTMLDivElement) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (ref.current && ref.current.innerHTML !== b.html) ref.current.innerHTML = b.html; }, [b.rev]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a page being read (a client, the history) follows the text
+  useLayoutEffect(() => { if (ro && ref.current && ref.current.innerHTML !== b.html) ref.current.innerHTML = b.html; }, [ro, b.html]);
+  return (
+    <div
+      ref={ref}
+      className="dv-ed"
+      data-edit={b.id}
+      data-ph={placeholder}
+      role="textbox"
+      aria-label={label}
+      aria-readonly={ro || undefined}
+      contentEditable={!ro}
+      suppressContentEditableWarning
+      spellCheck
+      onKeyDown={onKeyDown}
+      onInput={(e) => onInput(e.currentTarget)}
+      onPaste={onPaste}
+      onBlur={(e) => onBlur(e.currentTarget)}
+    />
+  );
+}
+
+/* ====================================================================================================
+   a task's name and day. Quiet until the line is under the pointer or holds the caret.
+   ==================================================================================================== */
+function TaskMeta({ p, b, ro }: { p: Project; b: DocBlock; ro: boolean }) {
+  const s = useAppState();
+  const who = b.assigneeId ? sel.person(s, b.assigneeId) : null;
+  const due = fmtDue(b.due);
+  const end = (() => { const d = new Date(); return (5 - d.getDay() + 7) % 7 || 7; })();
+  const open = () => navigate(b.target?.view === 'canvas' ? routes.canvas(p.id) : routes.project(p.id, { tl: b.target?.tl }));
+  return (
+    <span className="dv-meta" contentEditable={false}>
+      {b.target ? (
+        <button type="button" className="dv-go" onClick={open} title={`Open the ${b.target.view === 'canvas' ? 'Canvas' : 'Editor'}`}>
+          {b.target.view === 'canvas' ? 'Canvas' : 'Editor'}<Icon name="arrowRight" size={12} />
+        </button>
+      ) : null}
+      {ro ? (who ? <span className="dv-who"><Avatar person={who} size="xs" />{who.short}</span> : null) : (
+        <Menu
+          align="end"
+          width={220}
+          items={[
+            ...team(s).map((x) => ({ label: x.short, hint: x.title, checked: x.id === b.assigneeId, onSelect: () => actions.docPatch(p.id, b.id, { assigneeId: x.id }) })),
+            ...(who ? ['sep' as const, { label: 'Nobody', onSelect: () => actions.docPatch(p.id, b.id, { assigneeId: undefined }) }] : []),
+          ]}
+          trigger={(t) => (
+            <button type="button" className={`dv-who${who ? '' : ' none'}`} {...t} aria-label={who ? `For ${who.name}. Change` : 'Give it to someone'} title={who ? who.name : 'Give it to someone (or type @)'}>
+              {who ? <><Avatar person={who} size="xs" />{who.short}</> : <Icon name="user" size={15} />}
+            </button>
+          )}
+        />
+      )}
+      {ro ? (due ? <span className={`dv-due${due.soon ? ' soon' : ''}`}>{due.label}</span> : null) : (
+        <Menu
+          align="end"
+          width={200}
+          items={[
+            { label: 'Today', onSelect: () => actions.docPatch(p.id, b.id, { due: dayFromNow(0) }) },
+            { label: 'Tomorrow', onSelect: () => actions.docPatch(p.id, b.id, { due: dayFromNow(1) }) },
+            ...(end > 1 ? [{ label: 'Friday', onSelect: () => actions.docPatch(p.id, b.id, { due: dayFromNow(end) }) }] : []),
+            { label: 'Next week', onSelect: () => actions.docPatch(p.id, b.id, { due: dayFromNow(7) }) },
+            ...(b.due ? ['sep' as const, { label: 'No day', onSelect: () => actions.docPatch(p.id, b.id, { due: undefined }) }] : []),
+          ]}
+          trigger={(t) => (
+            <button type="button" className={`dv-due${due ? (due.soon ? ' soon' : '') : ' none'}`} {...t} aria-label={due ? `Due ${due.label}. Change` : 'Set a day'} title={due ? `Due ${due.label}` : 'Set a day'}>
+              {due ? due.label : <Icon name="calendar" size={15} />}
+            </button>
+          )}
+        />
+      )}
+    </span>
+  );
+}
+
+/* ====================================================================================================
+   notes on a line: the same note as on a video, anchored to a paragraph
+   ==================================================================================================== */
+function LineNotes({ p, blockId, notes, anchor, onClose }: { p: Project; blockId: string; notes: Note[]; anchor: DOMRect; onClose: () => void }) {
+  const s = useAppState();
+  const ref = useRef<HTMLDivElement>(null);
+  const [text, setText] = useState('');
+  const open = notes.filter((n) => n.status !== 'resolved');
+  useEffect(() => {
+    const down = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
+    const key = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    document.addEventListener('pointerdown', down);
+    window.addEventListener('keydown', key, true);
+    return () => { document.removeEventListener('pointerdown', down); window.removeEventListener('keydown', key, true); };
+  }, [onClose]);
+  const w = 340;
+  const left = Math.max(12, Math.min(anchor.right + 14, window.innerWidth - w - 12));
+  const top = Math.max(12, Math.min(anchor.top - 8, window.innerHeight - 320));
+  const send = () => {
+    const body = text.trim();
+    if (!body) return;
+    if (open.length) actions.reply(open[open.length - 1].id, body);
+    else actions.docNote(p.id, blockId, body);
+    setText('');
+  };
+  return createPortal(
+    <div ref={ref} className="dv-notes" role="dialog" aria-label="Notes on this line" style={{ left, top, width: w }}>
+      {open.map((n) => {
+        const a = sel.person(s, n.authorId);
+        return (
+          <div key={n.id} className="dv-note">
+            <div className="dv-note-h"><Avatar person={a} size="xs" /><b>{a.short}</b><span className="mute">{fmtAgoLong(n.createdAt)}</span>
+              <button type="button" className="ib sm dv-note-ok" aria-label="Resolve" title="Resolve" onClick={() => { actions.setNoteStatus(n.id, 'resolved'); toast('Resolved', { action: { label: 'Undo', run: () => actions.setNoteStatus(n.id, 'open') } }); }}><Icon name="check" size={15} /></button>
+            </div>
+            <p>{n.body}</p>
+            {n.replies.map((r) => { const ra = sel.person(s, r.authorId); return <div key={r.id} className="dv-reply"><Avatar person={ra} size="xs" /><p><b>{ra.short}</b> {r.body}</p></div>; })}
+          </div>
+        );
+      })}
+      <form className="dv-note-f" onSubmit={(e) => { e.preventDefault(); send(); }}>
+        <textarea
+          className="dv-note-in" rows={1} autoFocus value={text} placeholder={open.length ? 'Reply' : 'Note on this line'} aria-label={open.length ? 'Reply' : 'Note on this line'}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
+        />
+        <button type="submit" className="ib sm pri" disabled={!text.trim()} aria-label="Send"><Icon name="arrowUp" size={15} /></button>
+      </form>
+    </div>,
+    document.body,
+  );
+}
+
+/* ====================================================================================================
+   the page
+   ==================================================================================================== */
+export function DocView({ project: p, readOnly = false }: { project: Project; readOnly?: boolean }) {
+  const s = useAppState();
+  const { query, hash } = useLocation();
+  const doc = sel.doc(s, p.id);
+  const studio = s.viewer.role === 'studio';
+  const snap = doc?.history.find((h) => h.id === query.get('h'));
+  const ro = readOnly || !studio || !!snap;
+  const blocks = snap ? snap.blocks : doc?.blocks ?? [];
+  const notes = sel.docNotes(s, p.id);
+  const people = team(s);
+  const dirs = sel.directions(s, p.id);
+  const untitled = !p.title.trim() || p.title === 'Untitled';
+
+  const [want, setWant] = useState<{ id: string; at: number | 'end' } | null>(null);
+  const [picker, setPicker] = useState<Picker | null>(null);
+  const [bar, setBar] = useState<{ x: number; y: number; blockId: string } | null>(null);
+  const [thread, setThread] = useState<{ blockId: string; rect: DOMRect } | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const timers = useRef(new Map<string, number>());
+
+  const lineEl = (id: string) => page.current?.querySelector<HTMLDivElement>(`[data-edit="${id}"]`) ?? null;
+
+  /* ---------- typing reaches the store a beat later; structure changes flush first ---------- */
+  const commit = useCallback((id: string, el?: HTMLElement | null) => {
+    const t = timers.current.get(id);
+    if (t) { window.clearTimeout(t); timers.current.delete(id); }
+    const node = el ?? lineEl(id);
+    if (node) actions.docType(p.id, id, clean(node.innerHTML));
+  }, [p.id]);
+  const later = (id: string, el: HTMLElement) => {
+    const t = timers.current.get(id);
+    if (t) window.clearTimeout(t);
+    timers.current.set(id, window.setTimeout(() => { timers.current.delete(id); if (el.isConnected) actions.docType(p.id, id, clean(el.innerHTML)); }, 220));
+  };
+  useEffect(() => () => { timers.current.forEach((t, id) => { window.clearTimeout(t); const el = document.querySelector<HTMLElement>(`[data-edit="${id}"]`); if (el) actions.docType(p.id, id, clean(el.innerHTML)); }); }, [p.id]);
+
+  /* ---------- the caret goes where it was asked to, once the line is there ---------- */
+  useLayoutEffect(() => {
+    if (!want) return;
+    const el = lineEl(want.id);
+    if (el) setCaret(el, want.at);
+    setWant(null);
+  }, [want]);
+
+  // a new, empty page starts with the caret in its title; a link to a line (#blk_…) shows that line
+  useEffect(() => {
+    if (ro) return;
+    const empty = blocks.every((b) => isLine(b) && !docText(b.html));
+    if (untitled && empty && title.current) { setCaret(title.current, 'end'); return; }
+    if (!untitled && empty && blocks[0]) setWant({ id: blocks[0].id, at: 'end' });
+  }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const id = hash.replace(/^#/, '');
+    if (!id) return;
+    const el = page.current?.querySelector<HTMLElement>(`[data-block="${id}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setFlash(id);
+    const t = window.setTimeout(() => setFlash(null), 1800);
+    return () => window.clearTimeout(t);
+  }, [hash, p.id]);
+
+  // one title on screen: the bar's copy shows only once the page's own has scrolled away
+  useEffect(() => {
+    const h = title.current;
+    const root = h?.closest('.prj');
+    if (!h || !root || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => root.toggleAttribute('data-doc-titled', e.isIntersecting), { threshold: 0.4 });
+    io.observe(h);
+    return () => { io.disconnect(); root.removeAttribute('data-doc-titled'); };
+  }, [p.id]);
+
+  /* ---------- the selection bar ---------- */
+  useEffect(() => {
+    if (ro) return;
+    const onSel = () => {
+      const sl = window.getSelection();
+      const node = sl && sl.rangeCount && !sl.isCollapsed ? sl.anchorNode : null;
+      const host = node ? (node.nodeType === 1 ? (node as Element) : node.parentElement)?.closest<HTMLElement>('[data-edit]') : null;
+      if (!sl || !host || !page.current?.contains(host)) { setBar(null); return; }
+      const r = sl.getRangeAt(0).getBoundingClientRect();
+      if (!r.width) { setBar(null); return; }
+      setBar({ x: r.left + r.width / 2, y: r.top, blockId: host.dataset.edit! });
+    };
+    document.addEventListener('selectionchange', onSel);
+    return () => document.removeEventListener('selectionchange', onSel);
+  }, [ro]);
+
+  /* ---------- what "/" and "@" offer ---------- */
+  const picks = useMemo<Pick[]>(() => {
+    if (!picker) return [];
+    const q = picker.query.toLowerCase();
+    if (picker.via === 'at') {
+      return people.filter((x) => !q || x.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)) || x.title.toLowerCase().startsWith(q))
+        .map((x): Pick => ({ kind: 'person', person: x, label: x.short, keys: x.name }));
+    }
+    const all: Pick[] = [...KINDS.filter((k) => k.type !== 'frame' || dirs.length > 0), { kind: 'ava', label: 'Ask AVA to write it', icon: 'sparkle', keys: 'ava write draft ai' }];
+    return q ? all.filter((k) => k.label.toLowerCase().includes(q) || k.keys.includes(q)) : all;
+  }, [picker, people, dirs.length]);
+
+  const choose = (pick: Pick | undefined) => {
+    const pk = picker;
+    setPicker(null);
+    if (!pk || !pick) return;
+    const el = lineEl(pk.blockId);
+    const b = blocks.find((x) => x.id === pk.blockId);
+    if (!el || !b) return;
+    if (pick.kind === 'person') {
+      // the name leaves the sentence and becomes whose line it is
+      dropMention(el);
+      const html = clean(el.innerHTML);
+      const due = parseDue(docText(html));
+      actions.docPatch(p.id, b.id, { type: 'task', html: due ? clean(html.replace(due.match, '').trimEnd()) : html, assigneeId: pick.person.id, ...(due ? { due: due.day } : {}) });
+      setWant({ id: b.id, at: 'end' });
+      return;
+    }
+    if (pick.kind === 'ava') {
+      actions.docPatch(p.id, b.id, { html: '' });
+      if (!s.avaOpen) actions.avaToggle(true);
+      avaSend(threadKeyFor(s, p.id), 'Write the brief for this project in the Doc.');
+      return;
+    }
+    if (pick.type === 'media' || pick.type === 'frame') {
+      const used = new Set(blocks.map((x) => x.directionId));
+      actions.docPatch(p.id, b.id, pick.type === 'media'
+        ? { type: 'media', html: '', folder: sel.generations(s, p.id).find((g) => g.upload)?.folder ?? 'Uploads' }
+        : { type: 'frame', html: '', directionId: (dirs.find((d) => !used.has(d.id)) ?? dirs[0])?.id });
+      setWant({ id: actions.docInsert(p.id, b.id, { type: 'p' }), at: 0 });
+      return;
+    }
+    actions.docPatch(p.id, b.id, { type: pick.type, html: '' });
+    setWant({ id: b.id, at: 0 });
+  };
+
+  /* ---------- keys ---------- */
+  const neighbour = (i: number, d: -1 | 1) => { for (let j = i + d; j >= 0 && j < blocks.length; j += d) if (isLine(blocks[j])) return blocks[j]; return undefined; };
+
+  const onKeyDown = (b: DocBlock, i: number) => (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    const el = e.currentTarget;
+    if (picker && picker.blockId === b.id) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = picks.length || 1; setPicker({ ...picker, i: (picker.i + (e.key === 'ArrowDown' ? 1 : -1) + n) % n }); return; }
+      if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); choose(picks[picker.i]); return; }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setPicker(null); return; }
+    }
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && (e.key === 'b' || e.key === 'i')) { e.preventDefault(); document.execCommand(e.key === 'b' ? 'bold' : 'italic'); later(b.id, el); return; }
+    if (mod && e.key === 'Enter' && b.type === 'task') { e.preventDefault(); actions.toggleTask(p.id, b.id); return; }
+    const c = caretAt(el);
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      // an empty list line or task ends the list
+      if (!el.textContent && b.type !== 'p') { actions.docPatch(p.id, b.id, { type: 'p', html: '' }); setWant({ id: b.id, at: 0 }); return; }
+      const tail = splitAtCaret(el);
+      let html = clean(el.innerHTML);
+      // "… by Friday" at the end of a task is its day
+      const due = b.type === 'task' && !tail ? parseDue(docText(html)) : null;
+      if (due) { html = clean(html.replace(due.match, '').trimEnd()); actions.docPatch(p.id, b.id, { html, due: due.day }); }
+      else commit(b.id, el);
+      const next = b.type === 'li' || b.type === 'task' ? b.type : 'p';
+      setWant({ id: actions.docInsert(p.id, b.id, { type: next, html: tail }), at: 0 });
+      return;
+    }
+    if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); document.execCommand('insertText', false, '\n'); later(b.id, el); return; }
+    if (e.key === 'Backspace' && c.collapsed && c.off === 0) {
+      if (b.type !== 'p') { e.preventDefault(); actions.docPatch(p.id, b.id, { type: 'p', html: clean(el.innerHTML) }); setWant({ id: b.id, at: 0 }); return; }
+      const prev = blocks[i - 1];
+      if (!prev) return;
+      e.preventDefault();
+      // a picture or a strip above an empty line: the line goes, the caret moves up; above text: the block itself goes
+      if (!isLine(prev)) {
+        if (el.textContent) { actions.docRemove(p.id, prev.id); setWant({ id: b.id, at: 0 }); }
+        else { const up = neighbour(i, -1); actions.docRemove(p.id, b.id); if (up) setWant({ id: up.id, at: 'end' }); }
+        return;
+      }
+      const at = (lineEl(prev.id)?.textContent ?? '').length;
+      const into = actions.docJoin(p.id, b.id, clean(el.innerHTML));
+      if (into) setWant({ id: into, at });
+      return;
+    }
+    if (e.key === 'ArrowUp' && c.collapsed && c.first) {
+      const n = neighbour(i, -1);
+      e.preventDefault();
+      if (n) setWant({ id: n.id, at: 'end' }); else if (title.current) setCaret(title.current, 'end');
+      return;
+    }
+    if (e.key === 'ArrowDown' && c.collapsed && c.last) { const n = neighbour(i, 1); if (n) { e.preventDefault(); setWant({ id: n.id, at: 0 }); } return; }
+    if (e.key === 'Escape') el.blur();
+  };
+
+  const onInput = (b: DocBlock) => (el: HTMLDivElement) => {
+    const text = (el.textContent ?? '').replace(/ /g, ' ');
+    // shortcuts at the start of a plain line
+    if (b.type === 'p') {
+      const m = /^(#{1,3}|-|\*|\[\s?\]|>)\s$/.exec(text);
+      if (m) {
+        const type: DocBlockType = m[1].startsWith('#') ? 'h' : m[1] === '>' ? 'quote' : m[1].startsWith('[') ? 'task' : 'li';
+        setPicker(null);
+        actions.docPatch(p.id, b.id, { type, html: '' });
+        setWant({ id: b.id, at: 0 });
+        return;
+      }
+    }
+    const slash = /^\/([a-z]*)$/i.exec(text);
+    const at = slash ? null : mentionQuery(el);
+    if (slash || at !== null) {
+      const r = caretRect(el);
+      setPicker((cur) => ({ via: slash ? 'slash' : 'at', blockId: b.id, query: slash ? slash[1] : at ?? '', x: cur?.blockId === b.id ? cur.x : r.left, y: r.bottom, i: 0 }));
+    } else if (picker) setPicker(null);
+    later(b.id, el);
+  };
+
+  const onPaste = (b: DocBlock) => (e: ClipboardEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const lines = e.clipboardData.getData('text/plain').replace(/\r/g, '').split('\n').map((l) => l.trimEnd()).filter((l, i, a) => l || (i > 0 && i < a.length - 1));
+    if (!lines.length) return;
+    document.execCommand('insertText', false, lines[0]);
+    const el = e.currentTarget;
+    if (lines.length === 1) { later(b.id, el); return; }
+    commit(b.id, el);
+    let after = b.id;
+    lines.slice(1).filter(Boolean).forEach((l) => {
+      const m = /^(?:[-*•]\s+|\[\s?\]\s+)/.exec(l);
+      const type: DocBlockType = m ? (m[0].startsWith('[') ? 'task' : 'li') : /^#{1,3}\s/.test(l) ? 'h' : 'p';
+      const txt = l.replace(/^(?:[-*•]\s+|\[\s?\]\s+|#{1,3}\s+)/, '');
+      after = actions.docInsert(p.id, after, { type, html: txt.replace(/&/g, '&amp;').replace(/</g, '&lt;') });
+    });
+    setWant({ id: after, at: 'end' });
+  };
+
+  const addNote = (blockId: string) => {
+    const el = page.current?.querySelector<HTMLElement>(`[data-block="${blockId}"]`);
+    if (el) setThread({ blockId, rect: el.getBoundingClientRect() });
+  };
+
+  /* ---------- the page ---------- */
+  const lastIsLine = isLine(blocks[blocks.length - 1]);
+  const snapBy = snap ? sel.person(s, snap.by) : null;
+  return (
+    <div className={`dv${ro ? ' ro' : ''}`} data-id={p.id}>
+      {snap && snapBy ? (
+        <div className="dv-past" role="status">
+          <Avatar person={snapBy} size="xs" />
+          <span>The page as {snapBy.short} left it, {fmtAgoLong(snap.at)}</span>
+          {studio && !readOnly ? <button type="button" className="btn xs" onClick={() => { actions.docRestore(p.id, snap.id); setQuery({ h: null }); toast('Restored. What it said before is in the history.'); }}>Restore</button> : null}
+          <button type="button" className="btn xs ghost" onClick={() => setQuery({ h: null })}>Back to now</button>
+        </div>
+      ) : null}
+      <div className="dv-scroll" onPointerDown={(e) => {
+        // a click below the last line continues the page
+        if (ro || e.target !== e.currentTarget) return;
+        const last = blocks[blocks.length - 1];
+        if (lastIsLine && last && !docText(last.html)) { e.preventDefault(); setWant({ id: last.id, at: 'end' }); }
+        else { e.preventDefault(); setWant({ id: actions.docInsert(p.id, blocks.length ? blocks[blocks.length - 1].id : null, { type: 'p' }), at: 0 }); }
+      }}>
+        <article ref={page} className="dv-page">
+          <h1
+            ref={title}
+            className="dv-title"
+            data-ph="Untitled"
+            contentEditable={!ro && !snap}
+            suppressContentEditableWarning
+            spellCheck={false}
+            role="textbox"
+            aria-label="Title"
+            onBlur={(e) => { const t = (e.currentTarget.textContent ?? '').trim(); if (t && t !== p.title) actions.renameProject(p.id, t); }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                e.currentTarget.blur();
+                const first = blocks.find(isLine);
+                setWant({ id: first && (e.key === 'ArrowDown' || !docText(first.html)) ? first.id : actions.docInsert(p.id, null, { type: 'p' }), at: e.key === 'Enter' ? 0 : 'end' });
+              }
+            }}
+            onPaste={(e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\s+/g, ' ')); }}
+          >{snap ? snap.title : untitled ? '' : p.title}</h1>
+
+          {blocks.map((b, i) => {
+            const mine = notes.filter((n) => n.blockId === b.id && n.status !== 'resolved');
+            const cls = `dv-b t-${b.type}${b.done ? ' done' : ''}${flash === b.id ? ' flash' : ''}${thread?.blockId === b.id ? ' noted' : ''}`;
+            if (b.type === 'media') return <div key={b.id} className={cls} data-block={b.id}><MediaBlock project={p} block={b} ro={ro} /></div>;
+            if (b.type === 'frame') return <div key={b.id} className={cls} data-block={b.id}><FrameBlock project={p} block={b} ro={ro} /></div>;
+            const only = blocks.length === 1 && !docText(b.html);
+            return (
+              <div key={b.id} className={cls} data-block={b.id}>
+                {b.type === 'task' ? (
+                  <button
+                    key="lead" type="button" className="dv-check" role="checkbox" aria-checked={!!b.done} disabled={ro && b.assigneeId !== s.viewer.personId}
+                    aria-label={b.done ? 'Done. Mark as not done' : 'Mark as done'} onClick={() => actions.toggleTask(p.id, b.id)}
+                  ><Icon name="check" size={13} /></button>
+                ) : b.type === 'li' ? <span key="lead" className="dv-dot" aria-hidden="true" /> : null}
+                <Line
+                  key="ed" b={b} ro={ro}
+                  label={b.type === 'task' ? 'Task' : b.type === 'h' ? 'Heading' : 'Text'}
+                  placeholder={ro ? undefined : PLACEHOLDER[b.type] ?? (only ? 'Write the brief, or press / for more' : 'Press / for more')}
+                  onKeyDown={onKeyDown(b, i)} onInput={onInput(b)} onPaste={onPaste(b)}
+                  onBlur={(el) => { commit(b.id, el); if (picker?.blockId === b.id) window.setTimeout(() => setPicker((cur) => (cur?.blockId === b.id ? null : cur)), 120); }}
+                />
+                {b.type === 'task' ? <TaskMeta key="meta" p={p} b={b} ro={ro} /> : null}
+                {!snap ? (
+                  <button
+                    key="note" type="button" className={`dv-pin${mine.length ? ' has' : ''}`} contentEditable={false}
+                    aria-label={mine.length ? `${mine.length} ${mine.length === 1 ? 'note' : 'notes'} on this line` : 'Note on this line'} title={mine.length ? undefined : 'Note on this line'}
+                    onClick={() => addNote(b.id)}
+                  >{mine.length > 1 ? mine.length : mine.length ? '' : <Icon name="note" size={15} />}</button>
+                ) : null}
+              </div>
+            );
+          })}
+        </article>
+      </div>
+
+      {picker && picks.length ? createPortal(
+        <div className="menu dv-pick" role="listbox" aria-label={picker.via === 'at' ? 'Give this line to' : 'Turn this line into'} style={{ left: Math.max(8, Math.min(picker.x - 8, window.innerWidth - 268)), top: Math.min(picker.y + 6, window.innerHeight - Math.min(picks.length * 36 + 20, 330)), width: 260 }}>
+          {picks.map((k, n) => (
+            <button
+              key={k.label} type="button" role="option" aria-selected={n === picker.i} className={`menu-i${n === picker.i ? ' on' : ''}`}
+              onPointerDown={(e) => { e.preventDefault(); choose(k); }} onPointerEnter={() => setPicker((cur) => (cur ? { ...cur, i: n } : cur))}
+            >
+              {k.kind === 'person' ? <Avatar person={k.person} size="xs" /> : <Icon name={k.icon} />}
+              <span className="ellipsis">{k.label}</span>
+              {k.kind === 'person' ? <small>{k.person.title}</small> : null}
+            </button>
+          ))}
+        </div>,
+        document.body,
+      ) : null}
+
+      {bar && !ro ? createPortal(
+        <div className="dv-bar" role="toolbar" aria-label="Format" style={{ left: Math.max(96, Math.min(bar.x, window.innerWidth - 96)), top: Math.max(8, bar.y - 46) }} onPointerDown={(e) => e.preventDefault()}>
+          <button type="button" className="ib sm" aria-label="Bold" title="Bold  ⌘B" onClick={() => { document.execCommand('bold'); commit(bar.blockId); }}><Icon name="bold" size={16} /></button>
+          <button type="button" className="ib sm" aria-label="Italic" title="Italic  ⌘I" onClick={() => { document.execCommand('italic'); commit(bar.blockId); }}><Icon name="italic" size={16} /></button>
+          <span className="dv-bar-sep" />
+          <button type="button" className="ib sm" aria-label="Heading" title="Heading" onClick={() => { const b = blocks.find((x) => x.id === bar.blockId); const el = lineEl(bar.blockId); if (b && el) actions.docPatch(p.id, b.id, { type: b.type === 'h' ? 'p' : 'h', html: clean(el.innerHTML) }); setBar(null); }}><Icon name="heading" size={16} /></button>
+          <button type="button" className="ib sm" aria-label="Task" title="Task" onClick={() => { const b = blocks.find((x) => x.id === bar.blockId); const el = lineEl(bar.blockId); if (b && el) actions.docPatch(p.id, b.id, { type: b.type === 'task' ? 'p' : 'task', html: clean(el.innerHTML) }); setBar(null); }}><Icon name="checkCircle" size={16} /></button>
+          <span className="dv-bar-sep" />
+          <button type="button" className="ib sm" aria-label="Note on this line" title="Note" onClick={() => { const id = bar.blockId; setBar(null); window.getSelection()?.removeAllRanges(); addNote(id); }}><Icon name="note" size={16} /></button>
+        </div>,
+        document.body,
+      ) : null}
+
+      {thread ? <LineNotes p={p} blockId={thread.blockId} notes={notes.filter((n) => n.blockId === thread.blockId)} anchor={thread.rect} onClose={() => setThread(null)} /> : null}
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent } from
 import type { LibraryItem, LibraryKind, Project, VoiceTake } from '@/data/types';
 import { actions, fmtAgoLong, fmtTime, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
 import { Link, routes } from '@/app/router';
+import { openPath } from '@/app/open';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
 import { Segmented, StatusPill } from '@/ui/parts';
@@ -392,7 +393,7 @@ function UsedIn({ item, studio }: { item: LibraryItem; studio: boolean }) {
           {projects.map((p) => {
             const vs = sel.visibleVersions(s, p.id);
             const poster = vs[vs.length - 1]?.poster ?? p.poster;
-            const href = p.versionIds.length || studio ? routes.project(p.id) : routes.present(p.id);
+            const href = openPath(s, p);
             return (
               <li key={p.id}>
                 <Link to={href} className="lb-used-i" data-id={p.id} draggable={false}>
