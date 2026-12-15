@@ -131,7 +131,7 @@ function TwoKinds() {
         </div>
         <p>
           Your copilot inside AIVideo. {phone ? <>Open it anywhere from the AVA tab.</> : <>Open it anywhere with <kbd>⌘J</kbd>.</>}{' '}
-          It reads notes, generates in the Playground and edits the cut.
+          It reads notes, generates on the Canvas and edits the cut.
         </p>
         {s.viewer.role !== 'guest' ? (
           <div className="cl-who-f">

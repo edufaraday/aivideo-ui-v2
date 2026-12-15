@@ -235,8 +235,8 @@
 .vv-segn { margin-left: 1px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .vv .seg button[aria-pressed="true"] .vv-segn { color: var(--mute); }
 
-.vv-list { display: grid; align-content: start; gap: 10px; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 12px 10px 28px; -webkit-overflow-scrolling: touch; }
-.vv-notes { display: grid; gap: 2px; }
+.vv-list { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 12px 10px 28px; -webkit-overflow-scrolling: touch; }
+.vv-notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 
 /* version card: what changed, and which notes it answered */
 .vv-vc { margin: 0 2px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-card); }
@@ -247,7 +247,7 @@
 }
 .vv-vc-h:hover { background: var(--surface); }
 .vv-vc-n { flex: none; color: var(--ink); font-size: 13px; font-weight: 600; }
-.vv-vc-by { flex: 1; }
+.vv-vc-by { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vv-vc-chev { color: var(--faint); }
 .vv-vc-list { display: grid; gap: 9px; padding: 4px 12px 10px; }
 .vv-vc-list li { position: relative; display: grid; gap: 4px; padding-left: 14px; color: var(--ink-2); font-size: 13px; line-height: 1.45; }
@@ -795,6 +795,14 @@ button.vv-nc-pv:hover { background: color-mix(in srgb, var(--ink) 8%, transparen
 .vv-start-k { margin: 0 0 2px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
 .vv-start-h { margin: 0; font: 600 34px/1.08 var(--font-ui); letter-spacing: -.03em; color: var(--ink); text-wrap: balance; }
 .vv-start-p { margin: 0 0 24px; font-size: 15px; line-height: 1.45; color: var(--mute); }
+/* asked to cut this: the brief, in the words it was given, before the ways in */
+.vv-start-brief { max-width: 58ch; text-wrap: pretty; }
+.vv-start-brief .link { color: var(--ink-2); white-space: nowrap; }
+/* watching and editing are two states of one view: what comes with each arrives quietly */
+.vv > .vv-panel { animation: vv-come 220ms var(--ease) both; }
+.vv.editor > .ad { animation: fade 220ms var(--ease) both; }
+@keyframes vv-come { from { opacity: 0; transform: translateX(12px); } }
+@media (prefers-reduced-motion: reduce) { .vv > .vv-panel, .vv.editor > .ad { animation: none; } }
 .vv-start-grid { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 /* the ways in: flat cards, the same as the rest of the app; AVA's mark sits on its own soft tile */
 .vv-start-card {

@@ -46,7 +46,7 @@ export const mediaPanelId = (projectId: string) => `ad-panel-${projectId}`;
 
 /** floating: the Canvas's version. No rail; open, it floats over the board to the right of the canvas island
     (whose pink + opens it), with only the tools that make sense on a canvas. Starts closed on every visit. */
-export function AssetsDrawer({ project, open, onToggle, floating = false }: { project: Project; open: boolean; onToggle: () => void; floating?: boolean }) {
+export function AssetsDrawer({ project, open, onToggle, floating = false, startOpen = false }: { project: Project; open: boolean; onToggle: () => void; floating?: boolean; /** the Editor of a project with footage and no cut yet: the panel is open on the way in */ startOpen?: boolean }) {
   const s = useAppState();
   const phone = usePhone();
   /** studio people on a computer; everyone else never sees the panel, so it leaves their memory alone */
@@ -67,13 +67,13 @@ export function AssetsDrawer({ project, open, onToggle, floating = false }: { pr
   const toggleRef = useRef(onToggle);
   toggleRef.current = onToggle;
 
-  /* every project opens with the media panel closed (AVA is the only panel open on the way in); the parent owns
+  /* every project opens with the media panel closed, unless it is waiting to be cut (startOpen); the parent owns
      the state, so it is asked once on the way into each project. */
   useEffect(() => {
     if (!shown || floating || synced.current === project.id) return;
     synced.current = project.id;
-    if (open) toggleRef.current();
-  }, [project.id, open, shown]);
+    if (open !== startOpen) toggleRef.current();
+  }, [project.id, open, shown, startOpen]);
   useEffect(() => { if (shown && !floating && synced.current === project.id) writeOpen(project.id, open); }, [open, project.id, shown, floating]);
   /* floating: Esc closes it and hands focus back to the + that opened it */
   useEffect(() => {

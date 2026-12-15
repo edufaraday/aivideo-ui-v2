@@ -156,8 +156,8 @@ export function MediaTab({ project: p, where, cols, apiRef, uploadRef }: {
   const moveTo = (ids: string[], to: string | null) => {
     const xs = all.filter((x) => ids.includes(x.id) && (folderOf(x) ?? null) !== to);
     if (!xs.length) return;
-    xs.filter((a) => a.group === 'playground').forEach((a) => actions.setGenFolder(a.id, to ?? undefined));
-    const ups = xs.filter((a) => a.group === 'uploads').map((a) => a.id);
+    xs.filter((a) => a.kept).forEach((a) => actions.setGenFolder(a.id, to ?? undefined));
+    const ups = xs.filter((a) => a.group === 'uploads' && !a.kept).map((a) => a.id);
     const rest = xs.filter((a) => a.group !== 'playground' && a.group !== 'uploads').map((a) => a.id);
     if (ups.length || rest.length) {
       patchLocal(p.id, (x) => {
@@ -191,8 +191,11 @@ export function MediaTab({ project: p, where, cols, apiRef, uploadRef }: {
 
   const removeSelectedUploads = (ids: string[]) => {
     const gone = removeUploads(p.id, ids);
+    // footage that came with the project is kept with it, not in this browser
+    const kept = actions.removeGenerations(ids);
+    const n = gone.length + kept.length;
     setSelected((cur) => cur.filter((x) => !ids.includes(x)));
-    toast(`Removed ${gone.length} ${gone.length === 1 ? 'upload' : 'uploads'}`, { action: { label: 'Undo', run: () => restoreUploads(p.id, gone) } });
+    toast(`Removed ${n} ${n === 1 ? 'upload' : 'uploads'}`, { action: { label: 'Undo', run: () => { restoreUploads(p.id, gone); actions.restoreGenerations(kept); } } });
   };
 
   const startNaming = () => { namingOpen.current = true; setNaming(true); };
@@ -262,7 +265,7 @@ export function MediaTab({ project: p, where, cols, apiRef, uploadRef }: {
   const one = selAssets.length === 1 ? selAssets[0] : null;
   const selUploads = selAssets.filter((a) => a.group === 'uploads').map((a) => a.id);
   const moreItems = [
-    ...(one?.href ? [{ label: `Open in ${one.group === 'versions' ? 'the Editor' : one.group === 'library' ? 'the Library' : one.group === 'directions' ? 'Present' : 'the Playground'}`, icon: 'external', onSelect: () => navigate(one.href) }] : []),
+    ...(one?.href ? [{ label: `Open in ${one.group === 'versions' ? 'the Editor' : one.group === 'library' ? 'the Library' : one.group === 'directions' ? 'Present' : 'the Canvas'}`, icon: 'external', onSelect: () => navigate(one.href) }] : []),
     ...(one && one.kind !== 'audio' ? [{ label: 'Open the file', icon: 'eye', onSelect: () => window.open(one.src, '_blank', 'noopener') }] : []),
     ...moveItems(folders.filter((f) => selAssets.some((a) => folderOf(a) !== f)).slice(0, 8), (f) => moveTo(selAssets.map((a) => a.id), f)),
     ...(selUploads.length ? ['sep' as const, { label: selUploads.length === 1 ? 'Remove upload' : 'Remove uploads', icon: 'trash', danger: true, onSelect: () => removeSelectedUploads(selUploads) }] : []),

@@ -1,6 +1,8 @@
 /* Video view: editor and review in one. The player is the hero; the timeline and the media panel stay out of the way
    until asked for.
-   - The Editor (the studio, on a desktop or tablet) has no notes panel: AVA is the only column on the right. Notes are
+   - Watch first (editing.ts): the studio opens a project's video the way a client reviews it, the player with the
+     notes beside it. Edit (the top bar, or E) brings the Editor below; a project with nothing cut yet opens in it.
+   - The Editor (the studio, on a desktop or tablet, once asked for) has no notes panel: AVA is the only column on the right. Notes are
      still there: yellow markers on the scrubber and pins on the timeline's Notes lane open a floating note card, and
      N opens a floating composer at the playhead. Above the player, the project's timelines are tabs.
    - The review link (mode 'share', one timeline) is the same player with the comments panel on the right: no media
@@ -9,13 +11,14 @@
    - Phones keep the one-handed layout: player, a thumb-row transport, the notes, the composer at the bottom. */
 import './video.css'; // before Timeline, which brings its own stylesheet (tl- classes)
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as RDragEvent, type ReactNode, type SyntheticEvent } from 'react';
-import { actions, fmtTime, getState, sel, useAppState } from '@/data/store';
+import { actions, docText, fmtDue, fmtTime, getState, sel, useAppState } from '@/data/store';
 import type { Note, Project, Stroke, Timeline as TimelineT, Version } from '@/data/types';
-import { navigate, routes, setQuery, useLocation } from '@/app/router';
+import { Link, navigate, routes, setQuery, useLocation } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { toast } from '@/ui/toast';
 import { AvaGlyph } from '@/ui/NavIcon';
 import { AssetsDrawer } from '../AssetsDrawer';
+import { useLocal } from '../media/local';
 import { Player, type MediaHandlers } from './Player';
 import { DrawBar, Transport } from './Transport';
 import { Timeline, itemsFromDrop, useTimelineAdds } from './Timeline';
@@ -30,6 +33,7 @@ import {
   versionsFor, writeLS, type ViewMode,
 } from './model';
 import { useKeyboardRoom, usePhone, useStable, useWidthClass } from './hooks';
+import { setEditing, useEditingPref } from './editing';
 
 const EMPTY_STROKES: Stroke[] = [];
 const EMPTY_NOTES: Note[] = [];
@@ -61,9 +65,23 @@ export function VideoView({ project, mode, timelineId }: { project: Project; mod
   const rootRef = useRef<HTMLDivElement | null>(null);
   const studio = s.viewer.role === 'studio';
   const full = studio && mode === 'app';
-  /** the desktop Editor: no notes panel, AVA is the right column */
-  const editor = full && !phone;
-  const [assetsOpen, setAssetsOpen] = useState(false);
+  /** has this person asked for the tools in this project? (null: never said) */
+  const pref = useEditingPref(s.viewer.personId, project.id);
+  const cut = project.versionIds.length > 0;
+  /** the desktop Editor: no notes panel, AVA is the right column. Asked for with Edit; with nothing cut yet there
+      is nothing to watch, so the tools are simply there. */
+  const editor = full && !phone && (pref ?? !cut);
+  // someone who made the first cut here goes on cutting: the tools do not leave when v1 appears
+  const began = useRef({ id: project.id, blank: !cut });
+  if (began.current.id !== project.id) began.current = { id: project.id, blank: !cut };
+  useEffect(() => {
+    if (began.current.blank && cut && full && pref === null) setEditing(getState().viewer.personId, project.id, true);
+  }, [cut, full, pref, project.id]);
+  // ready to cut: a project that has footage and no cut yet opens with its media beside the stage
+  const local = useLocal(project.id);
+  const brought = local.uploads.length + sel.generations(s, project.id).length;
+  const startOpen = began.current.blank && brought > 0;
+  const [assetsOpen, setAssetsOpen] = useState(startOpen);
   const toggleAssets = useCallback(() => setAssetsOpen((o) => !o), []);
   // the Editor has no comments panel to size; elsewhere the panel narrows, then goes under the player
   const size = useWidthClass(rootRef, (w) => (editor ? '' : sizeFor(w)), editor);
@@ -107,7 +125,7 @@ export function VideoView({ project, mode, timelineId }: { project: Project; mod
 
   return (
     <div className={cls} ref={rootRef} data-id={project.id}>
-      {editor ? <AssetsDrawer project={project} open={assetsOpen} onToggle={toggleAssets} /> : null}
+      {editor ? <AssetsDrawer project={project} open={assetsOpen} onToggle={toggleAssets} startOpen={startOpen} /> : null}
       {v ? (
         <Review
           key={`${project.id}:${tl?.id ?? ''}`}
@@ -125,7 +143,7 @@ export function VideoView({ project, mode, timelineId }: { project: Project; mod
           tabsFor={tabsFor}
         />
       ) : (
-        <EmptyStage project={project} tl={tl} mode={mode} editor={editor} tabs={editor ? null : tabsFor()} seqTabs={editor ? (aside: ReactNode) => tabsFor(aside, true) : null} onOpenAssets={editor ? () => setAssetsOpen(true) : undefined} />
+        <EmptyStage project={project} tl={tl} mode={mode} editor={editor} footage={brought > 0} tabs={editor ? null : tabsFor()} seqTabs={editor ? (aside: ReactNode) => tabsFor(aside, true) : null} onOpenAssets={editor ? () => setAssetsOpen(true) : undefined} />
       )}
     </div>
   );
@@ -154,7 +172,7 @@ function StartIc({ kind }: { kind: 'drop' | 'format' }) {
   );
 }
 
-function EmptyStage({ project: p, tl, mode, editor, tabs, seqTabs: seqTabsFor, onOpenAssets }: { project: Project; tl?: TimelineT; mode: ViewMode; editor: boolean; tabs: ReactNode; seqTabs?: ((aside: ReactNode) => ReactNode) | null; onOpenAssets?: () => void }) {
+function EmptyStage({ project: p, tl, mode, editor, footage, tabs, seqTabs: seqTabsFor, onOpenAssets }: { project: Project; tl?: TimelineT; mode: ViewMode; editor: boolean; /** there is footage in the media panel already */ footage?: boolean; tabs: ReactNode; seqTabs?: ((aside: ReactNode) => ReactNode) | null; onOpenAssets?: () => void }) {
   const s = useAppState();
   const studio = s.viewer.role === 'studio';
   const dirs = sel.directions(s, p.id).length;
@@ -249,6 +267,11 @@ function EmptyStage({ project: p, tl, mode, editor, tabs, seqTabs: seqTabsFor, o
   } : {};
   const ar = aspectRatio(tl?.aspect ?? p.aspect);
   const name = tl && sel.timelines(s, p.id).length > 1 ? tl.name : p.title;
+  // someone who was asked to cut this starts from what they were asked: the task, who it is from, and the brief
+  const me = s.viewer.personId;
+  const task = studio && !share ? sel.tasks(s, p.id).find((b) => !b.done && b.assigneeId === me && b.target?.view !== 'canvas') : undefined;
+  const asker = task?.by && task.by !== me ? sel.person(s, task.by) : null;
+  const due = fmtDue(task?.due);
 
   const starts = studio && !share ? [
     { id: 'ava', cls: 'ava', icon: <AvaGlyph size={22} />, title: 'Ask AVA for a first cut', line: 'Describe it. AVA writes, casts and cuts it.', go: askAva },
@@ -276,16 +299,26 @@ function EmptyStage({ project: p, tl, mode, editor, tabs, seqTabs: seqTabsFor, o
                     <path className="pl" d="M21 18.5v11l9-5.5z" />
                   </svg>
                 </span>
-                <span className="vv-start-frame-l">{over ? 'Drop to add to the timeline' : 'Ready when you are'}</span>
+                <span className="vv-start-frame-l">{over ? 'Drop to add to the timeline' : footage ? 'Drag a clip here' : 'Ready when you are'}</span>
                 <svg className="vv-start-wave" viewBox="0 0 72 10" preserveAspectRatio="none">
                   {WAVE.map((h, i) => <rect key={i} x={i + 0.3} y={(10 - h * 10) / 2} width="0.4" height={h * 10} rx="0.2" />)}
                 </svg>
               </div>
             </div>
             <div className="vv-start-copy">
-              <p className="vv-start-k mono">Blank stage<span aria-hidden="true"> · </span>{tl?.aspect ?? p.aspect}</p>
-              <h2 className="vv-start-h">{name}</h2>
-              <p className="vv-start-p">Nothing on the timeline yet. Pick a way in.</p>
+              {task ? (
+                <>
+                  <p className="vv-start-k mono">{asker ? <>From {asker.short}<span aria-hidden="true"> · </span></> : null}{due ? <>{due.label}<span aria-hidden="true"> · </span></> : null}{tl?.aspect ?? p.aspect}</p>
+                  <h2 className="vv-start-h">{docText(task.html)}</h2>
+                  <p className="vv-start-p vv-start-brief">{p.brief ? <>{p.brief} </> : null}<Link to={routes.doc(p.id, task.id)} className="link">Read the brief</Link></p>
+                </>
+              ) : (
+                <>
+                  <p className="vv-start-k mono">Blank stage<span aria-hidden="true"> · </span>{tl?.aspect ?? p.aspect}</p>
+                  <h2 className="vv-start-h">{name}</h2>
+                  <p className="vv-start-p">Nothing on the timeline yet. Pick a way in.</p>
+                </>
+              )}
               <div className="vv-start-grid">
                 {starts.map((c) => (
                   <button key={c.id} type="button" className={`vv-start-card ${c.cls}`} data-start={c.id} onClick={c.go}>
@@ -888,6 +921,7 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
         break;
       case 'd': e.preventDefault(); toggleDraw(); break;
       case 't': if (tlAllowed) { e.preventDefault(); toggleTimeline(); } break;
+      case 'e': if (full && !phone) { e.preventDefault(); setEditing(getState().viewer.personId, p.id, !editor); } break;
       case 'a': if (onToggleAssets) { e.preventDefault(); onToggleAssets(); } break;
       case 'm': e.preventDefault(); toggleMute(); break;
       case 'f': e.preventDefault(); toggleFs(); break;

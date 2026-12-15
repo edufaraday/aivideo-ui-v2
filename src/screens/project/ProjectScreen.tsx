@@ -11,6 +11,7 @@ import { Avatar, Dialog, Menu } from '@/ui/parts';
 import { copyText, toast } from '@/ui/toast';
 import { NavIcon } from '@/ui/NavIcon';
 import { VideoView } from './video/VideoView';
+import { setEditing as setTools, useEditingPref } from './video/editing';
 import { DocView } from './doc/DocView';
 import { CanvasView } from './canvas/CanvasView';
 import { Present } from './canvas/Present';
@@ -56,6 +57,9 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
   const latest = versions[versions.length - 1];
   const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState(false);
+  // watch first: the tools come with Edit, and stay for this person in this project (video/editing.ts)
+  const cut = p.versionIds.length > 0;
+  const tools = useEditingPref(s.viewer.personId, p.id) ?? !cut;
   const titleRef = useRef<HTMLInputElement>(null);
   const dirs = sel.directions(s, p.id);
   const doc = sel.doc(s, p.id);
@@ -144,6 +148,11 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
           ]}
           trigger={(t) => <button className="ib" {...t} aria-label="More"><Icon name="more" /></button>}
         />
+        {view === 'video' && studio && cut ? (
+          <button className="btn sm ghost ptb-edit" aria-pressed={tools} onClick={() => setTools(s.viewer.personId, p.id, !tools)} title={tools ? 'Back to watching  E' : 'The editing tools  E'}>
+            <Icon name={tools ? 'check' : 'scissors'} /><span>{tools ? 'Done' : 'Edit'}</span>
+          </button>
+        ) : null}
         {/* v2: no 'Preview as the client sees it' in the header */}
         {p.shareId ? <button className="btn sm ptb-share" onClick={() => setSharing(true)} aria-label="Share"><Icon name="share" /><span>Share</span></button> : null}
         {studio ? <button className="ib ptb-ava" aria-pressed={s.avaOpen} onClick={() => actions.avaToggle()} aria-label={s.avaOpen ? 'Close AVA' : 'Open AVA, your copilot'} title="AVA  ⌘J">

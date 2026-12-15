@@ -19,6 +19,10 @@
 .ptb-title { transition: opacity var(--t-fast) var(--ease); }
 .prj[data-doc-titled] .ptb-title { opacity: 0; pointer-events: none; }
 .ptb-title-in { font-size: 15px; font-weight: 600; letter-spacing: -.01em; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); padding: 4px 8px; min-width: 200px; }
+/* Edit: asks for the tools; Done puts them away */
+.ptb-edit { color: var(--ink-2); }
+.ptb-edit[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); }
+@media (max-width: 760px) { .ptb-edit { display: none; } }
 .ptb-ver { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 10px; border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font: 600 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; flex: none; }
 .ptb-ver:hover { background: var(--surface-2); }
 .ptb-ver .mute { font-weight: 500; }

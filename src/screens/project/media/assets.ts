@@ -25,6 +25,8 @@ export type DrawerAsset = AssetRef & {
   aspect?: Aspect;
   /** generations and uploads carry their folder */
   folder?: string;
+  /** kept with the project (made here, or footage someone brought in), not only in this browser */
+  kept?: boolean;
   prompt?: string;
   createdAt?: string;
 };
@@ -47,11 +49,13 @@ export function useProjectAssets(project: Project): DrawerAsset[] {
     const out: DrawerAsset[] = [];
     sel.generations(s, project.id).forEach((g) => {
       if (g.status !== 'ready' || !g.src || isRetiredSound(g)) return;
+      // what a person brought in (client footage, references) is an upload, not something the project generated
+      const made = g.upload ? 'Uploaded' : 'Generated';
       out.push({
-        id: g.id, kind: g.kind, src: g.src, poster: g.poster ?? (g.kind === 'image' ? g.src : undefined), name: shortName(g.prompt),
-        from: g.folder ? `Generated · ${g.folder}` : 'Generated', group: 'playground', href: `${playground(project.id)}?g=${g.id}`,
-        duration: g.duration, sound: g.kind === 'audio' ? 'voice' : undefined, aspect: g.kind === 'image' ? '1:1' : g.aspect,
-        folder: g.folder, prompt: g.prompt, createdAt: g.createdAt,
+        id: g.id, kind: g.kind, src: g.src, poster: g.poster ?? (g.kind === 'image' ? g.src : undefined), name: g.upload ? g.prompt : shortName(g.prompt),
+        from: g.folder ? `${made} · ${g.folder}` : made, group: g.upload ? 'uploads' : 'playground', href: g.upload ? '' : `${playground(project.id)}?g=${g.id}`,
+        duration: g.duration, sound: g.kind === 'audio' ? (g.upload ? 'sound' : 'voice') : undefined, aspect: g.kind === 'image' ? '1:1' : g.aspect,
+        folder: g.folder, prompt: g.prompt, createdAt: g.createdAt, kept: true,
       });
     });
     sel.library(s, undefined, project.workspaceId).filter((i) => i.usedIn.includes(project.id)).forEach((i) => {

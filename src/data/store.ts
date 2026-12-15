@@ -937,6 +937,15 @@ export const actions = {
   toggleGenFavorite(id: string) { update((s) => { const g = s.generations.find((x) => x.id === id); if (g) g.favorite = !g.favorite; }); },
   setGenFolder(id: string, folder?: string) { update((s) => { const g = s.generations.find((x) => x.id === id); if (g) g.folder = folder; }); },
   deleteGeneration(id: string) { update((s) => { s.generations = s.generations.filter((g) => g.id !== id); }); },
+  /** take footage out of a project; the undo is restoreGenerations with what this returns */
+  removeGenerations(ids: string[]): { at: number; g: Generation }[] {
+    const gone = state.generations.map((g, at) => ({ at, g })).filter((x) => ids.includes(x.g.id));
+    if (gone.length) update((s) => { s.generations = s.generations.filter((g) => !ids.includes(g.id)); });
+    return gone;
+  },
+  restoreGenerations(items: { at: number; g: Generation }[]) {
+    update((s) => { [...items].sort((a, b) => a.at - b.at).forEach(({ at, g }) => { if (!s.generations.some((x) => x.id === g.id)) s.generations.splice(Math.min(at, s.generations.length), 0, g); }); });
+  },
   /** keep a generation in the Library as a typed item */
   saveGenerationToLibrary(id: string, kind: LibraryKind, name: string): string | undefined {
     const g = state.generations.find((x) => x.id === id);
