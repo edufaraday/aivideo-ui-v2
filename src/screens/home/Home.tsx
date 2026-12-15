@@ -46,6 +46,7 @@ function needHref(n: Need): string {
     return routes.doc(n.project.id, n.block.id);
   }
   if (n.kind === 'notes') return routes.project(n.project.id, { tl: n.timeline.id, note: n.notes[0]?.id });
+  if (n.kind === 'brief') return routes.doc(n.project.id, n.notes[0]?.blockId);
   if (n.kind === 'review') return routes.project(n.project.id, { tl: n.timeline.id });
   return routes.present(n.project.id);
 }
@@ -79,14 +80,15 @@ function NeedRow({ n, s }: { n: Need; s: State }) {
       </li>
     );
   }
-  if (n.kind === 'notes') {
+  if (n.kind === 'notes' || n.kind === 'brief') {
     const who = [...new Set(n.notes.map((x) => x.authorId))].map((id) => sel.person(s, id));
     const names = who.length === 1 ? who[0].short : who.length === 2 ? `${who[0].short} and ${who[1].short}` : `${who[0].short} and ${who.length - 1} others`;
+    const where = n.kind === 'brief' ? 'the brief' : `v${n.version.n}${several(s, n.project) ? `, ${n.timeline.name}` : ''}`;
     return (
       <li className="hm-need">
         <span className="hm-need-dot" aria-hidden="true" />
         <Link to={href} className="hm-need-a">
-          <span className="hm-need-t ellipsis">{n.notes.length === 1 ? 'A note' : `${n.notes.length} notes`} from {names} on v{n.version.n}{several(s, n.project) ? `, ${n.timeline.name}` : ''}</span>
+          <span className="hm-need-t ellipsis">{n.notes.length === 1 ? 'A note' : `${n.notes.length} notes`} from {names} on {where}</span>
           <span className="hm-need-s ellipsis">{n.project.title}</span>
         </Link>
         <Avatar person={who[0]} size="xs" />

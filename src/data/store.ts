@@ -243,6 +243,11 @@ export const sel = {
     out.push(...tasks);
     projects.forEach((p) => {
       if (sel.lead(s, p) !== me) return;
+      // a note on a line of the brief is a question to whoever leads the work
+      const lines = new Set((sel.doc(s, p.id)?.blocks ?? []).map((b) => b.id));
+      const onPage = s.notes.filter((n) => n.projectId === p.id && !!n.blockId && lines.has(n.blockId) && n.status === 'open' && n.authorId !== me)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      if (onPage.length) out.push({ kind: 'brief', key: `bn_${p.id}`, project: p, notes: onPage });
       sel.timelines(s, p.id).forEach((t) => {
         if (sel.timelineStatus(s, t) !== 'changes') return;
         const v = sel.latest(s, p.id, t.id);
@@ -363,6 +368,8 @@ export const VIEWERS = ['eduardo', 'sofia', 'ana', 'marco', 'laura', 'guest'] as
 export type Need =
   | { kind: 'task'; key: string; project: Project; block: DocBlock }
   | { kind: 'notes'; key: string; project: Project; timeline: Timeline; version: Version; notes: Note[] }
+  /** open notes other people left on the lines of the page */
+  | { kind: 'brief'; key: string; project: Project; notes: Note[] }
   | { kind: 'review'; key: string; project: Project; timeline: Timeline; version: Version }
   | { kind: 'choose'; key: string; project: Project };
 

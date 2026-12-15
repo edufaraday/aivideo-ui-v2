@@ -293,7 +293,10 @@ export function DocView({ project: p, readOnly = false, share = false }: {
     el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     setFlash(id);
     const t = window.setTimeout(() => setFlash(null), 1800);
-    return () => window.clearTimeout(t);
+    // a line someone left a note on shows what they said (this is where "a note on the brief" leads)
+    const open = notes.some((n) => n.blockId === id && n.status !== 'resolved')
+      ? window.setTimeout(() => { if (el.isConnected) setThread({ blockId: id, rect: el.getBoundingClientRect() }); }, 420) : 0;
+    return () => { window.clearTimeout(t); window.clearTimeout(open); };
   }, [hash, p.id]);
 
   // one title on screen: the bar's copy shows only once the page's own has scrolled away
