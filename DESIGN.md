@@ -19,6 +19,54 @@ become the next cut. AIVideo owns that loop and makes every part of it readable 
 
 Everything in the product serves one of three verbs: **look**, **say**, **hand off**.
 
+## December round: built from the workflows
+
+This round started from eight people opening the product, not from screens. The previous version stays the base;
+each change below removes a step, a decision or a place someone had to go.
+
+**The eight walks every change is tested against.** A strategist starts a brief at once. A Doc, instantly. A designer
+with a task starts exploring. A marketer drops raw client footage, gives context and assigns an editor. The editor
+reads the brief, has the footage and starts. A teammate watches the latest render and leaves a note without seeing an
+editing interface. A client reviews by link. Someone creates alone.
+
+**Three views: Doc, Canvas, Editor. The Playground is gone.** Its prompt box already lived at the foot of the Media
+Panel; what it makes now lands on the Canvas, where it can be compared, arranged and sent on. `/p/:id/doc` is new;
+`/p/:id/playground` redirects to the Canvas.
+
+**Start.** One field on Home starts everything. Enter asks AVA, who picks the view. Doc, Canvas or Editor under the
+field open a project in that view at once, blank or holding what is in the field. Files dropped anywhere on Home
+travel with it. A name in the sentence ("@Marco by Friday") makes that sentence his task, with its day. There is no
+"create project" step, and New in the left menu is a blank Doc with the caret in its title.
+
+**The Doc.** A sheet of text. Tools appear when called and leave after: "/" on an empty line, a selection, "@". A line
+becomes a task when it gets a name and a day. A line takes a note the way a moment of a video does. The page keeps its
+own history when someone else, or another day, changes it.
+
+**Needs you.** Home lists what is waiting for this person: their tasks, new notes on their work, versions to watch.
+One row each, one click to the place where the work happens. Nothing else is a notification.
+
+**A project opens on the work.** A task opens the view it is done in. The Editor opens on the player and the notes;
+Edit (E) adds the media panel and the timeline, remembered per person and project. The timeline is closed by default.
+A project with footage and no cut opens ready to cut, with the task, the brief and the footage in reach.
+
+**The Canvas.** Takes asked for while the board is open land on it: a shimmering place first, then the picture, in
+rows, beside what they were made from. A picture on the board has two verbs of its own: back into the prompt as a
+reference, or on to the timeline. The person's own task sits at the top of the screen, readable at any zoom.
+
+**The Library is things with a name and a job.** A character is cast, a voice speaks, a product is placed, a style is
+applied, a skill runs. So it is reached the way a person is: "@" wherever someone writes. Home and the prompt box take
+the thing as a reference and keep its name in the sentence; the Doc keeps it as a name that shows its face when pointed
+at. What a project names comes first in that project's "@" and shows in its media. Keep in the Library (right-click a
+picture on the board, or the media tile's menu) turns something that worked into a thing with a name, for the team or
+only for you. Everyone has a library of their own beside the shared ones.
+
+**Personal until shared.** A project someone started alone is theirs: nobody else sees it until a second person is
+on it (a name on a task). There are no avatars, assignees or people lists on a project with one person.
+
+**The review link is the previous version's.** The brief joins it at `/share/:id/brief`: read only, without the
+studio's tasks, with notes on a line; a guest is asked for a name once. Share from the Doc copies that link; from
+anywhere else it is the video link as before. Approve stays switched off, as it was.
+
 ## Principles (Rams / Ive, applied)
 
 1. **The work is the interface.** Video, frames and images are the loudest things on screen. Chrome is quiet, flat,
@@ -75,13 +123,14 @@ Sidebar                      Screens
 [GL] Greenlight ▾            /                          Home
 + New                        /projects                  All projects
 ⌕ Search            ⌘K       /p/:id?tl=&v=&t=&note=     Editor (media panel · player · timeline · AVA)
-⌂ Home                       /p/:id/playground          Playground
+⌂ Home                       /p/:id/doc                 Doc (the brief, tasks, notes on a line)
 ▶ Projects                   /p/:id/canvas              Canvas
 ● ■ ▲ Library                /p/:id/present             Present (directions, client-facing)
 PINNED                       /library                   The last library opened
   ▪ Money lesson    ●        /library/:id               A library: a canvas of sections
   ▪ Holiday key art ●        /library/:id/item/:item    An item (voice studio, skill editor…)
 RECENT                       /share/:shareId            Review link: the videos, as cards
+                             /share/:shareId/brief      The brief, to read and note
   ▪ Family Hub UGC           /share/:shareId/:tl        One video's preview, with comments
 ──────────────────────────   /claude                    Claude Code: connect, sessions, permissions
 ✦ AVA            ⌘J
@@ -182,7 +231,7 @@ custom ones that hold anything. *Add library section* lives on the island. A wor
 
 ## Project views
 
-Editor (cut it) · Playground (generate the pieces) · Canvas (arrange ideas and directions).
+Doc (say what it is for) · Canvas (explore and generate) · Editor (watch it, note it, cut it).
 Clients see the review view and, for concepts, Directions (Present).
 
 **Editor vs Preview (round 3).** The Editor is for making: the media panel on the left, the player and timeline in the

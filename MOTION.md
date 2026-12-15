@@ -1,5 +1,13 @@
 # The Flow: dashboard → workspace as one continuous interaction
 
+> **December round.** The Flow now ends in the Doc, the Canvas or the Editor. The Playground view is gone (its prompt
+> box lives in the Media Panel and what it makes lands on the Canvas), so everything below that describes the
+> Playground's arrival is history. Two things are new: the **Doc** arrival (`src/flow/arrive/doc.ts`: the page's title
+> and its lines come up from the top down, each rising a few pixels into place, a sheet laid where the field was), and
+> **plain starts**: Doc, Canvas or Editor under the field open a project in that view with the same motion but without
+> AVA (no thread, no storyboard, no reply), because the person asked for a place, not for help. The caret is left
+> where the writing goes on.
+
 A motion design experiment on UI v2. The user types a prompt in the dashboard's input and presses Enter. The system
 reads what they want, picks the view that suits it (Editor, Canvas or Playground), creates the project and takes them
 there. **The user should be in the right view before they notice the page has changed.** No reload, no hard cut, no

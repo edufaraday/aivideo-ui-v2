@@ -71,7 +71,8 @@ function NeedRow({ n, s }: { n: Need; s: State }) {
         ><Icon name="check" size={13} /></button>
         <Link to={href} className="hm-need-a">
           <span className="hm-need-t ellipsis">{text}</span>
-          <span className="hm-need-s ellipsis">{n.project.title}</span>
+          {/* a project named after its one task says it once */}
+          <span className="hm-need-s ellipsis">{text.toLowerCase().startsWith(n.project.title.toLowerCase()) ? '' : n.project.title}</span>
         </Link>
         {due ? <span className={`hm-need-d${due.soon ? ' soon' : ''}`}>{due.label}</span> : null}
         {from ? <Avatar person={from} size="xs" title={`From ${from.name}`} /> : null}

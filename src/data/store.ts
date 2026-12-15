@@ -160,8 +160,15 @@ export const sel = {
   myWorkspaces: (s: State): Workspace[] => (s.viewer.role === 'studio' ? s.workspaces : s.workspaces.filter((w) => w.id === sel.me(s).org)),
   project: (s: State, id: string): Project | undefined => s.projects.find((p) => p.id === id),
   projectByShare: (s: State, shareId: string): Project | undefined => s.projects.find((p) => p.shareId === shareId),
+  /** A project someone started alone is theirs until a second person is on it (a name on a task, a share).
+      From then on the studio sees it, as it sees every client's work. */
+  canSee: (s: State, p: Project): boolean => {
+    if (s.viewer.role !== 'studio') return true;
+    const people = p.members.filter((m) => m !== 'claude');
+    return people.length !== 1 || people[0] === s.viewer.personId;
+  },
   projects: (s: State, workspaceId = s.workspaceId): Project[] =>
-    s.projects.filter((p) => p.workspaceId === workspaceId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    s.projects.filter((p) => p.workspaceId === workspaceId && sel.canSee(s, p)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
   version: (s: State, id?: string): Version | undefined => (id ? s.versions.find((v) => v.id === id) : undefined),
   /* --- timelines: a project can hold several videos; everything defaults to the main (first) one --- */
   timelines: (s: State, projectId: string): Timeline[] => s.timelines.filter((t) => t.projectId === projectId).sort((a, b) => a.order - b.order),

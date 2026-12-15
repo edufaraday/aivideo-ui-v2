@@ -49,7 +49,8 @@ Then open http://localhost:5207. Node 18 or newer.
    markers; click one to open it. **Preview** in the top bar shows what the client sees, with the comments panel.
 3. **Family Hub: creator UGC** has three videos (Jordan, Dana, Mia) as tabs above the player. Its review link
    (Share → *See what they see*) opens on a page of video cards first.
-4. **Playground** — everything generated for the project, and the console to make more.
+4. **Doc** — every project has a page: write the brief, give a line to someone with @ and a day. The Media Panel's
+   prompt box generates; on the Canvas, what it makes lands on the board.
 5. Pick notes → **Send to Claude** → the tray hands them to Claude Code on your computer; the next version comes back.
 6. **Holiday campaign: key art** → *Canvas* for the studio; *Present* for the client to choose.
 7. **Library** — a canvas of sections. *Add library section* on the left island; switch or create libraries from the

@@ -299,7 +299,7 @@ export function DocView({ project: p, readOnly = false, share = false }: {
   // one title on screen: the bar's copy shows only once the page's own has scrolled away
   useEffect(() => {
     const h = title.current;
-    const root = h?.closest('.prj');
+    const root = h?.closest('.prj, .sh-doc');
     if (!h || !root || typeof IntersectionObserver === 'undefined') return;
     const io = new IntersectionObserver(([e]) => root.toggleAttribute('data-doc-titled', e.isIntersecting), { threshold: 0.4 });
     io.observe(h);

@@ -20,8 +20,8 @@ export function Sidebar({ rail }: { rail: boolean }) {
   const me = sel.me(s);
   const studio = s.viewer.role === 'studio';
   const projects = sel.projects(s);
-  const pinned = s.pinned.map((id) => sel.project(s, id)).filter((p): p is Project => !!p && p.workspaceId === ws.id);
-  const recent = s.recent.map((id) => sel.project(s, id)).filter((p): p is Project => !!p && p.workspaceId === ws.id && !s.pinned.includes(p.id)).slice(0, 5);
+  const pinned = s.pinned.map((id) => sel.project(s, id)).filter((p): p is Project => !!p && p.workspaceId === ws.id && sel.canSee(s, p));
+  const recent = s.recent.map((id) => sel.project(s, id)).filter((p): p is Project => !!p && p.workspaceId === ws.id && sel.canSee(s, p) && !s.pinned.includes(p.id)).slice(0, 5);
   const isActive = (to: string) => (to === '/' ? path === '/' : path.startsWith(to));
 
   return (

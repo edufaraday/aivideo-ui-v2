@@ -21,18 +21,22 @@
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
 }
 
-/* what this person was asked to do here: one line from the Doc, with its day (the brief gives it a line of room) */
-.cv-title.has-ask p:not(.cv-title-k) { -webkit-line-clamp: 2; line-clamp: 2; }
-.cv-ask { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 760px; pointer-events: auto; }
+/* what this person was asked to do here: one line from the Doc, with its day. On the screen, not on the board */
+.cv-ask {
+  position: absolute; z-index: 21; left: 16px; top: 16px; height: 40px; max-width: min(520px, calc(100% - 520px)); transition: left var(--t-med) var(--ease);
+  display: flex; align-items: center; gap: 10px; padding: 0 16px 0 12px; border-radius: var(--r-pill);
+  background: var(--bg-raise); box-shadow: inset 0 0 0 1px var(--line), var(--shadow-1); animation: pop var(--t-med) var(--ease);
+}
 .cv-ask-ck {
   flex: none; width: 18px; height: 18px; padding: 0; border: 1.5px solid var(--mute); border-radius: 50%; background: none;
   transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
 }
 .cv-ask-ck:hover { border-color: var(--ink); background: color-mix(in srgb, var(--ink) 12%, transparent); }
-.cv-ask-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 16px; font-weight: 500; }
+.cv-ask-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 14px; font-weight: 500; }
 .cv-ask-t:hover { text-decoration: underline; text-underline-offset: 3px; }
-.cv-ask-d { flex: none; color: var(--mute); font-size: 14px; }
+.cv-ask-d { flex: none; color: var(--mute); font-size: 13px; }
 .cv-ask-d.late { color: var(--pink-2); }
+@media (max-width: 900px) { .cv-ask { max-width: calc(100% - 32px); top: 64px; } }
 
 /* a take on its way: it holds its place on the board until the picture is there */
 .cv-take { position: absolute; display: grid; gap: 8px; pointer-events: none; animation: fade var(--t-med) var(--ease); }
