@@ -1,0 +1,59 @@
+/* The room (prefix top- for the strip). One window, no columns: the page takes all of it, the top strip floats
+   over it, and the Line (ava.css) sits at its foot. Inside a project and on review links there is no strip of
+   ours: the project's own header leads back. */
+.app { position: relative; height: 100dvh; background: var(--bg); }
+.main { position: relative; min-width: 0; min-height: 0; height: 100dvh; overflow: hidden; }
+
+/* ---------- the top strip ---------- */
+.top {
+  position: fixed; z-index: 40; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 4px;
+  height: var(--topbar-h); padding: 0 20px 0 28px; pointer-events: none;
+}
+/* what scrolls under it melts away instead of being cut by a bar */
+.top::before {
+  content: ""; position: absolute; inset: 0 0 -24px 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(var(--bg) 0, color-mix(in srgb, var(--bg) 86%, transparent) 55%, transparent);
+}
+.top > * { pointer-events: auto; }
+.top .spacer { flex: 1; pointer-events: none; }
+.top-logo { display: flex; align-items: center; height: 40px; color: var(--ink); opacity: .96; transition: opacity var(--t-fast) var(--ease); }
+.top-logo:hover { opacity: 1; }
+.top-nav { display: flex; align-items: center; gap: 2px; margin-right: 6px; }
+.top-a {
+  display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: var(--r-pill);
+  color: var(--mute); font: 500 14px/1 var(--font-ui); letter-spacing: -.005em; transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.top-a:hover { color: var(--ink); }
+.top-a[aria-current="page"] { color: var(--ink); background: var(--surface); }
+.top-search { color: var(--mute); width: 36px; height: 36px; border-radius: 50%; }
+.top-search:hover { color: var(--ink); background: var(--surface); }
+.top-me { display: grid; place-items: center; width: 40px; height: 40px; margin-left: 6px; padding: 0; border: 0; border-radius: 50%; background: none; transition: box-shadow var(--t-fast) var(--ease); }
+.top-me:hover, .top-me[aria-expanded="true"] { box-shadow: 0 0 0 1px var(--line-2); }
+
+/* pages leave room for the strip above and the Line below */
+.app > .main > .page { padding-top: var(--topbar-h); }
+@media (min-width: 761px) {
+  .app.has-line > .main > .page { padding-bottom: calc(var(--line-h) + var(--line-gap) * 2 + 24px); }
+}
+
+/* ---------- phones: the strip keeps the mark and you; places move to the tab bar ---------- */
+.tabbar { display: none; }
+@media (max-width: 760px) {
+  :root { --gut: 16px; --topbar-h: 52px; }
+  .top { padding: 0 8px 0 16px; }
+  .top-nav, .top-search { display: none; }
+  .main { height: 100dvh; }
+  .app.has-tabbar .main { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); }
+  .app.has-tabbar .main > .page { padding-bottom: 8px; }
+  .tabbar {
+    position: fixed; z-index: 90; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr);
+    height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); padding: 6px 8px env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  }
+  .tb-i { display: grid; justify-items: center; align-content: center; gap: 3px; border: 0; background: none; color: var(--mute); font: 500 11px/1 var(--font-ui); -webkit-tap-highlight-color: transparent; }
+  .tb-i[aria-current="page"], .tb-i[aria-pressed="true"] { color: var(--ink); }
+  .tb-ava[aria-pressed="true"] { color: var(--ava); }
+}
+
+/* over a board (the Library's canvas) nothing scrolls under the strip: no fade, the board's own bar shares its line */
+.app:has(> .main > .lb) > .top::before { display: none; }

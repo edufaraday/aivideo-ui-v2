@@ -328,3 +328,6 @@
   .pr-oc-f { margin-top: 0; }
   .pr-empty { margin-top: 8vh; }
 }
+
+/* The room (December): presenting has no bars; the names sit on the dark like the rest of the product. */
+.pr-top.glass { border-bottom: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }

@@ -309,7 +309,10 @@ export function startFlow(o: StartOpts): boolean {
   finishCss([found.pill]);
   const dash = findDash() ?? found;
 
-  const mode: FlowMode = media('(max-width: 760px)') ? 'phone' : o.plain || media('(prefers-reduced-motion: reduce)') ? 'reduced' : 'full';
+  // The room (December): there is no sidebar to slide away and no dock to draw, so the long choreography ('full')
+  // has nothing to move. Every start is now the same short passage: the dashboard fades, the project comes up
+  // under it, and the one field glides from the middle of the page to the foot of the screen (buildSimple).
+  const mode = (media('(max-width: 760px)') ? 'phone' : 'reduced') as FlowMode;
   const files = o.files ?? [];
   const read = analyze(prompt, { hasFootage: files.some((f) => f.type.startsWith('video/')), heroIntent: o.heroIntent });
   // a view that was chosen, not read: no words decided it, so none are underlined
@@ -346,7 +349,7 @@ export function startFlow(o: StartOpts): boolean {
 
   // Whatever happens to the clock (a tab that stops drawing frames, a screen that never mounts), the app is never
   // left locked: well after the flow should have ended, it is taken to its end.
-  const total = (mode === 'full' ? T.end : mode === 'phone' ? T.phone.duration : T.reduced.duration) * Math.max(1, slow);
+  const total = (mode === 'full' ? T.end : mode === 'phone' ? T.phone.duration : T.room.duration) * Math.max(1, slow);
   r.watchdog = later(() => { if (run === r && !r.done && !r.held && !r.cancelling) finishNow(r); }, total + 2500);
 
   if (mode !== 'full') {
@@ -499,12 +502,21 @@ function mount(r: Run) {
     r.projectId = id;
     // what was dropped with the message is the project's media from the first moment, whichever view opens
     const brought = (r.o.files ?? []).map((f) => f.file).filter((f): f is File => !!f);
-    if (brought.length) ingest(id, brought, UPLOADS);
+    if (brought.length) {
+      // a project that starts from footage takes the footage's shape, not the shape of an idea that was on screen
+      let shaped = false;
+      ingest(id, brought, UPLOADS, (u, m) => {
+        if (shaped || u.kind !== 'video' || !m.aspect) return;
+        shaped = true;
+        actions.shapeProject(id, m.aspect);
+      });
+    }
     if (v.ava && !r.o.plain) {
       // the prompt is the first thing said in this project's conversation with AVA
       r.thread = threadKeyFor(getState(), id);
       r.messageId = actions.avaPush(r.thread, { role: 'user', authorId: me, text: r.o.prompt });
-      if (r.mode !== 'phone' && !getState().avaOpen) { actions.avaToggle(true); r.openedAva = true; }
+      // in the room the conversation opens above the Line once it has landed (settle)
+      if (r.mode === 'full' && !getState().avaOpen) { actions.avaToggle(true); r.openedAva = true; }
     }
     navigate(v.route(id));
     set({ projectId: id, layered: true });
@@ -523,7 +535,7 @@ function mount(r: Run) {
     const root = main?.querySelector('.prj');
     const there = !!root && !!root.querySelector(v.root)
       && (r.mode !== 'full' || (!!root.querySelector('.ptb-tabs [aria-pressed="true"]') && !!document.querySelector(v.input)))
-      && (!r.messageId || r.mode === 'phone' || !!document.querySelector(`.av-u[data-id="${r.messageId}"]`));
+      && (!r.messageId || r.mode !== 'full' || !!document.querySelector(`.av-u[data-id="${r.messageId}"]`));
     stable = there ? stable + 1 : 0;
     if (stable >= 2 || performance.now() - t0 > 3000) { build(r); return; }
     later(check);
@@ -759,13 +771,31 @@ function build(r: Run) {
 /** reduced motion and phones: the two layers crossfade (phones: the project rises 8px). Nothing travels. */
 function buildSimple(r: Run, main: HTMLElement, root: HTMLElement, dock: HTMLElement | null) {
   const { tl, dash } = r;
-  const d = r.mode === 'phone' ? T.phone.duration : T.reduced.duration;
-  const outs = [dash.main, dash.sidebar, document.querySelector<HTMLElement>('.tabbar')].filter((x): x is HTMLElement => !!x);
-  const ins = [main, dock].filter((x): x is HTMLElement => !!x);
-  outs.forEach((el) => tl.to(el, { opacity: 0 }, { at: 0, duration: d, easing: EASE.SOFT }));
-  ins.forEach((el) => tl.from(el, r.mode === 'phone' ? { opacity: 0, transform: `translateY(${T.phone.rise}px)` } : { opacity: 0 }, { at: 0, duration: d, easing: EASE.SOFT }));
+  const calm = media('(prefers-reduced-motion: reduce)');
   const v = VIEWS[r.view];
   const input = document.querySelector<HTMLElement>(v.input);
+  // the room: the Line that was typed in is the Line at the foot of the project. It glides there, whole.
+  const glide = r.mode === 'reduced' && !calm && !!dock && !!input;
+  const d = r.mode === 'phone' ? T.phone.duration : glide ? T.room.duration : T.reduced.duration;
+  const top = document.querySelector<HTMLElement>('.app > .top');
+  const outs = [dash.main, dash.sidebar, top, document.querySelector<HTMLElement>('.tabbar')].filter((x): x is HTMLElement => !!x);
+  if (glide && dock) {
+    const from = dash.geo.pill;
+    const to = rectOf(dock);
+    const sx = to.w > 0 ? from.w / to.w : 1;
+    // the field itself leaves the dashboard at once: the one on its way is the only one on screen
+    dash.pill.style.visibility = 'hidden';
+    r.undo.push(() => { dash.pill.style.visibility = ''; });
+    dock.style.transformOrigin = '50% 100%';
+    r.undo.push(() => { dock.style.transformOrigin = ''; });
+    tl.from(dock, { transform: `translate(${from.x + from.w / 2 - (to.x + to.w / 2)}px, ${from.y + from.h - (to.y + to.h)}px) scale(${sx})` }, { at: 0, duration: T.room.duration, easing: EASE.TRAVEL });
+    outs.forEach((el) => tl.to(el, { opacity: 0 }, { at: 0, duration: T.room.out, easing: EASE.SOFT }));
+    tl.from(main, { opacity: 0 }, { at: T.room.inAt, duration: T.room.in, easing: EASE.SOFT });
+  } else {
+    const ins = [main, dock].filter((x): x is HTMLElement => !!x);
+    outs.forEach((el) => tl.to(el, { opacity: 0 }, { at: 0, duration: d, easing: EASE.SOFT }));
+    ins.forEach((el) => tl.from(el, r.mode === 'phone' ? { opacity: 0, transform: `translateY(${T.phone.rise}px)` } : { opacity: 0 }, { at: 0, duration: d, easing: EASE.SOFT }));
+  }
   r.dest = { input, field: input?.querySelector('textarea') ?? null, tab: root.querySelector<HTMLElement>('.ptb-tabs [aria-pressed="true"]'), rail: null };
   // the view's tracks are for the full choreography; only what it does after settling applies here
   const still = new FlowTimeline();
@@ -810,7 +840,9 @@ function settle(r: Run) {
   flushSync(() => set({ phase: 'settled', out: null, layered: false }));
   const field = r.dest.field;
   dispose(r);
-  if (field?.isConnected && r.mode !== 'phone') caretToEnd(field);
+  // a start without words leaves the caret to the view (the page's title); a prompt goes on in the Line
+  if (field?.isConnected && r.mode !== 'phone' && !r.o.plain) caretToEnd(field);
+  // the room: the conversation stays folded. AVA answers above the Line, and the work is what is on screen
   // AVA opened for this project goes away with it (as the Editor's always did): back on the dashboard there is
   // one question and one field again
   if (r.openedAva && r.projectId) {

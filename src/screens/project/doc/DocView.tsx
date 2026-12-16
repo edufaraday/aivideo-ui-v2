@@ -497,8 +497,10 @@ export function DocView({ project: p, readOnly = false, share = false }: {
         </div>
       ) : null}
       <div className="dv-scroll" onPointerDown={(e) => {
-        // a click below the last line continues the page
-        if (ro || e.target !== e.currentTarget) return;
+        // a click on the paper below the last line continues the page (the room around the sheet is not the page)
+        if (ro || e.target !== page.current) return;
+        const lastEl = page.current?.querySelector<HTMLElement>('.dv-b:last-of-type');
+        if (lastEl && e.clientY < lastEl.getBoundingClientRect().bottom) return;
         const last = blocks[blocks.length - 1];
         if (lastIsLine && last && !docText(last.html)) { e.preventDefault(); setWant({ id: last.id, at: 'end' }); }
         else { e.preventDefault(); setWant({ id: actions.docInsert(p.id, blocks.length ? blocks[blocks.length - 1].id : null, { type: 'p' }), at: 0 }); }

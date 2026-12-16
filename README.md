@@ -2,10 +2,10 @@
 
 **Live:** https://edufaraday.github.io/aivideo-ui-v2/
 
-A clickable prototype of a much simpler AIVideo: no company switcher, no statuses (folders only), no left menu inside
-projects, a minimal dashboard focused on the input with an MCP setup banner and a short course, AVA as the copilot
-(with `/` for skills and the Library), video comments offered to AVA as context, and a shared Canvas.
-Everything runs in the browser: the data is demo data, saved in your browser's local storage.
+A clickable prototype of AIVideo as one room: no sidebar, one Line at the foot of every screen that talks to AVA
+or leaves a note, and projects made of three frames side by side: paper (Doc), wall (Canvas), screen (Editor).
+Home is a greeting, the Line and what waits for you, shown as the thing itself. DESIGN.md, "The room", has the
+reasoning. Everything runs in the browser: the data is demo data, saved in your browser's local storage.
 
 ## Run it locally
 
@@ -42,20 +42,18 @@ Then open http://localhost:5207. Node 18 or newer.
 
 ## A two-minute tour
 
-1. **Home** — the header cycles intents, each with its own stage; below it, two rows of projects beside Team
-   activity, your saved **Formats** (*Use template* / *Preview*), and the desktop app.
-2. **Money lesson: Fixed costs** → **Editor**: media panel on the left (Media, Text, Captions, Transitions, Effects,
-   Audio, with the prompt box inside), the player and timeline in the middle, **AVA** on the right (⌘J). Notes show as
-   markers; click one to open it. **Preview** in the top bar shows what the client sees, with the comments panel.
-3. **Family Hub: creator UGC** has three videos (Jordan, Dana, Mia) as tabs above the player. Its review link
-   (Share → *See what they see*) opens on a page of video cards first.
-4. **Doc** — every project has a page: write the brief, give a line to someone with @ and a day. The Media Panel's
-   prompt box generates; on the Canvas, what it makes lands on the board.
-5. Pick notes → **Send to Claude** → the tray hands them to Claude Code on your computer; the next version comes back.
-6. **Holiday campaign: key art** → *Canvas* for the studio; *Present* for the client to choose.
-7. **Library** — a canvas of sections. *Add library section* on the left island; switch or create libraries from the
-   title. Drop files anywhere, or make a voice in place.
-8. ⋯ in any project → **Save as a format**. Account menu → **View as** client or guest. Try it all at phone size.
+1. **Home.** Type in the Line and press Enter: AVA picks the frame the work starts in and answers above the Line.
+   Or press Doc, Canvas or Editor under it for a blank one. "For you" is one card per piece of work.
+2. **Money lesson: Fixed costs**, Editor: the film, the notes beside it, and the Line as the note field (the small
+   switch turns it to AVA). **Edit** (E) brings the media panel and the timeline.
+3. **Doc**: the brief on a sheet of paper. "/" on an empty line, "@" and a day make a line someone's task.
+4. **Holiday campaign: key art**, Canvas: the pink + opens the Media Panel with its prompt box; Present is what the
+   client chooses from.
+5. **Hand work to someone** from Home: drop footage, say what it needs, "@Marco by Friday". It is on his Home.
+6. **Library**: canvases of typed things (brand, characters, products, voices, styles, skills), reached with "@"
+   wherever you write.
+7. Account menu, **View as**: Sofia, Ana, Marco, Laura the client, or a guest on the review link. Share in any
+   project has the link itself. Try it at phone size.
 
 Everything you change is kept in your browser. Account menu → *Reset the demo* starts over.
 

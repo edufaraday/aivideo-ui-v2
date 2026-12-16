@@ -3,6 +3,7 @@
    On a phone it is one line ("Note at 0:42…", draw, send) that opens when you tap it; a client with nothing open
    on this version also gets Approve right above it, where the thumb already is. */
 import { memo, useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type MutableRefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { actions, fmtTime } from '@/data/store';
 import type { Person, Stroke } from '@/data/types';
 import { Icon } from '@/ui/Icon';
@@ -108,7 +109,8 @@ export const Composer = memo(function Composer({
   };
 
   const key = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); }
+    // on a computer the note is one line that sends like a message: Enter adds it, Shift Enter breaks the line
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey || (!compact && !e.shiftKey))) { e.preventDefault(); submit(); }
     else if (e.key === 'Escape') {
       e.preventDefault();
       if (drawMode) onToggleDraw(); // stop drawing, keep typing
@@ -222,7 +224,7 @@ export const Composer = memo(function Composer({
           onChange={(e) => change(e.target.value)}
           onKeyDown={key}
           placeholder={`Note at ${fmtTime(shownT)}…`}
-          aria-label="Note for this moment. Command or Control Enter adds it"
+          aria-label="Note for this moment. Enter adds it"
         />
       </div>
       <div className="vv-comp-row">
@@ -242,7 +244,7 @@ export const Composer = memo(function Composer({
         </span>
         {visMenu}
         <span className="spacer" />
-        <button type="submit" className="btn pri sm" disabled={!canPost} title="Add note  ⌘Enter">Add note</button>
+        <button type="submit" className="btn pri sm vv-comp-add" disabled={!canPost} title="Add note  Enter" aria-label="Add note"><span>Add note</span><Icon name="arrowUp" /></button>
       </div>
     </form>
   );
@@ -255,7 +257,10 @@ function GuestName({ focusRef, compact, open, onOpen }: { focusRef: MutableRefOb
   const save = () => {
     const n = name.trim();
     if (!n) return;
-    actions.setGuestName(n);
+    // the note field takes this one's place before the key is released, with the caret in it: the next thing
+    // typed is the note, never a shortcut of the player
+    flushSync(() => actions.setGuestName(n));
+    if (!compact) focusRef.current?.focus({ preventScroll: true });
     toast(`Thanks, ${n.split(/\s+/)[0]}. Your notes will carry your name.`);
   };
 

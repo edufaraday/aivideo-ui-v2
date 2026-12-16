@@ -1,7 +1,7 @@
 /* One store for the whole prototype. Components read with useAppState() and derive with the selectors below;
    they change things only through the actions exported here, so every mutation has a name Claude could call. */
 import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
-import { POOLS, media, seed, seedFolders } from './seed';
+import { POOLS, STATE_VERSION, media, seed, seedFolders } from './seed';
 import type {
   AvaMessage, AvaStep, GenKind, Generation, Timeline, Folder, Format, Library, LibrarySection,
   Activity, ClaudeTarget, Direction, Doc, DocBlock, LibraryItem, LibraryKind, Note, NoteStatus, Permissions, Person, Project,
@@ -9,10 +9,22 @@ import type {
 } from './types';
 
 const KEY = 'aivideo.state';
-const VERSION = 9;
+const VERSION = STATE_VERSION;
+
+/** Everything the demo keeps in this browser lives under one prefix: the state, and beside it small things each
+    screen remembers (where a board was left, which project was in Edit, a draft on Home). A build of another
+    version starts whole: those go with the old state, so a new build is seen the way it ships. */
+const STAMP = 'aivideo.v';
+function forgetAll() {
+  try {
+    Object.keys(localStorage).filter((k) => k.startsWith('aivideo.')).forEach((k) => localStorage.removeItem(k));
+    localStorage.setItem(STAMP, String(VERSION));
+  } catch { /* private mode: nothing was kept anyway */ }
+}
 
 function load(): State {
   try {
+    if (localStorage.getItem(STAMP) !== String(VERSION)) forgetAll();
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as State;
@@ -429,9 +441,19 @@ export const actions = {
   setTheme(theme: State['theme']) { update((s) => { s.theme = theme; }); },
   setSidebarCollapsed(v: boolean) { update((s) => { s.sidebarCollapsed = v; }); },
   setTimelineOpen(v: boolean) { update((s) => { s.timelineOpen = v; }); },
+  /** A project with nothing cut yet takes the shape of the footage it starts from. */
+  shapeProject(id: string, aspect: Aspect) {
+    const p = state.projects.find((x) => x.id === id);
+    if (!p || p.versionIds.length || p.aspect === aspect) return;
+    update((s) => {
+      const q = s.projects.find((x) => x.id === id);
+      if (q) q.aspect = aspect;
+      s.timelines.forEach((t) => { if (t.projectId === id) t.aspect = aspect; });
+    });
+  },
   setGuestName(name: string) { update((s) => { s.guestName = name.trim() || undefined; }); },
   resetDemo() {
-    try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+    forgetAll();
     state = fresh();
     emit();
   },

@@ -1,24 +1,21 @@
-/* Project frame: a flat top bar over a full-height body. Views own everything inside .prj-body. */
+/* Project frame: the project's strip floats over a full-height body. Views own everything inside .prj-body.
+   The strip says where you are (back, the title), shows the project's three frames as they are right now, and
+   keeps Share. Everything else comes when called. */
 .prj { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; min-width: 0; background: var(--bg); }
 .prj-body { position: relative; min-height: 0; min-width: 0; }
-/* AVA docks below the header (see shell.css): the body makes room for it, in step with the opening column */
-@media (min-width: 761px) {
-  .app.in-prj .prj-body { margin-right: var(--ava-col, 0px); transition: margin-right var(--t-med) var(--ease); }
-}
-@media (min-width: 761px) and (prefers-reduced-motion: reduce) { .app.in-prj .prj-body { transition: none; } }
 
 .ptb {
   position: relative; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px;
-  height: var(--topbar-h); padding: 0 12px 0 10px; border-bottom: 1px solid var(--line); background: var(--bg);
+  height: var(--topbar-h); padding: 0 16px 0 14px; background: var(--bg);
 }
 .ptb-l, .ptb-r { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ptb-r { justify-content: flex-end; }
 .ptb-c { display: flex; justify-content: center; }
-.ptb-title { font-size: 15px; font-weight: 600; letter-spacing: -.01em; min-width: 0; cursor: default; }
+.ptb-title { font: 500 15px/1.2 var(--font-ui); letter-spacing: -.01em; min-width: 0; cursor: default; color: var(--ink); }
 /* on the Doc the page's own title is the title (DocView sets data-doc-titled while it is on screen) */
 .ptb-title { transition: opacity var(--t-fast) var(--ease); }
 .prj[data-doc-titled] .ptb-title { opacity: 0; pointer-events: none; }
-.ptb-title-in { font-size: 15px; font-weight: 600; letter-spacing: -.01em; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); padding: 4px 8px; min-width: 200px; }
+.ptb-title-in { font-size: 15px; font-weight: 500; letter-spacing: -.01em; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); padding: 4px 8px; min-width: 200px; }
 /* Edit: asks for the tools; Done puts them away */
 .ptb-edit { color: var(--ink-2); }
 .ptb-edit[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); }
@@ -26,6 +23,21 @@
 .ptb-ver { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 10px; border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font: 600 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; flex: none; }
 .ptb-ver:hover { background: var(--surface-2); }
 .ptb-ver .mute { font-weight: 500; }
+
+/* the three frames: paper, wall, screen. The one you are in is lit and named; the others wait, dimmed. */
+.ptb-tabs { display: flex; align-items: center; gap: 4px; }
+.ptb-tab {
+  display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 14px 0 8px; border: 0; border-radius: 14px; background: none;
+  color: var(--mute); font: 500 13.5px/1 var(--font-ui); letter-spacing: -.005em; white-space: nowrap;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.ptb-tab .mf { --mf-w: 40px; opacity: .55; filter: saturate(.7); transition: opacity var(--t-med) var(--ease), filter var(--t-med) var(--ease), transform var(--t-med) var(--ease-out), box-shadow var(--t-med) var(--ease); }
+.ptb-tab:hover { color: var(--ink); }
+.ptb-tab:hover .mf { opacity: .9; transform: translateY(-1px); }
+.ptb-tab[aria-pressed="true"] { color: var(--ink); background: var(--surface); }
+.ptb-tab[aria-pressed="true"] .mf { opacity: 1; filter: none; }
+:root[data-theme="light"] .ptb-tab[aria-pressed="true"] { background: var(--surface-2); }
+
 @keyframes spin { to { rotate: 360deg; } }
 
 .share-link { display: flex; align-items: center; gap: 10px; color: var(--mute); }
@@ -43,7 +55,9 @@
 .ptb-back { flex: none; color: var(--mute); }
 .ptb-back:hover { color: var(--ink); }
 @media (max-width: 1280px) { .ptb-preview span, .ptb-preview .ic:last-child:not(:first-child) { display: none; } .ptb-preview { width: 34px; padding: 0; } }
+/* on a computer AVA is the Line at the foot of the screen; this button is the phone's way in */
 .ptb-ava { color: var(--ava); }
+@media (min-width: 761px) { .ptb-ava { display: none; } }
 .ptb-ava[aria-pressed="true"] { background: var(--ava-soft); color: var(--ava); }
 .ptb-ava:hover { color: var(--ava); background: var(--ava-soft); }
 
@@ -54,7 +68,8 @@
   .ptb-r { grid-area: r; gap: 2px; }
   .ptb-c { grid-area: c; padding: 0 4px; }
   .ptb-tabs { width: 100%; }
-  .ptb-tabs button { flex: 1; justify-content: center; }
+  .ptb-tab { flex: 1; justify-content: center; height: 40px; padding: 0 8px; }
+  .ptb-tab .mf { --mf-w: 30px; }
   .ptb-r > [aria-haspopup="menu"] { display: none; }
   .ptb-share span { display: none; }
   .ptb-preview { display: none; }
@@ -76,3 +91,17 @@
 .share-vid-n { font-size: 12.5px; font-weight: 600; }
 .share-vid-v { color: var(--mute); font-size: 11px; }
 .ptb-preview .ic:last-child:not(:first-child) { width: 14px; height: 14px; color: var(--faint); }
+
+/* ---------- moving between the frames: the room slides (src/app/slide.ts) ---------- */
+.prj-body { view-transition-name: prj-body; }
+::view-transition-group(prj-body) { animation-duration: 520ms; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+::view-transition-old(prj-body), ::view-transition-new(prj-body) { animation-duration: 520ms; animation-timing-function: cubic-bezier(.16, 1, .3, 1); mix-blend-mode: normal; height: 100%; object-fit: cover; }
+:root[data-slide="fwd"]::view-transition-old(prj-body) { animation-name: slide-out-l; }
+:root[data-slide="fwd"]::view-transition-new(prj-body) { animation-name: slide-in-r; }
+:root[data-slide="back"]::view-transition-old(prj-body) { animation-name: slide-out-r; }
+:root[data-slide="back"]::view-transition-new(prj-body) { animation-name: slide-in-l; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 240ms; }
+@keyframes slide-out-l { to { transform: translateX(-9%); opacity: 0; } }
+@keyframes slide-in-r { from { transform: translateX(9%); opacity: 0; } }
+@keyframes slide-out-r { to { transform: translateX(9%); opacity: 0; } }
+@keyframes slide-in-l { from { transform: translateX(-9%); opacity: 0; } }

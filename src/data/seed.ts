@@ -3,6 +3,10 @@
 import type { Activity, AvaMessage, ClaudeSession, Direction, Doc, DocBlock, Folder, Format, Generation, Library, LibraryItem, Note, Person, Project, State, Timeline, Version, Workspace } from './types';
 
 const M = '/media';
+/** The shape of the saved demo. The seed and the store read the same number, so a saved demo is either
+    current or replaced by a fresh one; bump it when the seed changes in a way saved demos should pick up. */
+export const STATE_VERSION = 10;
+
 export const media = {
   video: (n: string) => `${M}/video/${n}.mp4`,
   poster: (n: string) => `${M}/poster/${n}.jpg`,
@@ -551,7 +555,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
       b('blk_ho_f1', 'frame', '', { directionId: 'dir_h1' }),
       b('blk_ho_p2', 'p', 'Laura leans towards the glossy frame and asked to see one with snow outside the window.'),
       b('blk_ho_t1', 'task', 'Explore a fifth direction: snow at the window', { assigneeId: 'ana', due: day(1), by: 'eduardo', target: { view: 'canvas' } }),
-      b('blk_ho_t2', 'task', 'Pick a direction with Laura', { assigneeId: 'eduardo', due: day(3), by: 'sofia' }),
+      b('blk_ho_t2', 'task', 'Pick a direction with Laura', { assigneeId: 'eduardo', due: day(3), by: 'sofia', target: { view: 'canvas' } }),
     ]),
     docOf('prj_hub_launch', 'sofia', 2 * H + 20, [
       b('blk_hl_ask', 'p', 'Laura sent the raw footage from the launch shoot. We need a 30-second teaser for paid social: one parent, one problem, Family Hub as the answer.'),
@@ -575,7 +579,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
 
   const folderSeed = seedFolders(now);
   return {
-    v: 9,
+    v: STATE_VERSION,
     viewer: { personId: 'eduardo', role: 'studio' },
     workspaceId: 'greenlight',
     theme: 'dark',

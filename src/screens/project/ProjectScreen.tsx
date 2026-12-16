@@ -10,6 +10,8 @@ import { Icon } from '@/ui/Icon';
 import { Avatar, Dialog, Menu } from '@/ui/parts';
 import { copyText, toast } from '@/ui/toast';
 import { NavIcon } from '@/ui/NavIcon';
+import { MiniFrame } from '@/ui/MiniFrame';
+import { slideTo } from '@/app/slide';
 import { VideoView } from './video/VideoView';
 import { setEditing as setTools, useEditingPref } from './video/editing';
 import { DocView } from './doc/DocView';
@@ -66,6 +68,14 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
   const doc = sel.doc(s, p.id);
   const snap = doc?.history.find((h) => h.id === query.get('h'));
   const back = studio ? lastPlace() : '/';
+  // what the Canvas frame shows when small: the directions on the board, else the cuts pinned to it
+  const boardPics = [...dirs.map((d) => d.images[0]), ...sel.versions(s, p.id).map((x) => x.poster)].filter(Boolean).slice(0, 3);
+  /** the three frames stand side by side (Doc, Canvas, Editor): going to one slides the room that way */
+  const go = (to: 'doc' | 'canvas' | 'video') => {
+    if (to === view) return;
+    const order = { doc: 0, canvas: 1, video: 2, present: 1 } as const;
+    slideTo(to === 'doc' ? routes.doc(p.id) : to === 'canvas' ? routes.canvas(p.id) : routes.project(p.id), order[to] > order[view] ? 'fwd' : 'back');
+  };
 
   useEffect(() => { if (editing) titleRef.current?.select(); }, [editing]);
 
@@ -109,14 +119,23 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
       </div>
 
       <div className="ptb-c">
-        <div className="seg ptb-tabs" role="tablist" aria-label="View">
-          <button role="tab" aria-pressed={view === 'doc'} aria-selected={view === 'doc'} onClick={() => navigate(routes.doc(p.id))}><Icon name="doc" size={15} />Doc</button>
+        {/* the three frames of the project, as they are right now: the page, the board, the latest cut */}
+        <div className="ptb-tabs" role="tablist" aria-label="View">
+          <button role="tab" className="ptb-tab" data-view="doc" aria-pressed={view === 'doc'} aria-selected={view === 'doc'} onClick={() => go('doc')}>
+            <MiniFrame view="doc" lines={Math.min(4, Math.max(2, (doc?.blocks.length ?? 0) - 1))} /><span>Doc</span>
+          </button>
           {studio ? (
-            <button role="tab" aria-pressed={view === 'canvas'} aria-selected={view === 'canvas'} onClick={() => navigate(routes.canvas(p.id))}><Icon name="frame" size={15} />Canvas</button>
+            <button role="tab" className="ptb-tab" data-view="canvas" aria-pressed={view === 'canvas'} aria-selected={view === 'canvas'} onClick={() => go('canvas')}>
+              <MiniFrame view="canvas" images={boardPics} /><span>Canvas</span>
+            </button>
           ) : !studio && dirs.length ? (
-            <button role="tab" aria-pressed={false} aria-selected={false} onClick={() => navigate(routes.present(p.id))}><Icon name="present" size={15} />Directions</button>
+            <button role="tab" className="ptb-tab" data-view="canvas" aria-pressed={false} aria-selected={false} onClick={() => navigate(routes.present(p.id))}>
+              <MiniFrame view="canvas" images={boardPics} /><span>Directions</span>
+            </button>
           ) : null}
-          <button role="tab" aria-pressed={view === 'video'} aria-selected={view === 'video'} onClick={() => navigate(routes.project(p.id))}><Icon name="film" size={15} />{studio ? 'Editor' : 'Video'}</button>
+          <button role="tab" className="ptb-tab" data-view="editor" aria-pressed={view === 'video'} aria-selected={view === 'video'} onClick={() => go('video')}>
+            <MiniFrame view="editor" poster={latest?.poster || p.poster || undefined} /><span>{studio ? 'Editor' : 'Video'}</span>
+          </button>
         </div>
       </div>
 

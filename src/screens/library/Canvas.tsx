@@ -113,6 +113,22 @@ export function LibraryCanvas({
     h.flyTo({ x: (ins.l - x) / z, y: (ins.t - y) / z, w: aw / z, h: ah / z }, { animate: false, maxZoom: z, pad: 0 });
   };
 
+  /** The first look at a library: its whole width from the title down, as far as the window reaches. Everything
+      at once would be too small to read on a library of any size; this is large enough to read, and the rest is a
+      scroll away. */
+  const firstView = useCallback(({ w: aw, h: ah }: { w: number; h: number }): Rect | null => {
+    const lay = L.current.layout;
+    if (!lay.sections.length) return null;
+    const x0 = Math.min(TITLE.x, ...lay.sections.map((x) => x.x));
+    const x1 = Math.max(TITLE.x + 1, ...lay.sections.map((x) => x.x + x.w));
+    const bottom = Math.max(...lay.sections.map((x) => x.y + x.h));
+    const w = x1 - x0;
+    const h = (w + 48) * (ah / aw) - 48;
+    // everything already fits at that size: frame it all, as usual
+    if (bottom - TITLE.y <= h) return null;
+    return { x: x0, y: TITLE.y, w, h: Math.max(1, h) };
+  }, []);
+
   const itemRect = (id: string): Rect | null => {
     const p = L.current.layout.items.get(id);
     return p ? { x: p.wx, y: p.wy, w: p.w, h: p.h } : null;
@@ -490,6 +506,7 @@ export function LibraryCanvas({
         rightInset={rightInset}
         zoomLift={zoomLift}
         seedObjects={seed}
+        firstView={firstView}
         onObjectsChange={onObjectsChange}
         onMoveNodes={onMoveNodes}
         onActivate={onActivate}

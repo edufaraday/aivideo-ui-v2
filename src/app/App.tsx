@@ -3,7 +3,7 @@ import { Suspense, lazy, useEffect, type CSSProperties } from 'react';
 import { actions, FrozenState, getState, LIBRARY_KINDS, resumeGenerations, useAppState } from '@/data/store';
 import type { LibraryKind } from '@/data/types';
 import { FrozenLocation, match, navigate, routes, useLocation } from './router';
-import { Sidebar } from '@/shell/Sidebar';
+import { TopBar } from '@/shell/TopBar';
 import { CommandK } from '@/shell/CommandK';
 import { TabBar } from '@/shell/TabBar';
 import { AvaPanel } from '@/ava/AvaPanel';
@@ -42,11 +42,10 @@ export function App() {
   // generations left running finish after a reload
   useEffect(() => { resumeGenerations(); }, []);
 
-  // global keys: ⌘\ sidebar, ⌘J AVA
+  // global key: ⌘J opens the conversation above the Line
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key === '\\') { e.preventDefault(); actions.setSidebarCollapsed(!getState().sidebarCollapsed); }
       if (mod && (e.key === 'j' || e.key === 'J')) { e.preventDefault(); if (getState().viewer.role !== 'guest') actions.avaToggle(); }
     };
     window.addEventListener('keydown', k);
@@ -86,12 +85,14 @@ export function App() {
   else if ((m = match('/p/:id/present', path))) screen = <ProjectScreen id={m.id} view="present" />;
   else screen = <NotFound />;
 
-  // inside a project (Doc, Canvas, Editor, Present) and on review links the work takes the whole width:
-  // no left menu, no tab bar. The project header carries the way back.
+  // inside a project (Doc, Canvas, Editor, Present) and on review links there is no top strip of ours and no
+  // tab bar: the project's own strip carries the way back.
   const bare = !!share || isProject;
-  const rail = s.sidebarCollapsed;
-  // one right-hand panel: AVA in the studio's Editor; comments for clients (their project page behaves like Preview)
-  const avaOn = s.avaOpen && s.viewer.role !== 'guest' && !share && !(isProject && s.viewer.role === 'client');
+  // The Line: one field at the foot of every screen (AvaPanel). Home has it in the middle of the page instead;
+  // clients inside a project and guests on a review link leave notes, they do not talk to AVA there.
+  const lineOk = s.viewer.role !== 'guest' && !share && !(isProject && s.viewer.role === 'client');
+  const lineOn = lineOk && path !== '/' && !path.endsWith('/present');
+  const avaOn = lineOk && s.avaOpen;
   // phones: the tab bar is for moving between places
   const tabbar = !bare;
 
@@ -108,12 +109,12 @@ export function App() {
   return (
     <>
       <div
-        className={`app${bare ? ' bare' : rail ? ' collapsed' : ''}${inProject ? ' in-prj' : ''}${avaOn ? ' ava-on' : ''}${tabbar ? ' has-tabbar' : ''}${flowOn ? ' flow-on' : ''}${layered ? ' flow-layered' : ''}`}
+        className={`app${bare ? ' bare' : ''}${inProject ? ' in-prj' : ''}${avaOn ? ' ava-on' : ''}${lineOn ? ' has-line' : ''}${tabbar ? ' has-tabbar' : ''}${flowOn ? ' flow-on' : ''}${layered ? ' flow-layered' : ''}`}
         style={flowVars}
       >
         <FrozenLocation.Provider value={out ? out.loc : null}>
           <FrozenState.Provider value={out ? out.state : null}>
-            {!bare || layered ? <Sidebar key="sb" rail={rail} /> : null}
+            {!bare || layered ? <TopBar key="top" /> : null}
             {layered ? (
               <main key="page" className="main" data-flow-layer="out" aria-hidden="true"><Suspense fallback={null}><Home /></Suspense></main>
             ) : !inProject ? (
@@ -122,7 +123,7 @@ export function App() {
           </FrozenState.Provider>
         </FrozenLocation.Provider>
         {inProject ? <main key="prj" className="main" id="main"><Suspense fallback={null}>{screen}</Suspense></main> : null}
-        {avaOn ? <AvaPanel key="ava" /> : null}
+        {lineOn || avaOn ? <AvaPanel key="ava" line={lineOn} /> : null}
       </div>
       {tabbar || layered ? <TabBar /> : null}
       <CommandK />

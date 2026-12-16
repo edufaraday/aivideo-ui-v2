@@ -753,92 +753,128 @@ button.vv-nc-pv:hover { background: color-mix(in srgb, var(--ink) 8%, transparen
 .vv-stage-empty > .vv-tlsec { grid-row: 3; }
 .vv-stage-empty > .vv-tl-wrap { grid-row: 4; }
 .vv-start {
-  /* one layout at every stage width (no side-by-side flip): opening or closing the AVA dock only re-centres
-     a capped column, so the composition glides with the stage instead of jumping between arrangements */
-  position: relative; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 840px);
-  align-items: center; justify-content: center; justify-items: center; align-content: safe center; gap: 40px; padding: 32px 28px;
+  position: relative; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 560px);
+  justify-content: center; justify-items: center; align-content: safe center; gap: 22px; padding: 24px 28px;
   animation: vv-start-in var(--t-med) var(--ease);
 }
 @keyframes vv-start-in { from { opacity: 0; transform: translateY(6px); } }
 
-/* the stage: a flat frame with two ghost frames fanned behind it */
-.vv-start-stage { --ar: 1.777; position: relative; justify-self: center; width: min(100%, calc(28dvh * var(--ar)), 440px); max-height: 28dvh; aspect-ratio: var(--ar); }
-.vv-start-ghost, .vv-start-frame { position: absolute; inset: 0; border-radius: var(--r-card); }
-.vv-start-ghost { background: var(--bg); box-shadow: inset 0 0 0 1px var(--line-2); }
-.vv-start-ghost.g1 { transform: translate(4%, -5%) scale(.95) rotate(2deg); }
-.vv-start-ghost.g2 { transform: translate(8%, -10%) scale(.9) rotate(4deg); box-shadow: inset 0 0 0 1px var(--line); }
+/* the empty screen: the frame the film will fill, in the project's own shape. It is the drop target and, on a
+   click, the file picker. Nothing else stands on the stage. */
 .vv-start-frame {
-  overflow: hidden; display: grid; place-items: center; align-content: center; gap: 10px; color: var(--ink);
-  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2);
-  transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+  --ar: 1.777; width: min(100%, calc(50dvh * var(--ar))); max-height: 50dvh; aspect-ratio: var(--ar);
+  display: grid; place-items: center; align-content: center; gap: 14px; padding: 0; border: 0; cursor: pointer; font: inherit;
+  border-radius: 16px; color: var(--mute);
+  background: radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / .055), transparent 70%), var(--bg-raise);
+  box-shadow: inset 0 0 0 1px var(--line), 0 30px 80px -30px rgb(0 0 0 / .7);
+  transition: box-shadow var(--t-med) var(--ease), color var(--t-fast) var(--ease), transform var(--t-med) var(--ease-out);
 }
-/* crop marks, timecode and aspect: the frame reads as a viewfinder */
-.vv-start-c { position: absolute; width: 14px; height: 14px; border: 0 solid var(--faint); }
-.vv-start-c.tl { left: 14px; top: 14px; border-left-width: 1.5px; border-top-width: 1.5px; border-top-left-radius: 4px; }
-.vv-start-c.tr { right: 14px; top: 14px; border-right-width: 1.5px; border-top-width: 1.5px; border-top-right-radius: 4px; }
-.vv-start-c.bl { left: 14px; bottom: 14px; border-left-width: 1.5px; border-bottom-width: 1.5px; border-bottom-left-radius: 4px; }
-.vv-start-c.br { right: 14px; bottom: 14px; border-right-width: 1.5px; border-bottom-width: 1.5px; border-bottom-right-radius: 4px; }
-.vv-start-tc { position: absolute; top: 15px; left: 38px; font-size: 10.5px; letter-spacing: .06em; color: var(--faint); font-variant-numeric: tabular-nums; }
-.vv-start-tc::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--ava); vertical-align: 1px; }
-.vv-start-focus { display: grid; place-items: center; width: 64px; height: 64px; color: var(--ink-2); transition: transform var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
-.vv-start-focus .r1 { stroke: var(--line-2); }
-.vv-start-focus .r2 { stroke: var(--faint); }
-.vv-start-focus .pl { fill: currentColor; }
-.vv-start-frame-l { font-size: 12px; color: var(--mute); letter-spacing: .01em; }
-.vv-start-wave { position: absolute; left: 12%; bottom: 13%; width: 76%; height: 9%; fill: var(--line-2); }
-.vv-start.over .vv-start-frame { background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.vv-start.over .vv-start-focus { transform: scale(1.06); color: var(--ink); }
-.vv-start.over .vv-start-frame-l { color: var(--ink); }
+.vv-start-plus {
+  display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--ink-2);
+  background: rgb(255 255 255 / .07); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform var(--t-med) var(--ease-out);
+}
+.vv-start-frame-l { font-size: 13.5px; letter-spacing: .005em; }
+.vv-start-frame:hover, .vv-start-frame:focus-visible { color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2), 0 30px 80px -30px rgb(0 0 0 / .7); }
+.vv-start-frame:hover .vv-start-plus, .vv-start-frame:focus-visible .vv-start-plus { background: var(--ink); color: var(--bg); transform: scale(1.04); }
+.vv-start-frame:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.vv-start.over .vv-start-frame { color: var(--ink); transform: scale(1.012); box-shadow: inset 0 0 0 1.5px var(--pink), 0 0 0 6px color-mix(in srgb, var(--pink) 16%, transparent), 0 30px 80px -30px rgb(0 0 0 / .7); }
+.vv-start.over .vv-start-plus { background: var(--pink); color: #fff; }
+:root[data-theme="light"] .vv-start-frame { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2), 0 30px 60px -34px rgb(0 0 0 / .25); }
+:root[data-theme="light"] .vv-start-plus { background: rgb(0 0 0 / .06); }
 
-/* the words: a quiet kicker, a confident name, one line */
-.vv-start-copy { display: grid; gap: 8px; min-width: 0; width: 100%; text-align: center; justify-items: center; }
-.vv-start-k { margin: 0 0 2px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
-.vv-start-h { margin: 0; font: 600 34px/1.08 var(--font-ui); letter-spacing: -.03em; color: var(--ink); text-wrap: balance; }
-.vv-start-p { margin: 0 0 24px; font-size: 15px; line-height: 1.45; color: var(--mute); }
-/* asked to cut this: the brief, in the words it was given, before the ways in */
-.vv-start-brief { max-width: 58ch; text-wrap: pretty; }
-.vv-start-brief .link { color: var(--ink-2); white-space: nowrap; }
+/* asked to cut this: what was asked, by whom and for when, and the way to the brief */
+.vv-start-task { display: grid; gap: 4px; margin: 0; text-align: center; text-wrap: balance; }
+.vv-start-task b { font-size: 15.5px; font-weight: 500; letter-spacing: -.01em; color: var(--ink); }
+.vv-start-task span { font-size: 13px; color: var(--mute); }
+.vv-start-task i { font-style: normal; }
+.vv-start-task .link { color: var(--ink-2); }
 /* watching and editing are two states of one view: what comes with each arrives quietly */
 .vv > .vv-panel { animation: vv-come 220ms var(--ease) both; }
 .vv.editor > .ad { animation: fade 220ms var(--ease) both; }
 @keyframes vv-come { from { opacity: 0; transform: translateX(12px); } }
 @media (prefers-reduced-motion: reduce) { .vv > .vv-panel, .vv.editor > .ad { animation: none; } }
-.vv-start-grid { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-/* the ways in: flat cards, the same as the rest of the app; AVA's mark sits on its own soft tile */
-.vv-start-card {
-  position: relative;
-  display: grid; grid-template-rows: auto auto auto; justify-items: start; gap: 4px; min-height: 148px; padding: 16px 16px 18px;
-  text-align: left; font: inherit; color: var(--ink); cursor: pointer; border: 0; border-radius: var(--r-card);
-  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
-  transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+.vv.phone .vv-start { padding: 20px 16px; gap: 18px; }
+.vv.phone .vv-start-frame { max-height: 44dvh; width: min(100%, calc(44dvh * var(--ar))); }
+/* with the timeline open the stage is shorter */
+.vv-stage-empty.tl-open .vv-start-frame { width: min(100%, calc(22dvh * var(--ar))); max-height: 22dvh; gap: 8px; }
+.vv-stage-empty.tl-open .vv-start-plus { width: 36px; height: 36px; }
+.vv-stage-empty.tl-open .vv-start { padding-block: 14px; gap: 12px; }
+
+/* ====================================================================================================
+   The room (December). Watching is a screening: the picture, the people's notes beside it, and one field at the
+   foot of the screen. No panel chrome; the notes float in the dark next to the film.
+   ==================================================================================================== */
+@media (min-width: 761px) {
+  /* the Line has the foot of the screen in every view of the Editor */
+  .vv:not(.phone) > .vv-stage { padding-bottom: calc(var(--line-h) + var(--line-gap) * 2 - 6px); }
+  .vv:not(.phone) > .vv-stage.has-tl { padding-bottom: calc(var(--line-h) + var(--line-gap) * 2 - 6px); }
+  .vv:not(.phone) > .vv-stage:fullscreen { padding-bottom: 16px; }
 }
-.vv-start-card:hover { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); transform: translateY(-1px); }
-.vv-start-card:active { transform: none; }
-.vv-start-card:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-.vv-start-ic {
-  display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 10px; border-radius: var(--r-media);
-  color: var(--ink-2); background: var(--surface-2); transition: background var(--t-fast) var(--ease);
+.vv-stage { isolation: isolate; }
+.vv-area { padding: 14px 28px 6px; }
+.vv-frame { border-radius: 16px; box-shadow: 0 30px 90px rgb(0 0 0 / .55), 0 0 0 1px rgb(255 255 255 / .05); }
+/* the room takes the picture's light */
+.vv-glow {
+  position: absolute; z-index: -1; left: 12%; right: 12%; top: 8%; bottom: 22%; pointer-events: none;
+  background: center / cover no-repeat; filter: blur(120px) saturate(1.4); opacity: .2; transform: translateZ(0);
 }
-.vv-start-card:hover .vv-start-ic { background: var(--surface-3); }
-.vv-start-card.ava .vv-start-ic { color: var(--ava); background: var(--ava-soft); }
-.vv-start-t { font-size: 14.5px; font-weight: 600; letter-spacing: -.01em; }
-.vv-start-l { font-size: 12.5px; line-height: 1.42; color: var(--mute); }
-.vv-start-go { position: absolute; top: 16px; right: 16px; color: var(--mute); opacity: 0; transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
-.vv-start-card:hover .vv-start-go, .vv-start-card:focus-visible .vv-start-go { opacity: 1; color: var(--ink); }
-@container vv-stage (max-width: 720px) {
-  .vv-start-grid { max-width: 440px; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .vv-start-card { min-height: 0; grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 14px; row-gap: 2px; padding: 14px 40px 14px 14px; text-align: left; }
-  .vv-start-ic { grid-row: 1 / 3; margin: 0; align-self: center; }
-  .vv-start-go { top: 50%; margin-top: -7px; }
+:root[data-theme="light"] .vv-glow { opacity: .22; }
+.vv.phone .vv-glow, .vv.editor .vv-glow, .vv-stage:fullscreen .vv-glow { display: none; }
+
+/* ---------- the notes: beside the film, not in a panel ---------- */
+.vv-panel { border-left: 0; background: none; }
+.vv.stacked > .vv-panel { border-top: 0; }
+.vv-ph { padding: 14px 20px 6px 8px; border-bottom: 0; }
+.vv-ph .t-h3 { font: 400 22px/28px var(--font-display); font-variation-settings: "opsz" 30; letter-spacing: -.015em; }
+.vv-list { padding: 8px 14px 28px 0; scrollbar-width: none; }
+.vv-list::-webkit-scrollbar { display: none; }
+.vv-vc { margin: 0; border: 0; background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.vv-n { padding: 12px 12px 10px; border-radius: 16px; }
+.vv-n-text { font-size: 14.5px; line-height: 1.5; }
+/* what you can do with a note comes when you are on it */
+@media (hover: hover) and (min-width: 761px) {
+  .vv-n .vv-n-st { max-height: 0; opacity: 0; overflow: hidden; margin-top: -6px; transition: max-height var(--t-med) var(--ease), opacity var(--t-fast) var(--ease), margin var(--t-med) var(--ease); }
+  .vv-n:hover .vv-n-st, .vv-n:focus-within .vv-n-st, .vv-n.sel .vv-n-st, .vv-n[aria-current] .vv-n-st { max-height: 40px; opacity: 1; margin-top: 0; }
 }
-.vv.phone .vv-start { padding: 20px 16px; gap: 20px; align-content: start; }
-.vv.phone .vv-start-stage { display: none; }
-.vv.phone .vv-start-h { font-size: 26px; }
-.vv.phone .vv-start-p { margin-bottom: 12px; }
-.vv.phone .vv-start-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.vv.phone .vv-start-card { min-height: 0; grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 14px; row-gap: 2px; padding: 14px 40px 14px 14px; }
-.vv.phone .vv-start-ic { grid-row: 1 / 3; margin: 0; align-self: center; }
-.vv.phone .vv-start-go { top: 50%; margin-top: -7px; opacity: .6; }
-/* with the timeline open the stage is shorter: the frame gives the cards the room */
-.vv-stage-empty.tl-open .vv-start-stage { width: min(100%, calc(24dvh * var(--ar)), 420px); max-height: 24dvh; }
-.vv-stage-empty.tl-open .vv-start { padding-block: 16px; }
+
+/* ---------- the Line as the note field ---------- */
+.vv-line {
+  position: fixed; z-index: 44; left: calc((100vw - var(--vv-panel-w)) / 2); bottom: var(--line-gap); translate: -50% 0;
+  width: min(var(--line-w), calc(100vw - var(--vv-panel-w) - 48px));
+}
+.vv.stacked .vv-line, .vv.share.stacked .vv-line { left: 50%; width: min(var(--line-w), calc(100vw - 32px)); }
+.vv-line.away { display: none; }
+.vv-line-in {
+  --glass: rgb(20 20 23 / .86); --glass-2: rgb(30 30 34 / .92);
+  display: flex; align-items: flex-end; gap: 6px; padding: 8px; border-radius: 28px;
+  background: var(--glass); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6); box-shadow: var(--shadow-float);
+  transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+:root[data-theme="light"] .vv-line-in { --glass: rgb(255 255 255 / .86); --glass-2: rgb(255 255 255 / .94); }
+.vv-line-in:focus-within { background: var(--glass-2); box-shadow: var(--shadow-float), 0 0 0 1px var(--line-2); }
+.vv-line .vv-comp { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; }
+.vv-line .vv-comp-in, .vv-line .vv-comp-row { display: contents; }
+.vv-line .vv-comp-in > .av { display: none; }
+.vv-line .vv-comp-tc { order: 0; margin-left: 4px; }
+.vv-line .vv-comp-ta { order: 1; flex: 1; width: auto; min-width: 120px; min-height: 40px; padding: 8px 6px; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 15px; line-height: 24px; letter-spacing: -.005em; }
+.vv-line .vv-comp-ta:focus, .vv-line .vv-comp-ta:focus-visible { outline: none; box-shadow: none; border: 0; }
+.vv-line .vv-comp-ta::placeholder { color: var(--mute); }
+.vv-line .vv-comp-draw { order: 2; }
+.vv-line .vv-comp-draw .ib { width: 36px; height: 36px; border-radius: 50%; color: var(--mute); }
+.vv-line .vv-comp-draw .ib:hover, .vv-line .vv-comp-draw .ib[aria-pressed="true"] { color: var(--ink); background: rgb(255 255 255 / .07); }
+.vv-line .vv-vis { order: 3; }
+.vv-line .vv-comp-hint { order: 3; }
+.vv-line .vv-comp-row > .spacer { display: none; }
+.vv-line .vv-comp-add { order: 4; width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; margin-left: 2px; }
+.vv-comp-add .ic { display: none; }
+.vv-line .vv-comp-add span { display: none; }
+.vv-line .vv-comp-add .ic { display: block; width: 18px; height: 18px; stroke-width: 2; }
+.vv-line .vv-comp-add:disabled { background: rgb(255 255 255 / .07); color: var(--faint); opacity: 1; }
+/* the time and who sees it are for when you are writing; at rest the Line is one field */
+.vv-line .vv-comp:not(:focus-within) .vv-vis, .vv-line .vv-comp:not(:focus-within) .vv-comp-tc:not(.held) { display: none; }
+/* a guest's name, asked once, in the same place */
+.vv-line .vv-comp.vv-guest { flex-wrap: nowrap; gap: 12px; padding: 0 0 0 16px; }
+.vv-line .vv-guest-l { flex: none; color: var(--mute); font-size: 13.5px; white-space: nowrap; }
+.vv-line .vv-guest-row { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vv-line .vv-guest-row .input { flex: 1; min-width: 0; height: 40px; border: 0; background: none; box-shadow: none; font-size: 15px; }
+.vv-line .vv-guest-row .btn { height: 40px; border-radius: var(--r-pill); padding: 0 18px; }

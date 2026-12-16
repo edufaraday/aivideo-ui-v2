@@ -197,3 +197,16 @@
 .sh-doc[data-doc-titled] .sh-title { opacity: 0; }
 .sh-brief { flex: none; color: var(--ink-2); }
 .sh-brief:hover { color: var(--ink); }
+
+/* ====================================================================================================
+   The room (December). The review link is the same room with fewer things in it: no bar, no rule; the name of
+   the work at the left, who is reviewing at the right, and the film.
+   ==================================================================================================== */
+.sh-bar, .sh-bar.glass { border-bottom: 0; padding: 0 16px 0 24px; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sh-div { background: none; width: 0; margin: 0 2px; }
+.sh-title { font-weight: 500; }
+.sh-banner { border-bottom: 0; background: none; justify-content: center; min-height: 32px; padding: 0 16px 4px; font-size: 12.5px; color: var(--faint); }
+.sh-banner > span { flex: 0 1 auto; }
+.sh-banner .btn { min-height: 26px; height: 26px; padding: 0 10px; font-size: 12.5px; background: rgb(255 255 255 / .06); box-shadow: none; color: var(--ink-2); }
+.sh-banner .btn:hover { background: rgb(255 255 255 / .1); color: var(--ink); }
+:root[data-theme="light"] .sh-banner .btn { background: rgb(0 0 0 / .05); }

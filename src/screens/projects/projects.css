@@ -244,3 +244,32 @@
   .pj .grid-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }
 }
 @keyframes pj-fade { from { opacity: 0; } }
+
+/* ====================================================================================================
+   The room (December). The wall of work: one line of chrome (the name of the place and, at its right end, how
+   to find something), then the work itself, large. No counts, no section labels where there is one section.
+   ==================================================================================================== */
+@media (min-width: 761px) {
+  .pj-in.page-in { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding-top: 30px; }
+  .pj-head { grid-column: 1; grid-row: 1; margin: 0; align-items: center; justify-content: flex-start; gap: 16px; }
+  .pj-bar { grid-column: 2; grid-row: 1; position: static; padding: 0; }
+  .pj-bar::before { display: none; }
+  .pj-count { display: none; }
+  .pj-in > .vh, .pj-body { grid-column: 1 / -1; }
+  .pj-body { margin-top: 40px; }
+  .pj-grid.grid-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 40px 24px; }
+}
+.pj-newf.btn { margin: 0; background: none; box-shadow: none; color: var(--mute); }
+.pj-newf.btn:hover { background: rgb(255 255 255 / .06); color: var(--ink); }
+:root[data-theme="light"] .pj-newf.btn:hover { background: rgb(0 0 0 / .05); }
+.pj-search.search { background: rgb(255 255 255 / .05); box-shadow: none; }
+.pj-search.search:focus-within { background: rgb(255 255 255 / .08); box-shadow: 0 0 0 1px var(--line-2); }
+:root[data-theme="light"] .pj-search.search { background: rgb(0 0 0 / .04); }
+/* folders are a quiet row of stacks; the only section needs no name */
+.pj-fsec > .sec-h, .pj-secs > .sec:only-child > .sec-h { display: none; }
+.pj-fsec { margin-bottom: 40px; }
+.pj-secs .sec-h .label { font: 400 22px/28px var(--font-display); letter-spacing: -.015em; text-transform: none; color: var(--ink); }
+.pj-ft { background: rgb(255 255 255 / .04); box-shadow: none; border-radius: 16px; padding: 12px 10px 12px 12px; }
+.pj-ft:hover { background: rgb(255 255 255 / .07); }
+:root[data-theme="light"] .pj-ft { background: rgb(0 0 0 / .035); }
+:root[data-theme="light"] .pj-ft:hover { background: rgb(0 0 0 / .06); }

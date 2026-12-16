@@ -4,7 +4,7 @@
 import { sel } from '@/data/store';
 import type { Aspect, LibraryKind, ProjectKind, State } from '@/data/types';
 
-export type IntentId = 'story' | 'ad' | 'pitch' | 'remix' | 'localize';
+export type IntentId = 'story' | 'ad' | 'handoff' | 'pitch' | 'remix' | 'localize';
 
 export interface Intent {
   id: IntentId;
@@ -27,6 +27,12 @@ const cutTitle = (s: State) => {
   return (ps.find((p) => p.reviewVersionId || p.approvedVersionId) ?? ps.find((p) => p.versionIds.length > 0))?.title;
 };
 
+/** a teammate to name in the example: an editor first, else anyone on the team but you */
+const editorName = (s: State) => {
+  const team = s.people.filter((x) => x.org === 'studio' && x.id !== s.viewer.personId);
+  return (team.find((x) => /editor/i.test(x.title)) ?? team[0])?.short;
+};
+
 export const INTENTS: Intent[] = [
   {
     id: 'story', line: 'brainstorm a story?', label: 'Brainstorm a story',
@@ -37,6 +43,12 @@ export const INTENTS: Intent[] = [
     id: 'ad', line: 'launch an ad?', label: 'Launch an ad',
     kind: 'ad', canvas: false, aspect: '9:16', shelf: 'product',
     placeholder: (s) => `Build an ad for ${firstProduct(s) ?? 'your product'}…`,
+  },
+  {
+    // the field also takes work for someone else: the footage, what it needs, a name and a day
+    id: 'handoff', line: 'hand off a cut?', label: 'Hand off a cut',
+    kind: 'ad', canvas: false, aspect: '9:16', shelf: 'product',
+    placeholder: (s) => `Drop the footage, say what it needs, @${editorName(s) ?? 'someone'} by Friday…`,
   },
   {
     id: 'pitch', line: 'pitch a concept?', label: 'Pitch a concept',
@@ -60,11 +72,20 @@ export const INTENTS: Intent[] = [
 const FILLER = /^(?:please|hey|hi|ok(?:ay)?|so|um|can you|could you|would you|will you|i want to|i'd like to|i would like to|i’d like to|we want to|we need to|we need|i need|let'?s|let’s|let us|help me|make me|i want)\b[\s,:]*/i;
 const TRAILING = new Set(['and', 'or', 'for', 'the', 'a', 'an', 'to', 'of', 'with', 'in', 'into', 'on', 'that', 'which', 'about', 'from', 'by', 'at', 'so', 'but', '&', '-', '–', '—']);
 
-/** First ~6 meaningful words, sentence case, no trailing "and". Falls back to the intent's label. */
+/** A short line whole, the opening clause of a long one, else its first ~6 meaningful words; sentence case, no
+    trailing "and".
+    Falls back to the intent's label. */
 export function titleFrom(text: string, fallback: string): string {
   let t = (text.trim().split(/\n|(?<=[.!?])\s/)[0] ?? '').replace(/[@*#`"“”]/g, '').replace(/\s+/g, ' ').trim();
   for (let i = 0; i < 3; i++) t = t.replace(FILLER, '');
-  const words = t.split(' ').filter(Boolean).slice(0, 6);
+  const count = (x: string) => x.split(' ').filter(Boolean).length;
+  // a short line is a title as it stands ("Money lesson: Fixed costs"); in a longer one, an opening clause that
+  // already names the work is the title ("Brief for the spring campaign: three videos for parents about…")
+  const fits = count(t) <= 9 && t.length <= 48;
+  const clause = t.split(/\s*[:;]\s+|\s+[–—-]\s+/)[0];
+  const named = !fits && clause !== t && count(clause) >= 2 && count(clause) <= 8;
+  if (named) t = clause;
+  const words = t.split(' ').filter(Boolean).slice(0, fits || named ? 9 : 6);
   while (words.length > 2 && TRAILING.has(words[words.length - 1].toLowerCase().replace(/[^\p{L}&–—-]/gu, ''))) words.pop();
   let out = words.join(' ').replace(/[\s,;:.!?…–—-]+$/u, '').trim();
   if (out.length > 3 && /\p{L}/u.test(out) && out === out.toUpperCase()) out = out.toLowerCase();

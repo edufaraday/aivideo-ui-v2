@@ -28,12 +28,27 @@ const tidy = (t: string) => {
   return out.charAt(0).toUpperCase() + out.slice(1);
 };
 
-export function pageFrom(s: State, body: string, files: { type: string }[]): Page {
+/** A page does not say its title twice. The words that became the title leave the first paragraph: the whole
+    line when that is all it said, or its opening clause ("Brief for the spring campaign: three videos for
+    parents" keeps "Three videos for parents"). Anything else stays as it was said. */
+export function withoutTitle(paras: string[], title: string): string[] {
+  if (!paras.length || !title) return paras;
+  const bare = (t: string) => t.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase();
+  const [first, ...rest] = paras;
+  if (bare(first) === bare(title)) return rest;
+  const m = first.match(/^(.{2,80}?)\s*(?:[:;]|\s[–—-])\s+(\S.*)$/su);
+  if (m && bare(m[1]) === bare(title)) return [m[2].charAt(0).toUpperCase() + m[2].slice(1), ...rest];
+  return paras;
+}
+
+/** `named` is the title the project is about to carry, when the caller already knows it: the page then starts
+    after it instead of repeating it. */
+export function pageFrom(s: State, body: string, files: { type: string }[], named?: string): Page {
   const me = s.viewer.personId;
   const team = s.people.filter((x) => x.org === 'studio');
   const paras = body.split(/\n+/).map((x) => x.trim()).filter(Boolean);
   const media: Block[] = files.length ? [{ type: 'media', html: '', folder: UPLOADS }] : [];
-  const plain = (): Page => ({ blocks: [...paras.map((p): Block => ({ type: 'p', html: docHtml(p) })), ...media] });
+  const plain = (): Page => ({ blocks: [...(named ? withoutTitle(paras, named) : paras).map((p): Block => ({ type: 'p', html: docHtml(p) })), ...media] });
 
   const sentences = paras.flatMap((p, para) => p.split(/(?<=[.!?])\s+/).map((text) => ({ text, para })));
   let who: Person | undefined;
@@ -66,13 +81,18 @@ export function pageFrom(s: State, body: string, files: { type: string }[]): Pag
   const footage = files.some((f) => f.type.startsWith('video/'));
   const target: Block['target'] = footage || EDIT.test(task) ? { view: 'editor' } : BOARD.test(task) ? { view: 'canvas' } : undefined;
 
+  // the first clause names the work: "Cut a 30-second teaser, keep it warm" is "Cut a 30-second teaser". A task
+  // that only points ("cut it from this footage") is not a name: what was said before it is
+  const pointing = context.length > 0 && /\b(it|this|these|those|that|them)\b/i.test(task);
+  const title = titleFrom(pointing ? context[0] : task.split(/[,;:(]| [–—-] /)[0], 'Untitled');
+  const said = pointing ? withoutTitle(context, title) : context;
+
   return {
     assignee: person,
     members: [...new Set([me, person.id])],
-    // the first clause names the work: "Cut a 30-second teaser, keep it warm" is "Cut a 30-second teaser"
-    title: titleFrom(task.split(/[,;:(]| [–—-] /)[0], 'Untitled'),
+    title,
     blocks: [
-      ...context.map((p): Block => ({ type: 'p', html: docHtml(p) })),
+      ...said.map((p): Block => ({ type: 'p', html: docHtml(p) })),
       ...media,
       { type: 'task', html: docHtml(task), assigneeId: person.id, due: due?.day, by: me, target },
     ],

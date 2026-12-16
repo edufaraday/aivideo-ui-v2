@@ -814,13 +814,15 @@ async function generate(c: Ctx) {
   const p = await needProject(c, false, (x) => `Generate 4 b-roll shots for ${shortTitle(x)}`);
   if (!p) return;
   const s = getState();
-  const L = c.lower;
+  // "draft images for Scene 2": the number names a scene on the board, not how many to make
+  const sceneNo = Number(/\bscene\s*(\d{1,2})\b/i.exec(c.text)?.[1] ?? 0);
+  const L = sceneNo ? c.lower.replace(/\bscenes?\s*\d{1,2}\b/g, ' ') : c.lower;
   const again = /\b(more like (these|those|this|that)|again)\b/.test(L);
   const last = again ? s.generations.find((g) => g.projectId === p.id && g.by === 'ava' && g.kind !== 'audio') : undefined;
   const saysVideo = /\b(video|clips?|b-?roll|motion|scenes?|shots?)\b/.test(L);
   const saysImage = /\b(images?|stills?|props?|photos?|pictures?|frames?|key ?art)\b/.test(L);
   const kind: GenKind = last ? last.kind : saysImage && !saysVideo ? 'image' : !saysVideo && !p.versionIds.length ? 'image' : 'video';
-  const n = Math.max(1, Math.min(8, countIn(L) ?? 4));
+  const n = Math.max(1, Math.min(8, countIn(L) ?? (sceneNo ? 3 : 4)));
   const said = /\b(shots?|clips?|scenes?|images?|stills?|props?|frames?)\b/.exec(L)?.[1];
   const many = said ? (said.endsWith('s') ? said : `${said}s`) : kind === 'video' ? 'shots' : 'images';
   const noun = n === 1 ? many.replace(/s$/, '') : many;
@@ -829,6 +831,14 @@ async function generate(c: Ctx) {
   const others = c.refs.filter((r) => r.kind !== 'style' && r.kind !== 'skill').map((r) => r.name);
 
   let prompt = last?.prompt ?? '';
+  if (!prompt && sceneNo) {
+    // the scene's own line on the board says what the pictures are of
+    const objs = boardOf(p.id)?.getObjects() ?? [];
+    const frame = objs.find((o) => o.kind === 'frame' && new RegExp(`\\bscene\\s*${sceneNo}\\b`, 'i').test(o.title));
+    const line = frame && frame.kind === 'frame' ? objs.find((o) => o.kind === 'text' && o.x >= frame.x && o.x <= frame.x + frame.w && o.y >= frame.y && o.y <= frame.y + frame.h) : undefined;
+    const what = line && line.kind === 'text' ? line.text.trim().split('\n')[0] : '';
+    prompt = `${[`Scene ${sceneNo}${what ? ` ${what}` : ''}`, p.title, others.length ? `with ${list(others)}` : '', style ? `${style.name} style` : ''].filter(Boolean).join(', ')}.`;
+  }
   if (!prompt) {
     const cleaned = cleanPrompt(c.text);
     const generic = !cleaned || /^(?:new |more |some )?(?:b-?roll|shots?|clips?|images?|stills?|props?|frames?|scenes?)(?: (?:shots?|clips?|images?))?$/i.test(cleaned);
@@ -862,11 +872,13 @@ async function generate(c: Ctx) {
   // with the project's board on screen they landed on it (the Canvas places what is made while it is open), as
   // well as in the media panel; anywhere else they wait in the panel
   const onBoard = kind !== 'audio' && !!boardOf(p.id);
-  const where = onBoard ? 'on the board' : 'in the project’s media, in the From AVA folder';
+  const inScene = onBoard && sceneNo > 0 && !last;
+  const nextScene = inScene && (boardOf(p.id)?.getObjects() ?? []).some((o) => o.kind === 'frame' && new RegExp(`\\bscene\\s*${sceneNo + 1}\\b`, 'i').test(o.title)) ? sceneNo + 1 : 0;
+  const where = inScene ? `in Scene ${sceneNo}` : onBoard ? 'on the board' : 'in the project’s media, in the From AVA folder';
   const next = onBoard ? 'Select one to make more like it, or send it to the timeline.' : 'Drag the ones you like onto the board or the timeline.';
   await answer(c, ready === n ? `${Num(n)} ${noun} ${n === 1 ? 'is' : 'are'} ${where}. ${next}` : `${Num(ready)} of ${num(n)} ${many} are ready ${where}. The rest will land there in a moment.`, {
     ...(onBoard ? null : { link: { label: 'Open the Canvas', to: routes.canvas(p.id) } }),
-    suggestions: [`Generate ${n} more like these`],
+    suggestions: nextScene ? [`Draft images for Scene ${nextScene}`] : [`Generate ${n} more like these`],
   });
 }
 

@@ -1,8 +1,23 @@
-/* The Doc: a sheet of text. Nothing is drawn that is not the writing, until it is called. The caret is the accent. */
+/* The Doc: a sheet of paper lying in the dark room. The sheet carries its own light (the paper tokens), so
+   everything written on it reads as ink on paper whatever the room's appearance. Nothing is drawn that is not the
+   writing, until it is called. The caret is the accent. */
 .dv { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; background: var(--bg); }
-.dv-scroll { grid-row: 2; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 64px; cursor: text; scroll-padding: 96px 0 30vh; }
-.dv.ro .dv-scroll { cursor: auto; }
-.dv-page { max-width: 680px; margin: 0 auto; padding: 72px 0 42vh; cursor: auto; }
+.dv-scroll { grid-row: 2; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 6px 24px 0; scroll-padding: 96px 0 30vh; scrollbar-width: none; }
+.dv-scroll::-webkit-scrollbar { display: none; }
+.dv-page {
+  /* the sheet's own light */
+  --bg: var(--paper); --bg-raise: var(--paper); --surface: var(--paper-2); --surface-2: color-mix(in srgb, var(--paper-ink) 9%, var(--paper)); --surface-3: color-mix(in srgb, var(--paper-ink) 14%, var(--paper));
+  --ink: var(--paper-ink); --ink-2: var(--paper-ink-2); --mute: var(--paper-mute); --faint: var(--paper-faint);
+  --line: var(--paper-line); --line-2: var(--paper-line-2);
+  --yellow: #e9b700; --yellow-soft: #fdeea6; --ava: #d6338a; --ava-soft: rgb(214 51 138 / .1); --claude: #5b66a3; --claude-soft: rgb(91 102 163 / .12);
+  color-scheme: light;
+  box-sizing: border-box; max-width: 840px; min-height: 100%; margin: 0 auto; padding: 84px 104px 46vh;
+  border-radius: 10px 10px 0 0; background: var(--paper); color: var(--paper-ink); box-shadow: var(--paper-shadow);
+  cursor: text;
+}
+.dv.ro .dv-page { cursor: auto; }
+:root[data-theme="light"] .dv { background: var(--surface); }
+@media (max-width: 900px) { .dv-scroll { padding: 4px 10px 0; } .dv-page { padding: 56px 28px 46vh; } }
 
 .dv-title { margin: 0 0 26px; font: 400 clamp(32px, 3.4vw, 44px)/1.08 var(--font-display); letter-spacing: -.025em; font-variation-settings: 'opsz' 60; color: var(--ink); outline: none; caret-color: var(--pink); overflow-wrap: anywhere; }
 .dv-title:empty::before { content: attr(data-ph); color: var(--faint); }
@@ -130,4 +145,13 @@ button.dv-who:hover, button.dv-due:hover, .dv-go:hover, .dv-meta [aria-expanded=
   .dv-b.t-task .dv-ed { flex: 1 1 calc(100% - 40px); }
   .dv-b.t-task .dv-meta { flex: 1 1 100%; margin: 0 0 6px 25px; }
   .dv-notes { left: 12px !important; right: 12px; width: auto !important; top: auto !important; bottom: 12px; }
+}
+
+/* The room (December), on a phone: the sheet keeps a margin of its own on both sides */
+@media (max-width: 760px) {
+  .dv-scroll { padding: 0 8px; }
+  .dv-page { padding: 30px 20px 40vh 20px; border-radius: 8px 8px 0 0; }
+  .dv-pin { right: -14px; }
+  .dv-pin.has { right: -12px; }
+  .dv-pin.has:empty { right: -10px; }
 }

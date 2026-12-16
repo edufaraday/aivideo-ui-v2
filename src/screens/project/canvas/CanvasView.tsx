@@ -55,6 +55,36 @@ const REF_TILE = 168;
 const TILE_PAD = 12;
 
 /** A direction frame keeps its stored size; the 2×2 grid of images takes the height, the words take what's left. */
+/** The frame a scene number names ("Scene 2"), while it still has room: by its title, else by its place in
+    reading order. Pictures already in it (or anything else laid over its body) mean it is taken. */
+function sceneFrameOf(objs: BoardObject[], n: number): Rect | null {
+  if (!n) return null;
+  const frames = objs.filter((o): o is Extract<BoardObject, { kind: 'frame' }> => o.kind === 'frame' && !o.hidden);
+  const re = new RegExp(`\\bscene\\s*${n}\\b`, 'i');
+  const f = frames.find((x) => re.test(x.title)) ?? [...frames].sort((a, b) => (Math.abs(a.y - b.y) > 40 ? a.y - b.y : a.x - b.x))[n - 1];
+  if (!f) return null;
+  const body = { x: f.x + 12, y: f.y + SCENE_TOP, w: f.w - 24, h: f.h - SCENE_TOP - 12 };
+  const busy = objs.some((o) => o.kind === 'image' && !o.hidden && o.x < body.x + body.w && o.x + o.w > body.x && o.y < body.y + body.h && o.y > body.y - 8);
+  return busy ? null : body;
+}
+/** room at the top of a scene's frame for its line */
+const SCENE_TOP = 50;
+/** a row of takes inside a frame's body: as tall as it allows, side by side, shrunk together when they are many */
+function rowInFrame(sizes: { w: number; h: number }[], body: Rect): Rect[] {
+  const gap = 10;
+  const ratios = sizes.map((x) => x.h / x.w);
+  const availH = Math.max(40, body.h - CAPTION);
+  const availW = Math.max(40, body.w - gap * (sizes.length - 1));
+  const h = Math.min(availH, availW / ratios.reduce((a, r) => a + 1 / r, 0));
+  let at = body.x;
+  return ratios.map((r) => {
+    const w = Math.round(h / r);
+    const rect = { x: Math.round(at), y: Math.round(body.y), w, h: Math.round(h) };
+    at += w + gap;
+    return rect;
+  });
+}
+
 function frameLayout(w: number, h: number, ar: number) {
   const pad = 20, head = 36, gap = 16, colGap = 24, cell = 10;
   const innerW = w - pad * 2;
@@ -212,13 +242,15 @@ function Canvas({ project }: { project: Project }) {
       const chosen = union(st.getSelection().filter(isObjKey).map((k) => { const o = st.getObjects().find((x) => x.id === k); return o?.kind === 'image' ? { ...roughRect(o), h: roughRect(o).h + CAPTION } : null; }));
       const last = lastRowOf(project.id);
       const near = (r: Rect) => r.x < free.x + free.w * 1.5 && r.x + r.w > free.x - free.w * 0.5 && r.y < free.y + free.h * 1.5 && r.y + r.h > free.y - free.h * 0.5;
-      const rects = findRow(row.map(takeSize), free, taken, { beside: chosen, under: last && near(last) ? last : null });
+      // asked for a scene by its number ("draft images for Scene 2"): they go into that scene's frame, sized to sit in it
+      const scene = chosen ? null : sceneFrameOf(st.getObjects(), Number(/\bscene\s*(\d+)\b/i.exec(row[0]?.prompt ?? '')?.[1] ?? 0));
+      const rects = scene ? rowInFrame(row.map(takeSize), scene) : findRow(row.map(takeSize), free, taken, { beside: chosen, under: last && near(last) ? last : null });
       reserve(project.id, row.map((g, i) => ({ id: g.id, ...rects[i] })));
       const all = union(rects);
       if (all) {
         const whole = { ...all, h: all.h + CAPTION };
         // a variation joins its picture's line; only a row of its own is one the next row goes under
-        if (!chosen || whole.y !== Math.round(chosen.y)) setLastRow(project.id, whole);
+        if (!scene && (!chosen || whole.y !== Math.round(chosen.y))) setLastRow(project.id, whole);
         st.reveal(whole);
       }
       return;

@@ -403,3 +403,124 @@
 .av-pick-sep { height: 1px; margin: 4px 8px; background: var(--line); }
 .av-opt-lib { color: var(--ink-2); }
 .av-opt-lib small { display: grid; place-items: center; color: var(--faint); }
+
+/* ====================================================================================================
+   The Line (computers). One field at the foot of every screen, centred, on glass. The conversation is the same
+   object grown upward: header and thread appear above the field, inside the same sheet. A click on the work, Esc
+   or the chevron folds it back into one line.
+   ==================================================================================================== */
+@media (min-width: 761px) {
+  .av-dock.ln {
+    /* centred under the work: the window, or the stage beside a panel (AvaPanel measures and sets these) */
+    position: fixed; z-index: 45; left: var(--line-cx, 50%); bottom: var(--line-gap); translate: -50% 0;
+    display: block; width: min(var(--line-w), var(--line-max, calc(100vw - 32px))); height: auto; border: 0; background: none; overflow: visible;
+    transition: left var(--t-med) var(--ease), width var(--t-med) var(--ease);
+  }
+  /* a video is on screen and the Line is speaking to the team: the note field has the place */
+  .av-dock.ln.ln-yield { display: none; }
+  .ln .av-in {
+    /* darker than the room's glass: it also lies over paper */
+    --glass: rgb(20 20 23 / .86); --glass-2: rgb(30 30 34 / .92);
+    width: 100%; height: auto; border-radius: 28px;
+    background: var(--glass); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6);
+    box-shadow: var(--shadow-float);
+    transition: box-shadow var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+  }
+  .ln:not(.ln-open) .av-in:hover { background: var(--glass-2); }
+  .ln .av-in:focus-within { background: var(--glass-2); box-shadow: var(--shadow-float), 0 0 0 1px var(--line-2); }
+  /* the conversation is as tall as what has been said, up to most of the window */
+  .ln.ln-open .av-in {
+    display: flex; flex-direction: column; height: auto; max-height: min(660px, calc(100dvh - var(--topbar-h) - var(--line-gap) * 2));
+    border-radius: 26px; background: rgb(22 22 25 / .96);
+    animation: ln-rise 460ms var(--ease-out);
+  }
+  .ln.ln-open .av-body { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .ln.ln-open .av-scroll { position: relative; inset: auto; flex: 0 1 auto; min-height: 0; }
+  .ln.ln-open .av-content { min-height: 0; }
+  .ln.ln-open .av-head, .ln.ln-open .av-body { animation: av-fade 300ms var(--ease) 140ms backwards; }
+
+  .ln .av-head { height: 52px; padding: 0 12px 0 20px; }
+  .ln .av-word { font-size: 19px; }
+  .ln .av-thread { padding: 8px 24px 20px; }
+  .ln .av-empty { padding: 4px 24px 8px; gap: 18px; }
+  .ln .av-stage { display: none; }
+  .ln .av-hello { justify-items: start; text-align: left; }
+  .ln .av-empty-t { font: 400 30px/1.1 var(--font-display); letter-spacing: -.02em; }
+  .ln .av-empty-p { max-width: 52ch; }
+  .ln .av-list { background: rgb(255 255 255 / .03); }
+
+  .ln .av-foot { display: flex; align-items: flex-end; gap: 2px; padding: 8px; }
+  .ln.ln-open .av-foot { border-top: 1px solid var(--line); }
+  .ln .av-comp-wrap { flex: 1; min-width: 0; }
+  .ln .av-comp-wrap:has(> .av-cbadge) { margin-top: 0; }
+  .ln.ln-open .av-comp-wrap:has(> .av-cbadge) { margin-top: 38px; }
+  .ln:not(.ln-open) .av-cbadge { bottom: calc(100% + 18px); }
+  /* one thing above the Line at a time: while AVA is working or has just answered, the offer waits */
+  .ln.ln-peeking .av-cbadge { display: none; }
+  /* what could be added to a message is offered while you are writing one, not before */
+  .ln:not(.ln-open) .av-in:not(:focus-within) .av-cbadge { display: none; }
+  .ln .av-comp {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; padding: 0; border: 0; border-radius: 0; background: none;
+  }
+  .ln .av-comp:focus-within { border: 0; box-shadow: none; }
+  .ln .av-refs { grid-column: 1 / -1; padding: 6px 6px 2px 8px; }
+  .ln .av-ta { min-height: 40px; max-height: 192px; padding: 8px 8px 8px 6px; font-size: 15px; line-height: 24px; letter-spacing: -.005em; }
+  .ln .av-ta::placeholder { color: var(--mute); }
+  .ln .av-comp-bar { height: 40px; margin: 0; gap: 2px; }
+  .ln .av-comp-bar .spacer { display: none; }
+  .ln .av-comp-bar .ib { width: 36px; height: 36px; border-radius: 50%; }
+  /* the model and skills are for when you are writing; at rest the Line is a mark, a field and an arrow */
+  .ln .av-model, .ln .av-comp-bar > :first-child { display: none; }
+  .ln .av-in:focus-within .av-model, .ln.ln-open .av-model { display: inline-flex; }
+  .ln .av-in:focus-within .av-comp-bar > :first-child, .ln.ln-open .av-comp-bar > :first-child { display: inline-grid; }
+  .ln .av-comp .av-send, .ln .av-comp .av-stop { width: 40px; height: 40px; margin-left: 4px; border-radius: 50%; }
+  .ln .av-comp .av-send:disabled { background: rgb(255 255 255 / .07); color: var(--faint); }
+  .ln .av-pick { bottom: calc(100% + 14px); }
+
+  .ln-mark {
+    position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
+    background: none; transition: background var(--t-fast) var(--ease);
+  }
+  .ln-mark:hover, .ln-mark[aria-pressed="true"] { background: var(--ava-soft); }
+  .ln-mark-dot { position: absolute; top: 9px; right: 9px; width: 6px; height: 6px; border-radius: 50%; background: var(--ava); box-shadow: 0 0 0 2px var(--surface); }
+  .ln-busy .ln-mark svg, .ln-busy .ln-switch-ava svg { animation: av-pulse 1.2s var(--ease) infinite; }
+
+  /* with the conversation folded AVA answers above the Line: one line while it works, then what it said */
+  .ln-peek {
+    position: absolute; left: 0; right: 0; bottom: calc(100% + 10px); display: grid; gap: 10px; margin: 0;
+    padding: 14px 12px 10px 18px; border-radius: 22px; background: rgb(22 22 25 / .95);
+    -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); box-shadow: var(--shadow-float);
+    color: var(--ink-2); cursor: pointer; animation: ln-peek-in 420ms var(--ease-out);
+  }
+  .ln-peek-x { max-height: 92px; overflow: hidden; padding-right: 6px; }
+  .ln-peek.is-long .ln-peek-x { -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
+  .ln-peek-x .av-txt { font-size: 14px; line-height: 1.55; }
+  .ln-peek-x .av-txt > :first-child { margin-top: 0; }
+  .ln-peek-x .av-txt > :last-child { margin-bottom: 0; }
+  .ln-peek-f { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 30px; }
+  .ln-peek-open { margin-left: auto; color: var(--mute); }
+  .ln-peek-open:hover { color: var(--ink); }
+  .ln-peek.is-working {
+    left: 50%; right: auto; translate: -50% 0; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px 0 12px;
+    border-radius: var(--r-pill); cursor: default; white-space: nowrap; font-size: 13.5px; color: var(--ink-2);
+  }
+  .ln-peek.is-working svg { animation: av-pulse 1.2s var(--ease) infinite; }
+  .ln-peek-t { overflow: hidden; text-overflow: ellipsis; }
+  :root[data-theme="light"] .ln-peek { background: rgb(255 255 255 / .96); }
+}
+@keyframes ln-peek-in { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+@keyframes ln-rise { from { clip-path: inset(calc(100% - var(--line-h)) 0 0 0 round 28px); } to { clip-path: inset(0 0 0 0 round 26px); } }
+
+/* who the Line speaks to while a video is on screen: a note for the team, or AVA */
+.ln-switch { flex: none; display: flex; align-items: center; gap: 0; height: 40px; padding: 3px; border-radius: var(--r-pill); background: rgb(255 255 255 / .06); }
+.ln-switch button {
+  display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute);
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.ln-switch button:hover { color: var(--ink); }
+.ln-switch button[aria-checked="true"] { background: var(--yellow); color: var(--on-yellow); }
+.ln-switch .ln-switch-ava[aria-checked="true"] { background: var(--ava-soft); }
+.ln-switch .ln-switch-ava[aria-checked="false"] svg { color: var(--mute) !important; }
+:root[data-theme="light"] .ln .av-in { --glass: rgb(255 255 255 / .86); --glass-2: rgb(255 255 255 / .94); }
+:root[data-theme="light"] .ln-switch { background: rgb(0 0 0 / .05); }
+@media (prefers-reduced-motion: reduce) { .ln.ln-open .av-in, .ln.ln-open .av-head, .ln.ln-open .av-body, .ln-peek { animation: none; } }

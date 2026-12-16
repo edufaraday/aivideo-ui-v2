@@ -62,6 +62,9 @@
      onKeyDown(e) → boolean          your own shortcuts, asked first; return true when you handled the key
      initialSelection  string[]      selected when the canvas opens
      initialFocus()    → Rect | null fly here when the canvas opens (instead of the stored camera)
+     firstView(room)   → Rect | null what the very first look frames, when no camera is stored yet (instead of
+                       everything on the board, which on a large board is too small to read). `room` is the
+                       free area of the window, in pixels
      seedObjects()     → BoardObject[] the board's first contents when nothing is stored yet (migrations)
      onObjectsChange(objects)        the board changed
      chrome            ReactNode  your floating screen-space UI (a top bar, a Present button). It sits above the
@@ -200,6 +203,7 @@ export type CanvasStageProps = {
   onKeyDown?: (e: KeyboardEvent) => boolean | void;
   initialSelection?: string[];
   initialFocus?: () => Rect | null;
+  firstView?: (room: { w: number; h: number }) => Rect | null;
   seedObjects?: () => BoardObject[];
   onObjectsChange?: (objects: BoardObject[]) => void;
   chrome?: ReactNode;
@@ -516,7 +520,11 @@ function Stage(props: CanvasStageProps) {
       let c: Cam;
       if (focus) c = fitCam(grow(focus, 32), w, h, insets(), 1);
       else if (stored) c = stored;
-      else { const r = contentRect(); const i = insets(); c = r ? fitCam(grow(r, 24), w, h, i, 1) : { x: i.l + 40, y: i.t + 40, z: 1 }; }
+      else {
+        const i = insets();
+        const r = P.current.firstView?.({ w: Math.max(120, w - i.l - i.r), h: Math.max(120, h - i.t - i.b) }) ?? contentRect();
+        c = r ? fitCam(grow(r, 24), w, h, i, 1) : { x: i.l + 40, y: i.t + 40, z: 1 };
+      }
       cam.current = c;
       write(c);
     };

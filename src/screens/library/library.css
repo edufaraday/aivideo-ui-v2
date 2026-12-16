@@ -34,7 +34,8 @@
 
 /* ---------- top: the library switcher (left) and search (right) ---------- */
 .lb-top {
-  position: absolute; z-index: 21; top: 16px; left: 16px; right: calc(16px + var(--lb-right));
+  /* on the top strip's own line: after the mark, before the places */
+  position: absolute; z-index: 41; top: 12px; left: 172px; right: calc(304px + var(--lb-right)); height: 40px;
   display: flex; align-items: center; gap: 12px; min-width: 0; pointer-events: none;
 }
 .lb-top > * { pointer-events: auto; }
@@ -955,3 +956,9 @@
 @keyframes lb-slide { from { opacity: 0; transform: translateX(16px); } }
 @keyframes lb-new { 0% { opacity: 0; scale: .9; } 60% { opacity: 1; scale: 1.02; } 100% { scale: 1; } }
 @keyframes lb-flash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
+
+/* The room (December), on a phone: the library starts under the top strip, and its name is its header */
+@media (max-width: 760px) {
+  .lb-m-head { padding-top: calc(var(--topbar-h) + 6px); }
+  .lb-m-k { display: none; }
+}

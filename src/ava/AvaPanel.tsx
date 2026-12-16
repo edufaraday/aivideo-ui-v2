@@ -1,8 +1,10 @@
-/* AVA, the in-app copilot. A dock on the right of every screen (⌘J, the sidebar, the project top bar, the AVA tab
-   on phones); on phones it is a full-screen sheet that slides up and drags down to close.
-   The dock talks to AVA about where you are: one thread per project, one for everything else. */
+/* AVA, the in-app copilot, as the Line: one field at the foot of every screen. Type and send; the conversation
+   rises above the field as a sheet (⌘J, or the mark at its left end) and folds back into it. While a video is on
+   screen the same place is the note field, and a small switch chooses who you are speaking to (shell/line.tsx).
+   On phones it is a full-screen sheet that slides up and drags down to close.
+   The Line talks to AVA about where you are: one thread per project, one for everything else. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react';
-import { actions, sel, useAppState } from '@/data/store';
+import { actions, getState, sel, useAppState } from '@/data/store';
 import type { Project } from '@/data/types';
 import { navigate, useLocation } from '@/app/router';
 import { Icon, type IconName } from '@/ui/Icon';
@@ -11,7 +13,9 @@ import { toast } from '@/ui/toast';
 import { avaNewChat, avaRestore, avaSend, avaStop, projectIdFromPath, readModel, settleOrphans, starters, threadKeyFor, useRunning, type AvaModel } from './engine';
 import { Thread } from './Thread';
 import { Composer } from './Composer';
+import { Rich } from './Rich';
 import { ArrowDownGlyph, ComposeGlyph } from './glyphs';
+import { line as lineStore, LineSwitch, useLine } from '@/shell/line';
 import './ava.css';
 
 const PHONE = '(max-width: 760px)';
@@ -30,11 +34,16 @@ function usePhone(): boolean {
   return phone;
 }
 
-export function AvaPanel() {
+export function AvaPanel({ line = false }: { line?: boolean }) {
   const s = useAppState();
   const { path, query } = useLocation();
   const phone = usePhone();
   const open = s.avaOpen;
+  /** the Line: always at the foot of the screen on a computer; the conversation is the part that opens */
+  const asLine = line && !phone;
+  const { voice, noteHost } = useLine();
+  /** a video is on screen and the Line is speaking to the team: the note field has the place (VideoView) */
+  const yielded = asLine && noteHost && voice === 'note' && !open;
 
   const pid = projectIdFromPath(path);
   const project = pid ? sel.project(s, pid) : undefined;
@@ -227,7 +236,12 @@ export function AvaPanel() {
 
   /* ---------- keys: Esc closes; on phones the sheet keeps Tab inside ---------- */
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); closeDock(); return; }
+    if (e.key === 'Escape' && !e.defaultPrevented) {
+      e.preventDefault();
+      if (asLine && !open) { (document.activeElement as HTMLElement | null)?.blur?.(); return; }
+      closeDock();
+      return;
+    }
     if (e.key !== 'Tab' || !phoneRef.current || !dock.current) return;
     const items = [...dock.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null);
     if (!items.length) return;
@@ -243,8 +257,98 @@ export function AvaPanel() {
   const send = useCallback((text: string, model: AvaModel = readModel()) => {
     stick.current = true;
     setFresh(false);
+    // the work stays in view: with the conversation folded, AVA's answer comes back as a note above the Line
     avaSend(thread, text, { model, t });
   }, [thread, t, setFresh]);
+
+  /* ---------- the Line: the conversation opens above it, and a click on the work folds it back ---------- */
+  useEffect(() => {
+    if (!asLine || !open) return;
+    lineStore.setVoice('ava');
+    const down = (e: PointerEvent | MouseEvent) => {
+      const el = e.target instanceof Element ? e.target : null;
+      if (!el || dock.current?.contains(el) || el.closest('.menu, .dialog, .scrim, .at-menu, .toasts, .cmdk, [data-keep-line]')) return;
+      actions.avaToggle(false);
+    };
+    document.addEventListener('pointerdown', down, true);
+    return () => document.removeEventListener('pointerdown', down, true);
+  }, [asLine, open]);
+  // opened by ⌘J or its mark: the caret goes to the field
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (asLine && open && !wasOpen.current) dock.current?.querySelector<HTMLTextAreaElement>('textarea.av-ta')?.focus({ preventScroll: true });
+    wasOpen.current = open;
+  }, [asLine, open]);
+
+  /* The Line stands under the work: under the stage when a panel stands beside it (the notes, the media panel),
+     beside a floating panel on a board, and otherwise in the middle of the window. */
+  useLayoutEffect(() => {
+    const el = dock.current;
+    if (!asLine || !el) return;
+    let raf = 0;
+    const place = () => {
+      raf = 0;
+      const stage = document.querySelector<HTMLElement>('.prj .vv-stage');
+      const float = document.querySelector<HTMLElement>('.ad.is-float');
+      const zoom = document.querySelector<HTMLElement>('.ck2-zoom');
+      let l = 0;
+      let r = window.innerWidth;
+      if (stage) { const b = stage.getBoundingClientRect(); l = b.left; r = b.right; }
+      else if (float) l = float.getBoundingClientRect().right + 8;
+      const cx = (l + r) / 2;
+      // a board keeps its zoom in the corner: the Line stays centred and gives it room
+      const edge = zoom ? zoom.getBoundingClientRect().left - 12 : r - 24;
+      const max = Math.max(280, Math.min(r - l - 48, 2 * (edge - cx)));
+      el.style.setProperty('--line-cx', `${Math.round(cx)}px`);
+      el.style.setProperty('--line-max', `${Math.round(max)}px`);
+    };
+    const ask = () => { if (!raf) raf = requestAnimationFrame(place); };
+    place();
+    const ro = new ResizeObserver(ask);
+    ro.observe(document.documentElement);
+    const stage = document.querySelector('.prj .vv-stage');
+    if (stage) ro.observe(stage);
+    const board = document.querySelector('.cv, .lb');
+    const mo = new MutationObserver(ask);
+    if (board) mo.observe(board, { childList: true });
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect(); };
+  }, [asLine, path, yielded]);
+
+  /* With the conversation folded, AVA answers above the Line: what it is doing while it works, then what it
+     said, with the next steps it offers. A click on the work puts the note away; a click on the note opens the
+     whole conversation. */
+  const lastAva = last?.role === 'ava' ? last : undefined;
+  const [peeked, setPeeked] = useState<string>('');
+  const peekKey = lastAva && !busy ? `${thread}|${lastAva.id}` : '';
+  const seenKey = useRef(peekKey);
+  useEffect(() => { if (open) { seenKey.current = peekKey; setPeeked(''); } }, [open, peekKey]);
+  useEffect(() => {
+    if (!asLine || open || !peekKey || peekKey === seenKey.current) return;
+    seenKey.current = peekKey;
+    setPeeked(peekKey);
+    const id = window.setTimeout(() => setPeeked(''), 30000);
+    return () => window.clearTimeout(id);
+  }, [asLine, open, peekKey]);
+  useEffect(() => {
+    if (!peeked) return;
+    const down = (e: MouseEvent) => {
+      const el = e.target instanceof Element ? e.target : null;
+      if (el && dock.current?.contains(el)) return;
+      setPeeked('');
+    };
+    document.addEventListener('pointerdown', down, true);
+    return () => document.removeEventListener('pointerdown', down, true);
+  }, [peeked]);
+  const working = asLine && !open && busy;
+  const steps = lastAva?.steps ?? [];
+  const workLabel = (steps.filter((x) => x.status === 'running').pop() ?? steps[steps.length - 1])?.label ?? 'Thinking';
+  const peekSugs = lastAva && !busy ? (lastAva.suggestions ?? []).filter((x) => !/\bclaude\b/i.test(x)).slice(0, 2) : [];
+  const peekBody = useRef<HTMLDivElement>(null);
+  const [peekLong, setPeekLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = peekBody.current;
+    setPeekLong(!!el && el.scrollHeight > el.clientHeight + 2);
+  }, [peeked, lastAva?.text]);
 
   // on phones the sheet covers the page, so it gets out of the way before AVA takes you somewhere
   const go = useCallback((to: string) => {
@@ -258,19 +362,33 @@ export function AvaPanel() {
     toast('Started a new chat', { action: { label: 'Undo', run: () => { avaRestore(thread, old); } } });
   };
 
-  if (!open) return null;
+  if (asLine ? false : !open || !phone) return null;
+  const showThread = open;
 
   return (
     <aside
       ref={dock}
-      className={`ava-dock av-dock${trayOn ? ' av-tray' : ''}`}
+      className={`ava-dock av-dock${asLine ? ' ln' : ''}${asLine && open ? ' ln-open' : ''}${yielded ? ' ln-yield' : ''}${busy ? ' ln-busy' : ''}${working || (asLine && !open && peeked && lastAva) ? ' ln-peeking' : ''}${trayOn ? ' av-tray' : ''}`}
       aria-label="AVA, your copilot"
       role={phone ? 'dialog' : undefined}
       aria-modal={phone ? true : undefined}
       tabIndex={phone ? -1 : undefined}
       onKeyDown={onKeyDown}
     >
+      {working ? (
+        <p className="ln-peek is-working" role="status"><AvaGlyph size={15} /><span className="ln-peek-t">{workLabel.replace(/[.…]+$/, '')}…</span></p>
+      ) : asLine && !open && peeked && lastAva ? (
+        <div className={`ln-peek${peekLong ? ' is-long' : ''}`} onClick={(e) => { if (!(e.target as HTMLElement).closest('a, button')) actions.avaToggle(true); }}>
+          <div className="ln-peek-x" ref={peekBody}><Rich text={lastAva.text.trim() || 'Done.'} go={go} projectId={project?.id} /></div>
+          <div className="ln-peek-f">
+            {lastAva.link ? <button type="button" className="av-sug" onClick={() => go(lastAva.link!.to)}>{lastAva.link.label}</button> : null}
+            {peekSugs.map((x) => <button key={x} type="button" className="av-sug" onClick={() => send(x)}>{x}</button>)}
+            <button type="button" className="ib sm ln-peek-open" onClick={() => actions.avaToggle(true)} aria-label="Open the conversation" title="Open the conversation  ⌘J"><Icon name="chevronUp" /></button>
+          </div>
+        </div>
+      ) : null}
       <div className="av-in">
+        {showThread ? (<>
         <header
           ref={head}
           className="av-head"
@@ -294,8 +412,8 @@ export function AvaPanel() {
           <button type="button" className="ib sm" onClick={newChat} disabled={!msgs.length} aria-label="New chat" title="New chat">
             <ComposeGlyph />
           </button>
-          <button type="button" className="ib sm" onClick={() => closeDock()} aria-label="Close AVA" title="Close  Esc">
-            <Icon name="close" />
+          <button type="button" className="ib sm" onClick={() => closeDock()} aria-label="Close the conversation" title="Close  Esc">
+            <Icon name={asLine ? 'chevronDown' : 'close'} />
           </button>
         </header>
 
@@ -315,14 +433,23 @@ export function AvaPanel() {
             </button>
           ) : null}
         </div>
+        </>) : null}
 
         <footer className="av-foot">
+          {asLine ? (
+            noteHost ? <LineSwitch onPick={(v) => { if (v === 'note' && getState().avaOpen) actions.avaToggle(false); }} /> : (
+              <button type="button" className="ln-mark" aria-pressed={open} onClick={() => actions.avaToggle()} aria-label={open ? 'Close the conversation with AVA' : 'Open the conversation with AVA'} title="Conversation  ⌘J">
+                <AvaGlyph size={18} />
+                {msgs.length && !open ? <i className="ln-mark-dot" aria-hidden="true" /> : null}
+              </button>
+            )
+          ) : null}
           <Composer
             key={thread}
             thread={thread}
             projectId={project?.id}
             busy={busy}
-            autoFocus={firstFocus && !phone}
+            autoFocus={firstFocus && !phone && !asLine}
             onSend={send}
             onStop={() => avaStop(thread)}
             go={go}

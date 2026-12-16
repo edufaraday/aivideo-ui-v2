@@ -13,6 +13,7 @@ import { viewPath, type ProjectView } from '@/app/open';
 import { ClaudeGlyph, Icon } from '@/ui/Icon';
 import { NavIcon } from '@/ui/NavIcon';
 import { Menu } from '@/ui/parts';
+import { MiniFrame } from '@/ui/MiniFrame';
 import { toast } from '@/ui/toast';
 import { AtMenu, atKey, atMatch, atQuery, type AtOption, type AtState } from '@/ui/AtMenu';
 import { buildPrompt, openInClaude, TARGETS } from '@/claude/handoff';
@@ -285,8 +286,10 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     if (flowBusy()) return;
     const body = text.trim();
     const st = getState();
-    const page = withLibrary(pageFrom(st, body, files), refItems);
-    const title = page.title ?? (body ? titleFrom(body, 'Untitled') : 'Untitled');
+    // here the title is known before the page is written, so the page starts after it
+    const named = body ? titleFrom(body, 'Untitled') : 'Untitled';
+    const page = withLibrary(pageFrom(st, body, files, named), refItems);
+    const title = page.title ?? named;
     const blocks = page.blocks.length ? page.blocks : undefined;
     const started = startFlow({ prompt: body, files, view, plain: true, title, brief: body, blocks, members: page.members, onSettle: () => writeLS(DRAFT_KEY, null) });
     if (started) return;
@@ -478,16 +481,18 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
 
       {!client ? (
         <div className="hm-start" role="group" aria-label="Start in">
-          {([['doc', 'Doc', 'doc'], ['canvas', 'Canvas', 'frame'], ['editor', 'Editor', 'film']] as const).map(([view, label, icon]) => (
+          {/* the three frames of a project, as three ways to start one: paper, wall, screen */}
+          {([['doc', 'Doc'], ['canvas', 'Canvas'], ['editor', 'Editor']] as const).map(([view, label]) => (
             <button
               key={view}
               type="button"
               className="hm-start-b"
+              data-view={view}
               disabled={locked}
               title={canSend || files.length ? `Open this in the ${label}` : `Open a blank ${label}`}
               onClick={() => start(view)}
             >
-              <Icon name={icon} size={16} />{label}
+              <MiniFrame view={view} />{label}
             </button>
           ))}
         </div>

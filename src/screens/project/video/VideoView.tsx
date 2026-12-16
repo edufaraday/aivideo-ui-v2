@@ -34,6 +34,7 @@ import {
 } from './model';
 import { useKeyboardRoom, usePhone, useStable, useWidthClass } from './hooks';
 import { setEditing, useEditingPref } from './editing';
+import { line as lineStore, LineSwitch, useLine } from '@/shell/line';
 
 const EMPTY_STROKES: Stroke[] = [];
 const EMPTY_NOTES: Note[] = [];
@@ -51,12 +52,6 @@ function sizeFor(w: number): string {
 
 type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 type From = 'scrubber' | 'timeline';
-
-/** Open AVA and put the cursor in its composer. */
-function askAva() {
-  actions.avaToggle(true);
-  window.setTimeout(() => document.querySelector<HTMLElement>('.ava-dock textarea')?.focus(), 90);
-}
 
 export function VideoView({ project, mode, timelineId }: { project: Project; mode: 'app' | 'share'; timelineId?: string }) {
   const s = useAppState();
@@ -123,6 +118,16 @@ export function VideoView({ project, mode, timelineId }: { project: Project; mod
   const cls = ['vv', editor ? 'editor' : '', editor ? 'with-assets' : '', mode === 'share' ? 'share' : '', showTabs ? 'has-tabs' : '', phone ? 'phone' : size]
     .filter(Boolean).join(' ');
 
+  // Watching on a computer, the Line at the foot of the screen is the note field. For the studio it can also speak
+  // to AVA: this view tells the Line it is here, and the small switch on the field chooses (shell/line.tsx).
+  const noteLine = !editor && !phone && !!v;
+  useEffect(() => {
+    if (!noteLine || !full) return;
+    lineStore.setVoice(getState().avaOpen ? 'ava' : 'note');
+    lineStore.setNoteHost(true);
+    return () => lineStore.setNoteHost(false);
+  }, [noteLine, full]);
+
   return (
     <div className={cls} ref={rootRef} data-id={project.id}>
       {editor ? <AssetsDrawer project={project} open={assetsOpen} onToggle={toggleAssets} startOpen={startOpen} /> : null}
@@ -152,26 +157,6 @@ export function VideoView({ project, mode, timelineId }: { project: Project; mod
 /* ---------- nothing rendered yet ---------- */
 /** How long an empty timeline's ruler runs before anything is on it. */
 const BLANK_LEN = 30;
-/** a quiet, fixed waveform for the blank stage: decoration, the same every time */
-const WAVE = Array.from({ length: 72 }, (_, i) => 0.18 + 0.82 * Math.abs(Math.sin(i * 0.47) * Math.cos(i * 0.13 + 0.8)));
-/** bespoke line icons for the blank stage's ways in */
-function StartIc({ kind }: { kind: 'drop' | 'format' }) {
-  return kind === 'drop' ? (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3.5" y="8.5" width="13" height="11" rx="2.2" opacity=".45" />
-      <rect x="7.5" y="4.5" width="13" height="11" rx="2.2" />
-      <path d="M14 13V7.6M11.6 9.8 14 7.4l2.4 2.4" />
-    </svg>
-  ) : (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="6" width="11" height="3.6" rx="1.2" />
-      <rect x="6" y="11.2" width="13" height="3.6" rx="1.2" opacity=".55" />
-      <rect x="3" y="16.4" width="8" height="3.6" rx="1.2" opacity=".55" />
-      <path d="M16.5 3.5v17" />
-    </svg>
-  );
-}
-
 function EmptyStage({ project: p, tl, mode, editor, footage, tabs, seqTabs: seqTabsFor, onOpenAssets }: { project: Project; tl?: TimelineT; mode: ViewMode; editor: boolean; /** there is footage in the media panel already */ footage?: boolean; tabs: ReactNode; seqTabs?: ((aside: ReactNode) => ReactNode) | null; onOpenAssets?: () => void }) {
   const s = useAppState();
   const studio = s.viewer.role === 'studio';
@@ -273,63 +258,36 @@ function EmptyStage({ project: p, tl, mode, editor, footage, tabs, seqTabs: seqT
   const asker = task?.by && task.by !== me ? sel.person(s, task.by) : null;
   const due = fmtDue(task?.due);
 
-  const starts = studio && !share ? [
-    { id: 'ava', cls: 'ava', icon: <AvaGlyph size={22} />, title: 'Ask AVA for a first cut', line: 'Describe it. AVA writes, casts and cuts it.', go: askAva },
-    { id: 'drop', cls: '', icon: <StartIc kind="drop" />, title: 'Drop footage or pictures', line: 'Clips, stills and sound go on the timeline.', go: () => fileRef.current?.click() },
-    // build it yourself: the timeline opens with the media panel beside it, ready to drag into
-    { id: 'timeline', cls: '', icon: <StartIc kind="format" />, title: 'Start from timeline', line: 'Open the timeline and media, and build it yourself.', go: () => { actions.setTimelineOpen(true); onOpenAssets?.(); } },
-  ] : [];
+  /* the ways in are already on screen: the empty screen takes footage, the Line asks AVA, the timeline opens below */
+  const canStart = studio && !share;
+  /** a finger has nothing to drag from: the screen says what a tap does */
+  const touch = useMemo(() => { try { return window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(max-width: 760px)').matches; } catch { return false; } }, []);
 
   return (
     <>
       <section className={`vv-stage vv-stage-empty${tabs ? ' has-tabs' : ''}${seqTabsFor ? ' has-tlsec' : ''}${tlOpen ? ' tl-open' : ''}`} aria-label="Player">
         {tabs}
-        {starts.length ? (
+        {canStart ? (
           <div className={`vv-start${over ? ' over' : ''}`} {...dropProps}>
-            <div className="vv-start-stage" style={{ '--ar': ar } as CSSProperties} aria-hidden="true">
-              <span className="vv-start-ghost g2" />
-              <span className="vv-start-ghost g1" />
-              <div className="vv-start-frame">
-                <i className="vv-start-c tl" /><i className="vv-start-c tr" /><i className="vv-start-c bl" /><i className="vv-start-c br" />
-                <span className="vv-start-tc mono">00:00:00</span>
-                <span className="vv-start-focus">
-                  <svg viewBox="0 0 48 48" width="48" height="48" fill="none">
-                    <circle className="r1" cx="24" cy="24" r="21" strokeWidth="1" />
-                    <circle className="r2" cx="24" cy="24" r="14" strokeWidth="1" strokeDasharray="2 3" />
-                    <path className="pl" d="M21 18.5v11l9-5.5z" />
-                  </svg>
+            {/* the empty screen is the way in: footage dropped or picked here becomes the first cut */}
+            <button type="button" className="vv-start-frame" style={{ '--ar': ar } as CSSProperties} onClick={() => fileRef.current?.click()} aria-label="Add footage from your computer">
+              <span className="vv-start-plus" aria-hidden="true"><Icon name="plus" size={20} /></span>
+              <span className="vv-start-frame-l">{over ? 'Drop it here' : touch ? 'Add footage' : footage ? 'Drag a clip here' : 'Drop footage'}</span>
+            </button>
+            {task ? (
+              <p className="vv-start-task">
+                <b>{docText(task.html)}</b>
+                <span>
+                  {asker ? <>From {asker.short}</> : null}
+                  {asker && due ? <i aria-hidden="true"> · </i> : null}
+                  {due ? due.label : null}
+                  {asker || due ? <i aria-hidden="true"> · </i> : null}
+                  <Link to={routes.doc(p.id, task.id)} className="link">Read the brief</Link>
                 </span>
-                <span className="vv-start-frame-l">{over ? 'Drop to add to the timeline' : footage ? 'Drag a clip here' : 'Ready when you are'}</span>
-                <svg className="vv-start-wave" viewBox="0 0 72 10" preserveAspectRatio="none">
-                  {WAVE.map((h, i) => <rect key={i} x={i + 0.3} y={(10 - h * 10) / 2} width="0.4" height={h * 10} rx="0.2" />)}
-                </svg>
-              </div>
-            </div>
-            <div className="vv-start-copy">
-              {task ? (
-                <>
-                  <p className="vv-start-k mono">{asker ? <>From {asker.short}<span aria-hidden="true"> · </span></> : null}{due ? <>{due.label}<span aria-hidden="true"> · </span></> : null}{tl?.aspect ?? p.aspect}</p>
-                  <h2 className="vv-start-h">{docText(task.html)}</h2>
-                  <p className="vv-start-p vv-start-brief">{p.brief ? <>{p.brief} </> : null}<Link to={routes.doc(p.id, task.id)} className="link">Read the brief</Link></p>
-                </>
-              ) : (
-                <>
-                  <p className="vv-start-k mono">Blank stage<span aria-hidden="true"> · </span>{tl?.aspect ?? p.aspect}</p>
-                  <h2 className="vv-start-h">{name}</h2>
-                  <p className="vv-start-p">Nothing on the timeline yet. Pick a way in.</p>
-                </>
-              )}
-              <div className="vv-start-grid">
-                {starts.map((c) => (
-                  <button key={c.id} type="button" className={`vv-start-card ${c.cls}`} data-start={c.id} onClick={c.go}>
-                    <span className="vv-start-ic">{c.icon}</span>
-                    <span className="vv-start-t">{c.title}</span>
-                    <span className="vv-start-l">{c.line}</span>
-                    <svg className="vv-start-go" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5" /></svg>
-                  </button>
-                ))}
-              </div>
-            </div>
+              </p>
+            ) : null}
+            {/* AVA's "start from the timeline" suggestion presses this: the timeline with the media beside it */}
+            <button type="button" hidden className="vv-start-card" data-start="timeline" tabIndex={-1} onClick={() => { actions.setTimelineOpen(true); onOpenAssets?.(); }} />
             <input
               ref={fileRef}
               type="file"
@@ -419,6 +377,7 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
 
   /* drawing and the composer's held moment */
   const [drawMode, setDrawMode] = useState(false);
+  const { voice } = useLine();
   const [draft, setDraft] = useState<Stroke[]>(EMPTY_STROKES);
   const [frozenT, setFrozenT] = useState<number | null>(null);
   const draftRef = useRef(draft);
@@ -1012,6 +971,8 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
         aria-label="Player"
       >
         {tabs}
+        {/* the room takes the picture's light */}
+        {v.poster ? <div className="vv-glow" aria-hidden="true" style={{ backgroundImage: `url(${v.poster})` }} /> : null}
         <Player
           v={v}
           cmpV={cmpV}
@@ -1150,8 +1111,17 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
             shareTl={multi ? tl?.id : undefined}
             reviewId={reviewId}
           />
-          {composerEl}
+          {phone ? composerEl : null}
         </aside>
+      ) : null}
+      {/* on a computer the note field is the Line: one field at the foot of the screen, at this moment of the video */}
+      {!editor && !phone ? (
+        <div className={`vv-line${full && voice !== 'note' ? ' away' : ''}${drawMode ? ' drawing' : ''}`} data-keep-line>
+          <div className="vv-line-in">
+            {full ? <LineSwitch /> : null}
+            {composerEl}
+          </div>
+        </div>
       ) : null}
     </>
   );

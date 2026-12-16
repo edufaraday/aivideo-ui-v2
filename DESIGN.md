@@ -19,6 +19,50 @@ become the next cut. AIVideo owns that loop and makes every part of it readable 
 
 Everything in the product serves one of three verbs: **look**, **say**, **hand off**.
 
+## The room: the interface, redrawn (December, third pass)
+
+The workflows in the next section stay. What changed is everything a person sees in the first seconds. The old
+frame (a left menu, a marker headline, lists and panels) is gone, and so is most of the text. Where a later section
+of this file still describes that frame, this one wins.
+
+**One room.** A dark room with nothing on its walls. There is no sidebar. A strip at the top holds the mark,
+Projects, Library, search and you; it has no background and no border. The work fills everything else.
+
+**One Line.** One field at the foot of every screen. It talks to AVA. While a video is on screen it is the note
+field at that moment, with a small switch between a note and AVA. On Home it rests in the middle of the page, and
+when a project opens it glides down to its place. Everything else on a screen appears when it is called and leaves
+after.
+
+**AVA answers above the Line.** While she works, one line says what she is doing. When she is done, a small card
+holds her answer, one or two next steps and a way into the whole conversation (⌘J). The conversation never opens by
+itself: the work is what is on screen, so what AVA did to it can be seen. One thing sits above the Line at a time.
+
+**A project is three frames.** Paper (Doc), wall (Canvas), screen (Editor), side by side. Three small live
+pictures at the top centre switch between them and the room slides. The same three pictures under Home's field
+start a project in that frame, blank or holding what is in the field.
+
+**Home shows the thing itself.** A greeting, the Line, then "For you": the frame with its notes pinned along it,
+the page with the line marked, the board with its directions. One line under each says what is asked, and there is
+one card per piece of work. Recent projects follow. Nothing else.
+
+**Paper.** The Doc is a warm sheet in the dark room with a serif title and nothing around it. The review link's
+brief is the same sheet.
+
+**The screen.** Watching is the film, the notes beside it and the Line. Edit (E) brings the tools; the timeline
+stays closed until asked for. An Editor with nothing cut is one frame, in the shape of the footage, that asks for
+footage, with the task and its brief on one line under it.
+
+**The caret follows you.** Home opens with the caret in the Line, and a letter typed anywhere on Home is a word
+for it. Choosing a note or AVA on the switch, or giving a name on a review link, leaves the caret in the field
+that follows, so the next key is a word and never a shortcut of the player.
+
+**Names and shapes.** A project started from a sentence takes its opening clause as its title, and the page
+starts after it: a page never says its title twice. A project started from footage takes the footage's shape.
+
+**Kept from the previous version, on purpose.** The Canvas with its pink + and Media Panel, the Library as
+canvases of typed things, the review link, the timeline closed by default, one pink action per screen. Approve
+stays switched off.
+
 ## December round: built from the workflows
 
 This round started from eight people opening the product, not from screens. The previous version stays the base;
@@ -36,14 +80,14 @@ Panel; what it makes now lands on the Canvas, where it can be compared, arranged
 **Start.** One field on Home starts everything. Enter asks AVA, who picks the view. Doc, Canvas or Editor under the
 field open a project in that view at once, blank or holding what is in the field. Files dropped anywhere on Home
 travel with it. A name in the sentence ("@Marco by Friday") makes that sentence his task, with its day. There is no
-"create project" step, and New in the left menu is a blank Doc with the caret in its title.
+"create project" step: Doc under the field is a blank page with the caret in its title.
 
 **The Doc.** A sheet of text. Tools appear when called and leave after: "/" on an empty line, a selection, "@". A line
 becomes a task when it gets a name and a day. A line takes a note the way a moment of a video does. The page keeps its
 own history when someone else, or another day, changes it.
 
-**Needs you.** Home lists what is waiting for this person: their tasks, new notes on their work, versions to watch.
-One row each, one click to the place where the work happens. Nothing else is a notification.
+**For you.** Home shows what is waiting for this person: their tasks, new notes on their work, versions to watch.
+One card each, one click to the place where the work happens. Nothing else is a notification.
 
 **A project opens on the work.** A task opens the view it is done in. The Editor opens on the player and the notes;
 Edit (E) adds the media panel and the timeline, remembered per person and project. The timeline is closed by default.
@@ -70,7 +114,7 @@ anywhere else it is the video link as before. Approve stays switched off, as it 
 ## Principles (Rams / Ive, applied)
 
 1. **The work is the interface.** Video, frames and images are the loudest things on screen. Chrome is quiet, flat,
-   and goes away when not needed (timeline, assets, sidebar all collapse).
+   and goes away when not needed (the timeline and the media panel collapse; there is no sidebar).
 2. **One accent, used for one thing.** Pink `#FF236D` marks the single primary action on a screen and the playhead.
    Nothing else is pink. Yellow `#FBE18B` marks moments people talked about (note markers). Periwinkle `#8F99CB`
    marks Claude. Everything else is greyscale.
@@ -90,67 +134,63 @@ Combines AIVideo's palette with the AIVideo Brain's restraint.
 
 | Token | Dark (default) | Light | Use |
 |---|---|---|---|
-| `--bg` | `#0D0D0D` | `#FFFFFF` | page |
-| `--surface` | `#1A1A1A` | `#F5F5F7` | cards, panels |
-| `--surface-2` | `#242424` | `#ECECF0` | hover, wells, inputs |
-| `--line` | `rgb(255 255 255/.08)` | `#E8E8ED` | hairlines |
-| `--ink` | `#F7F7F7` | `#000000` | text |
-| `--ink-2` | `#DADADA` | `#1D1D1F` | secondary text that must stay readable |
-| `--mute` | `#8E8E93` | `#6E6E73` | metadata |
-| `--faint` | `#5C5C60` | `#A1A1A6` | placeholders, disabled |
+| `--bg` | `#0A0A0B` | `#FFFFFF` | the room |
+| `--surface` | `#17171A` | `#F5F5F7` | cards, panels |
+| `--surface-2` | `#212125` | `#ECECF0` | hover, wells, inputs |
+| `--line` | `rgb(255 255 255/.07)` | `#E8E8ED` | hairlines |
+| `--ink` | `#F6F5F2` | `#000000` | text |
+| `--ink-2` | `#D9D8D4` | `#1D1D1F` | secondary text that must stay readable |
+| `--mute` | `#8D8D92` | `#6E6E73` | metadata |
+| `--faint` | `#5A5A5F` | `#A1A1A6` | placeholders, disabled |
 | `--pink` | `#FF236D` | `#FF236D` | primary action, playhead, focus ring |
 | `--pink-2` | `#FF75B3` | `#E01E5F` | pink text on dark/light |
 | `--yellow` | `#FBE18B` | `#F2C94C` | note markers, "needs you" |
 | `--claude` | `#8F99CB` | `#5B66A3` | anything Claude did or will do |
 | `--ava` | `#FF75B3` | `#D6338A` | AVA, the in-app copilot |
+| `--paper` | `#F4F1EA` | `#FFFFFF` | the Doc's sheet |
+| `--glass` | `rgb(24 24 27/.72)` | white at .86 | the Line and what floats above the work |
 
 Type
 - **DM Sans** (Brain) for all UI. 13px metadata, 14px body, 15px list titles, 600 weight for names.
-- **Newsreader** (stand‑in for AIVideo's Reckless) for page titles and the "Would you like to" line. Light, large, tight.
-- **AIVideo** (the brand's own hand-lettered face) for the Home headline, handwritten notes on the dashboard and the AVA wordmark. Never for reading text.
+- **Newsreader** (stand‑in for AIVideo's Reckless) for the greeting, page titles and the title on the paper. Light, large, tight.
+- **AIVideo** (the brand's own hand-lettered face) for the mark only. Never for reading text.
 - **JetBrains Mono** for timecodes and IDs.
 - Section labels: 11px, 600, uppercase, `letter-spacing:.08em`, `--mute` (AIVideo's "PROJECTS" label, quieter).
 
 Shape: pills for every button and chip (both brands do this). Media radius 12px, cards 16px, panels 20px.
 Icons: 1.7px line icons, 18px. Motion: 180–320ms, `cubic-bezier(.25,.1,.25,1)`; springs only for toggles.
-Glass: the project top bar and floating trays use `backdrop-filter: blur(20px) saturate(180%)` like the Brain nav.
+Glass: only what floats above the work is glass (the Line, AVA's answer, menus): `backdrop-filter: blur(28px)
+saturate(1.6)`. The strips at the top have no background at all.
 
 ## Information architecture
 
 ```
-Sidebar                      Screens
-──────────────────────────   ──────────────────────────────────────────────────────
-[GL] Greenlight ▾            /                          Home
-+ New                        /projects                  All projects
-⌕ Search            ⌘K       /p/:id?tl=&v=&t=&note=     Editor (media panel · player · timeline · AVA)
-⌂ Home                       /p/:id/doc                 Doc (the brief, tasks, notes on a line)
-▶ Projects                   /p/:id/canvas              Canvas
-● ■ ▲ Library                /p/:id/present             Present (directions, client-facing)
-PINNED                       /library                   The last library opened
-  ▪ Money lesson    ●        /library/:id               A library: a canvas of sections
-  ▪ Holiday key art ●        /library/:id/item/:item    An item (voice studio, skill editor…)
-RECENT                       /share/:shareId            Review link: the videos, as cards
-                             /share/:shareId/brief      The brief, to read and note
-  ▪ Family Hub UGC           /share/:shareId/:tl        One video's preview, with comments
-──────────────────────────   /claude                    Claude Code: connect, sessions, permissions
-✦ AVA            ⌘J
-✳ Claude Code · 2 working
-(E) Eduardo · Studio ▾
+The strip (top of the room)      Screens
+──────────────────────────────   ──────────────────────────────────────────────────────
+AIVIDEO.COM (Home)               /                          Home
+Projects                         /projects                  All projects
+Library                          /p/:id?tl=&v=&t=&note=     Editor (the film and its notes; E for the tools)
+⌕ Search                ⌘K       /p/:id/doc                 Doc (the brief, tasks, notes on a line)
+(E) you: view as, appearance     /p/:id/canvas              Canvas
+                                 /p/:id/present             Present (directions, client-facing)
+In a project the strip is        /library                   The last library opened
+‹ back · title · version         /library/:id               A library: a canvas of sections
+[Doc] [Canvas] [Editor]          /library/:id/item/:item    An item (voice studio, skill editor…)
+⋯ · Edit · Share                 /share/:shareId            Review link: the videos, as cards
+                                 /share/:shareId/brief      The brief, to read and note
+The Line (foot of every screen)  /share/:shareId/:tl        One video, with comments
+✦ AVA                   ⌘J       /more                      Apps and tutorials
 ```
 
 The workspace is the client. Studio people switch between clients; client people only ever see their own.
 
 ## 1 · Home and navigation
 
-- Header keeps the concept: *Would you like to* + hand‑lettered intent that cycles (6 dots). Improvements:
-  - Each intent **configures the composer** (placeholder, default skill, which Library shelf it pulls from, and
-    where the project starts: Canvas for ideas, Video for cuts).
-  - The composer says **where it will run**: *AIVideo* or *Claude* (opens Claude Code / Claude with the brief and
-    the new project's link). Users who live in Claude stay in Claude.
-  - One faint background collage per intent, from the workspace's own work. No cursors, no badges, no credits.
-- Below: **Projects** (most relevant first: what needs *you*) and **Feedback** (the activity feed, now about notes
-  with timecodes that deep‑link into the player). Nothing else.
-- Sidebar: Pinned and Recent projects are one click away. Pin from any project card or the project's ⋯ menu.
+- Home is a greeting and the Line. Enter asks AVA, who picks the frame the work starts in; Doc, Canvas or Editor
+  under the field open that frame at once. Files dropped anywhere on the page travel with the message.
+- Below: **For you** (what waits for this person, shown as the thing itself) and **Recent**. Nothing else.
+- There is no sidebar. Projects, Library and search are in the strip; pinned and recent projects are in ⌘K.
+- The account menu holds "View as" (the five people of the demo and a guest), the appearance and a reset.
 
 ## 2 · Library — comparison and choice
 

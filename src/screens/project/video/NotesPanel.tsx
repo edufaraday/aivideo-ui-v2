@@ -50,7 +50,10 @@ export const NotesPanel = memo(function NotesPanel({
   const hovering = useRef(false);
   // the last time a person touched, wheeled or scrolled the list: following the playhead waits for them
   const touched = useRef(0);
-  const [cardOpen, setCardOpen] = useState(!compact);
+  // what changed stays one quiet line until it is asked for; comparing two versions is asking for it
+  const [cardOpen, setCardOpen] = useState(!!compareWith);
+  const comparing = !!compareWith;
+  useEffect(() => { if (comparing) setCardOpen(true); }, [comparing]);
   const [fixedOpen, setFixedOpen] = useState(false);
   const [replying, setReplying] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
