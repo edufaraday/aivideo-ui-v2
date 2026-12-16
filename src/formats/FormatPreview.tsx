@@ -41,7 +41,7 @@ function Body({ f, onClose }: { f: Format; onClose: () => void }) {
   const remove = () => {
     actions.deleteFormat(f.id);
     onClose();
-    toast(`Deleted the “${f.name}” format`);
+    toast(`Deleted the “${f.name}” template`);
   };
 
   return (

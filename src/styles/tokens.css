@@ -84,10 +84,6 @@
   --topbar-h: 64px;
   --gut: 40px;
   --maxw: 1240px;
-  /* the Line: the one field at the foot of every screen */
-  --line-w: 720px;
-  --line-h: 56px;
-  --line-gap: 20px;
 }
 
 :root[data-theme="light"] {

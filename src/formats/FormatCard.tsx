@@ -138,7 +138,7 @@ export function AddFormatCard({ onClick, alone }: { onClick: () => void; alone?:
   return (
     <button type="button" className="fm-card fm-add" onClick={onClick} aria-haspopup="dialog">
       <span className="fm-add-i"><Icon name="plus" /></span>
-      <span className="fm-add-t">Save a project as a format</span>
+      <span className="fm-add-t">Save a project as a template</span>
       <span className="fm-add-s">{alone ? 'Keep what worked, then make it again in one click.' : 'Its scenes, length and Library items, ready to make again.'}</span>
     </button>
   );

@@ -73,7 +73,7 @@ function KeepForm({ k, formId, onValid, onDone }: { k: Keeping; formId: string; 
     const libraryId = mine ? actions.myLibrary(project?.workspaceId) : undefined;
     const id = actions.addLibraryItem({
       kind, name: clean, description: k.prompt ?? '', images: [k.src], video: kind === 'character' ? k.video : undefined,
-      usedIn: [k.projectId], ...(libraryId ? { libraryId } : null),
+      usedIn: k.projectId ? [k.projectId] : [], ...(libraryId ? { libraryId } : null),
     });
     if (k.generationId) actions.markGenerationKept(k.generationId, id);
     onDone();

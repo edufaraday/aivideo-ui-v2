@@ -20,6 +20,7 @@ import { useFlow } from '@/flow/flow';
 
 // the Library is the heaviest screen: it loads when it is opened, not with the app.
 const Library = lazy(() => import('@/screens/library/Library').then((m) => ({ default: m.Library })));
+const LibraryBrowser = lazy(() => import('@/screens/library/Browser').then((m) => ({ default: m.LibraryBrowser })));
 
 /* v2: the Claude page is put away for now; its old links land on Home. */
 const RETIRED = (path: string) => path === '/claude' || path.startsWith('/claude/');
@@ -78,7 +79,8 @@ export function App() {
   if (share) screen = <Share shareId={share.sid} timelineId={share.tl} />;
   else if (path === '/' || RETIRED(path)) screen = <Home />;
   else if (path === '/projects') screen = <Projects />;
-  else if (path === '/library') screen = <Library />;
+  else if (path === '/library') screen = <LibraryBrowser />;
+  else if (path === '/library/canvas') screen = <Library />;
   else if ((m = match('/library/item/:id', path))) screen = <Library itemId={m.id} />;
   else if ((m = match('/library/:lib/item/:id', path))) screen = <Library libraryId={m.lib} itemId={m.id} />;
   else if ((m = match('/library/:x', path))) screen = (LIBRARY_KINDS as string[]).includes(m.x) ? <Library kind={m.x as LibraryKind} /> : <Library libraryId={m.x} />;

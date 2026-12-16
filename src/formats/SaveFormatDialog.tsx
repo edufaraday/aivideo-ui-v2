@@ -24,7 +24,7 @@ export function SaveFormatDialog() {
     const on = (e: Event) => {
       const d = (e as CustomEvent<{ projectId?: string; timelineId?: string } | undefined>).detail;
       if (getState().viewer.role !== 'studio') {
-        toast('Formats are saved by the studio. Ask them to keep this one.');
+        toast('Templates are saved by the studio. Ask them to keep this one.');
         return;
       }
       setReq({ projectId: d?.projectId ?? '', timelineId: d?.timelineId, n: ++n });
@@ -101,7 +101,7 @@ function SaveForm({ req, onClose }: { req: Req; onClose: () => void }) {
     if (!p || !canSave) return;
     const id = actions.saveAsFormat(p.id, { name: name.trim(), category, description: desc.trim(), timelineId: tl?.id });
     onClose();
-    if (id) toast('Saved as a format', { action: { label: 'See it', run: () => navigate(formatsHref(id)) }, ms: 6000 });
+    if (id) toast('Saved as a template', { action: { label: 'See it', run: () => navigate(formatsHref(id)) }, ms: 6000 });
   };
 
   // the project picker is a radio group: arrows move the choice
@@ -120,14 +120,14 @@ function SaveForm({ req, onClose }: { req: Req; onClose: () => void }) {
   const footer = p ? (
     <>
       <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-      <button type="submit" form="fm-save-form" className="btn pri" disabled={!canSave}>Save as a format</button>
+      <button type="submit" form="fm-save-form" className="btn pri" disabled={!canSave}>Save as a template</button>
     </>
   ) : (
     <button type="button" className="btn" onClick={onClose}>Close</button>
   );
 
   return (
-    <Dialog open onClose={onClose} title="Save as a format" width={800} footer={footer}>
+    <Dialog open onClose={onClose} title="Save as a template" width={800} footer={footer}>
       {!p ? (
         <div className="empty fm-save-empty">
           <b>Nothing to save yet</b>
@@ -137,7 +137,7 @@ function SaveForm({ req, onClose }: { req: Req; onClose: () => void }) {
         <form id="fm-save-form" className="fm-save" onSubmit={submit} noValidate>
           <div className="fm-save-l">
             <FormatFace id={`preview-${p.id}`} poster={v?.poster ?? p.poster} name={name.trim() || p.title} summary={summary} scenes={scenes} by={me} />
-            <p className="fm-save-cap">How it will look in Formats</p>
+            <p className="fm-save-cap">How it will look in Templates</p>
           </div>
 
           <div className="fm-save-r">

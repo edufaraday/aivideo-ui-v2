@@ -1,17 +1,25 @@
-/* Home. A greeting and one field. Under it, what waits for the person looking, shown as the thing itself (the
-   frame, the page, the board), and their recent projects. Nothing else lives here: the desktop app, the AI tools
-   and the tutorials are a page of their own (More.tsx), one click from the account menu. */
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { actions, docText, fmtDue, sel, useAppState, type Need } from '@/data/store';
-import type { Note, Person, Project, State } from '@/data/types';
+/* Home, in the order the person asked for, each part lighter than the one before it:
+   1. the field, with the three views of a project under it (Stage.tsx): start something;
+   2. recent projects, as pictures: pick up where you left off;
+   3. notifications: comments, tasks handed to you, new cuts. Words, not cards. A row opens the exact place;
+   4. templates: small tiles, one click to look, one to start;
+   5. tutorials: smaller still;
+   6. the desktop app: one line.
+   A video is never ticked off here. A task is a line of a brief or an answer to a comment, and it is done where it
+   was written, so a row about a task leads to that line. */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { docText, fmtAgo, fmtDue, fmtTime, sel, useAppState } from '@/data/store';
+import type { Format, Person, Project, State } from '@/data/types';
 import { Link, routes } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { Avatar } from '@/ui/parts';
 import { ProjectCard } from '@/ui/ProjectCard';
-import { toast } from '@/ui/toast';
+import { FormatPreview } from '@/formats/FormatPreview';
+import { startFromFormat } from '@/formats/model';
 import { Stage } from './Stage';
+import { Tutorials } from './Tutorials';
+import { DesktopLine } from './DesktopLine';
 import './home.css';
-import './room-home.css';
 
 export function Home() {
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -23,12 +31,12 @@ export function Home() {
     composerRef.current?.focus({ preventScroll: true });
   }, []);
 
-  // On a computer Home opens with the caret in the Line, and a letter pressed anywhere on the page is a word for
+  // On a computer Home opens with the caret in the field, and a letter pressed anywhere on the page is a word for
   // it: you land and you type. A phone waits for a tap, so the keyboard does not cover the page on arrival.
   useEffect(() => {
     if (!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches || window.innerWidth <= 760) return;
     const free = () => !document.activeElement || document.activeElement === document.body;
-    if (free()) composerRef.current?.focus({ preventScroll: true });
+    if (free() && !window.location.hash) composerRef.current?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1 || e.key === ' ') return;
       if (!free() || document.querySelector('.menu, [role="dialog"], .cmdk')) return;
@@ -42,187 +50,33 @@ export function Home() {
     <div className="page hm-page" ref={pageRef}>
       <Stage composerRef={composerRef} />
       <div className="hm-below">
-        <NeedsSection />
-        <ProjectsSection onStart={startProject} />
+        <RecentProjects onStart={startProject} />
+        <Notifications />
+        <Templates />
+        <Tutorials />
+        <DesktopLine />
       </div>
     </div>
   );
 }
 
-/* ---------- what needs you: the work that waits for this person, and one click into it ---------- */
+/* ---------- 2. recent projects: the work as pictures, most recently opened first ---------- */
 
-const FIRST = 4;
+const SHOWN = 8;
 
-/** where a row leads: the work itself (the video, the board), or the line of the page when the task is words */
-function needHref(n: Need): string {
-  if (n.kind === 'task') {
-    const t = n.block.target;
-    if (t?.view === 'canvas') return routes.canvas(n.project.id);
-    if (t?.view === 'editor') return routes.project(n.project.id, { tl: t.tl });
-    return routes.doc(n.project.id, n.block.id);
-  }
-  if (n.kind === 'notes') return routes.project(n.project.id, { tl: n.timeline.id, note: n.notes[0]?.id });
-  if (n.kind === 'brief') return routes.doc(n.project.id, n.notes[0]?.blockId);
-  if (n.kind === 'review') return routes.project(n.project.id, { tl: n.timeline.id });
-  return routes.present(n.project.id);
-}
-
-/** a project with several videos names the one a card is about */
-const several = (s: State, p: Project) => sel.timelines(s, p.id).length > 1;
-
-/* What a card shows is the thing itself, not a sentence about it: the frame with the notes pinned along it, the
-   page with the line marked, the board with its directions. One line under it says what is asked. */
-type Visual =
-  | { t: 'frame'; poster: string; ar: number; v?: number; pins: { at: number; color: string }[] }
-  | { t: 'page'; title: string; lines: { id: string; text: string; mark: boolean; type: string }[] }
-  | { t: 'board'; images: string[] };
-
-function pageOf(s: State, p: Project, markId?: string): Visual {
-  const blocks = (sel.doc(s, p.id)?.blocks ?? []).filter((b) => b.type !== 'media' && b.type !== 'frame').map((b) => ({ id: b.id, text: docText(b.html), mark: b.id === markId, type: b.type })).filter((b) => b.text);
-  // keep the marked line in view: start a little above it
-  const at = Math.max(0, blocks.findIndex((b) => b.mark) - 2);
-  return { t: 'page', title: p.title.trim() || 'Untitled', lines: blocks.slice(at, at + 6) };
-}
-
-function frameOf(s: State, p: Project, tlId?: string, notes: Note[] = []): Visual | null {
-  const v = sel.latest(s, p.id, tlId) ?? sel.latest(s, p.id);
-  const poster = v?.poster || p.poster;
-  if (!poster) return null;
-  const [w, h] = (sel.timeline(s, v?.timelineId)?.aspect ?? p.aspect).split(':').map(Number);
-  return { t: 'frame', poster, ar: w > 0 && h > 0 ? w / h : 16 / 9, v: v?.n, pins: v ? notes.filter((x) => x.versionId === v.id).map((x) => ({ at: v.duration > 0 ? Math.min(1, x.t / v.duration) : 0, color: sel.person(s, x.authorId).color })) : [] };
-}
-
-function boardOf(s: State, p: Project): Visual | null {
-  const images = sel.directions(s, p.id).map((d) => d.images[0]).filter(Boolean).slice(0, 3);
-  return images.length ? { t: 'board', images } : null;
-}
-
-function visualOf(s: State, n: Need): Visual {
-  if (n.kind === 'task') {
-    const t = n.block.target;
-    const v = t?.view === 'canvas' ? boardOf(s, n.project) : t?.view === 'editor' ? frameOf(s, n.project, t.tl, s.notes.filter((x) => x.projectId === n.project.id && x.status === 'open' && !x.blockId)) : null;
-    return v ?? pageOf(s, n.project, n.block.id);
-  }
-  if (n.kind === 'notes') return frameOf(s, n.project, n.timeline.id, n.notes) ?? pageOf(s, n.project);
-  if (n.kind === 'brief') return pageOf(s, n.project, n.notes[0]?.blockId);
-  if (n.kind === 'review') return frameOf(s, n.project, n.timeline.id) ?? pageOf(s, n.project);
-  return boardOf(s, n.project) ?? pageOf(s, n.project);
-}
-
-function NeedVisual({ v }: { v: Visual }) {
-  if (v.t === 'frame') {
-    return (
-      <span className="hm-fy-v hm-fy-frame" style={{ '--img': `url(${v.poster})`, '--ar': v.ar } as CSSProperties}>
-        <img src={v.poster} alt="" loading="lazy" decoding="async" />
-        {v.pins.length ? (
-          <span className="hm-fy-track" aria-hidden="true">{v.pins.map((x, i) => <i key={i} style={{ left: `${(x.at * 100).toFixed(1)}%`, background: x.color }} />)}</span>
-        ) : null}
-        {v.v ? <span className="hm-fy-n mono">v{v.v}</span> : null}
-      </span>
-    );
-  }
-  if (v.t === 'board') {
-    return <span className="hm-fy-v hm-fy-board" data-n={v.images.length}>{v.images.map((src) => <img key={src} src={src} alt="" loading="lazy" decoding="async" />)}</span>;
-  }
-  return (
-    <span className="hm-fy-v hm-fy-page">
-      <span className="hm-fy-sheet">
-        <b>{v.title}</b>
-        {v.lines.map((l) => <span key={l.id} className={`t-${l.type}`}>{l.mark ? <mark>{l.text}</mark> : l.text}</span>)}
-      </span>
-    </span>
-  );
-}
-
-function NeedCard({ n, s }: { n: Need; s: State }) {
-  const href = needHref(n);
-  const visual = visualOf(s, n);
-  let title: string;
-  let meta = n.project.title;
-  let from: Person | null = null;
-  let due: ReturnType<typeof fmtDue> = null;
-  if (n.kind === 'task') {
-    title = docText(n.block.html);
-    due = fmtDue(n.block.due);
-    from = n.block.by && n.block.by !== s.viewer.personId ? sel.person(s, n.block.by) : null;
-    if (title.toLowerCase().startsWith(n.project.title.toLowerCase())) meta = '';
-  } else if (n.kind === 'notes' || n.kind === 'brief') {
-    const who = [...new Set(n.notes.map((x) => x.authorId))].map((id) => sel.person(s, id));
-    const names = who.length === 1 ? who[0].short : who.length === 2 ? `${who[0].short} and ${who[1].short}` : `${who[0].short} and ${who.length - 1} others`;
-    const where = n.kind === 'brief' ? 'the brief' : `v${n.version.n}${several(s, n.project) ? `, ${n.timeline.name}` : ''}`;
-    title = `${n.notes.length === 1 ? 'A note' : `${n.notes.length} notes`} from ${names} on ${where}`;
-    from = who[0];
-  } else {
-    title = n.kind === 'review' ? `Watch v${n.version.n}${several(s, n.project) ? `, ${n.timeline.name}` : ''}` : 'Pick a direction';
-  }
-  return (
-    <li className="hm-fy" data-kind={n.kind}>
-      <Link to={href} className="hm-fy-a" aria-label={`${title}${meta ? `, ${meta}` : ''}`}>
-        <NeedVisual v={visual} />
-        <span className={`hm-fy-b${n.kind === 'task' ? ' has-ck' : ''}`}>
-          <span className="hm-fy-t">{title}</span>
-          <span className="hm-fy-s">
-            {from ? <Avatar person={from} size="xs" title={`From ${from.name}`} /> : null}
-            {meta ? <span className="ellipsis">{meta}</span> : null}
-            {due ? <span className={`hm-fy-d${due.soon ? ' soon' : ''}`}>{due.label}</span> : null}
-          </span>
-        </span>
-      </Link>
-      {n.kind === 'task' ? (
-        <button
-          type="button" className="hm-fy-ck" role="checkbox" aria-checked={false} aria-label={`Done: ${title}`} title="Done"
-          onClick={() => {
-            const b = n.block;
-            actions.toggleTask(n.project.id, b.id, true);
-            toast('Done', { action: { label: 'Undo', run: () => actions.toggleTask(n.project.id, b.id, false) } });
-          }}
-        ><Icon name="check" size={14} /></button>
-      ) : null}
-    </li>
-  );
-}
-
-function NeedsSection() {
-  const s = useAppState();
-  const every = sel.needs(s);
-  // one card for one piece of work: a task to make the next cut already carries the notes it answers
-  const needs = every.filter((n) => !(n.kind === 'notes' && every.some((m) => m.kind === 'task' && m.project.id === n.project.id && m.block.target?.view === 'editor'
-    && (m.block.target.tl ?? sel.timelines(s, m.project.id)[0]?.id) === n.timeline.id)));
-  const [all, setAll] = useState(false);
-  if (!needs.length) return null;
-  const shown = all ? needs : needs.slice(0, FIRST);
-  return (
-    <section className="hm-sec hm-needs" aria-labelledby="hm-needs-h">
-      <div className="hm-sec-h">
-        <h2 id="hm-needs-h" className="hm-h">For you</h2>
-        {needs.length > FIRST ? (
-          <button type="button" className="link hm-more" onClick={() => setAll((v) => !v)}>{all ? 'Fewer' : `All ${needs.length}`}</button>
-        ) : null}
-      </div>
-      <ul className="hm-fyl">{shown.map((n) => <NeedCard key={n.key} n={n} s={s} />)}</ul>
-    </section>
-  );
-}
-
-/* ---------- projects: pinned, then latest. One full row. ---------- */
-
-const SHOWN = 10;
-
-function ProjectsSection({ onStart }: { onStart: () => void }) {
+function RecentProjects({ onStart }: { onStart: () => void }) {
   const s = useAppState();
   const client = s.viewer.role !== 'studio';
   const all = sel.projects(s);
-  const pinned = s.pinned.map((id) => all.find((p) => p.id === id)).filter((p): p is Project => !!p);
-  const seen = new Set<string>();
-  const top = [...pinned, ...all].filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true))).slice(0, SHOWN);
+  // the order you opened them in, then everything else by when it last changed
+  const rank = (id: string) => { const i = s.recent.indexOf(id); return i < 0 ? 999 : i; };
+  const top = [...all].sort((a, b) => rank(a.id) - rank(b.id) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, SHOWN);
 
   return (
     <section className="hm-sec hm-projects" aria-labelledby="hm-projects-h">
       <div className="hm-sec-h">
-        <h2 id="hm-projects-h" className="hm-h">Recent</h2>
-        {all.length ? (
-          <Link to={routes.projects()} className="link hm-more">All projects<Icon name="arrowRight" size={15} /></Link>
-        ) : null}
+        <h2 id="hm-projects-h" className="hm-h">Recent projects</h2>
+        {all.length ? <Link to={routes.projects()} className="hm-more">All projects<Icon name="arrowRight" size={14} /></Link> : null}
       </div>
 
       {top.length ? (
@@ -232,13 +86,13 @@ function ProjectsSection({ onStart }: { onStart: () => void }) {
           ref={(el) => { if (el) el.toggleAttribute('data-end', el.scrollLeft + el.clientWidth >= el.scrollWidth - 4); }}
           onScroll={(e) => { const el = e.currentTarget; el.toggleAttribute('data-end', el.scrollLeft + el.clientWidth >= el.scrollWidth - 4); }}
         >
-          {top.map((p) => <li key={p.id}><ProjectCard project={p} /></li>)}
-          {top.length < 5 ? (
+          {top.map((p) => <li key={p.id}><ProjectCard project={p} showPin={false} /></li>)}
+          {top.length < 4 ? (
             <li>
               <button type="button" className="hm-new" onClick={onStart}>
                 <span className="hm-new-m"><span className="hm-new-i"><Icon name="plus" /></span></span>
                 <span className="hm-new-b">
-                  <span className="hm-new-t">{client ? 'Write a brief' : 'Start a project'}</span>
+                  <span className="hm-new-t">{client ? 'Write a brief' : 'New project'}</span>
                   <span className="hm-new-s">{client ? 'AIVideo Studio picks it up' : 'Describe it at the top'}</span>
                 </span>
               </button>
@@ -246,12 +100,174 @@ function ProjectsSection({ onStart }: { onStart: () => void }) {
           ) : null}
         </ul>
       ) : (
-        <div className="empty hm-empty">
-          <b>{client ? 'Nothing from the studio yet' : 'No projects yet'}</b>
-          <span>{client ? 'Write a brief above and AIVideo Studio picks it up from there.' : 'Describe the first one above.'}</span>
-          <button type="button" className="btn sm" onClick={onStart}>{client ? 'Write a brief' : 'Start a project'}</button>
-        </div>
+        <p className="hm-none">{client ? 'Nothing from the studio yet. Write a brief above and they pick it up from there.' : 'No projects yet. Describe the first one above.'}</p>
       )}
+    </section>
+  );
+}
+
+/* ---------- 3. notifications: what other people said, asked of you, or made ---------- */
+
+type Row = {
+  key: string;
+  who: Person;
+  /** what they did, and where: "commented on Money lesson, v3 at 1:06" */
+  did: string;
+  /** their words, or the task's */
+  words?: string;
+  task?: boolean;
+  href: string;
+  at: string;
+  due?: ReturnType<typeof fmtDue>;
+  thumb?: string;
+};
+
+const FIRST = 5;
+
+function rowsFor(s: State): Row[] {
+  const me = s.viewer.personId;
+  const studio = s.viewer.role === 'studio';
+  const projects = sel.projects(s);
+  const byId = new Map(projects.map((p) => [p.id, p]));
+  const out: Row[] = [];
+  const several = (p: Project) => sel.timelines(s, p.id).length > 1;
+
+  // comments that are still open: on a moment of a video, or on a line of a brief
+  s.notes.forEach((n) => {
+    const p = byId.get(n.projectId);
+    if (!p || n.authorId === me || (n.status !== 'open' && n.status !== 'claude')) return;
+    if (!studio && n.visibility === 'studio') return;
+    const who = sel.person(s, n.authorId);
+    if (n.blockId) {
+      out.push({ key: n.id, who, did: `commented on the brief of ${p.title}`, words: n.body, href: routes.doc(p.id, n.blockId), at: n.createdAt });
+      return;
+    }
+    const v = sel.version(s, n.versionId);
+    if (!v) return;
+    const visible = sel.visibleVersions(s, p.id, v.timelineId);
+    if (!visible.some((x) => x.id === v.id)) return;
+    const latest = visible[visible.length - 1];
+    const tl = sel.timeline(s, v.timelineId);
+    const name = `${p.title}${several(p) && tl ? `, ${tl.name}` : ''}`;
+    out.push({
+      key: n.id, who, did: `commented on ${name}, v${v.n} at ${fmtTime(n.t)}`, words: n.body, thumb: v.poster, at: n.createdAt,
+      href: routes.project(p.id, { tl: several(p) ? v.timelineId : undefined, v: latest && latest.id !== v.id ? v.n : undefined, note: n.id }),
+    });
+  });
+
+  // tasks handed to this person: a line of a brief with their name on it
+  projects.forEach((p) => {
+    const doc = sel.doc(s, p.id);
+    sel.tasks(s, p.id).forEach((b) => {
+      if (b.assigneeId !== me || b.done || !b.by || b.by === me) return;
+      out.push({ key: b.id, who: sel.person(s, b.by), did: `gave you a task in the brief of ${p.title}`, words: docText(b.html), task: true, href: routes.doc(p.id, b.id), at: doc?.updatedAt ?? p.updatedAt, due: fmtDue(b.due) });
+    });
+  });
+
+  // what else happened: a new cut, a shared link, a direction liked or added. Never one's own doing.
+  sel.activity(s).forEach((a) => {
+    if (a.actorId === me || a.verb === 'commented' || a.verb === 'resolved' || a.verb === 'approved') return;
+    if (!studio && a.verb !== 'shared') return;
+    const p = a.projectId ? byId.get(a.projectId) : undefined;
+    const v = a.versionId ? sel.version(s, a.versionId) : undefined;
+    const tl = v ? sel.timeline(s, v.timelineId) : undefined;
+    const href = !p ? routes.library()
+      : v ? routes.project(p.id, { tl: several(p) ? tl?.id : undefined, v: v.n })
+      : a.verb === 'liked' || a.verb === 'chose' || (a.verb === 'added' && p.hasCanvas) ? routes.canvas(p.id)
+      : routes.project(p.id);
+    out.push({ key: a.id, who: sel.person(s, a.actorId), did: `${a.verb} ${a.text}`, words: a.quote, thumb: a.thumb, href, at: a.createdAt });
+  });
+
+  return out.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+function Notifications() {
+  const s = useAppState();
+  const rows = rowsFor(s);
+  const [all, setAll] = useState(false);
+  const shown = all ? rows : rows.slice(0, FIRST);
+  return (
+    <section className="hm-sec hm-notes" aria-labelledby="hm-notes-h">
+      <div className="hm-sec-h">
+        <h2 id="hm-notes-h" className="hm-h">Notifications</h2>
+        {rows.length > FIRST ? (
+          <button type="button" className="hm-more" aria-expanded={all} onClick={() => setAll((v) => !v)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button>
+        ) : null}
+      </div>
+      {rows.length ? (
+        <ul className="hm-nl">
+          {shown.map((r) => (
+            <li key={r.key}>
+              <Link to={r.href} className="hm-n">
+                <Avatar person={r.who} size="sm" />
+                <span className="hm-n-b">
+                  <span className="hm-n-h"><b>{r.who.name}</b> {r.did}</span>
+                  {r.words ? <span className={`hm-n-w${r.task ? ' is-task' : ''}`}>{r.words}</span> : null}
+                </span>
+                {r.thumb ? <img className="hm-n-th" src={r.thumb} alt="" loading="lazy" decoding="async" /> : null}
+                {r.due ? <span className={`hm-n-t${r.due.soon ? ' soon' : ''}`}>Due {lowerDay(r.due.label)}</span>
+                  : <time className="hm-n-t" dateTime={r.at} title={new Date(r.at).toLocaleString()}>{fmtAgo(r.at)}</time>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="hm-none">Nothing new. Comments on your videos and tasks from a brief show up here.</p>
+      )}
+    </section>
+  );
+}
+
+/** "Tomorrow" and "Today" read as words inside a sentence; a weekday or a date keeps its capital */
+const lowerDay = (label: string) => (/^(Today|Tomorrow|Yesterday)$/.test(label) ? label.toLowerCase() : label);
+
+/* ---------- 4. templates: a small tile each. A click looks at it; "Use" starts from it. ---------- */
+
+const TILES = 8;
+
+function Templates() {
+  const s = useAppState();
+  const formats = sel.formats(s);
+  const [preview, setPreview] = useState<Format | undefined>();
+  const [all, setAll] = useState(false);
+  const [lit, setLit] = useState<string | null>(null);
+  const ref = useRef<HTMLElement>(null);
+
+  // "See it" after saving a template lands here (/#formats/<id>): bring the section into view and mark the new one
+  useEffect(() => {
+    const m = /^#formats(?:\/(.+))?$/.exec(window.location.hash);
+    if (!m) return;
+    ref.current?.scrollIntoView({ block: 'center' });
+    if (m[1]) { setLit(m[1]); setAll(true); }
+    const id = window.setTimeout(() => setLit(null), 2600);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  if (!formats.length) return null;
+  const shown = all ? formats : formats.slice(0, TILES);
+  return (
+    <section className="hm-sec quiet hm-tpl" id="formats" ref={ref} aria-labelledby="hm-tpl-h">
+      <div className="hm-sec-h">
+        <h2 id="hm-tpl-h" className="hm-h">Templates</h2>
+        {formats.length > TILES ? (
+          <button type="button" className="hm-more" aria-expanded={all} onClick={() => setAll((v) => !v)}>{all ? 'Show fewer' : `Show all ${formats.length}`}</button>
+        ) : null}
+      </div>
+      <ul className="hm-tiles">
+        {shown.map((f) => (
+          <li key={f.id} className="hm-tile" data-lit={lit === f.id ? '' : undefined}>
+            <button type="button" className="hm-tile-a" onClick={() => setPreview(f)} aria-haspopup="dialog" aria-label={`Preview the template ${f.name}`}>
+              <span className="hm-tile-th">{f.poster ? <img src={f.poster} alt="" loading="lazy" decoding="async" /> : <Icon name="film" size={16} />}</span>
+              <span className="hm-tile-b">
+                <span className="hm-tile-t">{f.name}</span>
+                <span className="hm-tile-s">{f.summary}</span>
+              </span>
+            </button>
+            <button type="button" className="hm-tile-use" onClick={() => startFromFormat(f.id)} aria-label={`Use the template ${f.name}`}>Use</button>
+          </li>
+        ))}
+      </ul>
+      <FormatPreview format={preview} onClose={() => setPreview(undefined)} />
     </section>
   );
 }

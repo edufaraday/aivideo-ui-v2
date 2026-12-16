@@ -96,8 +96,6 @@ export function Link({ to, onClick, replace, ...rest }: AnchorHTMLAttributes<HTM
 export const routes = {
   home: () => '/',
   projects: () => '/projects',
-  /** the desktop app, the AI tools and the tutorials */
-  more: () => '/more',
   project: (id: string, q?: { v?: number; t?: number; note?: string; tl?: string }) => {
     const sp = new URLSearchParams();
     if (q?.tl) sp.set('tl', q.tl);

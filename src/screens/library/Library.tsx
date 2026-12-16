@@ -15,6 +15,7 @@ import { toast } from '@/ui/toast';
 import { stopAudio } from './audio';
 import { kindWord, lsGet, lsSet, matches, PHONE, reducedMotion, things, useMedia, useToastShown } from './bits';
 import { LibraryCanvas, type LibCanvasApi } from './Canvas';
+import { ViewSwitch } from './Browser';
 import { LibrarySwitcher, SearchBox } from './Chrome';
 import { ACCENTS, CreateSheet, draftHasContent, draftParts, newDraft, type Draft, type DraftPatch } from './Create';
 import { DeleteLibraryDialog, KindDialog, NewLibraryDialog, RenameLibraryDialog, type Start } from './Dialogs';
@@ -845,6 +846,7 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
         <LibrarySwitcher {...switcherProps} variant="pill" />
         <span className="spacer" />
         {search}
+        <ViewSwitch view="canvas" />
       </header>
       {noMatches ? (
         <div className="lb-nomatch glass" role="status">

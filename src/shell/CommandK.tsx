@@ -214,7 +214,10 @@ function buildGroups(s: State, path: string, q: string): Group[] {
   // groups are ordered by how well their best row's name matches, so the strongest answer is always on top
   const best = (g: Group) => Math.min(...g.rows.map((r) => r.kind === 'project' ? rank(r.p.title) : r.kind === 'action' ? arank(r.a.label) : r.kind === 'note' ? rank(r.n.body) + 0.5 : 2));
   const order = ['projects', 'notes', 'actions'];
-  return groups.sort((a, b) => best(a) - best(b) || order.indexOf(a.id) - order.indexOf(b.id));
+  groups.sort((a, b) => best(a) - best(b) || order.indexOf(a.id) - order.indexOf(b.id));
+  // files are found in the Library, which has the whole page for it: the last row hands the words over
+  if (!guest) groups.push({ id: 'library', title: 'Library', rows: [{ kind: 'action', key: 'a-lib-search', a: { id: 'lib-search', label: `Search the Library for “${q.trim()}”`, icon: 'library', keys: '', run: () => navigate(`/library?q=${encodeURIComponent(q.trim())}`) } }] });
+  return groups;
 }
 
 /** the folder a project sits in on the Projects page; '' when loose */

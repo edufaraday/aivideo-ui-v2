@@ -891,7 +891,7 @@ export const actions = {
         summary: `${kindName[p.kind] ?? 'Video'}, ${scenes} ${scenes === 1 ? 'scene' : 'scenes'}${dur ? `, ${Math.round(dur)} s` : ''}`,
         sourceProjectId: p.id, poster: v?.poster ?? p.poster, video: v?.src, aspect: p.aspect, scenes, duration: dur, by: s.viewer.personId, createdAt: nowIso(), uses: 0,
       });
-      s.activity.unshift({ id: uid('act'), workspaceId: p.workspaceId, projectId: p.id, actorId: s.viewer.personId, verb: 'added', text: `${input.name.trim() || p.title} to the formats`, createdAt: nowIso(), thumb: v?.poster ?? p.poster });
+      s.activity.unshift({ id: uid('act'), workspaceId: p.workspaceId, projectId: p.id, actorId: s.viewer.personId, verb: 'added', text: `${input.name.trim() || p.title} to the templates`, createdAt: nowIso(), thumb: v?.poster ?? p.poster });
     });
     return id;
   },
@@ -899,7 +899,7 @@ export const actions = {
   useFormat(formatId: string): string | undefined {
     const f = state.formats.find((x) => x.id === formatId); if (!f) return undefined;
     const src = f.sourceProjectId ? state.projects.find((p) => p.id === f.sourceProjectId) : undefined;
-    const id = actions.createProject({ title: `${f.name}: new`, kind: src?.kind ?? 'ad', aspect: f.aspect, brief: `Made from the “${f.name}” format. ${f.description}`, canvas: true, poster: f.poster });
+    const id = actions.createProject({ title: `${f.name}: new`, kind: src?.kind ?? 'ad', aspect: f.aspect, brief: `Made from the “${f.name}” template. ${f.description}`, canvas: true, poster: f.poster });
     update((s) => { const x = s.formats.find((q) => q.id === formatId); if (x) x.uses += 1; });
     return id;
   },
@@ -1012,6 +1012,18 @@ export const actions = {
   },
   restoreGenerations(items: { at: number; g: Generation }[]) {
     update((s) => { [...items].sort((a, b) => a.at - b.at).forEach(({ at, g }) => { if (!s.generations.some((x) => x.id === g.id)) s.generations.splice(Math.min(at, s.generations.length), 0, g); }); });
+  },
+  /** bring finished media from the Library into a project: it lands in the project's media as footage someone brought */
+  bringIn(projectId: string, items: { kind: GenKind; name: string; src: string; poster?: string; duration?: number; aspect?: Aspect }[]): string[] {
+    const ids: string[] = [];
+    update((s) => {
+      items.forEach((x) => {
+        const id = uid('gen');
+        ids.push(id);
+        s.generations.unshift({ id, projectId, kind: x.kind, prompt: x.name, model: 'Library', src: x.src, poster: x.poster, duration: x.duration, aspect: x.aspect ?? '9:16', status: 'ready', createdAt: nowIso(), by: s.viewer.personId, folder: 'From the Library', upload: true });
+      });
+    });
+    return ids;
   },
   /** a take that was kept in the Library knows where it went */
   markGenerationKept(id: string, libraryId: string) { update((s) => { const g = s.generations.find((x) => x.id === id); if (g) g.libraryId = libraryId; }); },

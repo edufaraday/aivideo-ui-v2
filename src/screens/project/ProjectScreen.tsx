@@ -13,6 +13,7 @@ import { copyText, toast } from '@/ui/toast';
 import { NavIcon } from '@/ui/NavIcon';
 import { NavToggle } from '@/shell/Sidebar';
 import { SidePanel, SideToggle } from '@/shell/SidePanel';
+import { openSaveFormat } from '@/shell/events';
 import { usePhone } from '@/ava/AvaPanel';
 import { MiniFrame } from '@/ui/MiniFrame';
 import { slideTo } from '@/app/slide';
@@ -162,6 +163,8 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
             ] : []),
             { label: sel.isPinned(s, p.id) ? 'Unpin from the navigation' : 'Pin to the navigation', icon: 'pin', onSelect: () => actions.togglePin(p.id) },
             { label: sel.isFavorite(s, p.id) ? 'Remove from favourites' : 'Add to favourites', icon: 'star', onSelect: () => actions.toggleFavorite(p.id) },
+            // what worked once is worth making again: the project becomes a template on Home
+            ...(studio && (p.versionIds.length || p.poster) ? [{ label: 'Save as a template', icon: 'copy', onSelect: () => openSaveFormat(p.id, view === 'video' ? tl?.id : undefined) }] : []),
             'sep',
             { label: 'Copy link to this moment', icon: 'link', onSelect: () => void copyText(window.location.href, 'Link copied') },
             { label: 'Copy project ID', icon: 'copy', hint: p.id, onSelect: () => void copyText(p.id, 'Project ID copied') },

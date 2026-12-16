@@ -34,12 +34,14 @@
 
 /* ---------- top: the library switcher (left) and search (right) ---------- */
 .lb-top {
-  /* on the top strip's own line: after the mark, before the places */
-  position: absolute; z-index: 41; top: 12px; left: 172px; right: calc(304px + var(--lb-right)); height: 40px;
+  /* along the top of the canvas: which canvas on the left; search and the three views on the right */
+  position: absolute; z-index: 41; top: 20px; left: var(--gut); right: calc(var(--gut) + var(--lb-right)); height: 40px;
   display: flex; align-items: center; gap: 12px; min-width: 0; pointer-events: none;
 }
 .lb-top > * { pointer-events: auto; }
 .lb-top > .spacer { pointer-events: none; }
+.lb-top .lbb-views { height: 40px; padding: 3px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--glass); -webkit-backdrop-filter: saturate(160%) blur(28px); backdrop-filter: saturate(160%) blur(28px); box-shadow: var(--shadow-1); }
+.lb-top .lbb-views button { width: 32px; height: 32px; border-radius: 50%; }
 .lb-switch {
   display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: min(480px, 60%); height: 40px; padding: 0 12px 0 11px;
   border-radius: var(--r-pill); border: 1px solid var(--line); box-shadow: var(--shadow-1); color: var(--ink);
