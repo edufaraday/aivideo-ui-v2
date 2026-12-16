@@ -37,8 +37,9 @@ function load(): State {
 /** the demo as it ships */
 function fresh(): State { return withoutClientNames(withMoneyCuts(seed())); }
 
-/** The Money lesson goes out as three videos (the lesson, an illustrated cut, a short hook), so its review link opens
-    on the page of video cards. Added in place, so saved demos keep everything else (including who you're viewing as). */
+/** The Money lesson is seven videos in three folders (the lesson, its hooks, its cut-downs), so the link to all of
+    them has something to browse. One cut-down is not in the link yet. Added in place, so saved demos keep everything
+    else (including who you're viewing as). */
 function withMoneyCuts(s: State): State {
   const pid = 'prj_money_lesson';
   const p = s.projects.find((x) => x.id === pid);
@@ -46,23 +47,38 @@ function withMoneyCuts(s: State): State {
   const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
   const order = s.timelines.filter((t) => t.projectId === pid).length;
   const via = 'Marco’s Claude Code';
+  const one = (id: string, tl: string, src: string, poster: string, duration: number, min: number, text: string): Version =>
+    ({ id, projectId: pid, timelineId: tl, n: 1, src, poster, duration, createdAt: ago(min), by: 'claude', via, changes: [{ text }] });
   const versions: Version[] = [
     { id: 'ver_money_ill_1', projectId: pid, timelineId: 'tl_money_illustrated', n: 1, src: media.video('money_v1'), poster: media.poster('money_v1'), strip: media.poster('money_v1_strip'), duration: 91.9, createdAt: ago(20 * 60), by: 'claude', via, changes: [{ text: 'The same lesson in the full-bleed illustrated style, for the parents’ newsletter.' }] },
     { id: 'ver_money_hook_1', projectId: pid, timelineId: 'tl_money_hook', n: 1, src: media.fx('checklist.mp4'), poster: media.fx('checklist.jpg'), duration: 3.83, createdAt: ago(9 * 60), by: 'claude', via, changes: [{ text: 'A 4-second hook: the three fixed costs as a checklist.' }] },
     { id: 'ver_money_hook_2', projectId: pid, timelineId: 'tl_money_hook', n: 2, src: media.fx('checklist.mp4'), poster: media.fx('checklist.jpg'), duration: 3.83, createdAt: ago(6 * 60), by: 'claude', via, changes: [{ text: 'Ticks land on the beat, with Lesson yellow behind the list.' }] },
+    one('ver_money_rule_1', 'tl_money_rule', media.fx('kinetic_captions.mp4'), media.fx('kinetic_captions.jpg'), 3.8, 8 * 60, 'A host hook: “One rule that fixes your month.”'),
+    one('ver_money_where_1', 'tl_money_where', media.fx('phone_mockup.mp4'), media.fx('phone_mockup.jpg'), 3.8, 7 * 60, 'A host hook with the app on screen: “This is where money goes.”'),
+    one('ver_money_three_1', 'tl_money_three', media.video('clip_numbers'), media.poster('clip_numbers'), 5.17, 4 * 60, 'A 5-second cut-down: the three fixed costs.'),
+    one('ver_money_subs_1', 'tl_money_subs', media.video('clip_ui'), media.poster('clip_ui'), 5.17, 50, 'A 5-second cut-down: subscriptions.'),
   ];
+  const video = (id: string, name: string, folder: string, n: number, days: number, shared?: string): Timeline =>
+    ({ id, projectId: pid, name, aspect: '9:16', order: order + n, createdAt: ago(days * 24 * 60), folder, reviewVersionId: shared });
   return {
     ...s,
     projects: s.projects.map((x) => (x.id === pid ? { ...x, versionIds: [...x.versionIds, ...versions.map((v) => v.id)] } : x)),
     timelines: [
-      ...s.timelines.map((t) => (t.projectId === pid && t.order === 0 && t.name === 'Main' ? { ...t, name: 'Main lesson' } : t)),
-      { id: 'tl_money_illustrated', projectId: pid, name: 'Illustrated cut', aspect: '9:16', order, createdAt: ago(3 * 24 * 60), reviewVersionId: 'ver_money_ill_1' },
-      { id: 'tl_money_hook', projectId: pid, name: 'Hook · Checklist', aspect: '9:16', order: order + 1, createdAt: ago(2 * 24 * 60), reviewVersionId: 'ver_money_hook_2' },
+      ...s.timelines.map((t) => (t.projectId === pid && t.order === 0 && t.name === 'Main' ? { ...t, name: 'Main lesson', folder: 'Lesson' } : t)),
+      video('tl_money_illustrated', 'Illustrated cut', 'Lesson', 0, 3, 'ver_money_ill_1'),
+      video('tl_money_hook', 'Hook · Checklist', 'Hooks', 1, 2, 'ver_money_hook_2'),
+      video('tl_money_rule', 'Hook · One rule', 'Hooks', 2, 2, 'ver_money_rule_1'),
+      video('tl_money_where', 'Hook · Where money goes', 'Hooks', 3, 2, 'ver_money_where_1'),
+      video('tl_money_three', 'Three fixed costs · 5 s', 'Cut-downs', 4, 1, 'ver_money_three_1'),
+      video('tl_money_subs', 'Subscriptions · 5 s', 'Cut-downs', 5, 1),
     ],
     versions: [...s.versions, ...versions],
     notes: [...s.notes, {
       id: 'nte_m_hook1', projectId: pid, versionId: 'ver_money_hook_2', t: 3.0, authorId: 'maya', createdAt: ago(2 * 60),
       body: 'Love this. Could the last tick land on the Family Hub logo?', visibility: 'everyone', status: 'open', replies: [],
+    }, {
+      id: 'nte_m_rule1', projectId: pid, versionId: 'ver_money_rule_1', t: 1.2, authorId: 'laura', createdAt: ago(95),
+      body: 'The caption covers his chin on a phone. Can it sit a line lower?', visibility: 'everyone', status: 'open', replies: [],
     }],
   };
 }
@@ -186,7 +202,7 @@ export const sel = {
   timelines: (s: State, projectId: string): Timeline[] => s.timelines.filter((t) => t.projectId === projectId).sort((a, b) => a.order - b.order),
   timeline: (s: State, id?: string | null): Timeline | undefined => (id ? s.timelines.find((t) => t.id === id) : undefined),
   mainTimeline: (s: State, projectId: string): Timeline | undefined => sel.timelines(s, projectId)[0],
-  /** the timelines a client or guest may see: the ones sent for review */
+  /** the videos in the link to all videos (and so the ones a client or guest may see) */
   sharedTimelines: (s: State, projectId: string): Timeline[] => sel.timelines(s, projectId).filter((t) => !!t.reviewVersionId),
   versions: (s: State, projectId: string, timelineId?: string): Version[] => {
     const tl = timelineId ?? sel.mainTimeline(s, projectId)?.id;
@@ -553,7 +569,7 @@ export const actions = {
     });
   },
   renameProject(id: string, title: string) { update((s) => { const p = s.projects.find((x) => x.id === id); if (p && title.trim()) { p.title = title.trim(); p.updatedAt = nowIso(); } }); },
-  /** studio sends a version to the client */
+  /** put this version of a video in the link to all videos (it replaces the version that was there) */
   requestReview(projectId: string, versionId: string) {
     update((s) => {
       const p = s.projects.find((x) => x.id === projectId); if (!p) return;
@@ -635,6 +651,35 @@ export const actions = {
     return id;
   },
   renameTimeline(id: string, name: string) { update((s) => { const t = s.timelines.find((x) => x.id === id); if (t && name.trim()) t.name = name.trim(); }); },
+  /** file a video in one of its project's folders; no name takes it out of its folder */
+  setTimelineFolder(id: string, folder?: string) { update((s) => { const t = s.timelines.find((x) => x.id === id); if (t) t.folder = folder?.trim() || undefined; }); },
+  /** a folder is the name its videos carry: renaming it renames it on each of them */
+  renameTimelineFolder(projectId: string, from: string, to: string) {
+    const name = to.trim();
+    if (!name || name === from) return;
+    update((s) => { s.timelines.forEach((t) => { if (t.projectId === projectId && t.folder === from) t.folder = name; }); });
+  },
+  /** take a video out of the link to all videos (the links to its drafts keep working) */
+  unshare(projectId: string, timelineId: string) {
+    update((s) => {
+      const p = s.projects.find((x) => x.id === projectId); if (!p) return;
+      const tls = s.timelines.filter((t) => t.projectId === projectId).sort((a, b) => a.order - b.order);
+      const tl = tls.find((t) => t.id === timelineId); if (!tl) return;
+      tl.reviewVersionId = undefined; tl.changesVersionId = undefined; tl.reviewSetVersionId = undefined;
+      if (tl === tls[0]) p.reviewVersionId = undefined;
+    });
+  },
+  /** every project can be shared: one that never was gets the id its links carry the first time Share is opened */
+  ensureShare(projectId: string) {
+    update((s) => {
+      const p = s.projects.find((x) => x.id === projectId); if (!p || p.shareId) return;
+      const base = `${p.workspaceId.slice(0, 2)}-${projectId.replace(/^prj_/, '').replace(/_/g, '-')}`;
+      let id = base;
+      for (let i = 2; s.projects.some((x) => x.shareId === id); i++) id = `${base}-${i}`;
+      p.shareId = id;
+    });
+  },
+  setLinkAccess(projectId: string, access: 'anyone' | 'members') { update((s) => { const p = s.projects.find((x) => x.id === projectId); if (p) p.linkAccess = access; }); },
 
   /* --- the Doc --- */
   /** the person typed in a line (the line on screen is already right, so it does not redraw) */

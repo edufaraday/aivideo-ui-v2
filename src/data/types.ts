@@ -52,6 +52,8 @@ export interface Project {
   working?: { by: string; via?: string; what: string; since: string };
   /** the folder it is grouped in on the Projects page; none = loose */
   folderId?: string;
+  /** who may open its links: anyone who has one (the default), or only the people on the project */
+  linkAccess?: 'anyone' | 'members';
 }
 
 /** A way to group a client's projects on the Projects page. Deleting one never deletes its projects. */
@@ -71,6 +73,9 @@ export interface Timeline {
   aspect: Aspect;
   order: number;
   createdAt: string;
+  /** the folder this video sits in inside its project ("Hooks", "Cut-downs"); none = loose */
+  folder?: string;
+  /** the version of this video that the link to all videos shows; none = the video is not in that link */
   reviewVersionId?: string;
   approvedVersionId?: string;
   /** someone set "Changes requested" by hand on this version */

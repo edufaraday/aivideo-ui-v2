@@ -379,7 +379,7 @@ const REF_RE = /([@/])\[([^\]]+)\]/g;
 
 function makeCtx(run: Run, raw: string, t?: number): Ctx {
   const s = getState();
-  // "Using these comments on v4:" + one line per comment, then a blank line and what the person asked
+  // "Using these notes on v4:" + one line per note, then a blank line and what the person asked
   const cm = COMMENTS_RE.exec(raw);
   const comments = !!cm;
   if (cm) raw = raw.slice(cm[0].length);
@@ -396,7 +396,7 @@ function makeCtx(run: Run, raw: string, t?: number): Ctx {
 }
 
 /** the comments block the composer puts in front of a message when the person adds them as context */
-export const COMMENTS_RE = /^Using these [^:\n]*comments?[^:\n]*:\n((?:.+\n?)*?)(?:\n|$)/;
+export const COMMENTS_RE = /^Using these [^:\n]*(?:notes?|comments?)[^:\n]*:\n((?:.+\n?)*?)(?:\n|$)/;
 
 async function route(c: Ctx) {
   const L = c.lower;
@@ -666,7 +666,7 @@ async function sendForReview(c: Ctx) {
   if (p.reviewVersionId === v.id) return answer(c, `v${v.n} is already out for review.`, { suggestions: ['Summarise the open notes'] });
   actions.requestReview(p.id, v.id);
   const reviewers = p.members.map((id) => sel.person(s, id)).filter((x) => x.role === 'client').map((x) => x.short);
-  await answer(c, `Sent v${v.n} for review.${reviewers.length ? ` ${list(reviewers)} will find it on their Home, ready to watch and leave notes.` : ''}`, p.shareId ? { link: { label: 'See what they see', to: routes.share(p.shareId) } } : {});
+  await answer(c, `v${v.n} is what the link shows now.${reviewers.length ? ` ${list(reviewers)} will find it on their Home, ready to watch and leave notes.` : ''}`, p.shareId ? { link: { label: 'See what they see', to: routes.share(p.shareId) } } : {});
 }
 
 /* ---------- drafts that wait for a yes ---------- */

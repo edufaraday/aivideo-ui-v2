@@ -26,10 +26,10 @@ const drafts = new Map<string, { text: string; refs: Ref[]; ctx: Ctx | null }>()
 /** comments the person already added or waved away, per thread: the badge only comes back for new ones */
 const seen = new Map<string, Set<string>>();
 
-/** "3 comments on v4" (or across cuts when they sit on more than one version) */
+/** "3 notes on v4" (or across cuts when they sit on more than one version) */
 function commentsLabel(s: State, notes: Note[]): string {
   const n = notes.length;
-  const words = `${n} ${n === 1 ? 'comment' : 'comments'}`;
+  const words = `${n} ${n === 1 ? 'note' : 'notes'}`;
   const vids = [...new Set(notes.map((x) => x.versionId))];
   const v = vids.length === 1 ? sel.version(s, vids[0]) : undefined;
   return v ? `${words} on v${v.n}` : words;
@@ -249,7 +249,7 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
         <div className="av-cbadge" role="status" key={fresh.map((n) => n.id).join()}>
           <span className="av-cbadge-dot" aria-hidden="true" />
           <span className="av-cbadge-t ellipsis">{commentsLabel(s, fresh)}</span>
-          <button type="button" className="av-cbadge-add" onClick={addComments} title="Add these comments to your message">
+          <button type="button" className="av-cbadge-add" onClick={addComments} title="Add these notes to your message">
             <Icon name="plus" size={13} />Add as context
           </button>
           <button type="button" className="av-cbadge-x" onClick={dismiss} aria-label="Dismiss" title="Not now">
@@ -362,7 +362,7 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
           className="av-ta"
           rows={1}
           value={text}
-          placeholder={ctx ? 'Ask AVA about these comments…' : people ? (people.length ? 'Message the team, or ask AVA…' : 'Ask AVA anything about this project…') : 'Ask AVA… type / for skills'}
+          placeholder={ctx ? 'Ask AVA about these notes…' : people ? (people.length ? 'Message the team, or ask AVA…' : 'Ask AVA anything about this project…') : 'Ask AVA… type / for skills'}
           aria-label={people?.length ? 'Message the team or AVA' : 'Message AVA'}
           role="combobox"
           aria-expanded={!!pick}

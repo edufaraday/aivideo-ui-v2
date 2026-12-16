@@ -251,10 +251,8 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 
-/* toasts sit over the work, not over AVA or the Playground console */
-.app.ava-on ~ .toasts { left: calc(50% - var(--ava-w) / 2); }
+/* toasts sit over the work, not over the Playground console */
 body:has(.pg-con) .toasts { bottom: 150px; }
-@media (max-width: 760px) { .app.ava-on ~ .toasts { left: 50%; } }
 
 /* "@" in a field (src/ui/AtMenu.tsx): people and the Library, by name */
 .at-menu { position: fixed; z-index: 400; width: 264px; max-height: 296px; overflow-y: auto; animation: pop var(--t-fast) var(--ease); }

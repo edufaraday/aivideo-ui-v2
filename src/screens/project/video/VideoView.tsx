@@ -53,7 +53,11 @@ function sizeFor(w: number): string {
 
 type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 
-export function VideoView({ project, mode, timelineId }: { project: Project; mode: 'app' | 'share'; timelineId?: string }) {
+export function VideoView({ project, mode, timelineId, pin }: {
+  project: Project; mode: 'app' | 'share'; timelineId?: string;
+  /** a link to one draft: this version of the video and no other */
+  pin?: number;
+}) {
   const s = useAppState();
   const { query } = useLocation();
   const phone = usePhone();
@@ -99,7 +103,10 @@ export function VideoView({ project, mode, timelineId }: { project: Project; mod
   const sharedCount = sel.sharedTimelines(s, project.id).length;
   const multi = tlCount > 1;
 
-  const versions = useMemo(() => versionsFor(s, project, mode, tl), [s, project, mode, tl]);
+  const versions = useMemo(
+    () => (pin ? sel.versions(s, project.id, tl?.id).filter((x) => x.n === pin) : versionsFor(s, project, mode, tl)),
+    [s, project, mode, tl, pin],
+  );
   const v = chooseVersion(s, project, mode, versions, query.get('v'), noteParam, tl);
   // anyone who can see two versions can compare them (the version menus offer it)
   const cmpN = Number(query.get('compare'));

@@ -119,7 +119,7 @@ export function UserText({ text: raw, names = [], me }: { text: string; names?: 
   const cm = COMMENTS_RE.exec(raw);
   const text = cm ? raw.slice(cm[0].length) : raw;
   if (cm) {
-    const label = /^Using these ([^:\n]*):/.exec(cm[0])?.[1] ?? 'comments';
+    const label = /^Using these ([^:\n]*):/.exec(cm[0])?.[1] ?? 'notes';
     out.push(
       <span key="ctx" className="av-ref av-ref-notes" title={cm[1].trim()}>
         <span className="av-cbadge-dot" aria-hidden="true" />

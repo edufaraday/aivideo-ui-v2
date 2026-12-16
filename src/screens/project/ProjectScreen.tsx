@@ -5,10 +5,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { actions, fmtAgoLong, getState, sel, useAppState } from '@/data/store';
 import type { Project } from '@/data/types';
-import { lastPlace, Link, navigate, routes, setQuery, useLocation, siteRoot } from '@/app/router';
+import { lastPlace, Link, navigate, routes, setQuery, useLocation } from '@/app/router';
 import { rememberView } from '@/app/open';
 import { Icon } from '@/ui/Icon';
-import { Avatar, Dialog, Menu } from '@/ui/parts';
+import { Menu } from '@/ui/parts';
 import { copyText, toast } from '@/ui/toast';
 import { NavIcon } from '@/ui/NavIcon';
 import { NavToggle } from '@/shell/Sidebar';
@@ -22,7 +22,7 @@ import { selectTimeline } from './video/TimelineTabs';
 import { DocView } from './doc/DocView';
 import { CanvasView } from './canvas/CanvasView';
 import { Present } from './canvas/Present';
-import { BRIEF } from '@/screens/share/brief';
+import { ShareDialog } from '@/screens/share/ShareDialog';
 import './project.css';
 
 export type ProjectViewName = 'doc' | 'video' | 'canvas' | 'present';
@@ -60,7 +60,6 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
   const studio = s.viewer.role === 'studio';
   const tls = sel.timelines(s, p.id);
   const tl = sel.timeline(s, query.get('tl')) ?? tls[0];
-  const sharedTls = sel.sharedTimelines(s, p.id);
   const versions = sel.visibleVersions(s, p.id, tl?.id);
   const vNum = Number(query.get('v')) || versions[versions.length - 1]?.n;
   const v = versions.find((x) => x.n === vNum) ?? versions[versions.length - 1];
@@ -168,7 +167,6 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
             'sep',
             { label: 'Copy link to this moment', icon: 'link', onSelect: () => void copyText(window.location.href, 'Link copied') },
             { label: 'Copy project ID', icon: 'copy', hint: p.id, onSelect: () => void copyText(p.id, 'Project ID copied') },
-            ...(p.shareId ? ['sep' as const, { label: 'Open the review link', icon: 'external', onSelect: () => navigate(routes.share(p.shareId!)) }] : []),
             ...(studio ? ['sep' as const, {
               label: 'Delete project', icon: 'trash', danger: true,
               onSelect: () => {
@@ -182,77 +180,14 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
           trigger={(t) => <button className="ib" {...t} aria-label="More"><Icon name="more" /></button>}
         />
         {/* v2: no 'Preview as the client sees it' in the header */}
-        {p.shareId ? <button className="btn sm ptb-share" onClick={() => setSharing(true)} aria-label="Share"><Icon name="share" /><span>Share</span></button> : null}
+        {p.shareId || studio ? <button className="btn sm ptb-share" onClick={() => { actions.ensureShare(p.id); setSharing(true); }} aria-label="Share"><Icon name="share" /><span>Share</span></button> : null}
         {/* the chat: the panel on the right on a computer, a sheet on a phone */}
         <SideToggle />
         <button className="ib ptb-ava" aria-pressed={s.avaOpen} onClick={() => actions.avaToggle()} aria-label={s.avaOpen ? 'Close the chat' : 'Open the chat'}>
           <NavIcon name="ava" active={s.avaOpen} />
         </button>
       </div>
-      <ShareDialog project={p} open={sharing} onClose={() => setSharing(false)} brief={view === 'doc'} />
+      <ShareDialog project={p} open={sharing} onClose={() => setSharing(false)} view={view} timelineId={tl?.id} versionN={view === 'video' ? v?.n : undefined} />
     </header>
-  );
-}
-
-/** Share shares what you are looking at: from the Doc the link opens on the brief, from anywhere else on the video. */
-export function ShareDialog({ project: p, open, onClose, brief = false }: { project: Project; open: boolean; onClose: () => void; brief?: boolean }) {
-  const s = useAppState();
-  const [access, setAccess] = useState<'link' | 'team'>('link');
-  const path = routes.share(p.shareId ?? '', brief ? { tl: BRIEF } : undefined);
-  const url = `${siteRoot()}${path}`;
-  const reviewers = p.members.map((id) => sel.person(s, id)).filter((x) => x.role === 'client');
-  const studio = p.members.map((id) => sel.person(s, id)).filter((x) => x.org === 'studio');
-  const rv = sel.version(s, p.reviewVersionId);
-  const sharedTls = sel.sharedTimelines(s, p.id);
-  return (
-    <Dialog open={open} onClose={onClose} title={`Share ${p.title}`} footer={<><button className="btn ghost" onClick={() => { onClose(); navigate(path); }}><Icon name="eye" />Open the review link</button><button className="btn ink" onClick={() => void copyText(url, 'Review link copied')}><Icon name="link" />Copy link</button></>}>
-      <div className="share-link">
-        <Icon name="link" />
-        <input className="input mono" readOnly value={url} aria-label="Review link" onFocus={(e) => e.currentTarget.select()} />
-      </div>
-      {sharedTls.length > 1 && !brief ? (
-        <div className="share-vids">
-          <span className="label">The link opens on {sharedTls.length} videos</span>
-          <div className="share-vids-row">
-            {sharedTls.map((t) => {
-              const tv = sel.version(s, t.reviewVersionId);
-              return (
-                <button key={t.id} type="button" className="share-vid" data-id={t.id} title={`Preview ${t.name} v${tv?.n ?? ''}`} onClick={() => { onClose(); navigate(routes.share(p.shareId!, { tl: t.id })); }}>
-                  <span className="share-vid-img">{tv?.poster ? <img src={tv.poster} alt="" loading="lazy" /> : null}</span>
-                  <span className="share-vid-n ellipsis">{t.name}</span>
-                  <span className="share-vid-v mono">v{tv?.n ?? ''}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : null}
-      <div className="share-opts" role="radiogroup" aria-label="Who can open it">
-        <button role="radio" aria-checked={access === 'link'} className="share-opt" onClick={() => setAccess('link')}>
-          <Icon name="globe" /><span><b>Anyone with the link</b><small>Can {brief ? 'read' : 'watch'} and leave notes. They’re asked for a name.</small></span>
-        </button>
-        <button role="radio" aria-checked={access === 'team'} className="share-opt" onClick={() => setAccess('team')}>
-          <Icon name="lock" /><span><b>Only people on this project</b><small>People sign in to {brief ? 'read' : 'watch'}.</small></span>
-        </button>
-      </div>
-      <p className="t-small mute">
-        {brief
-          ? <>The link opens on the brief. Reviewers read it and leave a note on any line{sharedTls.length ? '; the videos you sent are one click away' : ''}. Tasks and the page’s history stay with the studio.</>
-          : sharedTls.length > 1
-          ? <>Reviewers see a page with a card for each video, then that video with its comments. Each shows only the versions you sent. Studio-only notes stay hidden.</>
-          : <>Reviewers only see {rv ? <>versions up to <b style={{ color: 'var(--ink)' }}>v{rv.n}</b>, the one you sent</> : 'versions you send for review'}. Studio-only notes stay hidden.</>}
-      </p>
-      {reviewers.length || studio.length ? (
-        <div className="share-people">
-          {[...reviewers, ...studio].map((x) => (
-            <div className="row" key={x.id}>
-              <Avatar person={x} size="sm" />
-              <span className="ellipsis" style={{ flex: 1 }}>{x.name} <span className="mute">· {x.title}</span></span>
-              <span className="mute t-small">{x.org === 'studio' ? 'Studio' : 'Reviewer'}</span>
-            </div>
-          ))}
-        </div>
-      ) : null}
-    </Dialog>
   );
 }

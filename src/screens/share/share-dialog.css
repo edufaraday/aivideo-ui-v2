@@ -1,0 +1,84 @@
+/* The Share dialog (prefix shd-): what is shared, the link, who may open it. */
+.shd-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 14px; background: var(--surface); }
+.shd-seg button { height: 36px; min-width: 0; border: 0; border-radius: 11px; background: none; color: var(--mute); font: 500 14px/1 var(--font-ui); transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.shd-seg button:hover { color: var(--ink); }
+.shd-seg button[aria-selected="true"] { background: var(--surface-3); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .25); }
+:root[data-theme="light"] .shd-seg button[aria-selected="true"] { background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+
+/* one draft (and the brief): the thing itself, then what it is */
+.shd-draft { display: flex; align-items: center; gap: 18px; min-width: 0; min-height: 132px; padding: 2px 0; }
+.shd-poster { position: relative; flex: none; height: 132px; max-width: 200px; overflow: hidden; border-radius: 10px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.shd-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.shd-poster.page { display: grid; place-items: center; width: 99px; color: var(--mute); }
+.shd-draft-b { display: grid; justify-items: start; gap: 9px; min-width: 0; }
+.shd-name { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: 600 17px/1.25 var(--font-ui); letter-spacing: -.01em; text-align: left; }
+.shd-name .ic { flex: none; color: var(--mute); }
+.shd-name:is(button):hover .ic { color: var(--ink); }
+.shd-name.static { display: block; }
+.shd-facts { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; color: var(--mute); font-size: 13px; font-variant-numeric: tabular-nums; }
+.shd-ver { display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 6px 0 9px; border: 0; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink); font: 600 12.5px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.shd-ver:is(button):hover { background: var(--surface-3); }
+.shd-ver.static { padding: 0 9px; }
+.shd-ver .ic { color: var(--mute); }
+.shd-say { max-width: 36ch; color: var(--mute); font-size: 13px; line-height: 1.45; }
+.shd-none { color: var(--mute); font-size: 14px; line-height: 1.5; }
+
+/* all videos: folders, and a tick for each video the link shows */
+.shd-all { display: grid; gap: 8px; min-width: 0; }
+.shd-count { color: var(--mute); font-size: 13px; }
+.shd-tree { display: grid; gap: 2px; max-height: min(52vh, 452px); margin: 0 -10px; padding: 0 10px; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.shd-tree ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.shd-f { display: flex; align-items: center; gap: 10px; height: 34px; min-width: 0; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.shd-f > .ic { flex: none; color: var(--mute); }
+.shd-f-n { min-width: 0; cursor: default; }
+.shd-f-c { color: var(--faint); font-weight: 500; font-variant-numeric: tabular-nums; }
+.shd-f.loose { color: var(--mute); font-weight: 500; }
+.shd-f-in { flex: 1; min-width: 0; height: 26px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: 8px; outline: none; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink); font: 600 13px/1 var(--font-ui); }
+
+.shd-ck { display: grid; place-items: center; flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: inset 0 0 0 1.5px var(--line-2); color: transparent; transition: background var(--t-fast) var(--ease); }
+.shd-ck .ic { stroke-width: 2.4; }
+.shd-ck[aria-checked="true"], .shd-ck[aria-checked="mixed"], [aria-checked="true"] > .shd-ck { background: var(--ink); box-shadow: none; color: var(--bg); }
+button.shd-ck:hover, .shd-v-main:hover > .shd-ck { box-shadow: inset 0 0 0 1.5px var(--mute); }
+button.shd-ck[aria-checked="true"]:hover, button.shd-ck[aria-checked="mixed"]:hover, .shd-v-main[aria-checked="true"]:hover > .shd-ck { box-shadow: none; }
+
+.shd-v { display: flex; align-items: center; gap: 10px; min-height: 46px; min-width: 0; }
+.shd-v.in { padding-left: 28px; }
+.shd-v-main { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 4px 0; border: 0; background: none; color: var(--ink); font: 500 14px/1.3 var(--font-ui); text-align: left; }
+.shd-th { position: relative; flex: none; height: 38px; max-width: 64px; overflow: hidden; border-radius: 6px; background: var(--surface-2); transition: opacity var(--t-fast) var(--ease); }
+.shd-th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.shd-v-n { min-width: 0; transition: opacity var(--t-fast) var(--ease); }
+.shd-v.out .shd-th { opacity: .4; }
+.shd-v.out .shd-v-n, .shd-v.out .shd-v-ver { opacity: .5; }
+.shd-v-ver { flex: none; color: var(--mute); font: 600 12.5px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.shd-up { display: inline-flex; align-items: center; gap: 3px; flex: none; height: 22px; padding: 0 8px; border: 0; border-radius: var(--r-pill); background: color-mix(in srgb, var(--yellow) 16%, transparent); color: var(--yellow); font: 600 12px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.shd-up:hover { background: color-mix(in srgb, var(--yellow) 26%, transparent); }
+:root[data-theme="light"] .shd-up { background: color-mix(in srgb, var(--yellow) 40%, transparent); color: var(--ink); }
+.shd-v-c { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; flex: none; min-width: 30px; color: var(--mute); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.shd-v-c .ic { color: var(--faint); }
+.shd-v-more { flex: none; opacity: 0; color: var(--mute); }
+.shd-v:hover .shd-v-more, .shd-v-more:focus-visible, .shd-v-more[aria-expanded="true"] { opacity: 1; }
+@media (hover: none) { .shd-v-more { opacity: 1; } }
+
+/* the link, and the one thing to do with it */
+.shd-link { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 7px 0 14px; border-radius: 14px; background: var(--surface); color: var(--mute); }
+.shd-link > .ic { flex: none; }
+.shd-link input { flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: none; color: var(--ink-2); font: 12.5px/1 var(--font-mono); text-overflow: ellipsis; }
+.shd-link.off input { color: var(--faint); font: 13px/1 var(--font-ui); }
+.shd-copy { flex: none; min-width: 98px; min-height: 32px; justify-content: center; gap: 5px; }
+.shd-copy:disabled { opacity: .35; pointer-events: none; }
+
+.shd-foot { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: -6px; }
+.shd-access { display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 30px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: 9px; background: none; color: var(--mute); font: 13px/1 var(--font-ui); }
+.shd-access:hover, .shd-access[aria-expanded="true"] { background: var(--surface); color: var(--ink); }
+.shd-access > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shd-access > .ic { flex: none; }
+.shd-access.static:hover { background: none; color: var(--mute); }
+.shd-preview { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 30px; margin: 0 -8px 0 auto; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: var(--ink-2); font: 500 13px/1 var(--font-ui); }
+.shd-preview:hover { background: var(--surface); color: var(--ink); }
+.shd-preview:disabled { opacity: .35; pointer-events: none; }
+
+@media (max-width: 560px) {
+  .shd-draft { gap: 14px; }
+  .shd-poster { height: 112px; }
+  .shd-v.in { padding-left: 16px; }
+}

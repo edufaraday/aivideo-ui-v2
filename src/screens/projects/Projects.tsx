@@ -703,7 +703,7 @@ function ProjectRow({ project: p }: { project: Project }) {
                 ? [
                     'sep' as const,
                     ...folderItems(s, p, ui),
-                    ...(p.shareId ? ['sep' as const, { label: 'See the review link', icon: 'external', onSelect: () => navigate(routes.share(p.shareId!)) }] : []),
+                    ...(p.shareId ? ['sep' as const, { label: 'See what is shared', icon: 'external', onSelect: () => navigate(routes.share(p.shareId!)) }] : []),
                     'sep' as const,
                     { label: 'Delete project', icon: 'trash', danger: true, onSelect: () => removeProject(p) },
                   ]

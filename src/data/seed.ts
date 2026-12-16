@@ -5,7 +5,7 @@ import type { Activity, AvaMessage, ClaudeSession, Direction, Doc, DocBlock, Fol
 const M = '/media';
 /** The shape of the saved demo. The seed and the store read the same number, so a saved demo is either
     current or replaced by a fresh one; bump it when the seed changes in a way saved demos should pick up. */
-export const STATE_VERSION = 10;
+export const STATE_VERSION = 11;
 
 export const media = {
   video: (n: string) => `${M}/video/${n}.mp4`,

@@ -112,13 +112,21 @@ export const routes = {
   /** a library canvas (the last one opened when no id), or a section kind in the main library */
   library: (idOrKind?: string) => (idOrKind ? `/library/${idOrKind}` : '/library'),
   libraryItem: (id: string, libraryId?: string) => (libraryId ? `/library/${libraryId}/item/${id}` : `/library/item/${id}`),
-  /** a review link: the list of videos when several are shared, or one video's preview with tl */
+  /** the link to all videos: the page of folders and videos, or one of its videos with tl */
   share: (shareId: string, q?: { t?: number; note?: string; tl?: string }) => {
     const sp = new URLSearchParams();
     if (q?.t !== undefined) sp.set('t', q.t.toFixed(1));
     if (q?.note) sp.set('note', q.note);
     const s = sp.toString();
     return `/share/${shareId}${q?.tl ? '/' + q.tl : ''}${s ? '?' + s : ''}`;
+  },
+  /** the link to one draft: this version of this video, and nothing else */
+  draft: (shareId: string, timelineId: string, n: number, q?: { t?: number; note?: string }) => {
+    const sp = new URLSearchParams();
+    if (q?.t !== undefined) sp.set('t', q.t.toFixed(1));
+    if (q?.note) sp.set('note', q.note);
+    const s = sp.toString();
+    return `/share/${shareId}/${timelineId}/v${n}${s ? '?' + s : ''}`;
   },
   claude: () => '/claude',
 };

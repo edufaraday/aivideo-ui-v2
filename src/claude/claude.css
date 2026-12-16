@@ -45,7 +45,3 @@ body:has(.ctray.full) .toasts { bottom: calc(104px + min(44vh, 400px) + 120px); 
   .ctray-tg { display: none; }
 }
 
-/* while AVA is open the tray centres over the work, not the window */
-@media (min-width: 761px) {
-  .app.ava-on ~ .ctray { left: calc(50% - var(--ava-w) / 2); width: min(980px, calc(100vw - var(--ava-w) - 32px)); }
-}

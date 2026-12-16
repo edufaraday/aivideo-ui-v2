@@ -63,7 +63,7 @@ export function App() {
   }, [path]);
 
   // guests only ever see review links
-  const share = match('/share/:sid', path) ?? match('/share/:sid/:tl', path);
+  const share = match('/share/:sid', path) ?? match('/share/:sid/:tl', path) ?? match('/share/:sid/:tl/:ver', path);
   if (s.viewer.role === 'guest' && !share) {
     queueMicrotask(() => navigate(routes.share('gl-money-lesson'), { replace: true }));
   } else if (RETIRED(path)) {
@@ -76,7 +76,7 @@ export function App() {
   let screen: React.ReactElement;
   let m: Record<string, string> | null;
   const isProject = path.startsWith('/p/');
-  if (share) screen = <Share shareId={share.sid} timelineId={share.tl} />;
+  if (share) screen = <Share shareId={share.sid} timelineId={share.tl} draft={share.ver} />;
   else if (path === '/' || RETIRED(path)) screen = <Home />;
   else if (path === '/projects') screen = <Projects />;
   else if (path === '/library') screen = <LibraryBrowser />;

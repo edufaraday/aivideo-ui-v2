@@ -128,7 +128,7 @@
 .av-sug:hover { border-color: transparent; background: var(--surface-2); color: var(--ink); }
 
 /* ---------- steps: compact, on one thin line ---------- */
-.av-work { display: grid; gap: 10px; width: 100%; }
+.av-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; min-width: 0; }
 .av-work-h {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 10px 0 12px;
   border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--mute);
@@ -139,7 +139,7 @@
 .av-work-chev { flex: none; transition: transform var(--t-fast) var(--ease); }
 .av-work-h[aria-expanded="true"] .av-work-chev { transform: rotate(180deg); }
 
-.av-steps { display: grid; gap: 8px; }
+.av-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .av-step {
   position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) 16px;
   column-gap: 10px; row-gap: 8px; align-items: start;

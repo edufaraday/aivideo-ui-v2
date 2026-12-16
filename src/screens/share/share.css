@@ -92,22 +92,40 @@
 
 
 /* ====================================================================================================
-   Several videos: a page of them, like a shared folder
+   All videos: what was shared and by whom, the folders, then the videos folder by folder
    ==================================================================================================== */
 .sh-page { min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
-.sh-page-in { display: grid; align-content: start; gap: 36px; max-width: 1180px; margin: 0 auto; padding: 48px var(--gut) 96px; }
+.sh-page-in { display: grid; align-content: start; gap: 28px; max-width: 1180px; margin: 0 auto; padding: 44px var(--gut) 96px; }
 
-.sh-lh { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; min-width: 0; }
-.sh-lh-c { display: grid; gap: 10px; min-width: 0; }
-.sh-lh-t { margin-top: 2px; }
-.sh-lh-brief { max-width: 72ch; overflow: hidden; color: var(--mute); font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
-.sh-lh-sum { display: flex; flex-wrap: wrap; gap: 4px 0; color: var(--ink-2); font-size: 13px; }
-.sh-lh-sum > span + span::before { content: "·"; margin: 0 8px; color: var(--faint); }
+.sh-lh { display: grid; gap: 14px; min-width: 0; }
+.sh-lh-by { display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--mute); font-size: 14px; }
+.sh-lh-by b { color: var(--ink); font-weight: 600; }
+.sh-lh-by .av { flex: none; }
 .sh-lh-note { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font-size: 13px; }
-.sh-lh .seg { flex: none; }
+
+/* folders at the left, in the manner of the Library's types; every note across the set at the right */
+.sh-nav { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; margin: 0 -10px; padding: 8px 10px; background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.sh-fs { display: flex; align-items: center; gap: 2px; min-width: 0; margin-left: -10px; overflow-x: auto; scrollbar-width: none; }
+.sh-fs::-webkit-scrollbar { display: none; }
+.sh-fs button, .sh-talk {
+  display: inline-flex; align-items: center; gap: 7px; flex: none; height: 34px; padding: 0 12px; border: 0; border-radius: 10px;
+  background: none; color: var(--mute); font: 500 14px/1 var(--font-ui); white-space: nowrap; transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.sh-fs button:hover, .sh-talk:hover { color: var(--ink); }
+.sh-fs button[aria-pressed="true"], .sh-talk[aria-pressed="true"] { background: var(--surface); color: var(--ink); }
+.sh-fs .n { color: var(--faint); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.sh-fs button[aria-pressed="true"] .n { color: var(--mute); }
+.sh-talk { margin-right: -10px; font-variant-numeric: tabular-nums; }
+.sh-talk .ic { color: var(--faint); }
+.sh-talk[aria-pressed="true"] .ic { color: var(--ink-2); }
+
+.sh-sec { display: grid; gap: 16px; min-width: 0; }
+.sh-sec + .sh-sec { margin-top: 12px; }
+.sh-sec-h { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); font: 500 15px/24px var(--font-ui); letter-spacing: -.005em; }
+.sh-sec-h .ic { color: var(--mute); }
 
 /* grid: equal columns of square frames; every video, whatever its shape, sits whole and centred in one */
-.sh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 32px 20px; }
+.sh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 204px), 1fr)); gap: 28px 20px; margin: 0; padding: 0; list-style: none; }
 .sh-card { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-width: 0; height: 100%; color: inherit; border-radius: 16px; -webkit-tap-highlight-color: transparent; }
 .sh-card:focus-visible { outline-offset: 6px; border-radius: 16px; }
 .sh-thumb {
@@ -124,7 +142,6 @@
 .sh-pic > img, .sh-pic > video { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: contain; }
 .sh-vid { z-index: 1; opacity: 0; transition: opacity var(--t-med) var(--ease); }
 .sh-card.live .sh-vid { opacity: 1; }
-.sh-dur { position: absolute; right: 8px; bottom: 8px; z-index: 2; }
 .sh-playic {
   position: absolute; left: 50%; top: 50%; z-index: 2; display: grid; place-items: center; width: 52px; height: 52px; margin: -26px 0 0 -26px;
   border-radius: 50%; background: rgb(0 0 0 / .46); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
@@ -142,45 +159,54 @@
   .sh-thumb { transition: box-shadow var(--t-med) var(--ease); }
   .sh-card:hover .sh-thumb { transform: none; }
 }
-/* the same three lines under every card, so every card is the same height */
+/* the same two lines under every card: its name, then its version and length with its notes at the far end */
 .sh-card-b { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 0 2px; }
 .sh-card-t { overflow: hidden; color: var(--ink); font-size: 15px; font-weight: 600; line-height: 20px; letter-spacing: -.005em; white-space: nowrap; text-overflow: ellipsis; }
-.sh-card-m { color: var(--mute); font-size: 13px; line-height: 18px; }
-.sh-card-m .mono { color: var(--ink-2); font-size: 12px; }
-.sh-card-s { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; min-height: 20px; margin-top: 4px; }
-.sh-card-s .status { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.sh-cc { display: inline-flex; align-items: center; gap: 5px; flex: none; color: var(--mute); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.sh-cc .ic { color: var(--faint); }
-.sh-ok { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.sh-card-m { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; color: var(--mute); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.sh-cc { display: inline-flex; align-items: center; gap: 5px; flex: none; color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.sh-cc .ic { color: var(--mute); }
 
-/* list */
-.sh-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.sh-table th {
-  padding: 0 14px 10px; border-bottom: 1px solid var(--line); color: var(--mute); text-align: left;
-  font: 600 11px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
-}
-.sh-table th:first-child { padding-left: 8px; }
-.sh-table td { padding: 10px 14px; border-bottom: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
-.sh-table td:first-child { width: 44%; max-width: 0; padding-left: 8px; }
-.sh-table td.mono { font-size: 12.5px; }
-.sh-table tbody tr { cursor: pointer; transition: background var(--t-fast) var(--ease); }
-.sh-table tbody tr:hover { background: var(--surface); }
-.sh-table tbody tr td:first-child { border-radius: 12px 0 0 12px; }
-.sh-table tbody tr td:last-child { border-radius: 0 12px 12px 0; }
-.sh-tname { display: flex; align-items: center; gap: 12px; min-width: 0; color: var(--ink); font-size: 14.5px; font-weight: 600; }
-.sh-tname:focus-visible { border-radius: 8px; }
-.sh-tthumb { position: relative; flex: none; width: 34px; aspect-ratio: var(--sh-ar, 9 / 16); max-height: 56px; overflow: hidden; border-radius: 7px; background: var(--stage); box-shadow: inset 0 0 0 1px var(--line); }
-.sh-tthumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* every note, video by video, in the manner of the Notes panel */
+.sh-talks { display: grid; gap: 36px; max-width: 720px; min-width: 0; }
+.sh-talk-none { color: var(--mute); font-size: 14px; }
+.sh-tk { display: grid; gap: 6px; min-width: 0; }
+.sh-tk ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.sh-tk-h { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 4px 0 8px; color: var(--ink); font: 500 15px/24px var(--font-ui); letter-spacing: -.005em; }
+.sh-tk-th { position: relative; flex: none; height: 36px; aspect-ratio: var(--ar, .5625); overflow: hidden; border-radius: 6px; background: var(--surface-2); }
+.sh-tk-th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sh-tk-v { flex: none; color: var(--mute); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sh-tk-h:hover .sh-tk-n { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.sh-tn { display: flex; align-items: flex-start; gap: 12px; min-width: 0; margin: 0 -12px; padding: 12px; border-radius: 14px; color: inherit; transition: background var(--t-fast) var(--ease); }
+.sh-tn:hover { background: var(--surface); }
+.sh-tn > .av { flex: none; margin-top: 1px; }
+.sh-tn-b { display: grid; gap: 5px; min-width: 0; flex: 1; }
+.sh-tn-h { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.sh-tn-h b { min-width: 0; color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.sh-tn-h time { flex: none; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sh-tn-t { color: var(--ink-2); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.sh-tn-t .tc { margin-right: 3px; vertical-align: 1px; }
+.sh-tn-m { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--mute); font-size: 12px; font-weight: 500; }
+.sh-tn-m > span { display: inline-flex; align-items: center; gap: 5px; }
+.sh-tn.done .sh-tn-t { color: var(--mute); }
+
+/* a video opened from the set: where it stands, and the ones on either side */
+.sh-step { display: inline-flex; align-items: center; gap: 2px; flex: none; margin-right: 6px; color: var(--mute); }
+.sh-step-n { min-width: 46px; font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sh-step .ib { color: var(--ink-2); }
+.sh-step .ib.off { opacity: .28; pointer-events: none; }
 
 /* phones: two columns of square cards; names get two lines (both always kept, so the rows stay even) */
-.sh.m .sh-page-in { gap: 22px; padding: 22px 16px calc(40px + env(safe-area-inset-bottom, 0px)); }
+.sh.m .sh-page-in { gap: 20px; padding: 22px 16px calc(40px + env(safe-area-inset-bottom, 0px)); }
+.sh.m .sh-lh { gap: 10px; }
 .sh.m .sh-lh-t { font-size: 30px; }
-.sh.m .sh-lh-brief { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 14px; }
+.sh.m .sh-lh-by { font-size: 13px; }
+.sh.m .sh-nav { margin: 0 -16px; padding: 6px 16px; }
+.sh.m .sh-fs { flex: 1; margin-left: -8px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.sh.m .sh-talk { margin-right: -8px; padding: 0 10px; }
 .sh.m .sh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 10px; }
 .sh.m .sh-card { gap: 9px; }
 .sh.m .sh-card:active .sh-thumb { transform: scale(.98); }
 .sh.m .sh-thumb { transition: transform var(--t-fast) var(--ease); }
-.sh.m .sh-dur { right: 6px; bottom: 6px; height: 19px; padding: 0 6px; font-size: 11px; }
 .sh.m .sh-playic { display: none; }
 .sh.m .sh-card-b { gap: 2px; padding: 0; }
 .sh.m .sh-card-t {
@@ -188,9 +214,7 @@
   -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
 .sh.m .sh-card-m { font-size: 12.5px; }
-.sh.m .sh-card-s { margin-top: 2px; }
-.sh.m .sh-card-s .status, .sh.m .sh-ok { font-size: 11.5px; }
-.sh.m .sh-lh-sum { font-size: 12.5px; }
+.sh.m .sh-talks { gap: 28px; }
 
 /* the brief by link: the page's own title is the title while it is on screen */
 .sh-title { transition: opacity var(--t-fast) var(--ease); }
