@@ -2,10 +2,10 @@
 
 **Live:** https://edufaraday.github.io/aivideo-ui-v2/
 
-A clickable prototype of AIVideo as one room: no sidebar, one Line at the foot of every screen that talks to AVA
-or leaves a note, and projects made of three frames side by side: paper (Doc), wall (Canvas), screen (Editor).
-Home is a greeting, the Line and what waits for you, shown as the thing itself. DESIGN.md, "The room", has the
-reasoning. Everything runs in the browser: the data is demo data, saved in your browser's local storage.
+A clickable prototype of AIVideo: a quiet navigation on the left, projects with three views (Doc, Canvas, Editor)
+and one side panel on the right that holds the Chat (the team and AVA) and the Notes on the video. Home is the
+field, recent projects and what needs you. DESIGN.md, "The structure", has the reasoning. Everything runs in the
+browser: the data is demo data, saved in your browser's local storage.
 
 ## Run it locally
 
@@ -42,18 +42,19 @@ Then open http://localhost:5207. Node 18 or newer.
 
 ## A two-minute tour
 
-1. **Home.** Type in the Line and press Enter: AVA picks the frame the work starts in and answers above the Line.
-   Or press Doc, Canvas or Editor under it for a blank one. "For you" is one card per piece of work.
-2. **Money lesson: Fixed costs**, Editor: the film, the notes beside it, and the Line as the note field (the small
-   switch turns it to AVA). **Edit** (E) brings the media panel and the timeline.
-3. **Doc**: the brief on a sheet of paper. "/" on an empty line, "@" and a day make a line someone's task.
+1. **Home.** Type in the field and press Enter: AVA picks the view the work starts in. Or press Doc, Canvas or
+   Editor under it for a blank one. Below: recent projects, then notifications (a task given to you comes first).
+2. **Money lesson: Fixed costs**, Editor: the film, with the Chat and the Notes in the panel on the right (⌘J).
+   The pink **+** opens the media panel, the pen draws on the frame, **Timeline** (T) opens the timeline.
+3. **Doc**: the brief on a sheet of paper. "/" on an empty line; "@Marco cut a 15 second version by Friday" makes
+   the line Marco's task, and it is on his Home.
 4. **Holiday campaign: key art**, Canvas: the pink + opens the Media Panel with its prompt box; Present is what the
    client chooses from.
-5. **Hand work to someone** from Home: drop footage, say what it needs, "@Marco by Friday". It is on his Home.
-6. **Library**: canvases of typed things (brand, characters, products, voices, styles, skills), reached with "@"
-   wherever you write.
-7. Account menu, **View as**: Sofia, Ana, Marco, Laura the client, or a guest on the review link. Share in any
-   project has the link itself. Try it at phone size.
+5. **Library**: one search over 1,260 demo files, by type, project and time; grid, list, or the canvas of sections.
+6. **Share** in a project: *One draft* is one version of one video; *All videos* is the project's videos in their
+   folders, with a tick for each one the link shows. Preview opens what the other person gets.
+7. The menu on your name, **View as**: Sofia, Ana, Marco, Laura the client, or a guest on a link. Navigation inside
+   a project: the button at the top left, the window's left edge, or ⌘\. Try it at phone size.
 
 Everything you change is kept in your browser. Account menu → *Reset the demo* starts over.
 

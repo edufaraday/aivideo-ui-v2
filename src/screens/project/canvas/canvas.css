@@ -23,7 +23,7 @@
 
 /* what this person was asked to do here: one line from the Doc, with its day. On the screen, not on the board */
 .cv-ask {
-  position: absolute; z-index: 21; left: 16px; top: 16px; height: 40px; max-width: min(520px, calc(100% - 520px)); transition: left var(--t-med) var(--ease);
+  flex: 0 1 auto; min-width: 0; max-width: 520px; height: 40px;
   display: flex; align-items: center; gap: 10px; padding: 0 16px 0 12px; border-radius: var(--r-pill);
   background: var(--bg-raise); box-shadow: inset 0 0 0 1px var(--line), var(--shadow-1); animation: pop var(--t-med) var(--ease);
 }
@@ -36,7 +36,7 @@
 .cv-ask-t:hover { text-decoration: underline; text-underline-offset: 3px; }
 .cv-ask-d { flex: none; color: var(--mute); font-size: 13px; }
 .cv-ask-d.late { color: var(--pink-2); }
-@media (max-width: 900px) { .cv-ask { max-width: calc(100% - 32px); top: 64px; } }
+@media (max-width: 900px) { .cv-ask { position: absolute; left: 0; top: 48px; max-width: 100%; } }
 
 /* a take on its way: it holds its place on the board until the picture is there */
 .cv-take { position: absolute; display: grid; gap: 8px; pointer-events: none; animation: fade var(--t-med) var(--ease); }
@@ -175,14 +175,21 @@
 .cv-start:hover .cv-start-go, .cv-start:focus-visible .cv-start-go { opacity: 1; color: var(--ink); }
 
 /* ---------- the project's own floating chrome (the kit draws the rest) ---------- */
-.cv-actions { position: absolute; z-index: 21; right: 16px; top: 16px; display: flex; align-items: flex-start; gap: 8px; }
-.cv-actions .btn { height: 40px; background: var(--bg-raise); box-shadow: inset 0 0 0 1px var(--line), var(--shadow-1); }
-.cv-actions .btn:hover { background: var(--surface-2); }
+.cv-bar {
+  position: absolute; z-index: 21; left: 16px; right: 16px; top: 16px; display: flex; align-items: flex-start; gap: 8px;
+  pointer-events: none; transition: left var(--t-med) var(--ease);
+}
+.cv-bar > * { pointer-events: auto; }
+.cv-bar > .btn { flex: none; height: 40px; background: var(--bg-raise); box-shadow: inset 0 0 0 1px var(--line), var(--shadow-1); }
+.cv-bar > .btn:hover { background: var(--surface-2); }
 
 /* ---------- search (/): the Library canvas's field, flat; the list of what it found drops under it ---------- */
-.cv-search-w { position: relative; }
+/* in the row it is the first to give way: down to its icon when the task beside it needs the room */
+.cv-search-w { position: relative; flex: 0 1000 280px; min-width: 42px; margin-left: auto; container-type: inline-size; }
+.cv-search-w:focus-within, .cv-search-w.is-open { flex-shrink: 0; }
+@container (max-width: 130px) { .cv-search kbd { display: none; } .cv-search { padding-right: 0; cursor: pointer; } }
 .cv-search {
-  display: flex; align-items: center; gap: 8px; width: 280px; height: 40px; padding: 0 8px 0 13px;
+  display: flex; align-items: center; gap: 8px; width: 100%; height: 40px; padding: 0 8px 0 13px; overflow: hidden;
   border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--bg-raise); box-shadow: var(--shadow-1);
   color: var(--mute); cursor: text; transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), width var(--t-fast) var(--ease);
 }
@@ -238,8 +245,8 @@
 }
 @media (prefers-reduced-motion: reduce) { .cv-pulse { animation-duration: 1.2s; transform: none; } }
 
-@media (max-width: 1080px) { .cv-search { width: 220px; } }
-@media (max-width: 900px) { .cv-search { width: 180px; } .cv-search kbd { display: none; } }
+@media (max-width: 1080px) { .cv-search-w { flex-basis: 220px; } }
+@media (max-width: 900px) { .cv-search-w { flex-basis: 180px; } .cv-search kbd { display: none; } }
 
 
 /* ====================================================================================================

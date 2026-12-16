@@ -8,11 +8,12 @@
    A video is never ticked off here. A task is a line of a brief or an answer to a comment, and it is done where it
    was written, so a row about a task leads to that line. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { docText, fmtAgo, fmtDue, fmtTime, sel, useAppState } from '@/data/store';
+import { actions, docText, fmtAgo, fmtDue, fmtTime, sel, useAppState } from '@/data/store';
 import type { Format, Person, Project, State } from '@/data/types';
 import { Link, routes } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { Avatar } from '@/ui/parts';
+import { toast } from '@/ui/toast';
 import { ProjectCard } from '@/ui/ProjectCard';
 import { FormatPreview } from '@/formats/FormatPreview';
 import { startFromFormat } from '@/formats/model';
@@ -115,10 +116,13 @@ type Row = {
   did: string;
   /** their words, or the task's */
   words?: string;
-  task?: boolean;
+  /** a task handed to this person: the project and the line of its brief, so it can be ticked from here */
+  task?: { projectId: string; blockId: string };
   href: string;
   at: string;
   due?: ReturnType<typeof fmtDue>;
+  /** the task's day as it is stored, to put the soonest first */
+  day?: string;
   thumb?: string;
 };
 
@@ -160,7 +164,7 @@ function rowsFor(s: State): Row[] {
     const doc = sel.doc(s, p.id);
     sel.tasks(s, p.id).forEach((b) => {
       if (b.assigneeId !== me || b.done || !b.by || b.by === me) return;
-      out.push({ key: b.id, who: sel.person(s, b.by), did: `gave you a task in the brief of ${p.title}`, words: docText(b.html), task: true, href: routes.doc(p.id, b.id), at: doc?.updatedAt ?? p.updatedAt, due: fmtDue(b.due) });
+      out.push({ key: b.id, who: sel.person(s, b.by), did: `gave you a task in the brief of ${p.title}`, words: docText(b.html), task: { projectId: p.id, blockId: b.id }, href: routes.doc(p.id, b.id), at: doc?.updatedAt ?? p.updatedAt, due: fmtDue(b.due), day: b.due });
     });
   });
 
@@ -178,7 +182,16 @@ function rowsFor(s: State): Row[] {
     out.push({ key: a.id, who: sel.person(s, a.actorId), did: `${a.verb} ${a.text}`, words: a.quote, thumb: a.thumb, href, at: a.createdAt });
   });
 
-  return out.sort((a, b) => b.at.localeCompare(a.at));
+  // What is asked of you comes before what merely happened: a task stays first until it is done, the soonest day
+  // on top. Everything else follows, newest first.
+  const newest = (a: Row, b: Row) => b.at.localeCompare(a.at);
+  const asked = out.filter((r) => r.task).sort((a, b) => (a.day ?? '9').localeCompare(b.day ?? '9') || newest(a, b));
+  return [...asked, ...out.filter((r) => !r.task).sort(newest)];
+}
+
+function tick(t: { projectId: string; blockId: string }) {
+  actions.toggleTask(t.projectId, t.blockId, true);
+  toast('Done. It’s off your list.', { action: { label: 'Undo', run: () => actions.toggleTask(t.projectId, t.blockId, false) } });
 }
 
 function Notifications() {
@@ -197,7 +210,7 @@ function Notifications() {
       {rows.length ? (
         <ul className="hm-nl">
           {shown.map((r) => (
-            <li key={r.key}>
+            <li key={r.key} className="hm-n-li">
               <Link to={r.href} className="hm-n">
                 <Avatar person={r.who} size="sm" />
                 <span className="hm-n-b">
@@ -208,6 +221,8 @@ function Notifications() {
                 {r.due ? <span className={`hm-n-t${r.due.soon ? ' soon' : ''}`}>Due {lowerDay(r.due.label)}</span>
                   : <time className="hm-n-t" dateTime={r.at} title={new Date(r.at).toLocaleString()}>{fmtAgo(r.at)}</time>}
               </Link>
+              {/* a task is the one thing here that can be ticked: done from Home, without opening the brief */}
+              {r.task ? <button type="button" className="hm-n-ck" role="checkbox" aria-checked="false" aria-label={`Mark as done: ${r.words ?? 'task'}`} title="Mark as done" onClick={() => tick(r.task!)} /> : null}
             </li>
           ))}
         </ul>

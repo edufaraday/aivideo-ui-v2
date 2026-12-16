@@ -70,8 +70,16 @@ export function LibraryBrowser() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
-      const free = !document.activeElement || document.activeElement === document.body || document.activeElement === page.current;
-      if (!free || document.querySelector('.menu, [role="dialog"], .cmdk')) return;
+      if (document.querySelector('.menu, [role="dialog"], .cmdk')) return;
+      const el = document.activeElement as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      // on the page itself, or on one of its tiles (where a closed preview leaves the focus): not in the navigation
+      if (el && el !== document.body && !page.current?.contains(el)) return;
+      // Esc steps back out one thing at a time: the preview, the selection (each has its own listener), then the words
+      if (e.key === 'Escape') {
+        if (q && !document.querySelector('.lbb-picked')) { e.preventDefault(); setQuery({ q: null }); }
+        return;
+      }
       // a letter typed anywhere on the page is a word for the field
       if (e.key === '/' || (e.key.length === 1 && e.key !== ' ')) {
         if (e.key === '/') e.preventDefault();
@@ -80,7 +88,7 @@ export function LibraryBrowser() {
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, []);
+  }, [q]);
 
   /* ---------- how much is drawn: the first screens at once, the rest as the page is scrolled ---------- */
   const [limit, setLimit] = useState(FIRST);

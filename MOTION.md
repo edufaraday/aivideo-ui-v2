@@ -8,6 +8,18 @@
 > AVA (no thread, no storyboard, no reply), because the person asked for a place, not for help. The caret is left
 > where the writing goes on.
 
+> **The structure (December, fourth pass).** The Line is gone: the conversation lives in the side panel and the
+> navigation is back on the left (DESIGN.md, "The structure"). What is true now, and wins over the note below:
+>
+> - **Home to a project**: a plain cross-fade, 200 ms (`T.reduced`); phones rise 8 px over 240 ms. Nothing travels,
+>   because there is no field at the foot of a project to travel to. The chat opens in the side panel with what
+>   was typed.
+> - **Between a project's three views**: unchanged, they slide (`src/app/slide.ts`).
+> - **The navigation over a project**: fades in over 160 ms and settles over 320 ms (`.sb.over.is-open`), leaves
+>   in 140 ms.
+> - **The timeline**: rises 8 px as it opens (`tl-in`). The side panel opens and closes without motion.
+> - Every one of these is skipped under `prefers-reduced-motion: reduce`.
+
 > **The room (December, third pass).** The interface was redrawn as one dark room with one Line (DESIGN.md, "The
 > room"), and the Flow became much quieter with it. What is true now:
 >

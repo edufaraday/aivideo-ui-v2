@@ -28,11 +28,16 @@ const KEY = 'aivideo.side';
 const PHONE = '(max-width: 760px)';
 export const isPhone = () => { try { return window.matchMedia(PHONE).matches; } catch { return false; } };
 
+/** In a wide window the panel has its own column, and a first visit finds it open. In a narrow one it would lie
+    over the work, so it waits to be asked for. Once the person has opened or closed it, that is what it does. */
+const ROOMY = '(min-width: 1100px)';
+const roomy = () => { try { return window.matchMedia(ROOMY).matches; } catch { return true; } };
+
 function saved(): Pick<Side, 'open' | 'tab'> {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Side> | null;
-    return { open: v?.open !== false, tab: v?.tab === 'notes' ? 'notes' : 'chat' };
-  } catch { return { open: true, tab: 'chat' }; }
+    return { open: typeof v?.open === 'boolean' ? v.open : roomy(), tab: v?.tab === 'notes' ? 'notes' : 'chat' };
+  } catch { return { open: roomy(), tab: 'chat' }; }
 }
 
 let state: Side = { ...saved(), notes: false, count: 0, host: null, nav: false };
@@ -62,7 +67,7 @@ export const side = {
   setHost: (host: HTMLElement | null) => set({ host }),
   setNav: (nav: boolean) => set({ nav }),
   /** after a reset of the demo: back to how a first visit finds it */
-  reset: () => set({ open: true, tab: 'chat', nav: false }),
+  reset: () => { set({ open: roomy(), tab: 'chat', nav: false }); try { localStorage.removeItem(KEY); } catch { /* private mode */ } },
 };
 
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };

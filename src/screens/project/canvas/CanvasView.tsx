@@ -595,9 +595,11 @@ function Canvas({ project }: { project: Project }) {
           plusControls={mediaPanelId(project.id)}
           zoomLift={trayOn ? 80 : 0}
           chrome={(
-            <>
-            {ask ? <Ask project={project} ask={ask} left={panelEdge ? panelEdge + 12 : 16} /> : null}
-            <div className="cv-actions">
+            /* One row across the top, clear of the open media panel: the task on the left, search and Present on
+               the right. When the row is short the search field gives way first (down to its icon; it opens again
+               on focus), so what the person was asked to do stays readable. */
+            <div className="cv-bar" style={{ left: panelEdge ? panelEdge + 12 : 16 }}>
+              {ask ? <Ask project={project} ask={ask} /> : null}
               <CanvasSearch q={q} onQ={setQ} inputRef={searchRef} found={found} terms={terms} onGo={goTo} />
               <button
                 type="button"
@@ -608,7 +610,6 @@ function Canvas({ project }: { project: Project }) {
                 <Icon name="present" />{presentDir ? `Present ${presentDir.code}` : 'Present'}
               </button>
             </div>
-            </>
           )}
         >
           <TitleBlock project={project} count={dirs.length} />
@@ -842,10 +843,10 @@ function TitleBlock({ project, count }: { project: Project; count: number }) {
 
 /** What this person was asked to do here: one line from the Doc, with its day. It stays readable at any zoom
     (it is not on the board), and it is the only thing here that is about them. Tick it and it is off their list. */
-function Ask({ project, ask, left }: { project: Project; ask: DocBlock; /** clear of the open media panel */ left: number }) {
+function Ask({ project, ask }: { project: Project; ask: DocBlock }) {
   const due = fmtDue(ask.due);
   return (
-    <div className="cv-ask" style={{ left, maxWidth: `min(520px, calc(100% - ${left + 420}px))` }}>
+    <div className="cv-ask">
       <button type="button" className="cv-ask-ck" aria-label="Mark as done" title="Mark as done" onClick={() => { actions.toggleTask(project.id, ask.id, true); toast('Done. It’s off your list.', { action: { label: 'Undo', run: () => actions.toggleTask(project.id, ask.id, false) } }); }} />
       <Link to={routes.doc(project.id, ask.id)} className="cv-ask-t" title="Open it in the Doc">{docText(ask.html)}</Link>
       {due ? <span className={`cv-ask-d${due.late ? ' late' : ''}`}>{due.label}</span> : null}

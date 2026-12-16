@@ -16,10 +16,11 @@ import { openChat } from '@/shell/side';
 import { avaSend, threadKeyFor } from '@/ava/engine';
 import { Icon } from '@/ui/Icon';
 import { Avatar, Menu } from '@/ui/parts';
+import { sameName } from '@/ui/AtMenu';
 import { toast } from '@/ui/toast';
 import { libraryAt, VERB } from '@/screens/library/at';
 import { FrameBlock, MediaBlock } from './blocks';
-import { clean, caretAt, setCaret, splitAtCaret, caretRect, mentionQuery, dropMention } from './text';
+import { clean, caretAt, setCaret, splitAtCaret, caretRect, mentionQuery, dropMention, mentionTyped, dropTyped } from './text';
 import './doc.css';
 
 type Pick =
@@ -341,6 +342,14 @@ export function DocView({ project: p, readOnly = false, share = false }: {
     return q ? all.filter((k) => k.label.toLowerCase().includes(q) || k.keys.includes(q)) : all;
   }, [picker, people, dirs.length, s, p.id, p.workspaceId]);
 
+  /** the line becomes that person's task; a day already written in it ("… by Friday") becomes its day */
+  const giveTo = (b: DocBlock, el: HTMLElement, person: Person) => {
+    const html = clean(el.innerHTML);
+    const due = parseDue(docText(html));
+    actions.docPatch(p.id, b.id, { type: 'task', html: due ? clean(html.replace(due.match, '').trimEnd()) : html, assigneeId: person.id, ...(due ? { due: due.day } : {}) });
+    setWant({ id: b.id, at: 'end' });
+  };
+
   const choose = (pick: Pick | undefined) => {
     const pk = picker;
     setPicker(null);
@@ -351,10 +360,7 @@ export function DocView({ project: p, readOnly = false, share = false }: {
     if (pick.kind === 'person') {
       // the name leaves the sentence and becomes whose line it is
       dropMention(el);
-      const html = clean(el.innerHTML);
-      const due = parseDue(docText(html));
-      actions.docPatch(p.id, b.id, { type: 'task', html: due ? clean(html.replace(due.match, '').trimEnd()) : html, assigneeId: pick.person.id, ...(due ? { due: due.day } : {}) });
-      setWant({ id: b.id, at: 'end' });
+      giveTo(b, el, pick.person);
       return;
     }
     if (pick.kind === 'lib') {
@@ -451,6 +457,13 @@ export function DocView({ project: p, readOnly = false, share = false }: {
         setWant({ id: b.id, at: 0 });
         return;
       }
+    }
+    // a line that opens with a name written out in full is given to that person without stopping at the list:
+    // "@Marco cut a 15 second version by Friday". A name inside a sentence stays a mention.
+    const typed = mentionTyped(el);
+    if (typed) {
+      const named = people.filter((x) => sameName(x.short, typed));
+      if (named.length === 1) { setPicker(null); dropTyped(el); giveTo(b, el, named[0]); return; }
     }
     const slash = /^\/([a-z]*)$/i.exec(text);
     const at = slash ? null : mentionQuery(el);

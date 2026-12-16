@@ -111,6 +111,29 @@ export function mentionQuery(el: HTMLElement): string | null {
   const m = b ? AT.exec(b.text.replace(/ /g, ' ')) : null;
   return m ? m[2] : null;
 }
+/** A line that opens with a name written out in full, the space after it just typed ("@marco ") → "marco".
+    Only at the start of the line: there it addresses someone, while a name inside a sentence is a mention and
+    stays in it unless it is picked from the list. */
+const AT_DONE = /(^|\s)@([\p{L}]+)[ \u00a0]$/u;
+export function mentionTyped(el: HTMLElement): string | null {
+  const b = beforeCaret(el);
+  const m = b ? AT_DONE.exec(b.text) : null;
+  if (!b || !m) return null;
+  const r = document.createRange();
+  r.selectNodeContents(el);
+  r.setEnd(b.node, b.offset);
+  return /^\s*@[\p{L}]+[ \u00a0]$/u.test(r.toString()) ? m[2] : null;
+}
+/** Take that finished "@name " out of the line, with its space. */
+export function dropTyped(el: HTMLElement) {
+  const b = beforeCaret(el);
+  const m = b ? AT_DONE.exec(b.text) : null;
+  if (!b || !m) return;
+  const r = document.createRange();
+  r.setStart(b.node, Math.max(0, b.offset - m[2].length - 2));
+  r.setEnd(b.node, b.offset);
+  r.deleteContents();
+}
 /** Take the "@name" being typed out of the line. */
 export function dropMention(el: HTMLElement) {
   const b = beforeCaret(el);
