@@ -1,6 +1,7 @@
-/* The media panel, beside the Editor and the Canvas. Closed, it is a 48px rail of its six tools; open, a panel
-   (392px by default, drag its edge between 340 and 520) with the tools as tabs: Media (the project's pictures,
-   clips and sound, with the prompt box at the foot), Text, Captions, Transitions, Effects and Audio. Everything it
+/* The media panel. It is not on screen until it is asked for: in the Editor and on the Canvas a small floating
+   island at the left holds a pink +, and that opens the panel beside it, over the work. In the Editor it is the
+   complete panel, with its tools as tabs: Media (the project's pictures, clips and sound, with the prompt box at
+   the foot), Text, Captions, Transitions, Effects and Audio. On the Canvas it is the media alone. Everything it
    makes goes on the timeline at the playhead, or drags onto the Canvas.
    Studio only, and desktop only: on phones the work takes the whole screen. */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type DragEvent as RDragEvent, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
@@ -44,10 +45,12 @@ const readTab = (): TabKey => {
 /** The id of a project's media panel, for a button elsewhere that opens it (aria-controls). */
 export const mediaPanelId = (projectId: string) => `ad-panel-${projectId}`;
 
-/** floating: the Canvas's version. No rail; open, it floats over the board to the right of the canvas island
-    (whose pink + opens it), with only the tools that make sense on a canvas. Starts closed on every visit. */
-export function AssetsDrawer({ project, open, onToggle, floating = false, startOpen = false, refsRequest = null }: {
+/** floating: no rail; open, it floats over the work to the right of the island whose pink + opens it. On the
+    Canvas it is the media alone; with tabsHead (the Editor) it is the complete panel, tools as tabs. */
+export function AssetsDrawer({ project, open, onToggle, floating = false, tabsHead = false, startOpen = false, refsRequest = null }: {
   project: Project; open: boolean; onToggle: () => void; floating?: boolean;
+  /** floating, with every tool as a tab and a close button (the Editor) */
+  tabsHead?: boolean;
   /** the Editor of a project with footage and no cut yet: the panel is open on the way in */
   startOpen?: boolean;
   /** pictures picked outside the panel (on the board) to follow in the prompt box; a new `n` is a new request */
@@ -132,8 +135,9 @@ export function AssetsDrawer({ project, open, onToggle, floating = false, startO
 
   if (!shown || (floating && !open)) return null;
   const onCanvas = path.endsWith('/canvas');
-  const tabs = floating ? TABS.filter((t) => CANVAS_TABS.includes(t.key)) : TABS;
-  const cur: TabKey = floating ? 'media' : tabs.some((t) => t.key === tab) ? tab : 'media';
+  const canvasOnly = floating && !tabsHead;
+  const tabs = canvasOnly ? TABS.filter((t) => CANVAS_TABS.includes(t.key)) : TABS;
+  const cur: TabKey = canvasOnly ? 'media' : tabs.some((t) => t.key === tab) ? tab : 'media';
   const where: Where = { projectId: project.id, onCanvas, tl: query.get('tl') };
   const panelId = mediaPanelId(project.id);
   const props: TabProps = { project, where, cols, openPrompt };
@@ -209,7 +213,7 @@ export function AssetsDrawer({ project, open, onToggle, floating = false, startO
   };
 
   return (
-    <aside ref={rootRef} className={`ad${floating ? ' is-float' : ''}`} aria-label="Media panel" style={{ '--ad-w': `${w}px` } as CSSProperties} onDragOver={onFilesOver} onDrop={onFilesDrop}>
+    <aside ref={rootRef} className={`ad${floating ? ' is-float' : ''}${floating && tabsHead ? ' has-head' : ''}`} aria-label="Media panel" style={{ '--ad-w': `${w}px` } as CSSProperties} onDragOver={onFilesOver} onDrop={onFilesDrop}>
       {!open ? (
         <div className="ad-rail">
           {TABS.map((t, i) => (
@@ -246,7 +250,7 @@ export function AssetsDrawer({ project, open, onToggle, floating = false, startO
       ) : (
         <div className="ad-panel" id={panelId}>
           {/* v2: on the Canvas the panel is just the media (no tab header); the island's + and Esc close it */}
-          <div className="ad-head" hidden={floating}>
+          <div className="ad-head" hidden={canvasOnly}>
             <div className="ad-tabs" role="tablist" aria-label="Media panel tools" onKeyDown={onTabsKey}>
               {tabs.map((t) => {
                 const on = t.key === cur;

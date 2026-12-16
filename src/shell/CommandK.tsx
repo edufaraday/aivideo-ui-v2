@@ -13,6 +13,7 @@ import { copyText, toast } from '@/ui/toast';
 import { MCP_URL } from '@/claude/handoff';
 import { usePhone } from '@/screens/project/canvas/usePhone';
 import { OPEN_CMDK } from './events';
+import { isPhone, openChat } from './side';
 import './cmdk.css';
 
 const LIMIT = 6;
@@ -104,9 +105,14 @@ function buildActions(s: State, path: string): Action[] {
     A.push({ id: 'new-editor', label: 'New edit', icon: 'film', keys: 'create start add make new project video editor timeline cut blank', run: blank('editor') });
   }
   if (!guest) {
-    A.push(s.avaOpen
-      ? { id: 'ava', label: 'Close AVA', ava: true, hint: '⌘J', keys: 'ava copilot assistant chat hide panel', run: () => actions.avaToggle(false) }
-      : { id: 'ava', label: 'Open AVA', ava: true, hint: '⌘J', keys: 'ava copilot assistant chat ask help generate edit', run: () => actions.avaToggle(true) });
+    // the chat: the project's panel on a computer, a sheet on a phone
+    if (isPhone()) {
+      A.push(s.avaOpen
+        ? { id: 'ava', label: 'Close the chat', ava: true, hint: '⌘J', keys: 'ava copilot assistant chat hide panel', run: () => actions.avaToggle(false) }
+        : { id: 'ava', label: 'Open the chat', ava: true, hint: '⌘J', keys: 'ava copilot assistant chat ask help generate edit', run: () => actions.avaToggle(true) });
+    } else if (projectInPath(path)) {
+      A.push({ id: 'ava', label: 'Chat with the team and AVA', ava: true, hint: '⌘J', keys: 'ava copilot assistant chat ask help generate edit message team panel', run: () => openChat() });
+    }
   }
   // inside a project: its other views
   const inP = guest ? null : projectInPath(path);

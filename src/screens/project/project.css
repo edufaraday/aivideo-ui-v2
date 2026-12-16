@@ -1,8 +1,10 @@
-/* Project frame: the project's strip floats over a full-height body. Views own everything inside .prj-body.
-   The strip says where you are (back, the title), shows the project's three frames as they are right now, and
-   keeps Share. Everything else comes when called. */
-.prj { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; min-width: 0; background: var(--bg); }
-.prj-body { position: relative; min-height: 0; min-width: 0; }
+/* Project frame: the project's strip over a full-height body, and the side panel (chat, notes) on its right.
+   Views own everything inside .prj-body. The strip says where you are (the navigation, the title), shows the
+   project's three frames as they are right now, and keeps Share. Everything else comes when called. */
+.prj { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; min-width: 0; background: var(--bg); }
+.prj > .ptb { grid-column: 1 / -1; }
+.prj-body { position: relative; grid-column: 1; grid-row: 2; min-height: 0; min-width: 0; }
+.prj > .side { grid-column: 2; grid-row: 2; }
 
 .ptb {
   position: relative; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px;
@@ -16,10 +18,6 @@
 .ptb-title { transition: opacity var(--t-fast) var(--ease); }
 .prj[data-doc-titled] .ptb-title { opacity: 0; pointer-events: none; }
 .ptb-title-in { font-size: 15px; font-weight: 500; letter-spacing: -.01em; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); padding: 4px 8px; min-width: 200px; }
-/* Edit: asks for the tools; Done puts them away */
-.ptb-edit { color: var(--ink-2); }
-.ptb-edit[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); }
-@media (max-width: 760px) { .ptb-edit { display: none; } }
 .ptb-ver { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 10px; border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font: 600 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; flex: none; }
 .ptb-ver:hover { background: var(--surface-2); }
 .ptb-ver .mute { font-weight: 500; }
@@ -55,9 +53,10 @@
 .ptb-back { flex: none; color: var(--mute); }
 .ptb-back:hover { color: var(--ink); }
 @media (max-width: 1280px) { .ptb-preview span, .ptb-preview .ic:last-child:not(:first-child) { display: none; } .ptb-preview { width: 34px; padding: 0; } }
-/* on a computer AVA is the Line at the foot of the screen; this button is the phone's way in */
+/* on a computer the chat is the panel on the right; this button is the phone's way in, and so is the way back */
 .ptb-ava { color: var(--ava); }
-@media (min-width: 761px) { .ptb-ava { display: none; } }
+@media (min-width: 761px) { .ptb-ava, .ptb-back { display: none; } }
+@media (max-width: 760px) { .ptb .nav-toggle { display: none; } }
 .ptb-ava[aria-pressed="true"] { background: var(--ava-soft); color: var(--ava); }
 .ptb-ava:hover { color: var(--ava); background: var(--ava-soft); }
 

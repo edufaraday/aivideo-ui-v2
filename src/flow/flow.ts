@@ -17,6 +17,7 @@
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { actions, docHtml, getState } from '@/data/store';
+import { isPhone, side } from '@/shell/side';
 import type { Aspect, ProjectKind, State } from '@/data/types';
 import { getLocation, navigate, onNavigate, routes, type Loc } from '@/app/router';
 import { threadKeyFor } from '@/ava/engine';
@@ -159,9 +160,9 @@ const VIEWS: Record<FlowView, {
   text: 'fade' | 'ride';
   arrive: Arrive;
 }> = {
-  editor: { route: (id) => routes.project(id), ava: true, input: '.app > .ava-dock .av-comp', root: '.vv', rail: '.vv > .ad', stage: '.vv-start-stage, .vv-stage > :not(.vv-start)', text: 'fade', arrive: arriveEditor },
-  canvas: { route: (id) => routes.canvas(id), ava: true, input: '.app > .ava-dock .av-comp', root: '.cv', rail: null, stage: '.ck2-vp', text: 'fade', arrive: arriveCanvas },
-  doc: { route: (id) => routes.doc(id), ava: true, input: '.app > .ava-dock .av-comp', root: '.dv', rail: null, stage: '.dv-page', text: 'fade', arrive: arriveDoc },
+  editor: { route: (id) => routes.project(id), ava: true, input: '.side .av-comp', root: '.vv', rail: '.vv > .ad', stage: '.vv-start-stage, .vv-stage > :not(.vv-start)', text: 'fade', arrive: arriveEditor },
+  canvas: { route: (id) => routes.canvas(id), ava: true, input: '.side .av-comp', root: '.cv', rail: null, stage: '.ck2-vp', text: 'fade', arrive: arriveCanvas },
+  doc: { route: (id) => routes.doc(id), ava: true, input: '.side .av-comp', root: '.dv', rail: null, stage: '.dv-page', text: 'fade', arrive: arriveDoc },
 };
 
 /* ====================================================================================================
@@ -289,9 +290,10 @@ function findDash(): Dash | null {
   };
 }
 
-const incoming = () => ({
+/* The chat is part of the project now (its side panel), so it arrives with the project: nothing docks on its own. */
+const incoming = (): { main: HTMLElement | null; dock: HTMLElement | null } => ({
   main: document.querySelector<HTMLElement>('.app > .main:not([data-flow-layer])'),
-  dock: document.querySelector<HTMLElement>('.app > .ava-dock'),
+  dock: null,
 });
 
 /* ====================================================================================================
@@ -309,9 +311,8 @@ export function startFlow(o: StartOpts): boolean {
   finishCss([found.pill]);
   const dash = findDash() ?? found;
 
-  // The room (December): there is no sidebar to slide away and no dock to draw, so the long choreography ('full')
-  // has nothing to move. Every start is now the same short passage: the dashboard fades, the project comes up
-  // under it, and the one field glides from the middle of the page to the foot of the screen (buildSimple).
+  // Every start is the same short passage: the dashboard (its navigation with it) fades and the project comes up
+  // under it, with the chat open on what was just typed (buildSimple). The long choreography ('full') is not used.
   const mode = (media('(max-width: 760px)') ? 'phone' : 'reduced') as FlowMode;
   const files = o.files ?? [];
   const read = analyze(prompt, { hasFootage: files.some((f) => f.type.startsWith('video/')), heroIntent: o.heroIntent });
@@ -515,8 +516,8 @@ function mount(r: Run) {
       // the prompt is the first thing said in this project's conversation with AVA
       r.thread = threadKeyFor(getState(), id);
       r.messageId = actions.avaPush(r.thread, { role: 'user', authorId: me, text: r.o.prompt });
-      // in the room the conversation opens above the Line once it has landed (settle)
-      if (r.mode === 'full' && !getState().avaOpen) { actions.avaToggle(true); r.openedAva = true; }
+      // on a computer the chat is the project's side panel: it is open on arrival, with these words in it
+      if (!isPhone()) side.show('chat');
     }
     navigate(v.route(id));
     set({ projectId: id, layered: true });
@@ -840,9 +841,8 @@ function settle(r: Run) {
   flushSync(() => set({ phase: 'settled', out: null, layered: false }));
   const field = r.dest.field;
   dispose(r);
-  // a start without words leaves the caret to the view (the page's title); a prompt goes on in the Line
+  // a start without words leaves the caret to the view (the page's title); a prompt goes on in the chat
   if (field?.isConnected && r.mode !== 'phone' && !r.o.plain) caretToEnd(field);
-  // the room: the conversation stays folded. AVA answers above the Line, and the work is what is on screen
   // AVA opened for this project goes away with it (as the Editor's always did): back on the dashboard there is
   // one question and one field again
   if (r.openedAva && r.projectId) {

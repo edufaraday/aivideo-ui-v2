@@ -15,6 +15,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { actions, docText, fmtAgo, fmtDue, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
 import type { Direction, DocBlock, LibraryItem, Project, State, Version } from '@/data/types';
 import { Link, navigate, routes, setQuery, useLocation, siteRoot } from '@/app/router';
+import { openChat } from '@/shell/side';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
 import { Avatar, AvatarStack } from '@/ui/parts';
@@ -388,7 +389,7 @@ function Canvas({ project }: { project: Project }) {
       if (!d) return items;
       items.push({ label: `Present ${d.code}`, icon: 'present', hint: '↵', onSelect: () => navigate(routes.present(project.id, d.id)) });
       // AVA reads the selected direction from the URL (?d=), so the question starts in the right place
-      if (st.viewer.role !== 'guest') items.push({ label: `Ask AVA about ${d.code}`, icon: <AvaGlyph size={18} />, hint: '⌘J', onSelect: () => actions.avaToggle(true) });
+      if (st.viewer.role !== 'guest') items.push({ label: `Ask AVA about ${d.code}`, icon: <AvaGlyph size={18} />, hint: '⌘J', onSelect: () => openChat() });
       items.push('sep');
       items.push({ label: 'Copy link', icon: 'link', onSelect: () => void copyText(`${siteRoot()}${routes.present(project.id, d.id)}`, 'Link copied') });
       items.push({ label: 'Copy direction ID', icon: 'copy', hint: d.id, onSelect: () => void copyText(d.id, 'Direction ID copied') });

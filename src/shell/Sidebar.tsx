@@ -1,0 +1,218 @@
+/* The left navigation. Three places (Home, Projects, Library), search, and the projects you had open last, one
+   click away. You at the bottom. Nothing else: no borders, no badges, no second level.
+   Beside Home, Projects and the Library it is docked. Inside a project the work has the whole width, and the same
+   navigation comes over it when asked for: the button at the left of the project's bar (hover to look, click to
+   keep), the window's left edge, or ⌘\. Choosing a place puts it away again. */
+import { useEffect, useRef, type CSSProperties } from 'react';
+import { actions, sel, useAppState, VIEWERS } from '@/data/store';
+import type { Project } from '@/data/types';
+import { Link, navigate, routes, useLocation } from '@/app/router';
+import { openPath } from '@/app/open';
+import { Icon, Logo } from '@/ui/Icon';
+import { NavIcon } from '@/ui/NavIcon';
+import { Avatar, Menu } from '@/ui/parts';
+import { openCommandK } from './events';
+import { side, useSide } from './side';
+import './nav.css';
+
+/* ---------- over the work: look (hover) or keep (click) ---------- */
+let kept = false;
+let tIn = 0;
+let tOut = 0;
+const clear = () => { window.clearTimeout(tIn); window.clearTimeout(tOut); };
+export const nav = {
+  /** the pointer rests on the button or the edge: the navigation comes for a look */
+  peek() { clear(); if (!side.get().nav) tIn = window.setTimeout(() => side.setNav(true), 110); },
+  /** the pointer left: a look ends, something kept stays */
+  leave() { clear(); if (!kept) tOut = window.setTimeout(() => side.setNav(false), 300); },
+  stay() { clear(); },
+  toggle() {
+    clear();
+    if (side.get().nav && kept) { kept = false; side.setNav(false); return; }
+    kept = true;
+    side.setNav(true);
+  },
+  close() { clear(); kept = false; side.setNav(false); },
+};
+
+/** The button that brings the navigation over the work. */
+export function NavToggle({ className = '' }: { className?: string }) {
+  const { nav: open } = useSide();
+  return (
+    <button
+      type="button"
+      data-nav-toggle
+      className={`ib nav-toggle${className ? ' ' + className : ''}`}
+      aria-expanded={open}
+      aria-controls="app-nav"
+      aria-label={open ? 'Close the navigation' : 'Navigation: Home, Projects, Library and your recent projects'}
+      title={'Navigation  ⌘\\'}
+      onClick={() => nav.toggle()}
+      onPointerEnter={(e) => { if (e.pointerType === 'mouse') nav.peek(); }}
+      onPointerLeave={() => nav.leave()}
+    >
+      <Icon name="sidebar" />
+    </button>
+  );
+}
+
+export function Sidebar() {
+  const s = useAppState();
+  const { path } = useLocation();
+  const { nav: open } = useSide();
+  const ref = useRef<HTMLElement>(null);
+  const atEdge = useRef(false);
+  const me = sel.me(s);
+  const studio = s.viewer.role === 'studio';
+  const inProject = path.startsWith('/p/');
+  const docked = !inProject && !s.sidebarCollapsed;
+  const ws = sel.workspace(s);
+  const mine = (p: Project | undefined): p is Project => !!p && p.workspaceId === ws.id && sel.canSee(s, p);
+  const pinned = s.pinned.map((id) => sel.project(s, id)).filter(mine);
+  const recent = s.recent.map((id) => sel.project(s, id)).filter(mine).filter((p) => !s.pinned.includes(p.id)).slice(0, 6);
+  const at = (to: string) => (to === '/' ? path === '/' : path.startsWith(to));
+
+  // a place was chosen: the navigation steps back
+  useEffect(() => { nav.close(); }, [path]);
+
+  // ⌘\ : beside the dashboard it docks and undocks; over a project it comes and goes
+  const where = useRef({ inProject, collapsed: s.sidebarCollapsed });
+  where.current = { inProject, collapsed: s.sidebarCollapsed };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key !== '\\') return;
+      e.preventDefault();
+      if (where.current.inProject) nav.toggle();
+      else { nav.close(); actions.setSidebarCollapsed(!where.current.collapsed); }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
+
+  // over the work: Esc and a click on the work put it away
+  useEffect(() => {
+    if (!open || docked) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.menu')) { e.stopPropagation(); nav.close(); } };
+    const down = (e: PointerEvent) => {
+      const t = e.target instanceof Element ? e.target : null;
+      if (!t || ref.current?.contains(t) || t.closest('[data-nav-toggle], .menu')) return;
+      nav.close();
+    };
+    window.addEventListener('keydown', key, true);
+    document.addEventListener('pointerdown', down, true);
+    return () => { window.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', down, true); };
+  }, [open, docked]);
+
+  const shown = docked || open;
+
+  return (
+    <>
+      {!docked ? (
+        <>
+          {/* the window's left edge brings it for a look: the pointer has to move there, so a page that appears
+              under a resting pointer stays as it is */}
+          <div
+            className="nav-edge"
+            aria-hidden="true"
+            onPointerMove={(e) => { if (e.pointerType === 'mouse' && e.buttons === 0 && !atEdge.current) { atEdge.current = true; nav.peek(); } }}
+            onPointerLeave={() => { atEdge.current = false; nav.leave(); }}
+          />
+          {!inProject ? <NavToggle className="nav-float" /> : null}
+        </>
+      ) : null}
+      <nav
+        ref={ref}
+        id="app-nav"
+        className={`sb${docked ? '' : ' over'}${!docked && open ? ' is-open' : ''}`}
+        aria-label="Main"
+        inert={!shown ? true : undefined}
+        onPointerEnter={() => { if (!docked) nav.stay(); }}
+        onPointerLeave={(e) => { if (!docked && e.pointerType === 'mouse' && !document.querySelector('.menu')) nav.leave(); }}
+      >
+        <div className="sb-top">
+          <Link to="/" className="sb-logo" aria-label="aivideo.com, Home"><Logo height={14} /></Link>
+          {docked ? (
+            <button type="button" className="ib sm sb-toggle" onClick={() => actions.setSidebarCollapsed(true)} aria-label="Hide the navigation" title={'Hide  ⌘\\'}>
+              <Icon name="sidebar" />
+            </button>
+          ) : !inProject ? (
+            <button type="button" className="ib sm sb-toggle" onClick={() => { nav.close(); actions.setSidebarCollapsed(false); }} aria-label="Keep the navigation open" title={'Keep open  ⌘\\'}>
+              <Icon name="pin" />
+            </button>
+          ) : null}
+        </div>
+
+        <div className="sb-group">
+          <button type="button" className="sb-i" onClick={() => { nav.close(); openCommandK(); }}>
+            <NavIcon name="search" size={17} />
+            <span className="sb-l">Search</span>
+            <kbd>⌘K</kbd>
+          </button>
+          <Link to="/" className="sb-i" aria-current={at('/') ? 'page' : undefined}>
+            <NavIcon name="home" active={at('/')} size={17} /><span className="sb-l">Home</span>
+          </Link>
+          <Link to="/projects" className="sb-i" aria-current={at('/projects') ? 'page' : undefined}>
+            <NavIcon name="projects" active={at('/projects')} size={17} /><span className="sb-l">Projects</span>
+          </Link>
+          {studio ? (
+            <Link to="/library" className="sb-i" aria-current={at('/library') ? 'page' : undefined}>
+              <NavIcon name="library" active={at('/library')} size={17} /><span className="sb-l">Library</span>
+            </Link>
+          ) : null}
+        </div>
+
+        <div className="sb-scroll">
+          {pinned.length ? <ProjectList title="Pinned" items={pinned} path={path} /> : null}
+          {recent.length ? <ProjectList title="Recent" items={recent} path={path} /> : null}
+        </div>
+
+        <div className="sb-foot">
+          <Menu
+            placement="top"
+            width={248}
+            items={[
+              { header: 'View as' },
+              // the demo's people: each one opens on their own Home, with what waits for them
+              ...VIEWERS.map((id) => {
+                if (id === 'guest') return { label: 'Guest', hint: 'Review link', checked: false, onSelect: () => { actions.viewAs('guest'); navigate(routes.share('gl-money-lesson')); } };
+                const x = sel.person(s, id);
+                return { label: x.short, hint: x.role === 'client' ? 'Client' : x.title, checked: s.viewer.personId === id, onSelect: () => { actions.viewAs(id); navigate('/'); } };
+              }),
+              'sep',
+              { label: s.theme === 'light' ? 'Dark appearance' : 'Light appearance', icon: s.theme === 'light' ? 'moon' : 'sun', onSelect: () => actions.setTheme(s.theme === 'light' ? 'dark' : 'light') },
+              { label: 'Reset the demo', icon: 'history', onSelect: () => { actions.resetDemo(); side.reset(); navigate('/'); } },
+            ]}
+            trigger={(p) => (
+              <button type="button" className="sb-i sb-me" {...p} aria-label={`${me.name}, account and view`}>
+                <Avatar person={me} size="sm" />
+                <span className="sb-l ellipsis">{me.name}</span>
+              </button>
+            )}
+          />
+        </div>
+      </nav>
+    </>
+  );
+}
+
+function ProjectList({ title, items, path }: { title: string; items: Project[]; path: string }) {
+  const s = useAppState();
+  return (
+    <div className="sb-sec">
+      <div className="sb-h">{title}</div>
+      <ul>
+        {items.map((p) => {
+          const active = path === `/p/${p.id}` || path.startsWith(`/p/${p.id}/`);
+          return (
+            <li key={p.id}>
+              <Link to={openPath(s, p)} className="sb-i sb-p" aria-current={active ? 'page' : undefined} title={p.title} data-id={p.id}>
+                <span className="sb-thumb" style={{ backgroundImage: p.poster ? `url(${p.poster})` : undefined } as CSSProperties} aria-hidden="true" />
+                <span className="sb-l ellipsis">{p.title}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

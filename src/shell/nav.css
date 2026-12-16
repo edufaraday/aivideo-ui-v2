@@ -1,0 +1,103 @@
+/* The shell (prefix sb- for the left navigation, top- for the phone strip).
+   A computer: the navigation is a quiet column on the left of Home, Projects and the Library, the page takes the
+   rest. Inside a project the work has the whole window and the navigation comes over it when asked for.
+   A phone: no column. A slim strip with the mark and you, and a tab bar for the places. */
+
+:root { --nav-w: 232px; }
+
+.app { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); height: 100dvh; background: var(--bg); }
+.app.nav-docked { grid-template-columns: var(--nav-w) minmax(0, 1fr); }
+.main { position: relative; min-width: 0; min-height: 0; height: 100dvh; overflow: hidden; }
+
+/* ---------- the navigation ---------- */
+.sb {
+  --sb-hover: color-mix(in srgb, var(--ink) 5%, transparent);
+  --sb-on: color-mix(in srgb, var(--ink) 8%, transparent);
+  position: relative; z-index: 30; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100dvh;
+  padding: 12px 10px 10px; color: var(--mute); font: 450 13.5px/1 var(--font-ui); letter-spacing: -.005em;
+  user-select: none; -webkit-user-select: none;
+}
+.sb ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 1px; }
+
+.sb-top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 36px; margin-bottom: 14px; padding: 0 2px 0 10px; }
+.sb-logo { display: flex; align-items: center; height: 32px; color: var(--ink); opacity: .94; transition: opacity var(--t-fast) var(--ease); }
+.sb-logo:hover { opacity: 1; }
+/* the way to put it away is there when the pointer is */
+.sb-toggle { color: var(--faint); opacity: 0; transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.sb:hover .sb-toggle, .sb-toggle:focus-visible { opacity: 1; }
+.sb-toggle:hover { color: var(--ink); }
+
+.sb-group { flex: none; display: grid; gap: 1px; }
+.sb-i {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; height: 32px; padding: 0 10px; border: 0; border-radius: 9px;
+  background: none; color: var(--mute); font: inherit; letter-spacing: inherit; text-align: left; text-decoration: none; cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.sb-i:hover { background: var(--sb-hover); color: var(--ink); }
+.sb-i[aria-current="page"] { background: var(--sb-on); color: var(--ink); font-weight: 550; }
+.sb-i:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
+.sb-i > svg { flex: none; }
+.sb-l { min-width: 0; }
+.sb-i kbd { margin-left: auto; padding: 0; border: 0; background: none; color: var(--faint); font: 500 11px/1 var(--font-ui); letter-spacing: .02em; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.sb-i:hover kbd, .sb-i:focus-visible kbd { opacity: 1; }
+
+/* your projects: a small picture and a name */
+.sb-scroll { flex: 1; min-height: 0; margin: 0 -10px; padding: 0 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.sb-scroll::-webkit-scrollbar { display: none; }
+.sb-sec { margin-top: 22px; }
+.sb-h { display: flex; align-items: center; height: 26px; padding: 0 10px; color: var(--faint); font-size: 11.5px; font-weight: 500; letter-spacing: .01em; }
+.sb-p { height: 30px; font-size: 13px; }
+.sb-thumb { flex: none; width: 18px; height: 18px; border-radius: 5px; background: var(--surface-2) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--line); opacity: .82; transition: opacity var(--t-fast) var(--ease); }
+.sb-p:hover .sb-thumb, .sb-p[aria-current="page"] .sb-thumb { opacity: 1; }
+
+.sb-foot { flex: none; margin-top: 8px; }
+.sb-me { height: 40px; gap: 9px; color: var(--ink-2); }
+.sb-me .av { flex: none; }
+
+/* ---------- over the work (inside a project, or put away on the dashboard) ---------- */
+.sb.over {
+  position: fixed; z-index: 130; left: 8px; top: 8px; bottom: 8px; width: 248px; height: auto; border-radius: 18px;
+  background: var(--menu-bg); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6);
+  box-shadow: var(--shadow-float); opacity: 0; transform: translateX(-14px) scale(.985); transform-origin: 0 50%; pointer-events: none;
+  transition: opacity 140ms var(--ease), transform 200ms var(--ease);
+}
+.sb.over.is-open { opacity: 1; transform: none; pointer-events: auto; transition: opacity 160ms var(--ease), transform 320ms var(--ease-out); }
+.sb.over .sb-toggle { opacity: 1; }
+.nav-edge { position: fixed; z-index: 129; left: 0; top: 0; bottom: 0; width: 6px; }
+.nav-toggle { flex: none; color: var(--mute); }
+.nav-toggle:hover, .nav-toggle[aria-expanded="true"] { color: var(--ink); }
+.nav-float { position: fixed; z-index: 35; left: 14px; top: 14px; }
+
+/* ---------- phones: no column; a strip with the mark and you, and a tab bar ---------- */
+.top, .tabbar { display: none; }
+@media (max-width: 760px) {
+  :root { --gut: 16px; --topbar-h: 52px; }
+  .app, .app.nav-docked { grid-template-columns: minmax(0, 1fr); }
+  .sb, .nav-edge, .nav-float { display: none; }
+  .top {
+    position: fixed; z-index: 40; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 4px;
+    height: var(--topbar-h); padding: 0 8px 0 16px; pointer-events: none;
+  }
+  .top::before {
+    content: ""; position: absolute; inset: 0 0 -24px 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(var(--bg) 0, color-mix(in srgb, var(--bg) 86%, transparent) 55%, transparent);
+  }
+  .top > * { pointer-events: auto; }
+  .top .spacer { flex: 1; pointer-events: none; }
+  .top-logo { display: flex; align-items: center; height: 40px; color: var(--ink); }
+  .top-me { display: grid; place-items: center; width: 40px; height: 40px; margin-left: 6px; padding: 0; border: 0; border-radius: 50%; background: none; }
+  .app > .main > .page { padding-top: var(--topbar-h); }
+  .app.has-tabbar .main { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); }
+  .app.has-tabbar .main > .page { padding-bottom: 8px; }
+  .tabbar {
+    position: fixed; z-index: 90; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr);
+    height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); padding: 6px 8px env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  }
+  .tb-i { display: grid; justify-items: center; align-content: center; gap: 3px; border: 0; background: none; color: var(--mute); font: 500 11px/1 var(--font-ui); -webkit-tap-highlight-color: transparent; }
+  .tb-i[aria-current="page"], .tb-i[aria-pressed="true"] { color: var(--ink); }
+  .tb-ava[aria-pressed="true"] { color: var(--ava); }
+  .app:has(> .main > .lb) > .top::before { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) { .sb.over, .sb.over.is-open { transition: none; transform: none; } }

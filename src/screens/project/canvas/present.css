@@ -331,3 +331,6 @@
 
 /* The room (December): presenting has no bars; the names sit on the dark like the rest of the product. */
 .pr-top.glass { border-bottom: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* on a computer the chat is the project's side panel; presenting keeps the screen for the directions */
+@media (min-width: 761px) { .pr-top .pr-ava { display: none; } }

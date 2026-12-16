@@ -1,11 +1,11 @@
-/* The conversation: what people asked (right, in a quiet bubble), and what AVA did and said (left).
-   AVA's work shows as a short list of steps on a thin line; generated media sits under its step as a grid
-   that opens the Canvas. Suggestions follow AVA's last answer. */
+/* The conversation, in the language of the Notes beside it: a face, a name, when, then the words. No bubbles and no
+   sides; everyone on the project speaks in the same column, and AVA is one of them. What AVA did shows under its
+   words as a short list of steps on a thin line; generated media sits under its step as a grid that opens the
+   Canvas. Suggestions follow AVA's last answer. */
 import { useId, useState } from 'react';
-import { fmtAgoLong, sel, useAppState } from '@/data/store';
+import { fmtAgo, sel, useAppState } from '@/data/store';
 import type { AvaMessage, AvaStep, AvaStepKind } from '@/data/types';
 import { Icon } from '@/ui/Icon';
-import { AvaGlyph } from '@/ui/NavIcon';
 import { Avatar } from '@/ui/parts';
 import { STOPPED, useLiveText } from './engine';
 import { Rich, UserText } from './Rich';
@@ -15,67 +15,71 @@ type Go = (to: string) => void;
 const ICON: Record<AvaStepKind, string> = { read: 'note', search: 'search', generate: 'sparkle', edit: 'scissors', render: 'film', think: 'bolt', library: 'library' };
 const VERB: Record<AvaStepKind, string> = { read: 'read', search: 'searched', generate: 'generated', edit: 'edited', render: 'rendered', think: 'planned', library: 'used the Library' };
 
-type Group = { kind: 'user'; m: AvaMessage; i: number } | { kind: 'ava'; ms: { m: AvaMessage; i: number }[] };
+/** what one person said in a row: one face and one name over it */
+type Group = { who: string; ms: { m: AvaMessage; i: number }[] };
 
-function groupMsgs(msgs: AvaMessage[]): Group[] {
+const FIVE_MIN = 5 * 60 * 1000;
+
+function groupMsgs(msgs: AvaMessage[], me: string): Group[] {
   const out: Group[] = [];
   msgs.forEach((m, i) => {
+    const who = m.role === 'ava' ? 'ava' : m.authorId ?? me;
     const last = out[out.length - 1];
-    if (m.role === 'user') out.push({ kind: 'user', m, i });
-    else if (last?.kind === 'ava') last.ms.push({ m, i });
-    else out.push({ kind: 'ava', ms: [{ m, i }] });
+    const prev = last?.ms[last.ms.length - 1].m;
+    const near = !!prev && Math.abs(Date.parse(m.createdAt) - Date.parse(prev.createdAt)) < FIVE_MIN;
+    if (last && last.who === who && (who === 'ava' || near)) last.ms.push({ m, i });
+    else out.push({ who, ms: [{ m, i }] });
   });
   return out;
 }
 
-export function Thread({ msgs, projectId, busy, studio, onSend, go }: {
+export function Thread({ msgs, projectId, busy, studio, names, onSend, go }: {
   msgs: AvaMessage[];
   projectId?: string;
   busy: boolean;
   studio: boolean;
+  /** first names a message can speak to with @ */
+  names?: string[];
   onSend: (text: string) => void;
   go: Go;
 }) {
   const s = useAppState();
-  const groups = groupMsgs(msgs);
+  const me = s.viewer.personId;
+  const groups = groupMsgs(msgs, me);
   const lastUser = msgs.map((m) => m.role).lastIndexOf('user');
   const lastMsg = msgs[msgs.length - 1];
   const sugs = lastMsg?.role === 'ava' && !lastMsg.streaming && !busy ? (lastMsg.suggestions ?? []).filter((x) => !/\bclaude\b/i.test(x)) : [];
+  const mine = sel.me(s).short;
   return (
-    <div className="av-thread" role="log" aria-live="polite" aria-busy={busy} aria-label="Conversation with AVA">
-      {groups.map((g) =>
-        g.kind === 'user' ? (
-          <UserMsg key={g.m.id} m={g.m} mine={(g.m.authorId ?? s.viewer.personId) === s.viewer.personId} />
-        ) : (
-          <section key={g.ms[0].m.id} className="av-turn" aria-label="AVA">
-            <div className="av-turn-h">
-              <AvaGlyph size={14} />
-              <span>AVA</span>
-              <time dateTime={g.ms[0].m.createdAt}>{fmtAgoLong(g.ms[0].m.createdAt)}</time>
+    <div className="av-thread" role="log" aria-live="polite" aria-busy={busy} aria-label="The project's conversation">
+      {groups.map((g) => {
+        const first = g.ms[0].m;
+        const person = sel.person(s, g.who);
+        const ava = g.who === 'ava';
+        return (
+          <article key={first.id} className={`cm${ava ? ' cm-ava' : ''}${g.who === me ? ' cm-me' : ''}`} aria-label={ava ? 'AVA' : person.name}>
+            <header className="cm-h">
+              <Avatar person={person} size="sm" />
+              <span className="cm-name ellipsis">{ava ? 'AVA' : g.who === me ? 'You' : person.name}</span>
+              <time className="cm-ago" dateTime={first.createdAt} title={new Date(first.createdAt).toLocaleString()}>{fmtAgo(first.createdAt)}</time>
+            </header>
+            <div className="cm-b">
+              {g.ms.map(({ m, i }) =>
+                ava ? (
+                  <AvaMsg key={m.id} m={m} recent={i > lastUser} projectId={projectId} studio={studio} go={go} />
+                ) : (
+                  <p key={m.id} className="cm-text" data-id={m.id}><UserText text={m.text} names={names} me={mine} /></p>
+                ),
+              )}
             </div>
-            {g.ms.map(({ m, i }) => <AvaMsg key={m.id} m={m} recent={i > lastUser} projectId={projectId} studio={studio} go={go} />)}
-          </section>
-        ),
-      )}
+          </article>
+        );
+      })}
       {sugs.length ? (
         <div className="av-sugs" role="group" aria-label="Suggestions">
           {sugs.map((t) => <button key={t} type="button" className="av-sug" onClick={() => onSend(t)}>{t}</button>)}
         </div>
       ) : null}
-    </div>
-  );
-}
-
-function UserMsg({ m, mine }: { m: AvaMessage; mine: boolean }) {
-  const s = useAppState();
-  const person = sel.person(s, m.authorId ?? s.viewer.personId);
-  return (
-    <div className="av-u" data-id={m.id}>
-      {!mine ? <span className="av-u-name">{person.short}</span> : null}
-      <div className="av-u-row">
-        <p className="av-bubble"><UserText text={m.text} /></p>
-        <Avatar person={person} size="sm" />
-      </div>
     </div>
   );
 }

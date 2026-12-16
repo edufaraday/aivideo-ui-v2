@@ -87,3 +87,6 @@
 
 /* v2: the Canvas's floating panel has no tab header */
 .ad-head[hidden] { display: none; }
+
+/* the Editor's floating panel is the complete one: its tools as tabs, and a close button */
+.ad.is-float.has-head .ad-panel { grid-template-rows: auto minmax(0, 1fr); }

@@ -1,13 +1,15 @@
-/* AVA, the in-app copilot. A calm dock: 14px text, generous leading, compact steps on a thin line.
-   Light pink (--ava) marks AVA itself (its mark, its typing, its focus); the composer's send is the dock's one pink action.
-   On phones the dock is a full-screen sheet. The shell styles .ava-dock (column, hairline); everything else is here. */
+/* The project's chat (prefix av- for what it shares with the phone sheet, cm- for a message, chat- for its frame).
+   It reads like the Notes beside it: a face, a name, when, then the words; 14px text, generous leading, no bubbles.
+   AVA is one of the people in it: light pink (--ava) marks its face, its typing and its focus, and what it did
+   sits under its words as compact steps on a thin line. The composer's send is the one pink action.
+   On a computer the chat is a face of the project's side panel (shell/side.css); on a phone, a full-screen sheet. */
 
 /* ---------- frame ---------- */
-.av-dock.ava-dock { display: block; }
+.chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; }
+.av-dock.ava-dock { display: none; }
 /* on phones the sheet itself takes focus when it opens; it is a container, not a control */
 .av-dock.ava-dock:focus { outline: none; }
-/* fixed width inside the animating column: the dock is revealed, never squeezed and reflowed */
-.av-in { display: flex; flex-direction: column; width: calc(var(--ava-w) - 1px); height: 100%; min-height: 0; }
+.av-in { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; }
 
 /* ---------- header ---------- */
 .av-head {
@@ -44,113 +46,38 @@
 }
 .av-new .ic { width: 14px; height: 14px; }
 
-/* ---------- empty state ----------
-   AVA's mark, then a hello, then four things to ask. Flat like the rest of the platform: the mark sits on AVA's soft
-   tile inside fine hairline rings (one AVA-coloured body on the inner ring), the cards are one bordered surface split
-   by inset hairlines, and hover is the menu's surface-2. Only a fade and a rise on mount. */
-.av-empty {
-  --orb: clamp(96px, 15vh, 148px);
-  position: relative; flex: 1;
-  display: flex; flex-direction: column; justify-content: center; gap: 22px;
-  padding: 8px 20px 12px;
-}
+/* ---------- nothing said yet: who is here, one line, three things to say ---------- */
+.chat-empty { flex: 1; display: grid; align-content: end; justify-items: start; gap: 10px; padding: 24px 22px 18px; animation: av-fade 400ms var(--ease) backwards; }
+.chat-faces { display: flex; align-items: center; margin-bottom: 6px; }
+.chat-faces > * { box-shadow: 0 0 0 2px var(--bg); }
+.chat-faces > * + * { margin-left: -6px; }
+.chat-face-ava { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ava-soft); }
+.chat-empty-t { max-width: 26ch; color: var(--ink); font: 400 22px/1.2 var(--font-display); letter-spacing: -.015em; text-wrap: balance; }
+.chat-empty-t b { font-weight: inherit; }
+.chat-empty-p { max-width: 38ch; color: var(--mute); font-size: 13.5px; line-height: 1.5; }
+.chat-sugs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 
-.av-stage {
-  position: relative; display: grid; place-items: center; align-self: center;
-  margin-bottom: 2px;
-  animation: av-fade 600ms var(--ease) backwards;
-}
+/* ---------- thread: one column, the Notes' rhythm ---------- */
+.av-thread { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; align-content: start; padding: 8px 10px 20px; }
 
-.av-orb {
-  display: grid; place-items: center;
-  width: calc(var(--orb) * .5); height: calc(var(--orb) * .5); border-radius: 50%;
-  background: var(--ava-soft); color: var(--ava);
-}
-.av-orb svg { color: var(--ava) !important; width: calc(var(--orb) * .19); height: calc(var(--orb) * .19); }
-
-.av-hello { display: grid; justify-items: center; gap: 10px; text-align: center; animation: av-rise 500ms var(--ease) 80ms backwards; }
-.av-empty-t { font: 400 36px/1 var(--font-brand); letter-spacing: .02em; color: var(--ink); }
-.av-name { padding-right: .06em; /* the marker font's last stroke leans past its box */ }
-.av-empty-p { max-width: 34ch; color: var(--mute); font-size: 14px; line-height: 1.55; text-wrap: balance; }
-
-.av-cards { display: grid; gap: 10px; }
-.av-cards-h {
-  display: flex; align-items: center; gap: 10px; margin: 0 4px;
-  color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
-  animation: av-fade 500ms var(--ease) 160ms backwards;
-}
-.av-cards-h::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-
-/* one bordered group, not four boxes: rows share a flat surface and are split by inset hairlines */
-.av-list {
-  display: grid; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-card);
-  background: var(--surface);
-}
-.av-card {
-  position: relative;
-  display: grid; grid-template-columns: 32px minmax(0, 1fr) 18px; align-items: center; gap: 12px; width: 100%;
-  padding: 11px 12px 11px 10px; border: 0; border-radius: var(--r-media); background: none;
-  color: var(--ink); text-align: left;
-  animation: av-rise 400ms var(--ease) backwards;
-  transition: background var(--t-fast) var(--ease);
-}
-/* the inset hairline between rows; it steps aside for the row under the pointer */
-.av-card + .av-card::before {
-  content: ""; position: absolute; top: 0; left: 54px; right: 14px; height: 1px; pointer-events: none;
-  background: var(--line);
-  transition: opacity var(--t-fast) var(--ease);
-}
-.av-card-ic {
-  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px;
-  background: var(--surface-2); color: var(--ink-2);
-}
-.av-card-ic .ic { width: 17px; height: 17px; stroke-width: 1.6; }
-.av-card.notes .av-card-ic { background: var(--yellow-soft); color: var(--yellow); }
-.av-card-tx { display: grid; gap: 2px; min-width: 0; }
-.av-card-t { font-size: 14px; font-weight: 600; line-height: 1.3; letter-spacing: -.005em; color: var(--ink); }
-.av-card-l { font-size: 12.5px; line-height: 1.4; color: var(--mute); }
-.av-card-go {
-  display: grid; place-items: center; width: 18px; height: 18px; color: var(--mute); opacity: 0;
-  transition: opacity var(--t-fast) var(--ease);
-}
-.av-card-go .ic { width: 15px; height: 15px; }
-@media (hover: hover) {
-  .av-card:hover { background: var(--surface-2); }
-  .av-card:hover .av-card-ic { background: var(--bg); }
-  .av-card.notes:hover .av-card-ic { background: var(--yellow-soft); }
-  .av-card:hover::before, .av-card:hover + .av-card::before { opacity: 0; }
-  .av-card:hover .av-card-go { opacity: 1; color: var(--ink-2); }
-}
-@media (hover: none) { .av-card-go { opacity: .45; color: var(--faint); } }
-.av-card:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ava); }
-.av-card:focus-visible::before, .av-card:focus-visible + .av-card::before { opacity: 0; }
-.av-card:focus-visible .av-card-go { opacity: 1; }
-.av-card:active { background: var(--surface-2); }
-
-:root[data-theme="light"] .av-card.notes .av-card-ic { color: color-mix(in srgb, var(--yellow) 55%, #8a6a00); }
-
-/* ---------- thread ---------- */
-.av-thread { display: grid; gap: 24px; align-content: start; padding: 12px 20px 24px; }
-
-/* what people asked */
-.av-u { display: grid; justify-items: end; gap: 4px; min-width: 0; animation: av-in var(--t-med) var(--ease); }
-.av-u-name { margin-right: 32px; font-size: 12px; color: var(--mute); }
-.av-u-row { display: flex; align-items: flex-end; justify-content: flex-end; gap: 8px; width: 100%; min-width: 0; }
-.av-bubble {
-  max-width: calc(100% - 40px); padding: 9px 14px; border-radius: 18px 18px 6px 18px;
-  background: var(--surface-2); color: var(--ink); font-size: 14px; line-height: 1.5;
-  white-space: pre-wrap; overflow-wrap: anywhere;
-}
+.cm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; padding: 10px 12px; border-radius: 14px; animation: av-in var(--t-med) var(--ease); }
+.cm-h { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cm-name { color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.cm-ago { flex: none; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cm-b { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: start; min-width: 0; padding-left: 32px; }
+.cm-b > * { max-width: 100%; }
+.cm-text { color: var(--ink-2); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* a name someone spoke to; your own stands out the way a note's moment does */
+.cm-at { color: var(--ink); font-weight: 600; }
+.cm-at.ava { color: var(--ava); }
+.cm-at.me { margin: 0 -3px; padding: 1px 3px; border-radius: 5px; background: var(--yellow-soft); }
+.cm-ava .av.ava { background: var(--ava-soft); }
 
 /* what AVA did and said */
-.av-turn { display: grid; gap: 10px; min-width: 0; animation: av-in var(--t-med) var(--ease); }
-.av-turn-h { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--faint); }
-.av-turn-h > span { color: var(--ink-2); font-weight: 600; letter-spacing: .02em; }
-.av-turn-h time::before { content: "·"; margin-right: 6px; }
-.av-m { display: grid; gap: 12px; justify-items: start; min-width: 0; }
+.av-m { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: start; width: 100%; min-width: 0; }
 .av-m > * { max-width: 100%; }
 
-.av-txt { display: grid; gap: 10px; width: 100%; color: var(--ink-2); font-size: 14px; line-height: 1.62; overflow-wrap: anywhere; }
+.av-txt { display: grid; gap: 8px; width: 100%; color: var(--ink-2); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .av-txt strong { color: var(--ink); font-weight: 600; }
 .av-txt-h { padding-top: 4px; color: var(--ink); }
 .av-txt ul { display: grid; gap: 6px; }
@@ -191,7 +118,7 @@
 .av-link:hover .ic { transform: translateX(2px); }
 
 /* suggestions under AVA's last answer */
-.av-sugs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -10px; animation: av-in var(--t-med) var(--ease); }
+.av-sugs { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 12px 0 44px; animation: av-in var(--t-med) var(--ease); }
 .av-sug {
   display: inline-flex; align-items: center; min-height: 32px; padding: 6px 12px;
   border: 1px solid var(--line-2); border-radius: 16px; background: none; color: var(--ink-2);
@@ -258,17 +185,18 @@
 }
 .av-ref button:hover { background: var(--surface-3); color: var(--ink); }
 .av-ref-mk { color: var(--mute); font-family: var(--font-mono); }
-.av-bubble .av-ref { height: 22px; margin: 0 2px 2px 0; background: var(--surface-3); }
+.cm-text .av-ref { height: 22px; margin: 0 2px 2px 0; }
 
 /* ---------- footer: the composer ---------- */
 .av-foot { flex: none; display: grid; gap: 4px; padding: 4px 12px 12px; }
+.chat .av-foot { padding: 6px 12px 12px; }
 
 .av-comp-wrap { position: relative; }
 .av-comp {
-  display: grid; padding: 10px 8px 8px 14px; border: 1px solid var(--line-2); border-radius: 20px; background: var(--surface);
+  display: grid; padding: 10px 8px 8px 14px; border: 1px solid var(--line-2); border-radius: 18px; background: var(--surface);
   transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
-.av-comp:focus-within { border-color: color-mix(in srgb, var(--ava) 45%, var(--line-2)); box-shadow: 0 0 0 3px var(--ava-soft); }
+.av-comp:focus-within { border-color: color-mix(in srgb, var(--ink) 22%, var(--line-2)); }
 .av-refs { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 6px 8px 0; }
 .av-ta {
   display: block; width: 100%; min-height: 24px; max-height: 168px; padding: 2px 6px 4px 0;
@@ -338,31 +266,24 @@
 .av-opt-th { width: 26px; height: 26px; flex: none; border-radius: 7px; background: var(--surface-2) center / cover no-repeat; }
 .av-opt-ic { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 7px; background: var(--surface-2); color: var(--mute); }
 .av-opt-none { padding: 10px 8px; color: var(--mute); font-size: 13px; }
-
-/* ---------- desktop: keep the composer clear of the Claude tray while it is open ----------
-   The tray is centred on the window, min(980px, 100vw - 32px) wide, so it reaches into the 400px dock below 1780px. */
-@media (min-width: 761px) and (max-width: 1779px) {
-  .av-dock.av-tray .av-foot { padding-bottom: 92px; }
-}
+.av-opt-who small { min-width: 0; max-width: 46%; }
+.av-opt-ava { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--ava-soft); }
 
 /* ---------- phones: a full-screen sheet ---------- */
 @media (max-width: 760px) {
   .av-dock.ava-dock {
-    position: fixed; z-index: 125; left: 0; right: 0; bottom: auto;
+    display: block; position: fixed; z-index: 125; left: 0; right: 0; bottom: auto;
     top: var(--av-top, 0px); height: var(--av-h, 100dvh);
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
     border-left: 0; background: var(--bg);
     animation: av-up var(--t-med) var(--ease);
   }
-  .av-in { width: 100%; }
   .av-head { height: 64px; padding: 10px 8px 0 16px; touch-action: none; }
   .av-grab { display: block; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--line-2); }
   .av-head .ib, .av-comp-bar .ib { width: 40px; height: 40px; }
   .av-comp .av-send, .av-comp .av-stop { width: 40px; height: 40px; }
-  .av-thread { padding-inline: 16px; }
-  .av-empty { --orb: clamp(88px, 12vh, 124px); gap: 18px; padding: 6px 16px 10px; }
-  .av-empty-t { font-size: 34px; }
-  .av-card { padding-block: 12px; }
+  .av-thread { padding-inline: 6px; }
+  .chat-empty { padding: 20px 18px 14px; }
   .av-foot { padding: 4px 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
   .av-dock[data-kb] .av-foot { padding-bottom: 8px; }
   .av-ta { font-size: 16px; }
@@ -390,9 +311,7 @@
 @keyframes av-dot { 30% { opacity: 1; transform: translateY(-2px); } 60%, 100% { opacity: .25; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .av-dock.ava-dock, .av-u, .av-turn, .av-step, .av-sugs, .av-th img, .av-new, .av-pick, .av-card, .av-cbadge { animation: none; }
-  .av-stage, .av-hello, .av-cards-h { animation: none; }
-  .av-card-go { transition: none; }
+  .av-dock.ava-dock, .cm, .chat-empty, .av-step, .av-sugs, .av-th img, .av-new, .av-pick, .av-cbadge { animation: none; }
   .av-th-ph, .av-typing i { animation: none; opacity: .6; }
   .av-txt.live > p:last-child::after,
   .av-txt.live > blockquote:last-child::after,
@@ -403,124 +322,3 @@
 .av-pick-sep { height: 1px; margin: 4px 8px; background: var(--line); }
 .av-opt-lib { color: var(--ink-2); }
 .av-opt-lib small { display: grid; place-items: center; color: var(--faint); }
-
-/* ====================================================================================================
-   The Line (computers). One field at the foot of every screen, centred, on glass. The conversation is the same
-   object grown upward: header and thread appear above the field, inside the same sheet. A click on the work, Esc
-   or the chevron folds it back into one line.
-   ==================================================================================================== */
-@media (min-width: 761px) {
-  .av-dock.ln {
-    /* centred under the work: the window, or the stage beside a panel (AvaPanel measures and sets these) */
-    position: fixed; z-index: 45; left: var(--line-cx, 50%); bottom: var(--line-gap); translate: -50% 0;
-    display: block; width: min(var(--line-w), var(--line-max, calc(100vw - 32px))); height: auto; border: 0; background: none; overflow: visible;
-    transition: left var(--t-med) var(--ease), width var(--t-med) var(--ease);
-  }
-  /* a video is on screen and the Line is speaking to the team: the note field has the place */
-  .av-dock.ln.ln-yield { display: none; }
-  .ln .av-in {
-    /* darker than the room's glass: it also lies over paper */
-    --glass: rgb(20 20 23 / .86); --glass-2: rgb(30 30 34 / .92);
-    width: 100%; height: auto; border-radius: 28px;
-    background: var(--glass); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6);
-    box-shadow: var(--shadow-float);
-    transition: box-shadow var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
-  }
-  .ln:not(.ln-open) .av-in:hover { background: var(--glass-2); }
-  .ln .av-in:focus-within { background: var(--glass-2); box-shadow: var(--shadow-float), 0 0 0 1px var(--line-2); }
-  /* the conversation is as tall as what has been said, up to most of the window */
-  .ln.ln-open .av-in {
-    display: flex; flex-direction: column; height: auto; max-height: min(660px, calc(100dvh - var(--topbar-h) - var(--line-gap) * 2));
-    border-radius: 26px; background: rgb(22 22 25 / .96);
-    animation: ln-rise 460ms var(--ease-out);
-  }
-  .ln.ln-open .av-body { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
-  .ln.ln-open .av-scroll { position: relative; inset: auto; flex: 0 1 auto; min-height: 0; }
-  .ln.ln-open .av-content { min-height: 0; }
-  .ln.ln-open .av-head, .ln.ln-open .av-body { animation: av-fade 300ms var(--ease) 140ms backwards; }
-
-  .ln .av-head { height: 52px; padding: 0 12px 0 20px; }
-  .ln .av-word { font-size: 19px; }
-  .ln .av-thread { padding: 8px 24px 20px; }
-  .ln .av-empty { padding: 4px 24px 8px; gap: 18px; }
-  .ln .av-stage { display: none; }
-  .ln .av-hello { justify-items: start; text-align: left; }
-  .ln .av-empty-t { font: 400 30px/1.1 var(--font-display); letter-spacing: -.02em; }
-  .ln .av-empty-p { max-width: 52ch; }
-  .ln .av-list { background: rgb(255 255 255 / .03); }
-
-  .ln .av-foot { display: flex; align-items: flex-end; gap: 2px; padding: 8px; }
-  .ln.ln-open .av-foot { border-top: 1px solid var(--line); }
-  .ln .av-comp-wrap { flex: 1; min-width: 0; }
-  .ln .av-comp-wrap:has(> .av-cbadge) { margin-top: 0; }
-  .ln.ln-open .av-comp-wrap:has(> .av-cbadge) { margin-top: 38px; }
-  .ln:not(.ln-open) .av-cbadge { bottom: calc(100% + 18px); }
-  /* one thing above the Line at a time: while AVA is working or has just answered, the offer waits */
-  .ln.ln-peeking .av-cbadge { display: none; }
-  /* what could be added to a message is offered while you are writing one, not before */
-  .ln:not(.ln-open) .av-in:not(:focus-within) .av-cbadge { display: none; }
-  .ln .av-comp {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; padding: 0; border: 0; border-radius: 0; background: none;
-  }
-  .ln .av-comp:focus-within { border: 0; box-shadow: none; }
-  .ln .av-refs { grid-column: 1 / -1; padding: 6px 6px 2px 8px; }
-  .ln .av-ta { min-height: 40px; max-height: 192px; padding: 8px 8px 8px 6px; font-size: 15px; line-height: 24px; letter-spacing: -.005em; }
-  .ln .av-ta::placeholder { color: var(--mute); }
-  .ln .av-comp-bar { height: 40px; margin: 0; gap: 2px; }
-  .ln .av-comp-bar .spacer { display: none; }
-  .ln .av-comp-bar .ib { width: 36px; height: 36px; border-radius: 50%; }
-  /* the model and skills are for when you are writing; at rest the Line is a mark, a field and an arrow */
-  .ln .av-model, .ln .av-comp-bar > :first-child { display: none; }
-  .ln .av-in:focus-within .av-model, .ln.ln-open .av-model { display: inline-flex; }
-  .ln .av-in:focus-within .av-comp-bar > :first-child, .ln.ln-open .av-comp-bar > :first-child { display: inline-grid; }
-  .ln .av-comp .av-send, .ln .av-comp .av-stop { width: 40px; height: 40px; margin-left: 4px; border-radius: 50%; }
-  .ln .av-comp .av-send:disabled { background: rgb(255 255 255 / .07); color: var(--faint); }
-  .ln .av-pick { bottom: calc(100% + 14px); }
-
-  .ln-mark {
-    position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
-    background: none; transition: background var(--t-fast) var(--ease);
-  }
-  .ln-mark:hover, .ln-mark[aria-pressed="true"] { background: var(--ava-soft); }
-  .ln-mark-dot { position: absolute; top: 9px; right: 9px; width: 6px; height: 6px; border-radius: 50%; background: var(--ava); box-shadow: 0 0 0 2px var(--surface); }
-  .ln-busy .ln-mark svg, .ln-busy .ln-switch-ava svg { animation: av-pulse 1.2s var(--ease) infinite; }
-
-  /* with the conversation folded AVA answers above the Line: one line while it works, then what it said */
-  .ln-peek {
-    position: absolute; left: 0; right: 0; bottom: calc(100% + 10px); display: grid; gap: 10px; margin: 0;
-    padding: 14px 12px 10px 18px; border-radius: 22px; background: rgb(22 22 25 / .95);
-    -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); box-shadow: var(--shadow-float);
-    color: var(--ink-2); cursor: pointer; animation: ln-peek-in 420ms var(--ease-out);
-  }
-  .ln-peek-x { max-height: 92px; overflow: hidden; padding-right: 6px; }
-  .ln-peek.is-long .ln-peek-x { -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
-  .ln-peek-x .av-txt { font-size: 14px; line-height: 1.55; }
-  .ln-peek-x .av-txt > :first-child { margin-top: 0; }
-  .ln-peek-x .av-txt > :last-child { margin-bottom: 0; }
-  .ln-peek-f { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 30px; }
-  .ln-peek-open { margin-left: auto; color: var(--mute); }
-  .ln-peek-open:hover { color: var(--ink); }
-  .ln-peek.is-working {
-    left: 50%; right: auto; translate: -50% 0; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px 0 12px;
-    border-radius: var(--r-pill); cursor: default; white-space: nowrap; font-size: 13.5px; color: var(--ink-2);
-  }
-  .ln-peek.is-working svg { animation: av-pulse 1.2s var(--ease) infinite; }
-  .ln-peek-t { overflow: hidden; text-overflow: ellipsis; }
-  :root[data-theme="light"] .ln-peek { background: rgb(255 255 255 / .96); }
-}
-@keyframes ln-peek-in { from { opacity: 0; transform: translateY(8px) scale(.985); } }
-@keyframes ln-rise { from { clip-path: inset(calc(100% - var(--line-h)) 0 0 0 round 28px); } to { clip-path: inset(0 0 0 0 round 26px); } }
-
-/* who the Line speaks to while a video is on screen: a note for the team, or AVA */
-.ln-switch { flex: none; display: flex; align-items: center; gap: 0; height: 40px; padding: 3px; border-radius: var(--r-pill); background: rgb(255 255 255 / .06); }
-.ln-switch button {
-  display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute);
-  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
-}
-.ln-switch button:hover { color: var(--ink); }
-.ln-switch button[aria-checked="true"] { background: var(--yellow); color: var(--on-yellow); }
-.ln-switch .ln-switch-ava[aria-checked="true"] { background: var(--ava-soft); }
-.ln-switch .ln-switch-ava[aria-checked="false"] svg { color: var(--mute) !important; }
-:root[data-theme="light"] .ln .av-in { --glass: rgb(255 255 255 / .86); --glass-2: rgb(255 255 255 / .94); }
-:root[data-theme="light"] .ln-switch { background: rgb(0 0 0 / .05); }
-@media (prefers-reduced-motion: reduce) { .ln.ln-open .av-in, .ln.ln-open .av-head, .ln.ln-open .av-body, .ln-peek { animation: none; } }

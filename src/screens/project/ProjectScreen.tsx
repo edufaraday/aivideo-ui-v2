@@ -1,6 +1,7 @@
 /* A project is one place with three views of the same work, in the order the work happens:
    Doc (say what it is), Canvas (explore how it looks) and Editor (watch it, talk about it, cut it).
-   The top bar is shared so the project always feels like one place. */
+   The top bar is shared so the project always feels like one place; so is the panel on the right, where the
+   project's chat lives (and, while a video is on screen, its notes). */
 import { useEffect, useRef, useState } from 'react';
 import { actions, fmtAgoLong, getState, sel, useAppState } from '@/data/store';
 import type { Project } from '@/data/types';
@@ -10,10 +11,13 @@ import { Icon } from '@/ui/Icon';
 import { Avatar, Dialog, Menu } from '@/ui/parts';
 import { copyText, toast } from '@/ui/toast';
 import { NavIcon } from '@/ui/NavIcon';
+import { NavToggle } from '@/shell/Sidebar';
+import { SidePanel, SideToggle } from '@/shell/SidePanel';
+import { usePhone } from '@/ava/AvaPanel';
 import { MiniFrame } from '@/ui/MiniFrame';
 import { slideTo } from '@/app/slide';
 import { VideoView } from './video/VideoView';
-import { setEditing as setTools, useEditingPref } from './video/editing';
+import { selectTimeline } from './video/TimelineTabs';
 import { DocView } from './doc/DocView';
 import { CanvasView } from './canvas/CanvasView';
 import { Present } from './canvas/Present';
@@ -25,12 +29,13 @@ export type ProjectViewName = 'doc' | 'video' | 'canvas' | 'present';
 export function ProjectScreen({ id, view }: { id: string; view: ProjectViewName }) {
   const s = useAppState();
   const p = sel.project(s, id);
+  const phone = usePhone();
 
-  // every project opens on the work: the timeline, the media panel and AVA come when they are called
+  // every project opens on the work: the timeline and the media panel come when they are called
   useEffect(() => { if (p) { actions.touchRecent(p.id); actions.setTimelineOpen(false); } }, [p?.id]);
   // the view this person had the project in is where it opens next time
   useEffect(() => { if (p && view !== 'present') rememberView(getState(), p.id, view === 'video' ? 'editor' : view); }, [p?.id, view]);
-  // AVA called inside a project leaves with it
+  // on a phone the chat is a sheet: it leaves with the project
   useEffect(() => () => { window.setTimeout(() => { if (!window.location.pathname.includes('/p/') && getState().avaOpen) actions.avaToggle(false); }, 0); }, []);
 
   if (!p) {
@@ -43,6 +48,7 @@ export function ProjectScreen({ id, view }: { id: string; view: ProjectViewName 
     <div className="prj">
       <ProjectTopBar project={p} view={view} />
       <div className="prj-body">{view === 'doc' ? <DocView project={p} /> : view === 'canvas' ? <CanvasView project={p} /> : <VideoView project={p} mode="app" />}</div>
+      {!phone && s.viewer.role !== 'guest' ? <SidePanel projectId={p.id} /> : null}
     </div>
   );
 }
@@ -60,9 +66,6 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
   const latest = versions[versions.length - 1];
   const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState(false);
-  // watch first: the tools come with Edit, and stay for this person in this project (video/editing.ts)
-  const cut = p.versionIds.length > 0;
-  const tools = useEditingPref(s.viewer.personId, p.id) ?? !cut;
   const titleRef = useRef<HTMLInputElement>(null);
   const dirs = sel.directions(s, p.id);
   const doc = sel.doc(s, p.id);
@@ -82,6 +85,8 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
   return (
     <header className="ptb">
       <div className="ptb-l">
+        {/* a computer: the navigation comes over the work. A phone has no column, so it has a way back. */}
+        <NavToggle />
         <Link to={back} className="ib ptb-back" aria-label={back === '/' ? 'Back to Home' : 'Back'} title={back === '/' ? 'Home' : back === '/projects' ? 'Projects' : 'Back'}><Icon name="chevronLeft" /></Link>
         {editing && studio ? (
           <input
@@ -150,7 +155,12 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
               ...[...doc.history].reverse().map((h) => ({ label: `As ${sel.person(s, h.by).short} left it`, hint: fmtAgoLong(h.at), checked: h.id === snap?.id, onSelect: () => setQuery({ h: h.id }) })),
               'sep' as const,
             ] : []),
-            { label: sel.isPinned(s, p.id) ? 'Unpin from the menu' : 'Pin to the menu', icon: 'pin', onSelect: () => actions.togglePin(p.id) },
+            // a project can hold more than one video; the second one starts here
+            ...(view === 'video' && studio ? [
+              { label: 'New video in this project', icon: 'plus', onSelect: () => { const id = actions.createTimeline(p.id, { name: `Video ${tls.length + 1}`, aspect: tls[0]?.aspect ?? p.aspect }); selectTimeline(p, id); } },
+              'sep' as const,
+            ] : []),
+            { label: sel.isPinned(s, p.id) ? 'Unpin from the navigation' : 'Pin to the navigation', icon: 'pin', onSelect: () => actions.togglePin(p.id) },
             { label: sel.isFavorite(s, p.id) ? 'Remove from favourites' : 'Add to favourites', icon: 'star', onSelect: () => actions.toggleFavorite(p.id) },
             'sep',
             { label: 'Copy link to this moment', icon: 'link', onSelect: () => void copyText(window.location.href, 'Link copied') },
@@ -168,16 +178,13 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
           ]}
           trigger={(t) => <button className="ib" {...t} aria-label="More"><Icon name="more" /></button>}
         />
-        {view === 'video' && studio && cut ? (
-          <button className="btn sm ghost ptb-edit" aria-pressed={tools} onClick={() => setTools(s.viewer.personId, p.id, !tools)} title={tools ? 'Back to watching  E' : 'The editing tools  E'}>
-            <Icon name={tools ? 'check' : 'scissors'} /><span>{tools ? 'Done' : 'Edit'}</span>
-          </button>
-        ) : null}
         {/* v2: no 'Preview as the client sees it' in the header */}
         {p.shareId ? <button className="btn sm ptb-share" onClick={() => setSharing(true)} aria-label="Share"><Icon name="share" /><span>Share</span></button> : null}
-        {studio ? <button className="ib ptb-ava" aria-pressed={s.avaOpen} onClick={() => actions.avaToggle()} aria-label={s.avaOpen ? 'Close AVA' : 'Open AVA, your copilot'} title="AVA  ⌘J">
+        {/* the chat: the panel on the right on a computer, a sheet on a phone */}
+        <SideToggle />
+        <button className="ib ptb-ava" aria-pressed={s.avaOpen} onClick={() => actions.avaToggle()} aria-label={s.avaOpen ? 'Close the chat' : 'Open the chat'}>
           <NavIcon name="ava" active={s.avaOpen} />
-        </button> : null}
+        </button>
       </div>
       <ShareDialog project={p} open={sharing} onClose={() => setSharing(false)} brief={view === 'doc'} />
     </header>

@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { actions, dayFromNow, docText, fmtAgoLong, fmtDue, KIND_LABEL, libraryLink, parseDue, sel, useAppState } from '@/data/store';
 import type { DocBlock, DocBlockType, LibraryItem, Note, Person, Project, State } from '@/data/types';
 import { navigate, routes, setQuery, useLocation } from '@/app/router';
+import { openChat } from '@/shell/side';
 import { avaSend, threadKeyFor } from '@/ava/engine';
 import { Icon } from '@/ui/Icon';
 import { Avatar, Menu } from '@/ui/parts';
@@ -366,7 +367,7 @@ export function DocView({ project: p, readOnly = false, share = false }: {
     }
     if (pick.kind === 'ava') {
       actions.docPatch(p.id, b.id, { html: '' });
-      if (!s.avaOpen) actions.avaToggle(true);
+      openChat();
       avaSend(threadKeyFor(s, p.id), 'Write the brief for this project in the Doc.');
       return;
     }

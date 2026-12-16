@@ -209,7 +209,7 @@ function answerChips(ctx: ArriveCtx) {
         : 'The timeline is open, with your media beside it. Drag a clip onto the track to begin.';
     },
     [chipDescribe(w)]: () => {
-      window.setTimeout(() => document.querySelector<HTMLElement>('.ava-dock textarea')?.focus({ preventScroll: true }), 0);
+      window.setTimeout(() => document.querySelector<HTMLElement>('.side textarea.av-ta, .ava-dock textarea')?.focus({ preventScroll: true }), 0);
       return `Tell me who it’s for, how long it should run and the one thing it has to say. I’ll cut a first version from that.`;
     },
   };

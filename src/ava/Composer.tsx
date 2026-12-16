@@ -1,22 +1,23 @@
-/* The composer: one box that grows with what you type. "/" picks a skill (or anything else in the Library) and it
-   becomes a chip; the last row of that menu opens the Library itself. The / button does the same for people who
-   don't type shortcuts. When a video has open comments, a small badge floats just above the
+/* The composer: one box that grows with what you type. "@" names someone on the project (or AVA), so the message
+   is for them. "/" picks a skill (or anything else in the Library) and it becomes a chip; the last row of that
+   menu opens the Library itself. The / button does the same for people who don't type shortcuts. When a video has open comments, a small badge floats just above the
    box: one click adds them to the message as context. The model chip remembers its choice in this browser.
    Enter sends, Shift+Enter is a new line. */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { fmtTime, KIND_LABEL, sel, useAppState } from '@/data/store';
-import type { LibraryItem, LibraryKind, Note, State } from '@/data/types';
+import type { LibraryItem, LibraryKind, Note, Person, State } from '@/data/types';
 import { navigate, routes, useLocation } from '@/app/router';
 import { Icon } from '@/ui/Icon';
-import { Menu } from '@/ui/parts';
+import { AvaGlyph } from '@/ui/NavIcon';
+import { Avatar, Menu } from '@/ui/parts';
 import { MODELS, readModel, saveModel, type AvaModel } from './engine';
 import { SlashGlyph, StopGlyph } from './glyphs';
 
 type MenuItems = Parameters<typeof Menu>[0]['items'];
 type Ref = { id: string; name: string; kind: LibraryKind };
-type Picking = { mode: '/'; q: string; start: number; i: number };
-/** a row in the "/" menu: something to mention, or the way into the Library */
-type Opt = { t: 'item'; it: LibraryItem } | { t: 'lib' };
+type Picking = { mode: '/' | '@'; q: string; start: number; i: number };
+/** a row in the "/" menu (something to use, or the way into the Library) or in the "@" menu (someone to speak to) */
+type Opt = { t: 'item'; it: LibraryItem } | { t: 'lib' } | { t: 'person'; p: Person } | { t: 'ava' };
 /** the video's comments, attached to the message as context */
 type Ctx = { ids: string[]; label: string };
 
@@ -55,9 +56,11 @@ function useOpenComments(projectId?: string): Note[] {
   return sel.notes(s, projectId, v.id).filter((n) => n.status === 'open' || n.status === 'claude');
 }
 
-export function Composer({ thread, projectId, busy, autoFocus, onSend, onStop, go = navigate }: {
+export function Composer({ thread, projectId, people, busy, autoFocus, onSend, onStop, go = navigate }: {
   thread: string;
   projectId?: string;
+  /** the people "@" can name: the chat of a project passes its team; without it the box speaks to AVA alone */
+  people?: Person[];
   busy: boolean;
   autoFocus: boolean;
   onSend: (text: string, model: AvaModel) => void;
@@ -134,9 +137,16 @@ export function Composer({ thread, projectId, busy, autoFocus, onSend, onStop, g
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pick, lib, refs]);
+  /** "@": the people on the project whose name starts with what was typed, then AVA */
+  const who: Opt[] = useMemo(() => {
+    if (!pick || pick.mode !== '@') return [];
+    const q = pick.q.toLowerCase();
+    const hit = (x: Person) => !q || x.short.toLowerCase().startsWith(q) || x.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q));
+    return [...(people ?? []).filter(hit).map((p) => ({ t: 'person' as const, p })), ...(!q || 'ava'.startsWith(q) ? [{ t: 'ava' as const }] : [])];
+  }, [pick, people]);
   const options: Opt[] = useMemo(
-    () => (pick ? [...found.skills.map((it) => ({ t: 'item' as const, it })), ...found.items.map((it) => ({ t: 'item' as const, it })), { t: 'lib' as const }] : []),
-    [pick, found],
+    () => (!pick ? [] : pick.mode === '@' ? who : [...found.skills.map((it) => ({ t: 'item' as const, it })), ...found.items.map((it) => ({ t: 'item' as const, it })), { t: 'lib' as const }]),
+    [pick, found, who],
   );
 
   const focusAt = (pos?: number) => {
@@ -151,11 +161,11 @@ export function Composer({ thread, projectId, busy, autoFocus, onSend, onStop, g
 
   const addRef = (it: LibraryItem) => setRefs((r) => (r.some((x) => x.id === it.id) ? r : [...r, { id: it.id, name: it.name, kind: it.kind }]));
 
-  /** typing "/" after a space (or at the start) opens the skill picker; what follows filters it */
+  /** typing "/" or "@" after a space (or at the start) opens its picker; what follows filters it */
   const detect = (value: string, caret: number | null) => {
-    const m = /(^|\s)(\/)([^\s@/]{0,24})$/.exec(value.slice(0, caret ?? value.length));
-    if (!m) { setPick(null); return; }
-    const mode = '/' as const;
+    const m = /(^|\s)([/@])([^\s@/]{0,24})$/.exec(value.slice(0, caret ?? value.length));
+    if (!m || (m[2] === '@' && !people)) { setPick(null); return; }
+    const mode = m[2] as Picking['mode'];
     const q = m[3];
     const start = (caret ?? value.length) - q.length - 1;
     setPick((p) => ({ mode, q, start, i: p && p.mode === mode && p.q === q ? p.i : 0 }));
@@ -163,6 +173,17 @@ export function Composer({ thread, projectId, busy, autoFocus, onSend, onStop, g
 
   const choose = (o: Opt) => {
     const el = ta.current;
+    if (o.t === 'person' || o.t === 'ava') {
+      // a name stays in the words, as it would in any chat
+      const ins = `@${o.t === 'ava' ? 'AVA' : o.p.short} `;
+      if (pick && el) {
+        const caret = el.selectionStart ?? text.length;
+        setText(text.slice(0, pick.start) + ins + text.slice(Math.max(caret, pick.start + 1)));
+        focusAt(pick.start + ins.length);
+      }
+      setPick(null);
+      return;
+    }
     if (pick && el) {
       const caret = el.selectionStart ?? text.length;
       setText(text.slice(0, pick.start) + text.slice(Math.max(caret, pick.start + 1)));
@@ -241,11 +262,43 @@ export function Composer({ thread, projectId, busy, autoFocus, onSend, onStop, g
           <span className="av-cbadge-t">Added to your message</span>
         </div>
       ) : null}
-      {pick ? (
+      {pick && pick.mode === '@' ? (
+        options.length ? (
+          <div className="av-pick" role="listbox" id={listId} aria-label="People on this project">
+            {options.map((o, i) => (
+              <div
+                key={o.t === 'person' ? o.p.id : 'ava'}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === pick.i}
+                className="av-opt av-opt-who"
+                onPointerDown={(e) => e.preventDefault()}
+                onPointerEnter={() => setPick({ ...pick, i })}
+                onClick={() => choose(o)}
+              >
+                {o.t === 'person' ? (
+                  <>
+                    <Avatar person={o.p} size="sm" />
+                    <span className="ellipsis">{o.p.name}</span>
+                    <small className="ellipsis">{o.p.title}</small>
+                  </>
+                ) : (
+                  <>
+                    <span className="av-opt-ava" aria-hidden="true"><AvaGlyph size={14} /></span>
+                    <span className="ellipsis">AVA</span>
+                    <small>Does the work</small>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : null
+      ) : pick ? (
         <div className="av-pick" role="listbox" id={listId} aria-label="Skills and the Library">
           <div className="av-pick-h">Skills</div>
           {!found.skills.length ? <div className="av-opt-none">{pick.q ? <>No skill matches “{pick.q}”.</> : 'No skills yet.'}</div> : null}
           {options.map((o, i) => {
+            if (o.t !== 'item' && o.t !== 'lib') return null;
             const lead = o.t === 'item' && o.it.kind !== 'skill' && found.items[0] === o.it;
             const libRow = o.t === 'lib';
             return (
@@ -309,8 +362,8 @@ export function Composer({ thread, projectId, busy, autoFocus, onSend, onStop, g
           className="av-ta"
           rows={1}
           value={text}
-          placeholder={ctx ? 'Ask AVA about these comments…' : 'Ask AVA… type / for skills'}
-          aria-label="Message AVA"
+          placeholder={ctx ? 'Ask AVA about these comments…' : people ? (people.length ? 'Message the team, or ask AVA…' : 'Ask AVA anything about this project…') : 'Ask AVA… type / for skills'}
+          aria-label={people?.length ? 'Message the team or AVA' : 'Message AVA'}
           role="combobox"
           aria-expanded={!!pick}
           aria-controls={pick ? listId : undefined}

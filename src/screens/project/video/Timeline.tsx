@@ -1,10 +1,16 @@
-/* The timeline, revealed under the player for the studio. Feedback first: notes ride on their own lane above the
-   cut, so a note and the shot it is about line up on one ruler. Under them sit the cut (a real filmstrip), captions,
-   voice and sound effects. Blade, trim and lift are a local sketch with undo; the render itself never changes here.
-   The media panel adds to it through TIMELINE_ADD (src/shell/events.ts): clips, text, a caption style, transitions,
-   effects, voice and sound land at the playhead in their lane, selected, in the same undo history.
-   Performance: everything that doesn't move with the playhead is memoised; the playhead, the played part of the
-   waveforms and the minimap marker are transforms; pointer moves only write refs and schedule one frame. */
+/* The timeline. Closed until it is asked for; open, it is the cut and almost nothing else: one strip of film with
+   the playhead on it, a small dot above it wherever someone left a note, and the sound under it. No header, no
+   track names, no ruler, no tools to choose between. Rows for text and for added sound exist only once there is
+   something on them.
+   What you can do to a thing comes up when you pick the thing, in the transport row above (the Editor gives the
+   place, `actionsHost`): a clip offers Split and Delete, something that was added offers Remove, the sound offers
+   Mute. Undo and Reset are there only after a change, Fit only while zoomed in. A click on a clip also puts the
+   playhead there, so Split cuts where you clicked. Drag a clip's ends to trim it; drop media on the strip to add it.
+   Split, trim and delete are a local sketch with undo; the render itself never changes here. The media panel adds
+   through TIMELINE_ADD (src/shell/events.ts): clips, text, a caption style, transitions, effects, voice and sound
+   land at the playhead, selected, in the same undo history.
+   Performance: everything that doesn't move with the playhead is memoised; the playhead and the played part of the
+   waveform are transforms; pointer moves only write refs and schedule one frame. */
 import {
   memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
   type CSSProperties, type DragEvent as RDragEvent, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode,
@@ -44,36 +50,33 @@ export function itemsFromDrop(dt: DataTransfer): TimelineAdd[] {
 
 /* ---------- geometry: seconds and pixels ---------- */
 const FPS = 30;
-const LANE_PAD = 12; // px of bed before 0:00
-const END_PAD = 24; // px of bed after the end
-const RULER_H = 22; // matches --tl-ruler-h in timeline.css
-const CLIP_H = 38; // video clip height (the video row is 44px)
-const PIN_R = 10; // half the avatar on a note pin: a ranged note's bar starts behind it
+const LANE_PAD = 14; // px of bed before 0:00
+const END_PAD = 14; // px of bed after the end
+const CLIP_H = 56; // the film's height (its row is 64px; timeline.css)
 const SNAP_PX = 8;
 const MIN_CLIP = 0.2; // seconds
 const MAX_LANE_PX = 16000;
-const RULER_STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120];
 const BAR_RATES = [2.5, 5, 10, 20, 40, 80]; // waveform bars per second, picked by zoom
 const SAMPLE_RATE = 20; // resolution of waveSamples()
 
-type Tool = 'select' | 'blade';
 type Edge = 'start' | 'end';
+/** the two tracks of sound */
+type Lane = 'voice' | 'music';
 type TClip = { id: string; root: string; start: number; end: number };
-/** Something the media panel put on the timeline. Captions restyle the whole Text lane; a transition sits on a join;
+/** Something the media panel put on the timeline. Captions restyle the whole text row; a transition sits on a join;
     an effect rides on the clip under its moment. */
 type Add = { id: string; lane: TimelineAdd['lane']; label: string; start: number; end: number; src?: string; poster?: string; style?: string };
 type Snap = { clips: TClip[]; adds: Add[] };
 type Hist = { stack: Snap[]; i: number };
 type Span = { start: number; end: number };
 type Film = { kind: 'strip'; src: string; frames: number; fw: number } | { kind: 'poster'; src: string };
-type Press = { kind: 'press'; id: number; x: number; y: number; clip: string | null; note: string | null; add: string | null; mouse: boolean };
+type Press = { kind: 'press'; id: number; x: number; y: number; clip: string | null; add: string | null; lane: Lane | null; mouse: boolean };
 type Gesture =
   | { kind: 'scrub'; id: number }
   | Press
-  | { kind: 'trim'; id: number; clip: string; edge: Edge; lo: number; hi: number; from: number }
-  | { kind: 'mini'; id: number; off: number };
+  | { kind: 'trim'; id: number; clip: string; edge: Edge; lo: number; hi: number; from: number };
 type Live = {
-  pps: number; dur: number; zz: number; zMax: number; vw: number; miniW: number; tool: Tool; snap: boolean;
+  pps: number; dur: number; zz: number; zMax: number; vw: number;
   committed: TClip[]; adds: Add[]; joins: number[]; edits: number[]; targets: number[]; now: number; notes: Note[]; selId: string | null;
   onSeek: (t: number) => void; onSelectNote: (id: string) => void;
 };
@@ -147,10 +150,6 @@ function fmtTc(t: number): string {
 function focusVisible(el: Element) {
   try { return el.matches(':focus-visible'); } catch { return true; }
 }
-
-/** Pins closer than this many px stack; past MAX_STACK deep they sit under a "+N" chip. */
-const STACK_PX = 10;
-const MAX_STACK = 3;
 
 function hash(str: string) {
   let h = 2166136261;
@@ -300,11 +299,13 @@ function wavePath(samples: number[], span: Span, rate: number): string {
 /* =====================================================================================================
    Timeline
    ===================================================================================================== */
-export function Timeline({ project, version, aspect, duration, time, playing, notes, selected, onSeek, onSelectNote, blank }: {
+export function Timeline({ project, version, aspect, duration, time, playing, notes, selected, onSeek, onSelectNote, blank, actionsHost }: {
   project: Project;
   version: Version;
-  /** nothing rendered yet: empty lanes over the default length, ready for whatever is dropped on them */
+  /** nothing rendered yet: an empty strip over the default length, ready for whatever is dropped on it */
   blank?: boolean;
+  /** where the actions for the thing that is picked are drawn (the middle of the transport, above) */
+  actionsHost?: HTMLElement | null;
   /** the shape of this timeline's video (a project's timelines can differ); the project's when not given */
   aspect?: Aspect;
   duration: number;
@@ -319,11 +320,8 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
   const dur = Math.max(0.5, duration);
   const now = clamp(time, 0, dur);
 
-  const [tool, setTool] = useState<Tool>('select');
-  const [snap, setSnap] = useState(true);
   const [z, setZ] = useState(1);
   const [vw, setVw] = useState(0);
-  const [miniW, setMiniW] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [trim, setTrim] = useState<{ clip: string; edge: Edge; t: number } | null>(null);
   const [card, setCard] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -336,17 +334,15 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
   }, [project.id]);
   useSyncExternalStore(subscribeSketches, sketchVersion, sketchVersion);
   const [pickedAdd, setPickedAdd] = useState<string | null>(null);
+  /** a track of sound that was clicked: its one action (mute) comes up */
+  const [pickedLane, setPickedLane] = useState<Lane | null>(null);
   const keysId = useId();
 
   const viewRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const headsRef = useRef<HTMLDivElement | null>(null);
   const ghostRef = useRef<HTMLDivElement | null>(null);
   const ghostLabelRef = useRef<HTMLSpanElement | null>(null);
-  const bladeRef = useRef<HTMLDivElement | null>(null);
   const guideRef = useRef<HTMLDivElement | null>(null);
-  const miniRef = useRef<HTMLDivElement | null>(null);
-  const winRef = useRef<HTMLSpanElement | null>(null);
   const scrollX = useRef(0);
   const userScrollAt = useRef(0);
   /** where the timeline last scrolled itself, so a scroll event can tell that from a person scrolling */
@@ -419,7 +415,7 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
   const undo = useCallback(() => setSketch(key, (h) => (h && h.i > 0 ? { ...h, i: h.i - 1 } : h)), [key]);
   const redo = useCallback(() => setSketch(key, (h) => (h && h.i < h.stack.length - 1 ? { ...h, i: h.i + 1 } : h)), [key]);
 
-  useEffect(() => { setPicked(null); setPickedAdd(null); setTrim(null); }, [key]);
+  useEffect(() => { setPicked(null); setPickedAdd(null); setPickedLane(null); setTrim(null); }, [key]);
   // a selection that undo took away goes with it
   useEffect(() => { if (picked && !committed.some((c) => c.id === picked)) setPicked(null); }, [committed, picked]);
   useEffect(() => { if (pickedAdd && !adds.some((a) => a.id === pickedAdd)) setPickedAdd(null); }, [adds, pickedAdd]);
@@ -451,39 +447,22 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
 
   /* ---- latest values for rAF callbacks and stable handlers ---- */
   const live = useRef<Live>(null as unknown as Live);
-  live.current = { pps, dur, zz, zMax, vw: viewW, miniW, tool, snap, committed, adds, joins, edits, targets, now, notes, selId: selected?.id ?? null, onSeek, onSelectNote };
+  live.current = { pps, dur, zz, zMax, vw: viewW, committed, adds, joins, edits, targets, now, notes, selId: selected?.id ?? null, onSeek, onSelectNote };
 
-  /* ---- measure the bed and the overview bar ---- */
+  /* ---- measure the bed ---- */
   useLayoutEffect(() => {
     const view = viewRef.current;
-    const mini = miniRef.current;
     if (!view) return;
-    const measure = () => {
-      setVw(view.clientWidth);
-      if (mini) setMiniW(mini.clientWidth);
-    };
+    const measure = () => setVw(view.clientWidth);
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(view);
-    if (mini) ro.observe(mini);
     return () => ro.disconnect();
   }, []);
 
-  /** Mirror the scroll position into the minimap window (and the track headers, if the bed scrolls vertically). */
   const syncScroll = useCallback(() => {
     const v = viewRef.current;
-    if (!v) return;
-    const L = live.current;
-    scrollX.current = v.scrollLeft;
-    const win = winRef.current;
-    if (win && L.miniW) {
-      const a = clamp((v.scrollLeft - LANE_PAD) / L.pps, 0, L.dur);
-      const b = clamp((v.scrollLeft + L.vw - LANE_PAD) / L.pps, 0, L.dur);
-      win.style.transform = `translate3d(${((a / L.dur) * L.miniW).toFixed(1)}px,0,0)`;
-      win.style.width = `${Math.max(8, ((b - a) / L.dur) * L.miniW).toFixed(1)}px`;
-    }
-    const heads = headsRef.current;
-    if (heads) heads.style.transform = v.scrollTop ? `translate3d(0,${-v.scrollTop}px,0)` : '';
+    if (v) scrollX.current = v.scrollLeft;
   }, []);
 
   // keep the zoom anchor (pointer, playhead or centre) where it was on screen
@@ -495,7 +474,7 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
       v.scrollLeft = LANE_PAD + a.t * pps - a.ox;
     }
     syncScroll();
-  }, [pps, viewW, miniW, dur, syncScroll]);
+  }, [pps, viewW, dur, syncScroll]);
 
   const zoomTo = useCallback((next: number, clientX?: number) => {
     const L = live.current;
@@ -556,10 +535,8 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
   /** Where a cut or a trim lands: snapped to cuts, notes and the playhead, or else to the nearest frame. */
   const toolTime = (raw: number) => {
     const L = live.current;
-    if (L.snap) {
-      const r = snapTime(raw, L.pps, L.targets, L.now);
-      if (r.hit) return r;
-    }
+    const r = snapTime(raw, L.pps, L.targets, L.now);
+    if (r.hit) return r;
     return { t: clamp(frameRound(raw), 0, L.dur), hit: false };
   };
 
@@ -572,8 +549,7 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
     const g = gesture.current;
     // reads first
     const cr = content.getBoundingClientRect();
-    const vr = g && g.kind !== 'mini' ? view.getBoundingClientRect() : null;
-    const mr = g?.kind === 'mini' ? miniRef.current?.getBoundingClientRect() ?? null : null;
+    const vr = g ? view.getBoundingClientRect() : null;
     const sl = view.scrollLeft;
     const maxSl = view.scrollWidth - view.clientWidth;
     const raw = clamp((p.x - cr.left - LANE_PAD) / L.pps, 0, L.dur);
@@ -581,7 +557,7 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
     let edgeDir = 0;
 
     if (g?.kind === 'scrub') {
-      const r = L.snap ? snapTime(raw, L.pps, L.targets) : { t: raw, hit: false };
+      const r = snapTime(raw, L.pps, L.targets);
       if (r.hit) guide = r.t;
       if (Math.abs(r.t - L.now) > 1e-4) L.onSeek(r.t);
     } else if (g?.kind === 'trim') {
@@ -589,10 +565,6 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
       const t = clamp(r.t, g.lo, g.hi);
       if (r.hit && t === r.t) guide = t;
       setTrim((cur) => (cur && cur.clip === g.clip && cur.edge === g.edge && Math.abs(cur.t - t) < 1e-5 ? cur : { clip: g.clip, edge: g.edge, t }));
-    } else if (g?.kind === 'mini' && mr && mr.width) {
-      const tp = clamp((p.x - mr.left) / mr.width, 0, 1) * L.dur;
-      view.scrollLeft = LANE_PAD + (tp - g.off) * L.pps;
-      userScrollAt.current = performance.now();
     }
     // dragging the playhead or a trim handle past an edge scrolls time, until there is no more time that way
     if (vr && (g?.kind === 'scrub' || g?.kind === 'trim')) {
@@ -604,28 +576,17 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
       } else edgeDir = 0;
     }
 
-    const hovering = !g && p.inside;
+    // there is no ruler: the moment under the pointer shows while it is over the cut
     const ghost = ghostRef.current;
     if (ghost) {
-      const on = hovering && p.zone === 'ruler';
+      const on = !g && p.inside && !!p.zone;
       ghost.style.opacity = on ? '1' : '0';
       if (on) {
         const gx = LANE_PAD + raw * L.pps;
         ghost.style.transform = `translate3d(${gx.toFixed(1)}px,0,0)`;
-        // near either end the label leans inwards so the bed's rounded edge never clips it
+        // near either end the label leans inwards so the edge never clips it
         ghost.dataset.edge = gx < 34 ? 'start' : gx > L.dur * L.pps + LANE_PAD + END_PAD - 34 ? 'end' : '';
         if (ghostLabelRef.current) ghostLabelRef.current.textContent = fmtTc(raw);
-      }
-    }
-    const blade = bladeRef.current;
-    if (blade) {
-      const on = hovering && L.tool === 'blade' && p.zone === 'video';
-      blade.style.opacity = on ? '1' : '0';
-      if (on) {
-        const r = toolTime(raw);
-        if (r.hit) guide = r.t;
-        blade.dataset.ok = cuttable(L.committed, r.t) ? 'true' : 'false';
-        blade.style.transform = `translate3d(${(LANE_PAD + r.t * L.pps).toFixed(1)}px,0,0)`;
       }
     }
     const sg = guideRef.current;
@@ -636,8 +597,8 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
     if (edgeDir) schedule();
   };
 
-  // the hover visuals follow tool and zoom changes too
-  useEffect(() => { schedule(); }, [tool, pps, snap, schedule]);
+  // the hover visuals follow zoom changes too
+  useEffect(() => { schedule(); }, [pps, schedule]);
   useEffect(() => { setCard(null); }, [pps]);
 
   /* ---- edits ---- */
@@ -709,6 +670,7 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
       return next;
     });
     setPicked(null);
+    setPickedLane(null);
     setPickedAdd(add.lane === 'captions' ? null : id);
     if (add.lane !== 'captions' && add.lane !== 'transition' && add.lane !== 'effect' && Math.abs(add.start - t) > 0.05) L.onSeek(add.start);
     // several at once (the panel can add a set) say so in one toast, with one Undo for all of them
@@ -738,15 +700,13 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
 
   const tap = (g: Press, clientX: number) => {
     const L = live.current;
-    const raw = timeAt(clientX);
-    const note = g.note ? L.notes.find((n) => n.id === g.note) : undefined;
-    if (note) { setPicked(null); setPickedAdd(null); L.onSelectNote(note.id); L.onSeek(note.t); return; }
-    if (g.add && L.adds.some((a) => a.id === g.add)) { setPicked(null); setPickedAdd(g.add); return; }
+    const t = snapTime(timeAt(clientX), L.pps, L.targets).t;
+    if (g.add && L.adds.some((a) => a.id === g.add)) { setPicked(null); setPickedLane(null); setPickedAdd(g.add); return; }
     setPickedAdd(null);
-    if (g.clip && L.tool === 'blade') { cutAt(toolTime(raw).t); return; }
-    if (g.clip) { setPicked(g.clip); return; }
-    setPicked(null);
-    L.onSeek(L.snap ? snapTime(raw, L.pps, L.targets).t : raw);
+    // a click on a clip picks it and puts the playhead there, so Split cuts where you clicked
+    setPicked(g.clip);
+    setPickedLane(g.clip ? null : g.lane);
+    L.onSeek(t);
   };
 
   const zoneOf = (el: EventTarget | null) => (el instanceof Element ? el.closest('[data-lane]')?.getAttribute('data-lane') ?? null : null);
@@ -757,7 +717,7 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
     const view = e.currentTarget;
     ptr.current = { x: e.clientX, y: e.clientY, zone: zoneOf(el), inside: true };
     setCard(null);
-    if (el.closest('.tl-pin, .tl-more')) return; // their own clicks select the note or open the crowd
+    if (el.closest('.tl-pin')) return; // its own click opens the note
     const mouse = e.pointerType === 'mouse';
     if (mouse) view.focus({ preventScroll: true });
     const L = live.current;
@@ -789,8 +749,9 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
     if (!ptr.current.zone) return;
     const add = el.closest<HTMLElement>('[data-add]')?.dataset.add ?? null;
     const clip = add ? null : el.closest<HTMLElement>('[data-clip]')?.dataset.clip ?? null;
-    const note = el.closest<HTMLElement>('.tl-range')?.dataset.note ?? null;
-    gesture.current = { kind: 'press', id: e.pointerId, x: e.clientX, y: e.clientY, clip, note, add, mouse };
+    const zone = ptr.current.zone;
+    const lane: Lane | null = add || clip ? null : zone === 'voice' ? 'voice' : zone === 'sound' ? 'music' : null;
+    gesture.current = { kind: 'press', id: e.pointerId, x: e.clientX, y: e.clientY, clip, add, lane, mouse };
     // a mouse drag from anywhere scrubs; on touch the bed pans natively and a tap seeks
     if (mouse) { e.preventDefault(); view.setPointerCapture(e.pointerId); }
   };
@@ -813,7 +774,7 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
   const onUp = (e: RPointerEvent<HTMLDivElement>) => {
     const view = e.currentTarget;
     const g = gesture.current;
-    const mine = !!g && g.id === e.pointerId && g.kind !== 'mini';
+    const mine = !!g && g.id === e.pointerId;
     if (mine) gesture.current = null; // before the release, so the lost-capture handler finds nothing to cancel
     if (view.hasPointerCapture(e.pointerId)) view.releasePointerCapture(e.pointerId);
     if (!mine || !g) return;
@@ -835,7 +796,7 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
   const onLost = (e: RPointerEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return;
     const g = gesture.current;
-    if (!g || g.id !== e.pointerId || g.kind === 'mini') return;
+    if (!g || g.id !== e.pointerId) return;
     gesture.current = null;
     if (g.kind === 'trim') setTrim(null);
     ptr.current.zone = null;
@@ -853,36 +814,6 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
     }
     syncScroll();
     setCard((c) => (c ? null : c));
-  };
-
-  /* ---- minimap: drag the window, or click outside it to jump there ---- */
-  const onMiniDown = (e: RPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || gesture.current) return;
-    const v = viewRef.current;
-    const L = live.current;
-    const r = e.currentTarget.getBoundingClientRect();
-    if (!v || !r.width || L.zz <= 1.0001) return;
-    e.preventDefault();
-    const tp = clamp((e.clientX - r.left) / r.width, 0, 1) * L.dur;
-    const a = (v.scrollLeft - LANE_PAD) / L.pps;
-    const b = (v.scrollLeft + L.vw - LANE_PAD) / L.pps;
-    const inside = tp >= a && tp <= b;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    gesture.current = { kind: 'mini', id: e.pointerId, off: inside ? tp - a : (b - a) / 2 };
-    ptr.current.x = e.clientX;
-    schedule();
-  };
-  const onMiniMove = (e: RPointerEvent<HTMLDivElement>) => {
-    const g = gesture.current;
-    if (g?.kind !== 'mini' || g.id !== e.pointerId) return;
-    ptr.current.x = e.clientX;
-    schedule();
-  };
-  const onMiniUp = (e: RPointerEvent<HTMLDivElement>) => {
-    const g = gesture.current;
-    if (g?.kind === 'mini' && g.id === e.pointerId) gesture.current = null;
-    const el = e.currentTarget;
-    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
   };
 
   /* ---- keep the playhead in view ---- */
@@ -943,34 +874,10 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
     live.current.onSelectNote(n.id);
     live.current.onSeek(n.t);
   }, []);
-  /** "+N" on a crowded moment: zoom in around it until its pins stand apart; at full zoom, step through the
-      notes hidden under the chip. */
-  const pinMore = useCallback((group: Note[]) => {
-    const L = live.current;
-    const v = viewRef.current;
-    setCard(null);
-    const ts = group.map((n) => n.t).sort((a, b) => a - b);
-    let gap = Infinity;
-    for (let i = 1; i < ts.length; i++) {
-      const d = ts[i] - ts[i - 1];
-      if (d > 1e-3 && d < gap) gap = d;
-    }
-    const fit = L.pps / L.zz;
-    // notes on the very same frame never stand apart: step through them instead of zooming
-    const want = gap === Infinity ? 0 : 26 / gap / fit;
-    if (v && L.zz < L.zMax - 1e-3 && want > L.zz * 1.05) {
-      // keep the middle of the crowd where it is on screen
-      const mid = (ts[0] + ts[ts.length - 1]) / 2;
-      const cx = v.getBoundingClientRect().left + LANE_PAD + mid * L.pps - v.scrollLeft;
-      zoomTo(Math.min(L.zMax, Math.max(want, L.zz * 1.5)), cx);
-      return;
-    }
-    const hidden = group.slice(MAX_STACK);
-    const i = hidden.findIndex((n) => n.id === L.selId);
-    pinPick(hidden[(i + 1) % hidden.length]);
-  }, [zoomTo, pinPick]);
-
   /* ---- keys, while the timeline has focus ---- */
+  const split = () => {
+    if (!cutAt(frameRound(live.current.now))) toast('Put the playhead inside a clip to split it.');
+  };
   const onKey = (e: RKeyboardEvent<HTMLElement>) => {
     if (e.defaultPrevented) return;
     const tgt = e.target as HTMLElement;
@@ -981,11 +888,9 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
     if (mod && !e.altKey && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && !e.altKey && k === 'y') { e.preventDefault(); redo(); return; }
     if (mod || e.altKey) return;
-    const onSlider = !!tgt.closest('[role="slider"]');
     switch (k) {
       case 'ArrowLeft':
       case 'ArrowRight': {
-        if (onSlider) return;
         e.preventDefault();
         const dir = k === 'ArrowLeft' ? -1 : 1;
         const t = e.shiftKey ? L.now + dir : (Math.round(L.now * FPS) + dir) / FPS;
@@ -994,7 +899,6 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
       }
       case 'ArrowUp':
       case 'ArrowDown': {
-        if (onSlider) return;
         e.preventDefault();
         const t = k === 'ArrowUp' ? [...edits].reverse().find((x) => x < L.now - 1e-3) : edits.find((x) => x > L.now + 1e-3);
         if (t !== undefined) L.onSeek(t);
@@ -1002,23 +906,15 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
       }
       case 'Home':
       case 'End':
-        if (onSlider) return;
         e.preventDefault();
         L.onSeek(k === 'Home' ? 0 : L.dur);
         break;
-      case 'b': e.preventDefault(); setTool('blade'); break;
-      case 'v': e.preventDefault(); setTool('select'); break;
-      case 's': e.preventDefault(); setSnap((x) => !x); break;
+      case 's': e.preventDefault(); split(); break;
       case 'z': if (e.shiftKey) { e.preventDefault(); zoomTo(1); } break;
       case '+':
       case '=': e.preventDefault(); zoomStep(1.5); break;
       case '-':
       case '_': e.preventDefault(); zoomStep(1 / 1.5); break;
-      case 'Enter':
-        if (L.tool !== 'blade' || tgt.closest('button')) return;
-        e.preventDefault();
-        cutAt(frameRound(L.now));
-        break;
       case 'Delete':
       case 'Backspace':
         if (pickedAdd) { e.preventDefault(); removeAdd(pickedAdd); setPickedAdd(null); return; }
@@ -1030,103 +926,74 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
         if (card) { e.preventDefault(); setCard(null); }
         else if (pickedAdd) { e.preventDefault(); setPickedAdd(null); }
         else if (picked) { e.preventDefault(); setPicked(null); }
-        else if (L.tool === 'blade') { e.preventDefault(); setTool('select'); }
+        else if (pickedLane) { e.preventDefault(); setPickedLane(null); }
         break;
     }
   };
 
   /* ---- render ---- */
-  // The parent re-renders every frame while playing. Only the playhead, the timecode, the played part of the
-  // waves and the minimap marker change then; everything below is memoised so a frame reconciles a handful of nodes.
-  const zoomValue = zMax > 1.0001 ? Math.log(zz) / Math.log(zMax) : 0;
-  const pickedName = picked ? names[picked] : undefined;
+  // The parent re-renders every frame while playing. Only the playhead and the played part of the waveform change
+  // then; everything below is memoised so a frame reconciles a handful of nodes.
   const pickedAddName = pickedAdd ? adds.find((a) => a.id === pickedAdd)?.label : undefined;
-  const hint = pickedAddName ? `${pickedAddName}: Delete removes it` : tool === 'blade' ? 'Click a clip to cut it' : pickedName ? `${pickedName}: drag an end to trim` : changed ? 'Sketch only, not rendered' : '';
-  const canZoom = zz < zMax - 1e-3;
+  const canSplit = !!cuttable(committed, frameRound(now));
 
   const captionStyle = useMemo(() => [...adds].reverse().find((a) => a.lane === 'captions')?.label, [adds]);
-  const toolsEl = useMemo(() => (
-    <div className="tl-bar-l">
-      <div className="tl-seg" role="group" aria-label="Tool">
-        <button type="button" aria-pressed={tool === 'select'} aria-label="Select" title="Select and trim clips  V" onClick={() => setTool('select')}>
-          <Icon name="cursor" size={15} /><span className="tl-seg-t">Select</span>
+  // rows exist only for what is there: the film always, text and sound once something is on them
+  const hasText = !!captionStyle || adds.some((a) => a.lane === 'text');
+  const hasVoice = voiceSpans.length > 0 || adds.some((a) => a.lane === 'voice');
+  const hasSound = adds.some((a) => a.lane === 'music');
+
+  /** the timeline keeps the keyboard when one of its actions is clicked, so Delete and ⌘Z go on working */
+  const keepKeys = (e: RPointerEvent<HTMLElement>) => { if (e.pointerType === 'mouse') e.preventDefault(); };
+  const ctxEl = (
+    <div className="tl-ctx" role="toolbar" aria-label="Timeline actions" onPointerDown={keepKeys}>
+      {picked ? (
+        <>
+          <button type="button" className="tl-act" disabled={!canSplit} title="Split at the playhead  S" onClick={split}><Icon name="scissors" size={15} />Split</button>
+          <button type="button" className="tl-act" title="Delete this clip  ⌫" onClick={() => lift(picked)}><Icon name="trash" size={15} />Delete</button>
+        </>
+      ) : pickedAdd ? (
+        <button type="button" className="tl-act" title="Remove it  ⌫" onClick={() => { removeAdd(pickedAdd); setPickedAdd(null); }}>
+          <Icon name="trash" size={15} />Remove{pickedAddName ? <span className="tl-act-n">{pickedAddName}</span> : null}
         </button>
-        <button type="button" aria-pressed={tool === 'blade'} aria-label="Blade" title="Blade: click a clip to cut it  B" onClick={() => setTool('blade')}>
-          <Icon name="scissors" size={15} /><span className="tl-seg-t">Blade</span>
+      ) : pickedLane ? (
+        <button type="button" className="tl-act" aria-pressed={mute[pickedLane]} onClick={() => toggleMute(pickedLane)}>
+          <Icon name={mute[pickedLane] ? 'volume' : 'mute'} size={15} />{mute[pickedLane] ? 'Unmute' : 'Mute'} the {pickedLane === 'voice' ? 'voice' : 'sound'}
         </button>
-      </div>
-      <span className="tl-div" aria-hidden="true" />
-      <button type="button" className="ib sm" aria-label="Undo" title={`Undo  ${UNDO_KEYS}`} disabled={!canUndo} onClick={undo}><Icon name="undo" /></button>
-      <button type="button" className="ib sm" aria-label="Redo" title={`Redo  ${REDO_KEYS}`} disabled={!canRedo} onClick={redo}><Icon name="redo" /></button>
-      <span className="tl-div" aria-hidden="true" />
-      <button type="button" className="tl-tog" aria-pressed={snap} aria-label="Snap" title="Snap to cuts, notes and the playhead  S" onClick={() => setSnap((x) => !x)}>
-        <MagnetGlyph /><span className="tl-tog-t">Snap</span>
-      </button>
-      {hint ? (
-        <span className="tl-hint" title={changed ? 'Blade, trim and lift stay on this screen. Leave a note to ask for them in the next version.' : undefined}>{hint}</span>
       ) : null}
-      {changed ? <button type="button" className="tl-reset" title="Back to the clips as rendered" onClick={reset}>Reset</button> : null}
+      <span className="spacer" />
+      {atFit ? null : <button type="button" className="tl-act quiet" title="Show the whole cut  ⇧Z" onClick={() => zoomTo(1)}>Fit</button>}
+      {changed ? (
+        <>
+          <button type="button" className="tl-act quiet" disabled={!canUndo} title={`Undo  ${UNDO_KEYS}`} onClick={undo}>Undo</button>
+          <button type="button" className="tl-act quiet" title="Back to the cut as rendered" onClick={reset}>Reset</button>
+        </>
+      ) : null}
     </div>
-  ), [tool, canUndo, canRedo, snap, hint, changed, undo, redo, reset]);
-
-  const onZoomSlide = useCallback((v: number) => zoomTo(Math.pow(live.current.zMax, v)), [zoomTo]);
-  const zoomEl = useMemo(() => (
-    <div className="tl-bar-r">
-      <button type="button" className="ib sm tl-zbtn" aria-label="Zoom out" title="Zoom out  −" disabled={atFit} onClick={() => zoomStep(1 / 1.5)}><Icon name="minus" /></button>
-      <ZoomSlider value={zoomValue} text={atFit ? 'Whole cut' : `${zz.toFixed(1)} times`} disabled={zMax <= 1.0001} onChange={onZoomSlide} />
-      <button type="button" className="ib sm tl-zbtn" aria-label="Zoom in" title="Zoom in  +" disabled={!canZoom} onClick={() => zoomStep(1.5)}><Icon name="plus" /></button>
-      <button type="button" className="tl-fit" disabled={atFit} title="Fit the whole cut  ⇧Z" onClick={() => zoomTo(1)}>Fit</button>
-    </div>
-  ), [zoomValue, atFit, zz, zMax, canZoom, zoomStep, zoomTo, onZoomSlide]);
-
-  const headsEl = useMemo(() => (
-    <div className="tl-heads">
-      <div className="tl-heads-in" ref={headsRef}>
-        <div className="tl-corner">{blank ? null : <span className="mono" title={`Version ${version.n}`}>v{version.n}</span>}</div>
-        <div className="tl-head tl-head-notes">
-          <Icon name="note" /><span className="tl-head-name">Notes</span>
-          {openCount ? <span className="tl-head-n" title={`${openCount} open`}>{openCount}</span> : null}
-        </div>
-        <div className="tl-head"><Icon name="film" /><span className="tl-head-name">Video</span></div>
-        <div className="tl-head" title={captionStyle ? `Text · captions in ${captionStyle}` : undefined}>
-          <Icon name="text" /><span className="tl-head-name">{captionStyle ? <>Text <span className="tl-head-style">· {captionStyle}</span></> : 'Text'}</span>
-        </div>
-        <div className={`tl-head${mute.voice ? ' tl-off' : ''}`}>
-          <Icon name="mic" /><span className="tl-head-name">Voice</span>
-          <MuteButton on={mute.voice} label="voice" onToggle={() => toggleMute('voice')} />
-        </div>
-        <div className={`tl-head${mute.music ? ' tl-off' : ''}`}>
-          <Icon name="volume" /><span className="tl-head-name">Sound</span>
-          <MuteButton on={mute.music} label="sound effects" onToggle={() => toggleMute('music')} />
-        </div>
-      </div>
-    </div>
-  ), [version.n, openCount, mute.voice, mute.music, toggleMute, captionStyle]);
+  );
 
   const selId = selected?.id ?? null;
   const addedVoice = useMemo(() => <AddedBlocks adds={adds} lane="voice" pps={pps} picked={pickedAdd} />, [adds, pps, pickedAdd]);
-  // the Sound lane holds only what was laid in here (sound effects, dropped audio); no bed is drawn under it
-  const hasSound = adds.some((a) => a.lane === 'music');
   const addedSound = useMemo(() => <AddedBlocks adds={adds} lane="music" pps={pps} picked={pickedAdd} />, [adds, pps, pickedAdd]);
+  const noFilm = !!blank && !adds.some((a) => a.lane === 'video');
   const lanesEl = useMemo(() => (
     <>
-      <div className="tl-row tl-ruler" data-lane="ruler">
-        <Ruler pps={pps} dur={dur} width={contentW} />
-      </div>
-      <div className="tl-row tl-notes" data-lane="notes">
-        <NotesLane notes={notes} pps={pps} dur={dur} selectedId={selId} people={people} canZoom={canZoom} onEnter={pinEnter} onLeave={pinLeave} onPick={pinPick} onMore={pinMore} />
+      <div className="tl-row tl-marks" data-lane="ruler">
+        <Marks notes={notes} pps={pps} dur={dur} selectedId={selId} people={people} onEnter={pinEnter} onLeave={pinLeave} onPick={pinPick} />
       </div>
       <div className="tl-row tl-video" data-lane="video">
-        <VideoLane clips={clips} names={names} gaps={gaps} joins={joins} pps={pps} dur={dur} film={film} picked={tool === 'select' ? picked : null} />
+        <VideoLane clips={clips} names={names} gaps={gaps} pps={pps} dur={dur} film={film} picked={picked} />
         <AddedVideo adds={adds} clips={clips} pps={pps} picked={pickedAdd} />
-        <div className="tl-blade" ref={bladeRef} aria-hidden="true" />
+        {noFilm ? <span className="tl-empty">Drop a clip here</span> : null}
       </div>
-      <div className="tl-row tl-text" data-lane="text">
-        <TextLane captions={captions} pps={pps} styled={!!captionStyle} />
-        <AddedBlocks adds={adds} lane="text" pps={pps} picked={pickedAdd} />
-      </div>
+      {hasText ? (
+        <div className="tl-row tl-text" data-lane="text">
+          <TextLane captions={captions} pps={pps} styled={!!captionStyle} />
+          <AddedBlocks adds={adds} lane="text" pps={pps} picked={pickedAdd} />
+        </div>
+      ) : null}
     </>
-  ), [pps, dur, contentW, notes, selId, people, canZoom, pinEnter, pinLeave, pinPick, pinMore, clips, names, gaps, joins, film, tool, picked, captions, adds, pickedAdd, captionStyle]);
+  ), [pps, dur, notes, selId, people, pinEnter, pinLeave, pinPick, clips, names, gaps, film, picked, captions, adds, pickedAdd, captionStyle, hasText, noFilm]);
 
   const selColEl = useMemo(() => {
     if (!selected) return null;
@@ -1171,87 +1038,59 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
 
   return (
     <section className="tl-dock" id="vv-timeline" aria-label="Timeline" onKeyDown={onKey}>
-      <div className={`tl-panel${tool === 'blade' ? ' tl-blading' : ''}`}>
-        <header className="tl-bar">
-          {toolsEl}
-          <div className="tl-tc" role="group" aria-label={`Playhead ${fmtTc(now)} of ${fmtTc(dur)}`}>
-            <span className="tl-tc-now mono" aria-hidden="true">{fmtTc(now)}</span>
-            <span className="tl-tc-dur mono" aria-hidden="true">/ {fmtTc(dur)}</span>
-          </div>
-          {zoomEl}
-        </header>
-
-        <div className="tl-body">
-          {headsEl}
-          <div
-            className="tl-view"
-            ref={viewRef}
-            tabIndex={0}
-            role="group"
-            aria-roledescription="timeline"
-            aria-label={`Tracks of v${version.n}`}
-            aria-describedby={keysId}
-            onPointerDown={onDown}
-            onPointerMove={onMove}
-            onPointerUp={onUp}
-            onPointerCancel={onUp}
-            onLostPointerCapture={onLost}
-            onPointerLeave={onLeave}
-            onScroll={onScroll}
-            onDragOver={onDragOver}
-            onDragLeave={onDragLeave}
-            onDrop={onDrop}
-            data-drop={dropOn ? '' : undefined}
-          >
-            <div className="tl-content" ref={contentRef} style={{ width: contentW, '--tl-barw': `${barW.toFixed(2)}px` } as CSSProperties}>
-              {lanesEl}
-              <div className={`tl-row tl-audio${mute.voice ? ' tl-muted' : ''}`} data-lane="voice">
+      <div className="tl-panel">
+        <div
+          className="tl-view"
+          ref={viewRef}
+          tabIndex={0}
+          role="group"
+          aria-roledescription="timeline"
+          aria-label={blank ? 'An empty timeline' : `The cut of v${version.n}`}
+          aria-describedby={keysId}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={onUp}
+          onLostPointerCapture={onLost}
+          onPointerLeave={onLeave}
+          onScroll={onScroll}
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onDrop={onDrop}
+          data-drop={dropOn ? '' : undefined}
+        >
+          <div className="tl-content" ref={contentRef} style={{ width: contentW, '--tl-barw': `${barW.toFixed(2)}px` } as CSSProperties}>
+            {lanesEl}
+            {hasVoice ? (
+              <div className={`tl-row tl-audio${mute.voice ? ' tl-muted' : ''}${pickedLane === 'voice' ? ' tl-picked' : ''}`} data-lane="voice">
                 {voiceEl}
                 <Played x={phX} w={contentW}>{voiceEl}</Played>
                 {addedVoice}
               </div>
-              <div className={`tl-row tl-audio${mute.music ? ' tl-muted' : ''}`} data-lane="sound">
-                {hasSound ? null : <span className="tl-empty">No sound effects yet</span>}
+            ) : null}
+            {hasSound ? (
+              <div className={`tl-row tl-audio${mute.music ? ' tl-muted' : ''}${pickedLane === 'music' ? ' tl-picked' : ''}`} data-lane="sound">
                 {addedSound}
               </div>
+            ) : null}
 
-              {selColEl}
-              <div className="tl-guide" ref={guideRef} aria-hidden="true" />
-              <div className="tl-ghost" ref={ghostRef} aria-hidden="true"><span className="tl-ghost-l mono" ref={ghostLabelRef} /></div>
-              <div className="tl-ph" style={{ transform: `translate3d(${phX.toFixed(2)}px,0,0)` }} aria-hidden="true">
-                <span className="tl-ph-head" title="Drag to scrub" />
-              </div>
+            {selColEl}
+            <div className="tl-guide" ref={guideRef} aria-hidden="true" />
+            <div className="tl-ghost" ref={ghostRef} aria-hidden="true"><span className="tl-ghost-l mono" ref={ghostLabelRef} /></div>
+            <div className="tl-ph" style={{ transform: `translate3d(${phX.toFixed(2)}px,0,0)` }} aria-hidden="true">
+              <span className="tl-ph-head" title="Drag to scrub" />
             </div>
-          </div>
-          <span className="tl-frame" aria-hidden="true" />
-        </div>
-
-        <div className="tl-minirow">
-          <span aria-hidden="true" />
-          <div
-            className={`tl-mini${atFit ? ' tl-all' : ''}`}
-            ref={miniRef}
-            aria-hidden="true"
-            title={atFit ? undefined : 'Drag to move through the cut'}
-            onPointerDown={onMiniDown}
-            onPointerMove={onMiniMove}
-            onPointerUp={onMiniUp}
-            onPointerCancel={onMiniUp}
-            onLostPointerCapture={(e) => { if (e.target === e.currentTarget) onMiniUp(e); }}
-          >
-            <MiniMarks clips={committed} notes={notes} dur={dur} />
-            <span className="tl-mini-ph" style={{ transform: `translate3d(${((now / dur) * miniW).toFixed(1)}px,0,0)` }} />
-            <span className="tl-mini-win" ref={winRef} />
           </div>
         </div>
 
         <span className="vh" id={keysId}>
-          Left and right arrows move one frame, with Shift one second. Up and down jump between cuts. V selects, B blades,
-          S turns snapping on or off, plus and minus zoom, Shift Z fits the whole cut. In Blade, Enter cuts at the playhead.
-          Delete lifts the selected clip. {IS_MAC ? 'Command' : 'Control'} Z undoes.
+          Click a clip to pick it. S splits it at the playhead, Delete removes it, and dragging its ends trims it.
+          Left and right arrows move one frame, with Shift one second. Up and down jump between cuts. Plus and minus
+          zoom, Shift Z shows the whole cut. {IS_MAC ? 'Command' : 'Control'} Z undoes.
         </span>
       </div>
 
+      {actionsHost ? createPortal(ctxEl, actionsHost) : null}
       {card && cardNote
         ? createPortal(<NoteCard note={cardNote} person={people(cardNote.authorId)} status={noteStatus(s, cardNote)} x={card.x} y={card.y} />, document.body)
         : null}
@@ -1263,22 +1102,6 @@ export function Timeline({ project, version, aspect, duration, time, playing, no
    Parts
    ===================================================================================================== */
 
-function MagnetGlyph() {
-  return (
-    <svg className="ic" viewBox="0 0 24 24" aria-hidden="true" style={{ width: 15, height: 15 }}>
-      <path d="M5.5 4.5h4.5v7.2a2 2 0 0 0 4 0V4.5h4.5v7.2a6.5 6.5 0 0 1-13 0zM5.5 8.5H10M14 8.5h4.5" />
-    </svg>
-  );
-}
-
-function MuteButton({ on, label, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
-  return (
-    <button type="button" className="tl-mute" aria-pressed={on} aria-label={`Mute ${label}`} title={on ? `Unmute ${label}` : `Mute ${label}`} onClick={onToggle}>
-      <Icon name={on ? 'mute' : 'volume'} size={14} />
-    </button>
-  );
-}
-
 /** The played part of a lane: the same waves, a touch brighter, revealed up to the playhead with two transforms. */
 function Played({ x, w, children }: { x: number; w: number; children: ReactNode }) {
   return (
@@ -1288,145 +1111,20 @@ function Played({ x, w, children }: { x: number; w: number; children: ReactNode 
   );
 }
 
-function ZoomSlider({ value, text, disabled, onChange }: { value: number; text: string; disabled: boolean; onChange: (v: number) => void }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const drag = useRef<number | null>(null);
-  const want = useRef(0);
-  const raf = useRef(0);
-  const change = useRef(onChange);
-  change.current = onChange;
-  useEffect(() => () => { if (raf.current) cancelAnimationFrame(raf.current); raf.current = 0; }, []);
-
-  const at = (x: number) => {
-    const r = ref.current?.getBoundingClientRect();
-    return r && r.width > 14 ? clamp((x - r.left - 7) / (r.width - 14), 0, 1) : value;
-  };
-  const push = (v: number) => {
-    want.current = v;
-    if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; change.current(want.current); });
-  };
-  const down = (e: RPointerEvent<HTMLDivElement>) => {
-    if (disabled || e.button !== 0) return;
-    e.preventDefault();
-    e.currentTarget.focus({ preventScroll: true });
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = e.pointerId;
-    push(at(e.clientX));
-  };
-  const move = (e: RPointerEvent<HTMLDivElement>) => { if (drag.current === e.pointerId) push(at(e.clientX)); };
-  const up = (e: RPointerEvent<HTMLDivElement>) => {
-    if (drag.current !== e.pointerId) return;
-    drag.current = null;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-  };
-  const key = (e: RKeyboardEvent<HTMLDivElement>) => {
-    if (disabled) return;
-    let v: number | null = null;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') v = value + 0.05;
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') v = value - 0.05;
-    else if (e.key === 'PageUp') v = value + 0.2;
-    else if (e.key === 'PageDown') v = value - 0.2;
-    else if (e.key === 'Home') v = 0;
-    else if (e.key === 'End') v = 1;
-    if (v === null) return;
-    e.preventDefault();
-    onChange(clamp(v, 0, 1));
-  };
-
-  return (
-    <div
-      ref={ref}
-      className="tl-zs"
-      role="slider"
-      tabIndex={disabled ? -1 : 0}
-      aria-label="Zoom"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(value * 100)}
-      aria-valuetext={text}
-      aria-disabled={disabled || undefined}
-      title="Zoom"
-      style={{ '--v': value.toFixed(4) } as CSSProperties}
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={up}
-      onPointerCancel={up}
-      onKeyDown={key}
-    >
-      <span className="tl-zs-track"><span className="tl-zs-fill" /></span>
-      <span className="tl-zs-thumb" />
-    </div>
-  );
-}
-
-/* Ticks adapt to zoom: a labelled major every 72px or more, minors at least 7px apart. */
-const Ruler = memo(function Ruler({ pps, dur, width }: { pps: number; dur: number; width: number }) {
-  const step = RULER_STEPS.find((x) => x * pps >= 72) ?? RULER_STEPS[RULER_STEPS.length - 1];
-  const minor = [step / 10, step / 5, step / 4, step / 2].find((m) => m * pps >= 7) ?? step;
-  let mi = '';
-  let ma = '';
-  const labels: number[] = [];
-  const n = Math.floor(dur / minor + 1e-6);
-  for (let i = 0; i <= n; i++) {
-    const t = i * minor;
-    const x = (Math.round(LANE_PAD + t * pps) + 0.5).toFixed(1);
-    const q = t / step;
-    if (Math.abs(q - Math.round(q)) < 1e-6) {
-      ma += `M${x} ${RULER_H - 8}V${RULER_H}`;
-      labels.push(Math.round(q) * step);
-    } else {
-      mi += `M${x} ${RULER_H - 4}V${RULER_H}`;
-    }
-  }
-  return (
-    <>
-      <svg className="tl-ticks" width={width} height={RULER_H} viewBox={`0 0 ${width} ${RULER_H}`} aria-hidden="true">
-        <path className="tl-mi" d={mi} />
-        <path className="tl-ma" d={ma} />
-      </svg>
-      {labels.map((t) => (
-        <span key={t} className="tl-tick-l mono" style={{ left: LANE_PAD + t * pps }} aria-hidden="true">{step < 1 ? fmtTc(t) : fmtTime(t)}</span>
-      ))}
-    </>
-  );
-});
-
-/* Each note is a pin with its author at its moment; a ranged note's avatar sits at the start of a translucent
-   capsule that runs to the end of its span. Pins that crowd stack with an offset (the stem under each one still
-   marks the exact time); a crowd deeper than MAX_STACK tucks the rest under a "+N" chip that zooms in on it. */
-const NotesLane = memo(function NotesLane({ notes, pps, dur, selectedId, people, canZoom, onEnter, onLeave, onPick, onMore }: {
+/* The marks above the cut: one small dot at each note's moment (a note about a stretch of time also underlines
+   it). Hovering a dot says who and what; a click opens the note where the notes are. */
+const Marks = memo(function Marks({ notes, pps, dur, selectedId, people, onEnter, onLeave, onPick }: {
   notes: Note[];
   pps: number;
   dur: number;
   selectedId: string | null;
   people: (id: string) => Person;
-  canZoom: boolean;
   onEnter: (n: Note, el: HTMLElement, pointerType?: string) => void;
   onLeave: () => void;
   onPick: (n: Note) => void;
-  onMore: (group: Note[]) => void;
 }) {
-  if (!notes.length) return <span className="tl-empty">No notes on this version</span>;
+  if (!notes.length) return null;
   const sorted = [...notes].sort((a, b) => a.t - b.t || a.id.localeCompare(b.id));
-  type Pin = { n: Note; x: number; hx: number; depth: number; group: Note[] };
-  const pins: Pin[] = [];
-  const crowds: { group: Note[]; x: number }[] = [];
-  let group: Note[] = [];
-  let last = -Infinity;
-  let anchor = 0;
-  let depth = 0;
-  for (const n of sorted) {
-    const x = LANE_PAD + clamp(n.t, 0, dur) * pps;
-    if (x - last < STACK_PX) depth++;
-    else { depth = 0; group = []; anchor = x; }
-    group.push(n);
-    const hx = depth ? Math.min(last + STACK_PX, anchor + STACK_PX * MAX_STACK) : x;
-    last = hx;
-    pins.push({ n, x, hx, depth, group });
-  }
-  for (const p of pins) {
-    if (p.depth === MAX_STACK && p.group.length > MAX_STACK + 1) crowds.push({ group: p.group, x: p.hx });
-  }
   return (
     <>
       {sorted.filter((n) => n.tEnd !== undefined && n.tEnd > n.t).map((n) => {
@@ -1436,54 +1134,29 @@ const NotesLane = memo(function NotesLane({ notes, pps, dur, selectedId, people,
           <span
             key={`r-${n.id}`}
             className={`tl-range${isOpen(n) ? '' : ' tl-done'}${n.id === selectedId ? ' tl-sel' : ''}`}
-            data-note={n.id}
-            style={{ left: LANE_PAD + a * pps - PIN_R, width: PIN_R * 2 + Math.max(0, (b - a) * pps - PIN_R) }}
+            style={{ left: LANE_PAD + a * pps, width: Math.max(0, (b - a) * pps) }}
             aria-hidden="true"
           />
         );
       })}
-      {pins.map(({ n, x }) => (
-        <span key={`t-${n.id}`} className={`tl-ptick${isOpen(n) ? '' : ' tl-done'}`} style={{ left: x }} aria-hidden="true" />
-      ))}
-      {pins.map(({ n, hx, depth, group: g }) => {
+      {sorted.map((n) => {
         const p = people(n.authorId);
-        const first = n.body.split('\n')[0];
         const on = n.id === selectedId;
-        const under = depth >= MAX_STACK && g.length > MAX_STACK + 1;
         return (
           <button
             key={n.id}
             type="button"
             data-id={n.id}
-            className={`tl-pin${isOpen(n) ? '' : ' tl-done'}${on ? ' tl-sel' : ''}${under ? ' tl-under' : ''}`}
-            style={{ left: hx }}
-            aria-label={`${p.name} at ${fmtTime(n.t)}: ${first}`}
+            className={`tl-pin${isOpen(n) ? '' : ' tl-done'}${on ? ' tl-sel' : ''}`}
+            style={{ left: LANE_PAD + clamp(n.t, 0, dur) * pps }}
+            aria-label={`${p.name} at ${fmtTime(n.t)}: ${n.body.split('\n')[0]}`}
             aria-current={on ? 'true' : undefined}
             onPointerEnter={(e) => onEnter(n, e.currentTarget, e.pointerType)}
             onPointerLeave={onLeave}
             onFocus={(e) => { if (focusVisible(e.currentTarget)) onEnter(n, e.currentTarget); }}
             onBlur={onLeave}
             onClick={() => onPick(n)}
-          >
-            <Avatar person={p} size="xs" title="" />
-          </button>
-        );
-      })}
-      {crowds.map(({ group: g, x }) => {
-        const more = g.length - MAX_STACK;
-        const zoom = canZoom && g.some((n) => Math.abs(n.t - g[0].t) > 1e-3);
-        return (
-          <button
-            key={`m-${g[0].id}`}
-            type="button"
-            className={`tl-more${zoom ? '' : ' tl-step'}`}
-            style={{ left: x }}
-            aria-label={`${more} more notes here. ${zoom ? 'Zoom in to see them' : 'Show the next one'}`}
-            title={zoom ? 'Zoom in to see them' : 'Show the next one'}
-            onClick={() => onMore(g)}
-          >
-            +{more}
-          </button>
+          />
         );
       })}
     </>
@@ -1508,12 +1181,11 @@ function NoteCard({ note, person, status, x, y }: { note: Note; person: Person; 
   );
 }
 
-/* The cut: rounded clips with a real filmstrip, joins marked with a diamond, gaps left by a lift or a trim. */
-const VideoLane = memo(function VideoLane({ clips, names, gaps, joins, pps, dur, film, picked }: {
+/* The cut: rounded clips with a real filmstrip, and the gaps a delete or a trim leaves. */
+const VideoLane = memo(function VideoLane({ clips, names, gaps, pps, dur, film, picked }: {
   clips: TClip[];
   names: Record<string, string>;
   gaps: Span[];
-  joins: number[];
   pps: number;
   dur: number;
   film: Film;
@@ -1532,9 +1204,6 @@ const VideoLane = memo(function VideoLane({ clips, names, gaps, joins, pps, dur,
       })}
       {clips.map((c) => (
         <ClipBox key={c.id} c={c} name={names[c.id] ?? 'Clip'} on={c.id === picked} pps={pps} dur={dur} film={film} />
-      ))}
-      {joins.map((j) => (
-        <span key={`j${j}`} className="tl-join" style={{ left: LANE_PAD + j * pps }} aria-hidden="true" />
       ))}
     </>
   );
@@ -1593,7 +1262,7 @@ function FilmTiles({ c, w, pps, dur, film }: { c: TClip; w: number; pps: number;
 }
 
 const TextLane = memo(function TextLane({ captions, pps, styled }: { captions: Caption[]; pps: number; styled: boolean }) {
-  if (!captions.length) return <span className="tl-empty">No captions in this cut</span>;
+  if (!captions.length) return null;
   return (
     <>
       {captions.map((c) => {
@@ -1609,7 +1278,7 @@ const TextLane = memo(function TextLane({ captions, pps, styled }: { captions: C
 });
 
 const Waves = memo(function Waves({ spans, paths, pps, label, kind }: { spans: Span[]; paths: string[]; pps: number; label: string; kind: 'voice' }) {
-  if (!spans.length) return <span className="tl-empty">No voice in this cut</span>;
+  if (!spans.length) return null;
   return (
     <>
       {spans.map((sp, i) => {
@@ -1628,19 +1297,6 @@ const Waves = memo(function Waves({ spans, paths, pps, label, kind }: { spans: S
           </div>
         );
       })}
-    </>
-  );
-});
-
-const MiniMarks = memo(function MiniMarks({ clips, notes, dur }: { clips: TClip[]; notes: Note[]; dur: number }) {
-  return (
-    <>
-      {clips.map((c) => (
-        <span key={c.id} className="tl-mini-clip" style={{ left: `${(c.start / dur) * 100}%`, width: `max(1px, calc(${((c.end - c.start) / dur) * 100}% - 1px))` }} />
-      ))}
-      {notes.map((n) => (
-        <span key={n.id} className={`tl-mini-note${isOpen(n) ? '' : ' tl-done'}`} style={{ left: `${clamp(n.t / dur, 0, 1) * 100}%` }} />
-      ))}
     </>
   );
 });

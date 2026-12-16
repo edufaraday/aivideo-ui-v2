@@ -31,6 +31,8 @@ const P: Record<string, string> = {
   timeline: 'M4 6h9M4 12h16M4 18h6M15 4v4M17 10v4M12 16v4',
   assets: 'M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z',
   sidebar: 'M4 5h16v14H4zM9.5 5v14',
+  panel: 'M4 5h16v14H4zM14.5 5v14',
+  chat: 'M4.5 6.5A1.5 1.5 0 0 1 6 5h12a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 18 16h-6.2L8 19.5V16H6a1.5 1.5 0 0 1-1.5-1.5zM8.5 9.3h7M8.5 12h4.5',
   mic: 'M12 4a2.5 2.5 0 0 0-2.5 2.5v5a2.5 2.5 0 0 0 5 0v-5A2.5 2.5 0 0 0 12 4zM6.5 11a5.5 5.5 0 0 0 11 0M12 16.5V20',
   arrowUp: 'M12 19V5M6 11l6-6 6 6',
   arrowRight: 'M5 12h14M13 6l6 6-6 6',

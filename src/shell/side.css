@@ -1,0 +1,49 @@
+/* The project's side panel (prefix side-). A column on the right, under the project's bar: hairline on its left,
+   two words at its head (Chat, Notes), then the face that is up. The words are the Notes panel's own heading
+   style, so the two faces read as one family. */
+:root { --side-w: 380px; }
+
+.side { position: relative; z-index: 6; display: flex; flex-direction: column; width: var(--side-w); min-width: 0; min-height: 0; border-left: 1px solid var(--line); background: var(--bg); }
+.side-h { flex: none; display: flex; align-items: center; gap: 6px; height: 52px; padding: 0 10px 0 22px; }
+.side-tabs { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.side-word {
+  position: relative; display: inline-flex; align-items: baseline; height: 32px; padding: 0; border: 0; background: none; color: var(--faint);
+  font: 600 15px/32px var(--font-ui); letter-spacing: -.005em; cursor: pointer; transition: color var(--t-fast) var(--ease);
+}
+h2.side-word { cursor: default; }
+.side-word:hover { color: var(--ink-2); }
+.side-word.is-on { color: var(--ink); }
+.side-word:focus-visible { outline: 2px solid var(--pink); outline-offset: 4px; border-radius: 4px; }
+.side-n { margin-left: 6px; color: var(--mute); font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.side-word.is-on .side-n { color: var(--yellow); }
+:root[data-theme="light"] .side-word.is-on .side-n { color: #7a5b00; }
+
+/* who is in the chat: their faces, then AVA's mark */
+.side-faces { display: flex; align-items: center; margin-right: 6px; }
+.side-faces > * { box-shadow: 0 0 0 2px var(--bg); }
+.side-faces > * + * { margin-left: -6px; }
+.side-face-ava { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ava-soft); }
+.side-x { color: var(--faint); }
+.side-x:hover { color: var(--ink); }
+
+.side-pane { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.side-pane[hidden] { display: none; }
+
+/* the Notes face: the Editor's notes, drawn here */
+.side-notes .vv-ph { flex: none; padding: 0 14px 10px 22px; border-bottom: 0; }
+.side-notes .vv-ph .t-h3 { display: none; }
+.side-notes .vv-ph-row:first-child { justify-content: flex-start; }
+.side-notes .vv-list { flex: 1; }
+.side-notes .vv-comp { flex: none; }
+
+/* the button in the project's bar */
+.side-toggle { position: relative; color: var(--mute); }
+.side-toggle:hover, .side-toggle[aria-pressed="true"] { color: var(--ink); }
+.side-toggle[aria-pressed="true"] { background: var(--surface); }
+.side-dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 2px var(--bg); }
+
+/* a narrow window: the panel lies over the work instead of taking a column from it */
+@media (max-width: 1099px) {
+  .side { position: absolute; z-index: 40; right: 0; top: var(--topbar-h); bottom: 0; width: min(var(--side-w), calc(100vw - 56px)); box-shadow: -24px 0 60px rgb(0 0 0 / .35); }
+}
+@media (max-width: 760px) { .side, .side-toggle { display: none; } }

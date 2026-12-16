@@ -4,6 +4,8 @@ import { actions, FrozenState, getState, LIBRARY_KINDS, resumeGenerations, useAp
 import type { LibraryKind } from '@/data/types';
 import { FrozenLocation, match, navigate, routes, useLocation } from './router';
 import { TopBar } from '@/shell/TopBar';
+import { Sidebar } from '@/shell/Sidebar';
+import { isPhone, side } from '@/shell/side';
 import { CommandK } from '@/shell/CommandK';
 import { TabBar } from '@/shell/TabBar';
 import { AvaPanel } from '@/ava/AvaPanel';
@@ -11,14 +13,12 @@ import { Toasts } from '@/ui/toast';
 import { KeepHost } from '@/screens/library/Keep';
 import { SaveFormatDialog } from '@/formats/SaveFormatDialog';
 import { Home } from '@/screens/home/Home';
-import { More } from '@/screens/home/More';
 import { Projects } from '@/screens/projects/Projects';
 import { ProjectScreen } from '@/screens/project/ProjectScreen';
 import { Share } from '@/screens/share/Share';
 import { useFlow } from '@/flow/flow';
 
-// the Library is the heaviest screen (a whole canvas): it loads when it is opened, not with the app.
-// It stays out of the left menu and search; AVA's "/" menu opens it.
+// the Library is the heaviest screen: it loads when it is opened, not with the app.
 const Library = lazy(() => import('@/screens/library/Library').then((m) => ({ default: m.Library })));
 
 /* v2: the Claude page is put away for now; its old links land on Home. */
@@ -42,18 +42,22 @@ export function App() {
   // generations left running finish after a reload
   useEffect(() => { resumeGenerations(); }, []);
 
-  // global key: ⌘J opens the conversation above the Line
+  // global key: ⌘J is the chat. In a project it is the panel on the right; on a phone, a sheet over any screen.
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
-      if (mod && (e.key === 'j' || e.key === 'J')) { e.preventDefault(); if (getState().viewer.role !== 'guest') actions.avaToggle(); }
+      if (!mod || (e.key !== 'j' && e.key !== 'J')) return;
+      e.preventDefault();
+      if (getState().viewer.role === 'guest') return;
+      if (isPhone()) actions.avaToggle();
+      else if (/\/p\/[^/]+/.test(window.location.pathname) && !/\/share\//.test(window.location.pathname)) side.toggle();
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, []);
 
   useEffect(() => {
-    // on a phone AVA is a full-screen sheet: moving to another place puts it away
+    // on a phone the chat is a full-screen sheet: moving to another place puts it away
     if (window.matchMedia('(max-width: 760px)').matches && getState().avaOpen) actions.avaToggle(false);
   }, [path]);
 
@@ -74,7 +78,6 @@ export function App() {
   if (share) screen = <Share shareId={share.sid} timelineId={share.tl} />;
   else if (path === '/' || RETIRED(path)) screen = <Home />;
   else if (path === '/projects') screen = <Projects />;
-  else if (path === '/more') screen = <More />;
   else if (path === '/library') screen = <Library />;
   else if ((m = match('/library/item/:id', path))) screen = <Library itemId={m.id} />;
   else if ((m = match('/library/:lib/item/:id', path))) screen = <Library libraryId={m.lib} itemId={m.id} />;
@@ -85,16 +88,16 @@ export function App() {
   else if ((m = match('/p/:id/present', path))) screen = <ProjectScreen id={m.id} view="present" />;
   else screen = <NotFound />;
 
-  // inside a project (Doc, Canvas, Editor, Present) and on review links there is no top strip of ours and no
+  // inside a project (Doc, Canvas, Editor, Present) and on review links the phone has no strip of ours and no
   // tab bar: the project's own strip carries the way back.
   const bare = !!share || isProject;
-  // The Line: one field at the foot of every screen (AvaPanel). Home has it in the middle of the page instead;
-  // clients inside a project and guests on a review link leave notes, they do not talk to AVA there.
-  const lineOk = s.viewer.role !== 'guest' && !share && !(isProject && s.viewer.role === 'client');
-  const lineOn = lineOk && path !== '/' && !path.endsWith('/present');
-  const avaOn = lineOk && s.avaOpen;
-  // phones: the tab bar is for moving between places
+  const guest = s.viewer.role === 'guest';
+  // the left navigation: beside Home, Projects and the Library; over the work inside a project (Sidebar.tsx)
+  const nav = !share && !guest;
+  const docked = nav && !isProject && !s.sidebarCollapsed;
+  // phones: the tab bar is for moving between places, and the chat is a sheet
   const tabbar = !bare;
+  const sheet = !guest && !share && s.avaOpen;
 
   /* The Flow (src/flow, MOTION.md): from Enter on the dashboard until the project has settled, the dashboard stays
      mounted (the same Sidebar and Home instances, frozen on the address and state they had) as the outgoing layer,
@@ -109,11 +112,12 @@ export function App() {
   return (
     <>
       <div
-        className={`app${bare ? ' bare' : ''}${inProject ? ' in-prj' : ''}${avaOn ? ' ava-on' : ''}${lineOn ? ' has-line' : ''}${tabbar ? ' has-tabbar' : ''}${flowOn ? ' flow-on' : ''}${layered ? ' flow-layered' : ''}`}
+        className={`app${bare ? ' bare' : ''}${inProject ? ' in-prj' : ''}${docked ? ' nav-docked' : ''}${tabbar ? ' has-tabbar' : ''}${flowOn ? ' flow-on' : ''}${layered ? ' flow-layered' : ''}`}
         style={flowVars}
       >
         <FrozenLocation.Provider value={out ? out.loc : null}>
           <FrozenState.Provider value={out ? out.state : null}>
+            {nav ? <Sidebar key="nav" /> : null}
             {!bare || layered ? <TopBar key="top" /> : null}
             {layered ? (
               <main key="page" className="main" data-flow-layer="out" aria-hidden="true"><Suspense fallback={null}><Home /></Suspense></main>
@@ -123,7 +127,7 @@ export function App() {
           </FrozenState.Provider>
         </FrozenLocation.Provider>
         {inProject ? <main key="prj" className="main" id="main"><Suspense fallback={null}>{screen}</Suspense></main> : null}
-        {lineOn || avaOn ? <AvaPanel key="ava" line={lineOn} /> : null}
+        {sheet ? <AvaPanel key="ava" /> : null}
       </div>
       {tabbar || layered ? <TabBar /> : null}
       <CommandK />

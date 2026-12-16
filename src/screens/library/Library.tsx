@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { LibraryItem, LibraryKind } from '@/data/types';
 import { actions, getState, KIND_LABEL, LIBRARY_KINDS, sel, useAppState } from '@/data/store';
 import { navigate, routes } from '@/app/router';
+import { openChat } from '@/shell/side';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
 import { Sheet } from '@/ui/parts';
@@ -317,7 +318,7 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
   /* AVA opens beside the inspector on desktop; on a phone AVA takes the screen, so the item sheet steps aside */
   const askAva = () => {
     if (L.current.phone && L.current.itemId) closeItem();
-    actions.avaToggle(true);
+    openChat();
   };
 
   /* ---------- sections ---------- */
@@ -621,7 +622,7 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
       if (e.defaultPrevented) return;
       const t = e.target as HTMLElement | null;
       const typing = !!t?.closest?.('input, textarea, select, [contenteditable="true"]');
-      const elsewhereFocus = !!t?.closest?.('.ava-dock, .ctray, .sb, .sb-overlay');
+      const elsewhereFocus = !!t?.closest?.('.ava-dock, .side, .ctray, .sb');
       const mod = e.metaKey || e.ctrlKey || e.altKey;
       if (e.key === '/' && !typing && !mod) {
         if (overlay()) return;

@@ -93,8 +93,27 @@ export function Rich({ text, go, projectId, live }: { text: string; go: Go; proj
   );
 }
 
-/** what a person typed, with skill references as chips; comments added as context show as one quiet chip */
-export function UserText({ text: raw }: { text: string }) {
+/** "@Sofia" and "@AVA" in what a person typed: the name stands out, and your own name a little more */
+function mentions(str: string, names: string[], me: string | undefined, key: string): ReactNode[] {
+  const known = [...new Set([...names, 'AVA'])].map((n) => n.replace(/[^\p{L}\p{N} ]/gu, '')).filter(Boolean);
+  if (!known.length || !str.includes('@')) return [str];
+  const re = new RegExp('(^|\\s)@(' + known.join('|') + ')(?![\\w-])', 'gi');
+  const out: ReactNode[] = [];
+  let last = 0;
+  let i = 0;
+  for (const m of str.matchAll(re)) {
+    const at = (m.index ?? 0) + m[1].length;
+    if (at > last) out.push(str.slice(last, at));
+    const name = known.find((n) => n.toLowerCase() === m[2].toLowerCase()) ?? m[2];
+    out.push(<span key={`${key}.${i++}`} className={`cm-at${name === 'AVA' ? ' ava' : ''}${me && name === me ? ' me' : ''}`}>@{name}</span>);
+    last = at + 1 + m[2].length;
+  }
+  if (last < str.length) out.push(str.slice(last));
+  return out;
+}
+
+/** what a person typed, with names and skill references standing out; comments added as context show as one quiet chip */
+export function UserText({ text: raw, names = [], me }: { text: string; names?: string[]; me?: string }) {
   const s = useAppState();
   const out: ReactNode[] = [];
   const cm = COMMENTS_RE.exec(raw);
@@ -113,7 +132,7 @@ export function UserText({ text: raw }: { text: string }) {
   let i = 0;
   for (const m of text.matchAll(/([@/])\[([^\]]+)\]\s?/g)) {
     const at = m.index ?? 0;
-    if (at > last) out.push(text.slice(last, at));
+    if (at > last) out.push(...mentions(text.slice(last, at), names, me, `t${i}`));
     const item = sel.library(s).find((x) => x.name === m[2] && (m[1] === '/' ? x.kind === 'skill' : true));
     out.push(
       <span key={i++} className="av-ref" data-id={item?.id} title={item ? `${KIND_LABEL[item.kind].one}: ${item.name}` : m[2]}>
@@ -123,6 +142,6 @@ export function UserText({ text: raw }: { text: string }) {
     );
     last = at + m[0].length;
   }
-  if (last < text.length) out.push(text.slice(last));
+  if (last < text.length) out.push(...mentions(text.slice(last), names, me, 'end'));
   return <>{out}</>;
 }
