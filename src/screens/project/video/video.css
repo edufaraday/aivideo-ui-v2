@@ -196,7 +196,7 @@
 .vv-tlbtn:hover { background: var(--surface); color: var(--ink); }
 .vv-tlbtn[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
 .vv-tr-mid { display: flex; align-items: center; flex: 1; min-width: 0; height: 32px; margin: 0 8px; }
-.vv-transport.bare { width: min(100%, 720px); }
+.vv-transport.bare { width: min(100%, 720px); justify-content: center; }
 @container vv-stage (max-width: 540px) { .vv-tlbtn span { display: none; } .vv-tlbtn { padding: 0 9px; } }
 .vv-tl-wrap { min-height: 0; }
 
@@ -637,6 +637,9 @@
   box-shadow: inset 0 0 0 1px var(--line), 0 30px 80px -30px rgb(0 0 0 / .7);
   transition: box-shadow var(--t-med) var(--ease), color var(--t-fast) var(--ease), transform var(--t-med) var(--ease-out);
 }
+/* the frame with its one control under it, on the frame's own axis: the timeline belongs to the film, not to the window */
+.vv-start-unit { display: grid; justify-items: center; gap: 14px; width: 100%; min-width: 0; }
+.vv-start-unit > .vv-tlbtn { margin: 0; }
 .vv-start-plus {
   display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--ink-2);
   background: rgb(255 255 255 / .07); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform var(--t-med) var(--ease-out);

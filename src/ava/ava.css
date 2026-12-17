@@ -1,7 +1,8 @@
 /* The project's chat (prefix av- for what it shares with the phone sheet, cm- for a message, chat- for its frame).
-   It reads like the Notes beside it: a face, a name, when, then the words; 14px text, generous leading, no bubbles.
-   AVA is one of the people in it: light pink (--ava) marks its face, its typing and its focus, and what it did
-   sits under its words as compact steps on a thin line. The composer's send is the one pink action.
+   The conversation is the only thing drawn. Nothing has an outline: what you said is a soft bubble on the right, a
+   teammate's words a bubble on the left under their name, and AVA speaks in plain text on the page. What AVA did
+   is one grey line; what could be said next is plain lines. The field at the foot is a soft shape with no border,
+   and the arrow that sends appears with the first letter. Light pink (--ava) marks AVA; send is the one pink action.
    On a computer the chat is a face of the project's side panel (shell/side.css); on a phone, a full-screen sheet. */
 
 /* ---------- frame ---------- */
@@ -46,32 +47,36 @@
 }
 .av-new .ic { width: 14px; height: 14px; }
 
-/* ---------- nothing said yet: who is here, one line, three things to say ---------- */
-.chat-empty { flex: 1; display: grid; align-content: end; justify-items: start; gap: 10px; padding: 24px 22px 18px; animation: av-fade 400ms var(--ease) backwards; }
-.chat-faces { display: flex; align-items: center; margin-bottom: 6px; }
-.chat-faces > * { box-shadow: 0 0 0 2px var(--bg); }
-.chat-faces > * + * { margin-left: -6px; }
-.chat-face-ava { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ava-soft); }
-.chat-empty-t { max-width: 26ch; color: var(--ink); font: 400 22px/1.2 var(--font-display); letter-spacing: -.015em; text-wrap: balance; }
-.chat-empty-t b { font-weight: inherit; }
-.chat-empty-p { max-width: 38ch; color: var(--mute); font-size: 13.5px; line-height: 1.5; }
-.chat-sugs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* ---------- nothing said yet: who is here, in one grey line, and three things to say ---------- */
+.chat-empty { flex: 1; display: grid; align-content: end; justify-items: start; gap: 2px; padding: 24px 22px 8px; animation: av-fade 400ms var(--ease) backwards; }
+.chat-empty-p { margin: 0 0 8px; color: var(--faint); font-size: 13px; line-height: 1.5; }
 
-/* ---------- thread: one column, the Notes' rhythm ---------- */
-.av-thread { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; align-content: start; padding: 8px 10px 20px; }
+/* ---------- thread ---------- */
+.av-thread { display: flex; flex-direction: column; gap: 18px; padding: 14px 22px 22px; }
 
-.cm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; padding: 10px 12px; border-radius: 14px; animation: av-in var(--t-med) var(--ease); }
-.cm-h { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.cm-name { color: var(--ink); font-size: 13.5px; font-weight: 600; }
-.cm-ago { flex: none; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
-.cm-b { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: start; min-width: 0; padding-left: 32px; }
-.cm-b > * { max-width: 100%; }
-.cm-text { color: var(--ink-2); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* a time, only where the conversation paused */
+.cm-when { align-self: center; margin: 4px 0 -6px; color: var(--faint); font-size: 11.5px; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+
+.cm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; min-width: 0; animation: av-in var(--t-med) var(--ease); }
+.cm-who { display: inline-flex; align-items: center; gap: 5px; color: var(--mute); font-size: 12px; font-weight: 500; line-height: 1; }
+.cm-them .cm-who { padding-left: 28px; }
+.cm-row { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
+.cm-row > .av { flex: none; margin-bottom: 1px; }
+.cm-bubs { display: grid; grid-template-columns: minmax(0, auto); gap: 3px; justify-items: start; min-width: 0; max-width: calc(100% - 34px); }
+.cm-me .cm-bubs { margin-left: auto; justify-items: end; }
+.cm-bub {
+  max-width: 100%; margin: 0; padding: 8px 13px; border-radius: 18px; background: var(--surface); color: var(--ink);
+  font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.cm-me .cm-bub { background: var(--surface-2); }
+.cm-me .cm-bub:last-child { border-bottom-right-radius: 6px; }
+.cm-them .cm-bub:last-child { border-bottom-left-radius: 6px; }
 /* a name someone spoke to; your own stands out the way a note's moment does */
 .cm-at { color: var(--ink); font-weight: 600; }
 .cm-at.ava { color: var(--ava); }
 .cm-at.me { margin: 0 -3px; padding: 1px 3px; border-radius: 5px; background: var(--yellow-soft); }
-.cm-ava .av.ava { background: var(--ava-soft); }
+.cm-ava { gap: 8px; }
+.cm-ava .cm-who .ic { color: var(--ava); }
 
 /* what AVA did and said */
 .av-m { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: start; width: 100%; min-width: 0; }
@@ -87,7 +92,9 @@
   margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--surface);
   box-shadow: inset 2px 0 0 var(--yellow); color: var(--ink); white-space: pre-wrap;
 }
-.av-txt .tc { margin: 0 1px; vertical-align: 1px; }
+.av-txt .tc { height: auto; margin: 0; padding: 0 1px; border-radius: 4px; background: none; font-size: .93em; vertical-align: baseline; }
+.av-txt button.tc:hover { background: var(--yellow-soft); color: var(--yellow); }
+:root[data-theme="light"] .av-txt button.tc:hover { color: #7a5b00; }
 /* AVA still typing: a thin caret after the last word */
 .av-txt.live > p:last-child::after,
 .av-txt.live > blockquote:last-child::after,
@@ -106,61 +113,55 @@
 .av-typing i:nth-child(2) { animation-delay: .15s; }
 .av-typing i:nth-child(3) { animation-delay: .3s; }
 
-/* a link AVA offers: a small pill */
+/* a link AVA offers: words with an arrow */
 .av-link {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px 6px 14px;
-  border: 0; border-radius: 16px; background: var(--surface-2); color: var(--ink);
-  font-size: 13px; font-weight: 600; line-height: 1.3; text-align: left;
-  transition: background var(--t-fast) var(--ease);
+  display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0; border: 0; background: none; color: var(--ink);
+  font-size: 13.5px; font-weight: 600; line-height: 1.3; text-align: left;
+  text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: 4px;
+  transition: text-decoration-color var(--t-fast) var(--ease);
 }
-.av-link:hover { background: var(--surface-3); }
+.av-link:hover { text-decoration-color: currentColor; }
 .av-link .ic { transition: transform var(--t-fast) var(--ease); }
 .av-link:hover .ic { transform: translateX(2px); }
 
-/* suggestions under AVA's last answer */
-.av-sugs { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 12px 0 44px; animation: av-in var(--t-med) var(--ease); }
+/* what could be said next: plain lines under AVA's last answer */
+.av-sugs { display: grid; justify-items: start; gap: 2px; margin-top: -8px; animation: av-in var(--t-med) var(--ease); }
 .av-sug {
-  display: inline-flex; align-items: center; min-height: 32px; padding: 6px 12px;
-  border: 1px solid var(--line-2); border-radius: 16px; background: none; color: var(--ink-2);
-  font-size: 13px; font-weight: 500; line-height: 1.3; text-align: left;
-  transition: background var(--t-fast) var(--ease), border-color var(--t-fast), color var(--t-fast);
+  display: inline-flex; align-items: baseline; gap: 8px; min-height: 26px; padding: 3px 0; border: 0; background: none; color: var(--mute);
+  font-size: 13.5px; font-weight: 450; line-height: 1.35; text-align: left; transition: color var(--t-fast) var(--ease);
 }
-.av-sug:hover { border-color: transparent; background: var(--surface-2); color: var(--ink); }
+.av-sug::before { content: "↳"; flex: none; color: var(--faint); font-size: 12px; transition: color var(--t-fast) var(--ease); }
+.av-sug:hover, .av-sug:focus-visible { color: var(--ink); }
+.av-sug:hover::before { color: var(--ava); }
 
-/* ---------- steps: compact, on one thin line ---------- */
-.av-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; min-width: 0; }
+/* ---------- what AVA did: one grey line that opens into its steps ---------- */
+.av-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: start; width: 100%; min-width: 0; }
 .av-work-h {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 10px 0 12px;
-  border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--mute);
-  font-size: 13px; text-align: left; transition: background var(--t-fast), color var(--t-fast);
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 22px; padding: 0;
+  border: 0; background: none; color: var(--mute); font-size: 12.5px; text-align: left; transition: color var(--t-fast);
 }
-.av-work-h:hover { background: var(--surface); color: var(--ink); }
-.av-work-n { flex: none; margin-left: auto; color: var(--faint); font-variant-numeric: tabular-nums; }
-.av-work-chev { flex: none; transition: transform var(--t-fast) var(--ease); }
+.av-work-h:hover { color: var(--ink); }
+.av-work-chev { flex: none; opacity: .7; transition: transform var(--t-fast) var(--ease); }
 .av-work-h[aria-expanded="true"] .av-work-chev { transform: rotate(180deg); }
 
-.av-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.av-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; width: 100%; margin: 0; padding: 0; list-style: none; }
 .av-step {
-  position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) 16px;
-  column-gap: 10px; row-gap: 8px; align-items: start;
+  position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr) 14px;
+  column-gap: 8px; row-gap: 8px; align-items: start;
   animation: av-in var(--t-med) var(--ease);
 }
-.av-step:not(:last-child)::after { content: ""; position: absolute; left: 10.5px; top: 25px; bottom: -7px; width: 1px; background: var(--line-2); }
-.av-step-ic {
-  display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
-  background: var(--surface); color: var(--mute); box-shadow: inset 0 0 0 1px var(--line);
-  transition: background var(--t-med) var(--ease), color var(--t-med) var(--ease);
-}
-.av-step-ic .ic { width: 12px; height: 12px; stroke-width: 1.9; }
-.av-step.run .av-step-ic { background: var(--ava-soft); color: var(--ava); box-shadow: none; }
-.av-step-t { display: grid; gap: 1px; min-width: 0; padding-top: 2px; line-height: 1.4; }
-.av-step-l { color: var(--ink-2); font-size: 13px; font-weight: 500; }
+.av-step-ic { display: grid; place-items: center; width: 16px; height: 18px; color: var(--faint); transition: color var(--t-med) var(--ease); }
+.av-step-ic .ic { width: 13px; height: 13px; stroke-width: 1.8; }
+.av-step.run .av-step-ic { color: var(--ava); }
+.av-step-t { display: grid; gap: 1px; min-width: 0; line-height: 1.4; }
+.av-step-l { color: var(--mute); font-size: 12.5px; }
 .av-step.run .av-step-l { color: var(--ink); }
-.av-step.stop .av-step-l { color: var(--mute); }
-.av-step-d { color: var(--mute); font-size: 12px; overflow-wrap: anywhere; }
-.av-step-s { display: grid; place-items: center; width: 16px; height: 22px; color: var(--mute); }
-.av-step-s .ic { width: 14px; height: 14px; }
-.av-spin { width: 12px; height: 12px; border-radius: 50%; border: 1.6px solid var(--line-2); border-top-color: var(--ava); animation: av-spin .8s linear infinite; }
+.av-step-d { color: var(--faint); font-size: 12px; overflow-wrap: anywhere; }
+.av-step-s { display: grid; place-items: center; width: 14px; height: 18px; color: var(--faint); }
+.av-step-s .ic { width: 13px; height: 13px; }
+/* done is the ordinary case and says nothing; only work in progress and work that was stopped are marked */
+.av-step:not(.run):not(.stop) .av-step-s { visibility: hidden; }
+.av-spin { width: 11px; height: 11px; border-radius: 50%; border: 1.6px solid var(--line-2); border-top-color: var(--ava); animation: av-spin .8s linear infinite; }
 
 /* generated media under its step: six across, like the old thread; opens the Playground */
 .av-grid { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
@@ -185,72 +186,35 @@
 }
 .av-ref button:hover { background: var(--surface-3); color: var(--ink); }
 .av-ref-mk { color: var(--mute); font-family: var(--font-mono); }
-.cm-text .av-ref { height: 22px; margin: 0 2px 2px 0; }
+.cm-bub .av-ref { height: 22px; margin: 0 2px 2px 0; background: none; padding: 0; color: var(--mute); }
+.av-ref-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--yellow); }
 
-/* ---------- footer: the composer ---------- */
+/* ---------- footer: the field ---------- */
 .av-foot { flex: none; display: grid; gap: 4px; padding: 4px 12px 12px; }
-.chat .av-foot { padding: 6px 12px 12px; }
+.chat .av-foot { padding: 6px 14px 14px; }
 
 .av-comp-wrap { position: relative; }
+/* a soft shape with no border; the arrow that sends appears with the first letter */
 .av-comp {
-  display: grid; padding: 10px 8px 8px 14px; border: 1px solid var(--line-2); border-radius: 18px; background: var(--surface);
-  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 6px; min-height: 44px; padding: 6px 6px 6px 16px;
+  border-radius: 22px; background: var(--surface); transition: background var(--t-fast) var(--ease);
 }
-.av-comp:focus-within { border-color: color-mix(in srgb, var(--ink) 22%, var(--line-2)); }
-.av-refs { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 6px 8px 0; }
+.av-comp:focus-within { background: color-mix(in srgb, var(--surface-2) 70%, var(--surface)); }
+.av-refs { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 6px 6px 0; }
 .av-ta {
-  display: block; width: 100%; min-height: 24px; max-height: 168px; padding: 2px 6px 4px 0;
-  border: 0; outline: none; background: none; color: var(--ink); font-size: 14px; line-height: 1.5;
+  flex: 1 1 0; display: block; min-width: 0; min-height: 32px; max-height: 168px; padding: 5px 0;
+  border: 0; outline: none; background: none; color: var(--ink); font-size: 14px; line-height: 22px;
   resize: none; overflow-y: auto;
 }
 .av-ta::placeholder { color: var(--faint); }
 .av-ta:focus-visible { outline: none; }
-.av-comp-bar { display: flex; align-items: center; gap: 2px; margin: 6px 0 0 -6px; }
-.av-comp-bar .ib { color: var(--mute); }
-.av-comp-bar .ib:hover, .av-comp-bar .ib[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
-.av-model {
-  display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 10px;
-  border: 0; border-radius: var(--r-pill); background: none; color: var(--mute); font-size: 13px; font-weight: 500; white-space: nowrap;
-  transition: background var(--t-fast), color var(--t-fast);
-}
-.av-model:hover, .av-model[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
-.av-comp .av-send, .av-comp .av-stop { width: 32px; height: 32px; margin-left: 4px; }
+.av-comp .av-send, .av-comp .av-stop { flex: none; width: 32px; height: 32px; }
+.av-comp .av-send { opacity: 0; transform: scale(.7); pointer-events: none; transition: opacity var(--t-fast) var(--ease), transform var(--t-med) var(--spring); }
+.av-comp.has .av-send { opacity: 1; transform: none; pointer-events: auto; }
 .av-comp .av-send .ic { width: 17px; height: 17px; stroke-width: 2; }
-.av-comp .av-send:disabled { background: var(--surface-3); color: var(--faint); pointer-events: none; }
 .av-comp .av-stop { background: var(--ink); color: var(--bg); }
 .av-comp .av-stop:hover { background: var(--ink-2); color: var(--bg); }
 .av-comp .av-stop .ic { width: 14px; height: 14px; }
-
-/* the video's comments as context: a small flat pill just above the composer, outside it, on the left */
-/* it floats above the composer, so the composer makes room for it: it never sits on top of the thread's last chips */
-.av-comp-wrap:has(> .av-cbadge) { margin-top: 40px; }
-.av-cbadge {
-  position: absolute; z-index: 4; left: 0; bottom: calc(100% + 8px); max-width: 100%;
-  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px 0 12px;
-  border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--bg-raise); box-shadow: var(--shadow-1, none);
-  color: var(--ink); font-size: 12.5px; font-weight: 500; white-space: nowrap;
-  animation: av-badge 220ms var(--ease) both;
-}
-.av-cbadge-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 3px var(--yellow-soft); }
-.av-cbadge-t { min-width: 0; color: var(--ink-2, var(--ink)); }
-.av-cbadge-add {
-  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px 0 8px;
-  border: 0; border-radius: var(--r-pill); background: var(--ava-soft); color: var(--ava); font: inherit; font-weight: 600;
-  transition: background var(--t-fast), color var(--t-fast);
-}
-.av-cbadge-add:hover { background: color-mix(in srgb, var(--ava) 18%, transparent); }
-.av-cbadge-add .ic { width: 13px; height: 13px; stroke-width: 2.2; }
-.av-cbadge-x {
-  flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
-  border: 0; border-radius: 50%; background: none; color: var(--faint);
-}
-.av-cbadge-x:hover { background: var(--surface-2); color: var(--ink); }
-.av-cbadge-add:focus-visible, .av-cbadge-x:focus-visible { outline: 2px solid var(--ava); outline-offset: 1px; }
-.av-cbadge.done { gap: 6px; padding-right: 12px; color: var(--mute); }
-.av-cbadge.done .ic { width: 13px; height: 13px; color: var(--ava); }
-.av-ref-notes { gap: 7px; padding-left: 9px; }
-.av-ref-notes .av-cbadge-dot { width: 6px; height: 6px; box-shadow: none; }
-@keyframes av-badge { from { opacity: 0; transform: translateY(6px); } }
 
 /* the / picker, just above the composer */
 .av-pick {
@@ -280,23 +244,20 @@
   }
   .av-head { height: 64px; padding: 10px 8px 0 16px; touch-action: none; }
   .av-grab { display: block; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--line-2); }
-  .av-head .ib, .av-comp-bar .ib { width: 40px; height: 40px; }
+  .av-head .ib { width: 40px; height: 40px; }
   .av-comp .av-send, .av-comp .av-stop { width: 40px; height: 40px; }
-  .av-thread { padding-inline: 6px; }
+  .av-thread { padding-inline: 16px; }
   .chat-empty { padding: 20px 18px 14px; }
   .av-foot { padding: 4px 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
   .av-dock[data-kb] .av-foot { padding-bottom: 8px; }
   .av-ta { font-size: 16px; }
-  .av-model, .av-sug, .av-link, .av-work-h { min-height: 40px; }
+  .av-sug, .av-link, .av-work-h { min-height: 40px; }
   .av-opt { min-height: 44px; }
   .av-ref button { position: relative; width: 28px; height: 28px; margin-right: -8px; }
   /* a 40px finger target around the small remove mark */
   .av-ref button::after { content: ""; position: absolute; inset: -6px; }
   .av-th-btn:hover img { transform: none; }
   .av-new { height: 40px; padding-inline: 12px 16px; }
-  .av-cbadge { height: 40px; padding-left: 14px; }
-  .av-cbadge-add { height: 32px; padding-inline: 10px 12px; }
-  .av-cbadge-x { width: 32px; height: 32px; }
 }
 
 /* ---------- motion ---------- */
@@ -311,7 +272,7 @@
 @keyframes av-dot { 30% { opacity: 1; transform: translateY(-2px); } 60%, 100% { opacity: .25; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .av-dock.ava-dock, .cm, .chat-empty, .av-step, .av-sugs, .av-th img, .av-new, .av-pick, .av-cbadge { animation: none; }
+  .av-dock.ava-dock, .cm, .chat-empty, .av-step, .av-sugs, .av-th img, .av-new, .av-pick { animation: none; }
   .av-th-ph, .av-typing i { animation: none; opacity: .6; }
   .av-txt.live > p:last-child::after,
   .av-txt.live > blockquote:last-child::after,

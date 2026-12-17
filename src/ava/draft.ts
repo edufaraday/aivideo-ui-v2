@@ -1,7 +1,7 @@
 /* AVA writes on the page. No model runs in this prototype: the outline below is what a brief needs, in the
    prompt's own words where it can be, put down a line at a time so it reads as being written. */
 import { actions, docText, getState, sel } from '@/data/store';
-import type { DocBlock } from '@/data/types';
+import { isTextBlock, type DocBlock } from '@/data/types';
 
 type Line = Omit<DocBlock, 'id'>;
 
@@ -27,7 +27,7 @@ export function draftBrief(projectId: string, prompt?: string): number {
   const said = prompt ?? p.brief;
   const lines = outline(said, p.aspect);
   // after the last line that says something; an empty line stays last, ready to be written on
-  let after: string | null = [...doc.blocks].reverse().find((b) => b.type === 'media' || b.type === 'frame' || docText(b.html))?.id ?? null;
+  let after: string | null = [...doc.blocks].reverse().find((b) => !isTextBlock(b.type) || docText(b.html))?.id ?? null;
   lines.forEach((l, i) => {
     window.setTimeout(() => {
       if (!sel.project(getState(), projectId)) return;

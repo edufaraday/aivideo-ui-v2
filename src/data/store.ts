@@ -7,6 +7,7 @@ import type {
   Activity, ClaudeTarget, Direction, Doc, DocBlock, LibraryItem, LibraryKind, Note, NoteStatus, Permissions, Person, Project,
   ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect,
 } from './types';
+import { isTextBlock } from './types';
 
 const KEY = 'aivideo.state';
 const VERSION = STATE_VERSION;
@@ -414,7 +415,7 @@ export const libraryIdsIn = (blocks: { html: string }[]): string[] => [...new Se
 function touchDoc(s: State, d: Doc) {
   const me = s.viewer.personId;
   const stale = Date.now() - new Date(d.updatedAt).getTime() > 30 * 60_000;
-  const has = d.blocks.some((b) => plain(b.html) || b.type === 'media' || b.type === 'frame');
+  const has = d.blocks.some((b) => plain(b.html) || !isTextBlock(b.type));
   if (has && (d.updatedBy !== me || stale)) {
     const p = s.projects.find((x) => x.id === d.projectId);
     d.history.push({ id: uid('snap'), at: d.updatedAt, by: d.updatedBy, title: p?.title ?? '', blocks: structuredClone(d.blocks) });
@@ -744,7 +745,7 @@ export const actions = {
       const d = docOf(s, projectId);
       const i = d.blocks.findIndex((x) => x.id === blockId);
       let j = i - 1;
-      while (j >= 0 && (d.blocks[j].type === 'media' || d.blocks[j].type === 'frame')) j--;
+      while (j >= 0 && !isTextBlock(d.blocks[j].type)) j--;
       if (i < 0 || j < 0) return;
       touchDoc(s, d);
       const prev = d.blocks[j];
@@ -1034,13 +1035,13 @@ export const actions = {
 
   /* --- Playground --- */
   /** Start generations. In this prototype each one resolves to existing media after a few seconds. */
-  generate(input: { projectId: string; kind: GenKind; prompt: string; model: string; aspect?: Aspect; count?: number; folder?: string; by?: string }): string[] {
+  generate(input: { projectId: string; kind: GenKind; prompt: string; model: string; aspect?: Aspect; count?: number; folder?: string; by?: string; want?: Generation['want'] }): string[] {
     const ids: string[] = [];
     update((s) => {
       for (let i = 0; i < (input.count ?? 1); i++) {
         const id = uid('gen');
         ids.push(id);
-        s.generations.unshift({ id, projectId: input.projectId, kind: input.kind, prompt: input.prompt.trim(), model: input.model, src: '', aspect: input.aspect ?? '9:16', status: 'generating', createdAt: nowIso(), by: input.by ?? s.viewer.personId, folder: input.folder });
+        s.generations.unshift({ id, projectId: input.projectId, kind: input.kind, prompt: input.prompt.trim(), model: input.model, src: '', aspect: input.aspect ?? '9:16', status: 'generating', createdAt: nowIso(), by: input.by ?? s.viewer.personId, folder: input.folder, ...(input.want ? { want: input.want } : {}) });
       }
     });
     ids.forEach((id, i) => window.setTimeout(() => resolveGeneration(id), 3200 + i * 900 + Math.random() * 1600));
@@ -1200,7 +1201,8 @@ function resolveGeneration(id: string) {
   const k = poolTurn++;
   update((s) => {
     const x = s.generations.find((q) => q.id === id); if (!x) return;
-    if (x.kind === 'image') { const src = POOLS.image[k % POOLS.image.length]; x.src = src; x.poster = src; x.aspect = '1:1'; }
+    if (x.want) { x.src = x.want.src; x.poster = x.want.poster ?? (x.kind === 'image' ? x.want.src : undefined); if (x.want.duration) x.duration = x.want.duration; delete x.want; }
+    else if (x.kind === 'image') { const src = POOLS.image[k % POOLS.image.length]; x.src = src; x.poster = src; x.aspect = '1:1'; }
     else if (x.kind === 'audio') { x.src = POOLS.audio[k % POOLS.audio.length]; x.duration = 4 + (k % 5); }
     else { const v = POOLS.video[k % POOLS.video.length]; x.src = v.src; x.poster = v.poster; x.duration = v.duration; }
     x.status = 'ready';

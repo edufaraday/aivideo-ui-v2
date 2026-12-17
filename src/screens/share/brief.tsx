@@ -1,6 +1,6 @@
 /* The brief on a review link: where it lives, whether there is one to read, and the quiet way to it. */
 import { docText, sel } from '@/data/store';
-import type { Project, State } from '@/data/types';
+import { isTextBlock, type Project, type State } from '@/data/types';
 import { Link, routes } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 
@@ -8,7 +8,7 @@ export const BRIEF = 'brief';
 
 /** is there anything on the project's page for a reviewer to read? (the studio's own to-dos don't count) */
 export const hasBrief = (s: State, projectId: string) =>
-  !!sel.doc(s, projectId)?.blocks.some((b) => b.type !== 'task' && (docText(b.html) || b.type === 'media' || b.type === 'frame'));
+  !!sel.doc(s, projectId)?.blocks.some((b) => b.type !== 'task' && (docText(b.html) || !isTextBlock(b.type)));
 
 /** The way from a video to what it is for. Quiet: most people come to watch. */
 export function BriefLink({ project: p, phone }: { project: Project; phone: boolean }) {

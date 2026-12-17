@@ -18,3 +18,9 @@ export type TimelineAdd =
   | { lane: 'effect'; label: string; src?: string }
   | { lane: 'voice' | 'music'; label: string; src?: string; duration?: number };
 export const addToTimeline = (item: TimelineAdd) => window.dispatchEvent(new CustomEvent<TimelineAdd>(TIMELINE_ADD, { detail: item }));
+
+/** The media panel, opened on the Doc, puts things in the page: the page listens and places them where the caret
+    last was (or at its end). */
+export const DOC_ADD = 'aivideo:doc-add';
+export type DocAdd = { id: string; kind: 'video' | 'image' | 'audio'; src: string; poster?: string; name: string; duration?: number; aspect?: '9:16' | '16:9' | '1:1' | '4:5' };
+export const addToDoc = (items: DocAdd[]) => window.dispatchEvent(new CustomEvent<DocAdd[]>(DOC_ADD, { detail: items }));

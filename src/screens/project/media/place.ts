@@ -5,7 +5,9 @@ import { getState } from '@/data/store';
 import { addToTimeline, type TimelineAdd } from '@/shell/events';
 import { toast } from '@/ui/toast';
 
-export type Where = { projectId: string; onCanvas: boolean; tl?: string | null };
+export type Where = { projectId: string; onCanvas: boolean; tl?: string | null;
+  /** the panel is open on the Doc: what is added goes in the page */
+  onDoc?: boolean };
 
 /** Where the playhead is: the Editor's player if it's on screen, else the moment in the URL. */
 export function playhead(): number {

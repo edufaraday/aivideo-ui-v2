@@ -299,10 +299,14 @@ function EmptyStage({ project: p, tl, mode, tools, inline, footage, tabs, mediaO
         {canStart ? (
           <div className={`vv-start${over ? ' over' : ''}`} {...dropProps}>
             {/* the empty screen is the way in: footage dropped or picked here becomes the first cut */}
-            <button type="button" className="vv-start-frame" style={{ '--ar': ar } as CSSProperties} onClick={() => fileRef.current?.click()} aria-label="Add footage from your computer">
-              <span className="vv-start-plus" aria-hidden="true"><Icon name="plus" size={20} /></span>
-              <span className="vv-start-frame-l">{over ? 'Drop it here' : touch ? 'Add footage' : footage ? 'Drag a clip here' : 'Drop footage'}</span>
-            </button>
+            {/* the frame and, right under it on the same axis, its timeline: where the transport sits once there is a film */}
+            <div className="vv-start-unit">
+              <button type="button" className="vv-start-frame" style={{ '--ar': ar } as CSSProperties} onClick={() => fileRef.current?.click()} aria-label="Add footage from your computer">
+                <span className="vv-start-plus" aria-hidden="true"><Icon name="plus" size={20} /></span>
+                <span className="vv-start-frame-l">{over ? 'Drop it here' : touch ? 'Add footage' : footage ? 'Drag a clip here' : 'Drop footage'}</span>
+              </button>
+              {tools ? <TimelineToggle open={tlOpen} /> : null}
+            </div>
             {task ? (
               <p className="vv-start-task">
                 <b>{docText(task.html)}</b>
@@ -346,11 +350,13 @@ function EmptyStage({ project: p, tl, mode, tools, inline, footage, tabs, mediaO
           </div>
         )}
         {tools ? <Tools project={p} mediaOpen={mediaOpen} onToggleMedia={onToggleMedia} media={media} /> : null}
-        {tools ? (
+        {/* closed, the Timeline button stands under the frame and this row is not there at all. Open, the row holds
+            only what can be done to the thing picked on the timeline; without a frame to stand under, the button too. */}
+        {tools && (tlOpen || !canStart) ? (
           <div className="vv-tr-row">
             <div className="vv-transport bare" role="group" aria-label="Timeline">
               <div className="vv-tr-mid" ref={setCtxHost} />
-              <TimelineToggle open={tlOpen} />
+              {canStart ? null : <TimelineToggle open={tlOpen} />}
             </div>
           </div>
         ) : null}

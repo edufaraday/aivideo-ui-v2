@@ -1,5 +1,6 @@
-/* The two things a page can show that are not text: the project's footage, as a strip, and a frame from the board,
-   as a picture. Both are views of the real thing: the strip follows its folder, the picture follows the frame. */
+/* Views of the project, in the page: a folder of its footage as a strip, a frame from the board as a picture, and
+   its video as a player. Each one follows the real thing: the strip its folder, the picture its frame, the player
+   the latest version. (Pictures, clips and sounds that sit in the writing itself are in gallery.tsx.) */
 import { useEffect, useState, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { actions, fmtTime, sel, useAppState } from '@/data/store';
@@ -23,7 +24,7 @@ export function useFolder(project: Project, folder: string): Item[] {
   ];
 }
 
-function Peek({ item, onClose }: { item: Item; onClose: () => void }) {
+export function Peek({ item, onClose }: { item: Pick<Item, 'id' | 'kind' | 'src' | 'poster' | 'name'>; onClose: () => void }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
     window.addEventListener('keydown', k, true);
@@ -130,6 +131,54 @@ export function FrameBlock({ project, block, ro }: { project: Project; block: Do
           />
         )}
         {d.status === 'chosen' ? <span>Chosen</span> : d.likes.length ? <span>{d.likes.length} {d.likes.length === 1 ? 'like' : 'likes'}</span> : null}
+      </figcaption>
+    </figure>
+  );
+}
+
+/** The project's video, in the page: the latest version plays where it stands, and says what is still open on it. */
+export function CutBlock({ project, block, ro }: { project: Project; block: DocBlock; ro: boolean }) {
+  const s = useAppState();
+  const tls = sel.timelines(s, project.id);
+  const tl = tls.find((t) => t.id === block.tl) ?? tls[0];
+  const vs = tl ? sel.visibleVersions(s, project.id, tl.id) : [];
+  const v = vs[vs.length - 1];
+  const [on, setOn] = useState(false);
+  useEffect(() => { setOn(false); }, [v?.id]);
+  const studio = s.viewer.role === 'studio';
+  const open = v ? sel.notes(s, project.id, v.id).filter((n) => n.status !== 'resolved').length : 0;
+  const many = tls.length > 1;
+  const name = many && tl ? tl.name : 'The video';
+  const aspect = tl?.aspect ?? project.aspect;
+  const wide = aspect === '16:9';
+  return (
+    <figure className={`dv-cut${wide ? ' wide' : ''}`} contentEditable={false}>
+      <div className="dv-cut-pic" style={{ aspectRatio: aspect.replace(':', ' / ') }}>
+        {v ? (on ? <video src={v.src} poster={v.poster} controls autoPlay playsInline /> : (
+          <>
+            <img src={v.poster} alt="" draggable={false} />
+            <button type="button" className="dv-cut-play" aria-label={`Play ${name}, version ${v.n}`} onClick={() => setOn(true)}><Icon name="play" size={20} /></button>
+          </>
+        )) : <span className="dv-cut-none">No video yet</span>}
+      </div>
+      <figcaption className="dv-cut-cap">
+        <b>{name}</b>
+        <span>{v ? <>v{v.n} · {fmtTime(v.duration)}</> : 'When there is a cut, it plays here.'}</span>
+        {v && open ? <span className="dv-cut-open"><i aria-hidden="true" />{open} open {open === 1 ? 'note' : 'notes'}</span> : null}
+        {s.viewer.role !== 'guest' ? (
+          <button type="button" className="dv-cut-go" onClick={() => navigate(routes.project(project.id, { tl: many ? tl?.id : undefined }))}>
+            {studio ? 'Open in the Editor' : 'Watch and note'}<Icon name="arrowRight" size={13} />
+          </button>
+        ) : null}
+        {ro ? null : (
+          <Menu
+            items={[
+              ...(many ? [{ header: 'Show the video' }, ...tls.map((t) => ({ label: t.name, checked: t.id === tl?.id, onSelect: () => actions.docPatch(project.id, block.id, { tl: t.id }) })), 'sep' as const] : []),
+              { label: 'Remove from the page', icon: 'trash', onSelect: () => actions.docRemove(project.id, block.id) },
+            ]}
+            trigger={(t) => <button type="button" className="dv-cut-more" {...t} aria-label="More for this video" title="More"><Icon name="more" size={15} /></button>}
+          />
+        )}
       </figcaption>
     </figure>
   );

@@ -1,11 +1,11 @@
 /* Demo data. Greenlight is the client in focus; its media comes from the AIVideo Brain. Times are relative to
    the moment the seed is built, so "2m ago" stays true. */
-import type { Activity, AvaMessage, ClaudeSession, Direction, Doc, DocBlock, Folder, Format, Generation, Library, LibraryItem, Note, Person, Project, State, Timeline, Version, Workspace } from './types';
+import type { Activity, AvaMessage, ClaudeSession, Direction, Doc, DocBlock, DocMedia, Folder, Format, Generation, Library, LibraryItem, Note, Person, Project, State, Timeline, Version, Workspace } from './types';
 
 const M = '/media';
 /** The shape of the saved demo. The seed and the store read the same number, so a saved demo is either
     current or replaced by a fresh one; bump it when the seed changes in a way saved demos should pick up. */
-export const STATE_VERSION = 11;
+export const STATE_VERSION = 12;
 
 export const media = {
   video: (n: string) => `${M}/video/${n}.mp4`,
@@ -497,6 +497,8 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     ...PROPS.map(([f, p], i) => gen({ projectId: 'prj_money_lesson', kind: 'image', prompt: `${p}. Pastel, Outline ink stroke, on Lesson blue.`, model: 'Nano Banana Pro', src: media.img(f), poster: media.img(f), aspect: '1:1', by: i % 3 ? 'claude' : 'ava', folder: 'Props', ago: 6 * 60 + i * 3 })),
     ...SCENES.map(([c, p], i) => gen({ projectId: 'prj_money_lesson', kind: 'video', prompt: `${p}. Isometric lesson style, 5 s.`, model: i % 2 ? 'Kling 4.0' : 'H3 Max', src: media.video('clip_' + c), poster: media.poster('clip_' + c), duration: 5.17, by: 'claude', folder: 'Scenes', ago: 5 * 60 + 40 - i * 2 })),
     gen({ projectId: 'prj_money_lesson', kind: 'audio', prompt: 'Fixed costs are the bills that stay the same every month.', model: 'AIVideo Voice · Narrator', src: media.audio('narrator'), duration: 3.4, by: 'marco', folder: 'Voice', ago: 5 * 60 }),
+    // the last two frames of the storyboard in the Doc are still stills: Animate turns each into its clip
+    ...([['charts', 'The rule of thumb: one chart, three colours.'], ['ui', 'Where Family Hub helps. No hard sell.']] as const).map(([c, p], i) => gen({ projectId: 'prj_money_lesson', kind: 'image', prompt: p, model: 'Nano Banana Pro', src: media.poster('clip_' + c), poster: media.poster('clip_' + c), aspect: '9:16', by: 'sofia', folder: 'Storyboard', ago: 45 - i })),
     gen({ projectId: 'prj_money_lesson', kind: 'audio', prompt: 'Light pizzicato bed, 92 bpm, warm and curious.', model: 'Music v2', src: media.audio('music'), duration: 30, by: 'ava', folder: 'Voice', ago: 5 * 60 + 10 }),
     ...(['paper_cut', 'clone_chorus', 'kinetic_captions', 'phone_mockup', 'photo_collage', 'headline_match_ugc'] as const).map((f, i) => gen({ projectId: 'prj_hub_ugc', kind: 'video', prompt: `Hook test: ${f.replace(/_/g, ' ')} on Jordan’s first line.`, model: 'video-effects', src: media.fx(f + '.mp4'), poster: media.fx(f + '.jpg'), duration: 3.8, aspect: '9:16', by: 'claude', folder: 'Hooks', ago: 3 * 60 + i })),
     ...(['comic_panel', 'light_painting', 'living_painting', 'orbit', 'checklist', 'before_after'] as const).map((f, i) => gen({ projectId: 'prj_effects', kind: 'video', prompt: `${f.replace(/_/g, ' ')} on the creator line.`, model: 'video-effects', src: media.fx(f + '.mp4'), poster: media.fx(f + '.jpg'), duration: 3.8, by: 'claude', folder: 'Effects', ago: 2 * 24 * 60 + i })),
@@ -534,15 +536,29 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     b('blk_ml_hook', 'li', '<b>Hook.</b> A question with a number on screen from the first frame.'),
     b('blk_ml_ex', 'li', '<b>Three examples.</b> Rent, phone plan, streaming. Everyday, specific, priced.'),
   ];
+  /* the Money lesson page shows what a page can hold: the look as pictures made in place, the script with its
+     storyboard (three frames already clips, two still stills), the narrator's read, the cut, and what is left to do */
+  const mlGen = (src: string, kind: Generation['kind']) => generations.find((x) => x.projectId === 'prj_money_lesson' && x.kind === kind && x.src === src)?.id;
+  const mlPic = (n: number, src: string, kind: Generation['kind'], text?: string): DocMedia => ({ id: `dm_ml_${n}`, gen: mlGen(src, kind), ...(text ? { text } : {}) });
   const docs: Doc[] = [
     docOf('prj_money_lesson', 'sofia', 30, [
       b('blk_ml_ask', 'p', 'A 90-second lesson for parents and teens on fixed costs: what they are, three everyday examples, and the rule of thumb. Isometric lesson style, narrator voice, ends on Family Hub.'),
+      b('blk_ml_look', 'gallery', 'Pastel isometric props with an ink outline, on Lesson blue', { items: ['prop_calendar.webp', 'prop_coins_1.webp', 'prop_envelope.webp', 'prop_phone_apps.webp'].map((f, i) => mlPic(i + 1, media.img(f), 'image')) }),
       b('blk_ml_h1', 'h', 'Script'),
       b('blk_ml_hook', 'li', '<b>Hook, 0 to 3 s.</b> A question with a number on screen from the first frame: “Spent last month: $???”'),
       b('blk_ml_idea', 'li', '<b>The idea, 3 to 15 s.</b> Fixed costs are the bills that stay the same every month.'),
       b('blk_ml_ex', 'li', '<b>Three examples, 15 to 60 s.</b> Rent, phone plan, streaming. Everyday, specific, priced.'),
       b('blk_ml_rule', 'li', '<b>The rule of thumb, 60 to 80 s.</b> One chart, three colours from the lesson palette.'),
       b('blk_ml_close', 'li', '<b>Close.</b> Where Family Hub helps. No hard sell.'),
+      b('blk_ml_board', 'gallery', '', { board: true, items: [
+        mlPic(11, media.video('clip_numbers'), 'video', 'Hook. A question with a number from the first frame.'),
+        mlPic(12, media.video('clip_flow'), 'video', 'Fixed costs are the bills that stay the same every month.'),
+        mlPic(13, media.video('clip_canvas'), 'video', 'Rent, phone plan, streaming: everyday and priced.'),
+        mlPic(14, media.poster('clip_charts'), 'image', 'The rule of thumb: one chart, three colours.'),
+        mlPic(15, media.poster('clip_ui'), 'image', 'Where Family Hub helps. No hard sell.'),
+      ] }),
+      b('blk_ml_voice', 'gallery', 'The narrator, first read of the idea', { items: [mlPic(21, media.audio('narrator'), 'audio')] }),
+      b('blk_ml_cut', 'cut', ''),
       b('blk_ml_h2', 'h', 'To do'),
       b('blk_ml_t1', 'task', 'Make v4 from the notes on v3', { assigneeId: 'eduardo', due: day(1), by: 'sofia', target: { view: 'editor' } }),
       b('blk_ml_t2', 'task', 'Duck the music under the narrator at 0:58', { assigneeId: 'marco', due: day(1), by: 'sofia', target: { view: 'editor' } }),

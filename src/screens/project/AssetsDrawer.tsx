@@ -138,7 +138,7 @@ export function AssetsDrawer({ project, open, onToggle, floating = false, tabsHe
   const canvasOnly = floating && !tabsHead;
   const tabs = canvasOnly ? TABS.filter((t) => CANVAS_TABS.includes(t.key)) : TABS;
   const cur: TabKey = canvasOnly ? 'media' : tabs.some((t) => t.key === tab) ? tab : 'media';
-  const where: Where = { projectId: project.id, onCanvas, tl: query.get('tl') };
+  const where: Where = { projectId: project.id, onCanvas, onDoc: path.endsWith('/doc'), tl: query.get('tl') };
   const panelId = mediaPanelId(project.id);
   const props: TabProps = { project, where, cols, openPrompt };
 

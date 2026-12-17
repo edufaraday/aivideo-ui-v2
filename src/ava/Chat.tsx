@@ -1,14 +1,12 @@
-/* The project's chat: one conversation for the people on the project and AVA. It reads like the Notes beside it
-   (a face, a name, when, then the words; no bubbles), a little warmer: everyone on the project is in it, @ speaks
-   to one of them, and anything else is for AVA, who answers in the same thread with what it did.
+/* The project's chat: one conversation for the people on the project and AVA. The conversation is all there is to
+   see: no frame, no outlines, one quiet field at the foot. Everyone on the project is in it, @ speaks to one of
+   them, and anything else is for AVA, who answers in the same thread with what it did.
    On a computer it is a face of the project's side panel (shell/SidePanel.tsx); on a phone, a sheet (AvaPanel.tsx).
    One thread per project, one for everything else. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type WheelEvent } from 'react';
 import { actions, getState, sel, useAppState } from '@/data/store';
 import type { Person, State } from '@/data/types';
 import { navigate, useLocation } from '@/app/router';
-import { AvaGlyph } from '@/ui/NavIcon';
-import { Avatar } from '@/ui/parts';
 import { avaSend, avaStop, readModel, settleOrphans, starters, threadKeyFor, useRunning, type AvaModel } from './engine';
 import { Thread } from './Thread';
 import { Composer } from './Composer';
@@ -174,25 +172,17 @@ export function Chat({ projectId, autoFocus = false, go = navigate }: {
   );
 }
 
-/* ---------- nothing said yet: who is here, and three things to say ---------- */
-function Empty({ thread, people, where, onSend }: { thread: string; people: Person[]; where?: string; onSend: (text: string) => void }) {
+/* ---------- nothing said yet: who is here, in one grey line, and three things to say ---------- */
+function Empty({ thread, people, onSend }: { thread: string; people: Person[]; where?: string; onSend: (text: string) => void }) {
   const s = useAppState();
   const sugs = starters(s, thread).slice(0, 3);
   const names = people.slice(0, 2).map((x) => x.short);
-  const who = !people.length ? 'AVA is here' : people.length === 1 ? `${names[0]} and AVA are here` : people.length === 2 ? `${names[0]}, ${names[1]} and AVA are here` : `${names[0]}, ${names[1]}, ${people.length - 2} more and AVA are here`;
+  // alone, there is nobody to name: the three things to say are the whole of it
+  const who = !people.length ? '' : people.length === 1 ? `${names[0]} and AVA are here.` : people.length === 2 ? `${names[0]}, ${names[1]} and AVA are here.` : `${names[0]}, ${names[1]}, ${people.length - 2} more and AVA are here.`;
   return (
     <div className="chat-empty">
-      <div className="chat-faces" aria-hidden="true">
-        {people.slice(0, 3).map((x) => <Avatar key={x.id} person={x} size="md" />)}
-        <span className="chat-face-ava"><AvaGlyph size={16} /></span>
-      </div>
-      <p className="chat-empty-t">{where ? <>This is where <b>{where}</b> gets talked about.</> : 'Ask anything about your projects.'}</p>
-      <p className="chat-empty-p">{who}. Write @ to speak to someone; anything else, AVA picks up.</p>
-      {sugs.length ? (
-        <div className="chat-sugs">
-          {sugs.map((x) => <button key={x} type="button" className="av-sug" onClick={() => onSend(x)}>{x}</button>)}
-        </div>
-      ) : null}
+      {who ? <p className="chat-empty-p">{who}</p> : null}
+      {sugs.map((x) => <button key={x} type="button" className="av-sug" onClick={() => onSend(x)}>{x}</button>)}
     </div>
   );
 }

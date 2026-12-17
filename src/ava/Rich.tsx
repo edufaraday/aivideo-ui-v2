@@ -122,7 +122,7 @@ export function UserText({ text: raw, names = [], me }: { text: string; names?: 
     const label = /^Using these ([^:\n]*):/.exec(cm[0])?.[1] ?? 'notes';
     out.push(
       <span key="ctx" className="av-ref av-ref-notes" title={cm[1].trim()}>
-        <span className="av-cbadge-dot" aria-hidden="true" />
+        <span className="av-ref-dot" aria-hidden="true" />
         <span className="ellipsis">{label}</span>
       </span>,
       text ? ' ' : null,

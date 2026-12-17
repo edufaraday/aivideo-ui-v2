@@ -4,7 +4,7 @@
    still words. A click opens the project where this person left it (src/app/open.ts). */
 import { actions, docText, fmtAgoLong, sel, useAppState } from '@/data/store';
 import type { ReactNode } from 'react';
-import type { Project } from '@/data/types';
+import { isTextBlock, type Project } from '@/data/types';
 import { Link } from '@/app/router';
 import { openPath } from '@/app/open';
 import { useLocal } from '@/screens/project/media/local';
@@ -21,7 +21,7 @@ export function ProjectCard({ project: p, showMembers, showPin = true, menu }: {
   const local = useLocal(p.id);
   const poster = shown?.poster ?? (p.poster || local.uploads.find((u) => u.poster)?.poster || '');
   // a project that is still words: its first lines
-  const lines = poster ? [] : (sel.doc(s, p.id)?.blocks ?? []).filter((b) => b.type !== 'media' && b.type !== 'frame').map((b) => ({ id: b.id, type: b.type, text: docText(b.html) })).filter((b) => b.text).slice(0, 5);
+  const lines = poster ? [] : (sel.doc(s, p.id)?.blocks ?? []).filter((b) => isTextBlock(b.type)).map((b) => ({ id: b.id, type: b.type, text: docText(b.html) })).filter((b) => b.text).slice(0, 5);
   const ago = fmtAgoLong(p.updatedAt);
   return (
     <article className="pcard" data-id={p.id}>

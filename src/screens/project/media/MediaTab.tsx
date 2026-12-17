@@ -23,7 +23,11 @@ import {
 } from './assets';
 import { arStyle, colsStyle, guessAr, SoundWave, useTrueShape } from './frame';
 import { getLocal, ingest, patchLocal, removeUploads, restoreUploads, UPLOADS, useLocal } from './local';
+import { addToDoc } from '@/shell/events';
 import { place, type Where } from './place';
+
+/** where + puts a thing: the page on the Doc, the timeline everywhere else */
+const addTo = () => (window.location.pathname.endsWith('/doc') ? 'the page' : 'the timeline');
 import { PromptBox } from './PromptBox';
 import { NewFolderIcon } from './icons';
 import { LS, type PromptApi } from './shared';
@@ -146,9 +150,12 @@ export function MediaTab({ project: p, where, cols, apiRef, uploadRef }: {
     setSelected(cur.length === 1 && cur[0] === id ? [] : [id]);
   }, []);
 
-  const addOne = useCallback((a: DrawerAsset) => place(laneItem(a), live.current.where), []);
+  /** on the Doc a thing goes in the page; everywhere else, on the timeline */
+  const toDoc = (xs: DrawerAsset[]) => addToDoc(xs.map((a) => ({ id: a.id, kind: a.kind, src: a.src, poster: a.poster, name: a.label ?? a.name, duration: a.duration, aspect: a.aspect })));
+  const addOne = useCallback((a: DrawerAsset) => (live.current.where.onDoc ? toDoc([a]) : place(laneItem(a), live.current.where)), []);
   const addMany = (xs: DrawerAsset[]) => {
     if (!xs.length) return;
+    if (where.onDoc) { toDoc(xs); return; }
     const clips = xs.every((a) => a.kind === 'video');
     place(xs.map(laneItem), where, xs.length === 1 ? undefined : `${xs.length} ${clips ? 'clips' : 'items'}`);
   };
@@ -386,6 +393,7 @@ export function MediaTab({ project: p, where, cols, apiRef, uploadRef }: {
         ) : null}
 
         {where.onCanvas && all.length ? <p className="md-hint"><Icon name="hand" size={14} />Drag onto the canvas to place it</p> : null}
+        {where.onDoc && all.length ? <p className="md-hint"><Icon name="hand" size={14} />Drag into the page, or press + on a thing</p> : null}
 
         {nothingAtAll ? (
           <div className="md-empty">
@@ -592,7 +600,7 @@ const Tile = memo(function Tile({ a, on, fresh, onPick, onAdd }: OneProps) {
       </button>
       <span className="md-over">
         <span className="md-acts">
-          <button type="button" className="md-add" tabIndex={-1} aria-label={`Add ${name} to the timeline`} title="Add to the timeline" onClick={() => onAdd(a)}>
+          <button type="button" className="md-add" tabIndex={-1} aria-label={`Add ${name} to ${addTo()}`} title={`Add to ${addTo()}`} onClick={() => onAdd(a)}>
             <Icon name="plus" size={14} />
           </button>
         </span>
@@ -638,7 +646,7 @@ const AudioTile = memo(function AudioTile({ a, on, fresh, onPick, onAdd }: OnePr
           <Icon name={playing ? 'pause' : 'play'} size={14} />
         </button>
         <span className="md-acts">
-          <button type="button" className="md-add" tabIndex={-1} aria-label={`Add ${name} to the timeline`} title="Add to the timeline" onClick={() => onAdd(a)}>
+          <button type="button" className="md-add" tabIndex={-1} aria-label={`Add ${name} to ${addTo()}`} title={`Add to ${addTo()}`} onClick={() => onAdd(a)}>
             <Icon name="plus" size={14} />
           </button>
         </span>
@@ -678,7 +686,7 @@ const Row = memo(function Row({ a, on, fresh, onPick, onAdd }: OneProps) {
         <span className="md-row-m ellipsis">{a.from}</span>
       </button>
       {a.duration ? <span className="md-row-len mono">{fmtTime(a.duration)}</span> : null}
-      <button type="button" className="md-add static" tabIndex={-1} aria-label={`Add ${name} to the timeline`} title="Add to the timeline" onClick={() => onAdd(a)}>
+      <button type="button" className="md-add static" tabIndex={-1} aria-label={`Add ${name} to ${addTo()}`} title={`Add to ${addTo()}`} onClick={() => onAdd(a)}>
         <Icon name="plus" size={14} />
       </button>
     </li>

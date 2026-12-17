@@ -133,7 +133,27 @@ export interface Note {
 }
 
 /* ---------- the Doc: one page per project. The brief, the script, the plan: whatever needs writing down. ---------- */
-export type DocBlockType = 'p' | 'h' | 'task' | 'li' | 'quote' | 'media' | 'frame';
+export type DocBlockType = 'p' | 'h' | 'task' | 'li' | 'quote' | 'media' | 'frame' | 'gallery' | 'cut';
+/** the kinds of block that are a line of writing (the rest show something: media, a frame, the video) */
+export const isTextBlock = (t: DocBlockType): boolean => t === 'p' || t === 'h' || t === 'task' || t === 'li' || t === 'quote';
+
+/** one picture, clip or sound in the page. Made here or kept in the project's media it points at that (`gen`) and
+    follows it, so a picture still being made shows up the moment it is ready; anything else carries itself. */
+export interface DocMedia {
+  id: string; // dm_…
+  /** a generation in this project's media */
+  gen?: string;
+  kind?: GenKind;
+  src?: string;
+  poster?: string;
+  name?: string;
+  duration?: number;
+  aspect?: Aspect;
+  /** a storyboard frame: the line of the script it shows */
+  text?: string;
+  /** the still this clip was animated from, so the frame can come back */
+  was?: string;
+}
 
 export interface DocBlock {
   id: string; // blk_…
@@ -155,6 +175,14 @@ export interface DocBlock {
   folder?: string;
   /** frame: a direction on the board, shown as a picture */
   directionId?: string;
+  /** gallery: the pictures, clips and sounds that sit in the page here, in order. `html` is their caption. */
+  items?: DocMedia[];
+  /** gallery: a storyboard, where every frame stands over the line it shows */
+  board?: boolean;
+  /** gallery, while it is empty: what it is about to make */
+  make?: GenKind;
+  /** cut: which of the project's videos plays here (the first when missing) */
+  tl?: string;
 }
 
 export interface DocSnapshot { id: string; at: string; by: string; title: string; blocks: DocBlock[] }
@@ -326,6 +354,8 @@ export interface Generation {
   libraryId?: string;
   /** brought in by a person (footage, pictures, sound), not generated */
   upload?: boolean;
+  /** DEMO ONLY: what this one turns out to be when it is ready (otherwise it borrows the next sample of its kind) */
+  want?: { src: string; poster?: string; duration?: number };
 }
 
 /* ---------- AVA: the in-app copilot ---------- */

@@ -1,46 +1,88 @@
-/* The Doc: the project's page. The brief, the script, the plan: whatever the project needs written down.
+/* The Doc: the project's page. The brief, the script, the plan: whatever the project needs written down, and
+   whatever it needs to be seen. It is part of the room, not a sheet of paper lying in it: the same ground, the same
+   ink, the same colours as the rest of the app.
 
-   It is a sheet of text and nothing else. A line becomes a task when it gets a name (@) and a day; a line takes a
-   note the way a moment of a video does. Every tool shows up when it is called and leaves after: "/" on an empty
-   line, a selection, "@". The caret is the page's one accent.
+   Writing and media are one flow. A line can be shown: select it (or press ⌘↵ on it) and four pictures appear under
+   it. An empty line can ask for a picture, a clip or a voice ("/"), take what is dropped or pasted on it, or take
+   anything the project already has from the Media Panel (the pink +). A script becomes its storyboard, a frame per
+   line, and a frame becomes its clip in the same place. What is made here is project media: the Canvas and the
+   Editor have it too.
+
+   A line becomes a task when it gets a name (@) and a day; a line takes a note the way a moment of a video does.
+   Every tool shows up when it is called and leaves after. The caret is the page's one accent.
 
    "@" reaches people and the Library alike. A person's name leaves the sentence and becomes whose line it is; a
    Library thing stays in the sentence as its name, shows its face when pointed at, and from then on comes first
    wherever this project generates. */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { actions, dayFromNow, docText, fmtAgoLong, fmtDue, KIND_LABEL, libraryLink, parseDue, sel, useAppState } from '@/data/store';
-import type { DocBlock, DocBlockType, LibraryItem, Note, Person, Project, State } from '@/data/types';
+import { actions, dayFromNow, docText, fmtAgoLong, fmtDue, getState, KIND_LABEL, libraryLink, parseDue, sel, useAppState } from '@/data/store';
+import { isTextBlock, type DocBlock, type DocBlockType, type DocMedia, type GenKind, type LibraryItem, type Note, type Person, type Project, type State } from '@/data/types';
 import { navigate, routes, setQuery, useLocation } from '@/app/router';
 import { openChat } from '@/shell/side';
 import { avaSend, threadKeyFor } from '@/ava/engine';
+import { DOC_ADD, type DocAdd } from '@/shell/events';
+import { IslandButton } from '@/canvaskit/Island';
 import { Icon } from '@/ui/Icon';
+import { AvaGlyph } from '@/ui/NavIcon';
 import { Avatar, Menu } from '@/ui/parts';
 import { sameName } from '@/ui/AtMenu';
 import { toast } from '@/ui/toast';
 import { libraryAt, VERB } from '@/screens/library/at';
-import { FrameBlock, MediaBlock } from './blocks';
+import { AssetsDrawer, mediaPanelId } from '../AssetsDrawer';
+import { ingest } from '../media/local';
+import { CutBlock, FrameBlock, MediaBlock } from './blocks';
+import { GalleryBlock } from './gallery';
+import { carriesMedia, dm, DOC_FOLDER, esc, itemFromAsset, itemsFromTransfer, makeBoard, makeItems } from './make';
 import { clean, caretAt, setCaret, splitAtCaret, caretRect, mentionQuery, dropMention, mentionTyped, dropTyped } from './text';
 import './doc.css';
 
 type Pick =
-  | { kind: 'type'; type: DocBlockType; label: string; icon: string; keys: string }
-  | { kind: 'ava'; label: string; icon: string; keys: string }
+  | { kind: 'type'; type: DocBlockType; label: string; icon: string; keys: string; group: string }
+  | { kind: 'make'; make: GenKind; label: string; icon: string; keys: string; group: string }
+  | { kind: 'board'; label: string; icon: string; keys: string; group: string }
+  | { kind: 'upload'; label: string; icon: string; keys: string; group: string }
+  | { kind: 'ava'; label: string; icon: string; keys: string; group: string }
   | { kind: 'person'; person: Person; label: string; keys: string }
   | { kind: 'lib'; id: string; label: string; hint?: string; image?: string; icon?: string; keys: string };
 type Picker = { via: 'slash' | 'at'; blockId: string; query: string; x: number; y: number; i: number };
 
-const KINDS: Extract<Pick, { kind: 'type' }>[] = [
-  { kind: 'type', type: 'p', label: 'Text', icon: 'text', keys: 'text paragraph plain' },
-  { kind: 'type', type: 'h', label: 'Heading', icon: 'heading', keys: 'heading title section h1 h2' },
-  { kind: 'type', type: 'task', label: 'Task', icon: 'checkCircle', keys: 'task todo to-do assign check' },
-  { kind: 'type', type: 'li', label: 'Bullet', icon: 'list', keys: 'bullet list point' },
-  { kind: 'type', type: 'quote', label: 'Quote', icon: 'quote', keys: 'quote key line' },
-  { kind: 'type', type: 'media', label: 'Footage', icon: 'film', keys: 'footage media files video pictures upload' },
-  { kind: 'type', type: 'frame', label: 'Frame from the Canvas', icon: 'frame', keys: 'frame canvas board direction picture' },
+/* what "/" offers, in three short groups: make something here, write, bring in what exists */
+const MAKE = 'Make here';
+const WRITE = 'Write';
+const BRING = 'Bring in';
+const KINDS: Pick[] = [
+  { kind: 'make', make: 'image', label: 'Image', icon: 'image', keys: 'image picture photo generate make visual concept', group: MAKE },
+  { kind: 'make', make: 'video', label: 'Video', icon: 'film', keys: 'video clip shot generate make footage', group: MAKE },
+  { kind: 'make', make: 'audio', label: 'Voice', icon: 'voice', keys: 'voice voiceover narration read audio sound generate', group: MAKE },
+  { kind: 'board', label: 'Storyboard of the lines above', icon: 'layers', keys: 'storyboard frames scenes script board', group: MAKE },
+  { kind: 'type', type: 'p', label: 'Text', icon: 'text', keys: 'text paragraph plain', group: WRITE },
+  { kind: 'type', type: 'h', label: 'Heading', icon: 'heading', keys: 'heading title section h1 h2', group: WRITE },
+  { kind: 'type', type: 'task', label: 'Task', icon: 'checkCircle', keys: 'task todo to-do assign check', group: WRITE },
+  { kind: 'type', type: 'li', label: 'Bullet', icon: 'list', keys: 'bullet list point', group: WRITE },
+  { kind: 'type', type: 'quote', label: 'Quote', icon: 'quote', keys: 'quote key line', group: WRITE },
+  { kind: 'upload', label: 'Upload', icon: 'upload', keys: 'upload file computer picture video sound', group: BRING },
+  { kind: 'type', type: 'cut', label: 'The video', icon: 'play', keys: 'video cut version render latest player', group: BRING },
+  { kind: 'type', type: 'frame', label: 'Frame from the Canvas', icon: 'frame', keys: 'frame canvas board direction picture', group: BRING },
+  { kind: 'type', type: 'media', label: 'Folder of footage', icon: 'folder', keys: 'footage folder media files strip', group: BRING },
 ];
 const PLACEHOLDER: Partial<Record<DocBlockType, string>> = { h: 'Heading', task: 'To do', li: 'List', quote: 'Quote' };
-const isLine = (b?: DocBlock): boolean => !!b && b.type !== 'media' && b.type !== 'frame';
+const isLine = (b?: DocBlock): boolean => !!b && isTextBlock(b.type);
+/** the lines a storyboard would show: the list right above, or failing that the paragraphs up to the last heading */
+function linesAbove(blocks: DocBlock[], i: number): string[] {
+  const take = (ok: (b: DocBlock) => boolean) => {
+    const out: string[] = [];
+    for (let j = i - 1; j >= 0 && out.length < 12; j--) {
+      const b = blocks[j];
+      if (isLine(b) && !docText(b.html)) continue;
+      if (!ok(b)) break;
+      out.unshift(docText(b.html));
+    }
+    return out;
+  };
+  const list = take((b) => b.type === 'li');
+  return list.length ? list : take((b) => b.type === 'p');
+}
 
 /** who a task can be given to: the studio's people */
 const team = (s: State): Person[] => s.people.filter((x) => x.org === 'studio');
@@ -245,6 +287,18 @@ export function DocView({ project: p, readOnly = false, share = false }: {
   const [thread, setThread] = useState<{ blockId: string; rect: DOMRect } | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [peek, setPeek] = useState<{ item: LibraryItem; rect: DOMRect } | null>(null);
+  /** the gallery that was just called for: the caret starts in its field */
+  const [fresh, setFresh] = useState<string | null>(null);
+  /** where a drag would land: in a gallery, or on the line between two blocks */
+  const [drop, setDrop] = useState<{ into?: string; after?: string | null; y?: number } | null>(null);
+  const [mediaOpen, setMediaOpen] = useState(false);
+  useEffect(() => { setMediaOpen(false); }, [p.id]);
+  const toggleMedia = useCallback(() => setMediaOpen((o) => !o), []);
+  /** the line the caret was last in, and the gallery the Media Panel is filling */
+  const lastAt = useRef<string | null>(null);
+  const filling = useRef<string | null>(null);
+  const uploadFor = useRef<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const timers = useRef(new Map<string, number>());
@@ -338,9 +392,104 @@ export function DocView({ project: p, readOnly = false, share = false }: {
         .map((o): Pick => ({ kind: 'lib', id: o.id, label: o.label, hint: o.hint, image: o.image, icon: o.icon, keys: o.label }));
       return [...who, ...things];
     }
-    const all: Pick[] = [...KINDS.filter((k) => k.type !== 'frame' || dirs.length > 0), { kind: 'ava', label: 'Ask AVA to write it', icon: 'sparkle', keys: 'ava write draft ai' }];
+    const at = blocks.findIndex((x) => x.id === picker.blockId);
+    const all: Pick[] = [
+      ...KINDS.filter((k) => (k.kind !== 'type' || k.type !== 'frame' || dirs.length > 0) && (k.kind !== 'board' || linesAbove(blocks, at).length > 0)),
+      { kind: 'ava', label: 'Ask AVA to write it', icon: 'sparkle', keys: 'ava write draft ai', group: WRITE },
+    ];
     return q ? all.filter((k) => k.label.toLowerCase().includes(q) || k.keys.includes(q)) : all;
-  }, [picker, people, dirs.length, s, p.id, p.workspaceId]);
+  }, [picker, people, dirs.length, s, p.id, p.workspaceId, blocks]);
+
+  /* ---------- media in the page ---------- */
+  /** a line to go on writing on, right after a block that is not text */
+  const lineAfter = (id: string): string => {
+    const all = sel.doc(getState(), p.id)?.blocks ?? [];
+    const next = all[all.findIndex((x) => x.id === id) + 1];
+    return next && isTextBlock(next.type) ? next.id : actions.docInsert(p.id, id, { type: 'p' });
+  };
+  const show = (id: string) => requestAnimationFrame(() => page.current?.querySelector<HTMLElement>(`[data-block="${id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  /** show these words: four pictures under the line they are in */
+  const visualise = (blockId: string, words: string) => {
+    const q = words.trim().replace(/\s+/g, ' ');
+    if (!q) return;
+    commit(blockId);
+    const id = actions.docInsert(p.id, blockId, { type: 'gallery', html: esc(q), items: makeItems(p, 'image', q) });
+    lineAfter(id);
+    window.getSelection()?.removeAllRanges();
+    setBar(null);
+    show(id);
+  };
+  /** put media in the page: into the gallery it lands on, or as a new one after a block (null: first) */
+  const putMedia = (items: DocMedia[], at: { into?: string; after?: string | null }): string | null => {
+    if (!items.length) return null;
+    const all = sel.doc(getState(), p.id)?.blocks ?? [];
+    const g = at.into ? all.find((x) => x.id === at.into && x.type === 'gallery') : undefined;
+    if (g) { actions.docPatch(p.id, g.id, { items: [...(g.items ?? []), ...items], make: undefined }); return g.id; }
+    const anchor = at.after ? all.find((x) => x.id === at.after) : undefined;
+    // an empty line gives its place; anything else keeps it
+    if (anchor && anchor.type === 'p' && !docText(anchor.html) && all.length > 1) { actions.docPatch(p.id, anchor.id, { type: 'gallery', html: '', items }); lineAfter(anchor.id); return anchor.id; }
+    const id = actions.docInsert(p.id, at.after ?? null, { type: 'gallery', html: '', items });
+    lineAfter(id);
+    return id;
+  };
+  /* the Media Panel's + puts a thing where the caret last was; the next ones join it */
+  useEffect(() => {
+    if (ro) return;
+    const h = (e: Event) => {
+      const list = (e as CustomEvent<DocAdd[]>).detail ?? [];
+      const items = list.map((a) => itemFromAsset(p, a));
+      const all = sel.doc(getState(), p.id)?.blocks ?? [];
+      const open = all.find((x) => x.id === filling.current && x.type === 'gallery' && !x.board);
+      const after = all.find((x) => x.id === lastAt.current)?.id ?? [...all].reverse().find((x) => !isTextBlock(x.type) || docText(x.html))?.id ?? null;
+      const id = putMedia(items, open ? { into: open.id } : { after });
+      if (id) { filling.current = id; show(id); }
+    };
+    window.addEventListener(DOC_ADD, h);
+    return () => window.removeEventListener(DOC_ADD, h);
+  }, [ro, p]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* a drag over the page: a line shows where it would land */
+  const landing = (e: DragEvent<HTMLElement>): { into?: string; after?: string | null; y?: number } => {
+    const root = page.current;
+    if (!root) return { after: null };
+    const over = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-block]') : null;
+    const ob = over ? blocks.find((x) => x.id === over.dataset.block) : undefined;
+    if (ob?.type === 'gallery' && !ob.board) return { into: ob.id };
+    const top = root.getBoundingClientRect().top;
+    const els = [...root.querySelectorAll<HTMLElement>(':scope > [data-block]')];
+    let after: string | null = null;
+    let y = (els[0]?.getBoundingClientRect().top ?? top) - top - 6;
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) break;
+      after = el.dataset.block ?? null;
+      y = r.bottom - top + 5;
+    }
+    return { after, y };
+  };
+  const dragProps = ro ? {} : {
+    onDragOver: (e: DragEvent<HTMLElement>) => {
+      if (!carriesMedia(e.dataTransfer)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      const t = landing(e);
+      setDrop((cur) => (cur && cur.into === t.into && cur.after === t.after ? cur : t));
+    },
+    onDragLeave: (e: DragEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrop(null); },
+    onDrop: (e: DragEvent<HTMLElement>) => {
+      if (!carriesMedia(e.dataTransfer)) return;
+      e.preventDefault();
+      const t = landing(e);
+      setDrop(null);
+      const items = itemsFromTransfer(p, e.dataTransfer);
+      if (!items.length) { toast('Only video, pictures and sound go in the page'); return; }
+      const id = putMedia(items, t);
+      if (id) show(id);
+    },
+  };
+
+  // the option the arrow keys are on stays in view
+  useEffect(() => { if (picker) document.querySelector('.dv-pick [data-on]')?.scrollIntoView({ block: 'nearest' }); }, [picker?.i]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** the line becomes that person's task; a day already written in it ("… by Friday") becomes its day */
   const giveTo = (b: DocBlock, el: HTMLElement, person: Person) => {
@@ -377,12 +526,32 @@ export function DocView({ project: p, readOnly = false, share = false }: {
       avaSend(threadKeyFor(s, p.id), 'Write the brief for this project in the Doc.');
       return;
     }
-    if (pick.type === 'media' || pick.type === 'frame') {
+    if (pick.kind === 'make') {
+      // the line becomes a question: what should be here? Its answer is made in place.
+      actions.docPatch(p.id, b.id, { type: 'gallery', html: '', items: [], make: pick.make });
+      setFresh(b.id);
+      return;
+    }
+    if (pick.kind === 'board') {
+      const lines = linesAbove(blocks, blocks.findIndex((x) => x.id === b.id));
+      if (!lines.length) return;
+      actions.docPatch(p.id, b.id, { type: 'gallery', html: '', board: true, items: makeBoard(p, lines) });
+      setWant({ id: lineAfter(b.id), at: 0 });
+      return;
+    }
+    if (pick.kind === 'upload') {
+      actions.docPatch(p.id, b.id, { html: '' });
+      uploadFor.current = b.id;
+      fileRef.current?.click();
+      return;
+    }
+    if (pick.type === 'media' || pick.type === 'frame' || pick.type === 'cut') {
       const used = new Set(blocks.map((x) => x.directionId));
       actions.docPatch(p.id, b.id, pick.type === 'media'
         ? { type: 'media', html: '', folder: sel.generations(s, p.id).find((g) => g.upload)?.folder ?? 'Uploads' }
+        : pick.type === 'cut' ? { type: 'cut', html: '' }
         : { type: 'frame', html: '', directionId: (dirs.find((d) => !used.has(d.id)) ?? dirs[0])?.id });
-      setWant({ id: actions.docInsert(p.id, b.id, { type: 'p' }), at: 0 });
+      setWant({ id: lineAfter(b.id), at: 0 });
       return;
     }
     actions.docPatch(p.id, b.id, { type: pick.type, html: '' });
@@ -403,6 +572,8 @@ export function DocView({ project: p, readOnly = false, share = false }: {
     const mod = e.metaKey || e.ctrlKey;
     if (mod && (e.key === 'b' || e.key === 'i')) { e.preventDefault(); document.execCommand(e.key === 'b' ? 'bold' : 'italic'); later(b.id, el); return; }
     if (mod && e.key === 'Enter' && b.type === 'task') { e.preventDefault(); actions.toggleTask(p.id, b.id); return; }
+    // ⌘↵ on a line shows it: the selected words, or the whole line
+    if (mod && e.key === 'Enter') { e.preventDefault(); const picked = window.getSelection()?.toString().trim(); visualise(b.id, picked || el.textContent || ''); return; }
     const c = caretAt(el);
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -476,6 +647,11 @@ export function DocView({ project: p, readOnly = false, share = false }: {
 
   const onPaste = (b: DocBlock) => (e: ClipboardEvent<HTMLDivElement>) => {
     e.preventDefault();
+    if (e.clipboardData.files.length) {
+      const items = itemsFromTransfer(p, e.clipboardData);
+      if (items.length) { commit(b.id, e.currentTarget); const id = putMedia(items, { after: b.id }); if (id) show(id); }
+      return;
+    }
     const lines = e.clipboardData.getData('text/plain').replace(/\r/g, '').split('\n').map((l) => l.trimEnd()).filter((l, i, a) => l || (i > 0 && i < a.length - 1));
     if (!lines.length) return;
     document.execCommand('insertText', false, lines[0]);
@@ -499,9 +675,17 @@ export function DocView({ project: p, readOnly = false, share = false }: {
 
   /* ---------- the page ---------- */
   const lastIsLine = isLine(blocks[blocks.length - 1]);
+  /** the people who make the page have the project's media one press away, as on the Canvas and in the Editor */
+  const tools = studio && !ro && !share;
+  /** an asked-for picture that got no answer: the line is a line again */
+  const unask = (b: DocBlock, how: 'back' | 'left') => {
+    setFresh(null);
+    actions.docPatch(p.id, b.id, { type: 'p', html: '', items: undefined, make: undefined, board: undefined });
+    if (how === 'back') setWant({ id: b.id, at: 0 });
+  };
   const snapBy = snap ? sel.person(s, snap.by) : null;
   return (
-    <div className={`dv${ro ? ' ro' : ''}`} data-id={p.id}>
+    <div className={`dv${ro ? ' ro' : ''}${mediaOpen && tools ? ' media-open' : ''}`} data-id={p.id}>
       {snap && snapBy ? (
         <div className="dv-past" role="status">
           <Avatar person={snapBy} size="xs" />
@@ -521,6 +705,8 @@ export function DocView({ project: p, readOnly = false, share = false }: {
       }}>
         <article
           ref={page} className="dv-page"
+          {...dragProps}
+          onFocusCapture={(e) => { const id = (e.target as HTMLElement).dataset?.edit; if (id) { lastAt.current = id; filling.current = null; } }}
           onClick={(e) => {
             const t = thingAt(e.target);
             if (!t) return;
@@ -559,9 +745,15 @@ export function DocView({ project: p, readOnly = false, share = false }: {
 
           {blocks.map((b, i) => {
             const mine = notes.filter((n) => n.blockId === b.id && n.status !== 'resolved');
-            const cls = `dv-b t-${b.type}${b.done ? ' done' : ''}${flash === b.id ? ' flash' : ''}${thread?.blockId === b.id ? ' noted' : ''}`;
+            const cls = `dv-b t-${b.type}${b.done ? ' done' : ''}${flash === b.id ? ' flash' : ''}${thread?.blockId === b.id ? ' noted' : ''}${drop?.into === b.id ? ' drop' : ''}`;
             if (b.type === 'media') return <div key={b.id} className={cls} data-block={b.id}><MediaBlock project={p} block={b} ro={ro} /></div>;
             if (b.type === 'frame') return <div key={b.id} className={cls} data-block={b.id}><FrameBlock project={p} block={b} ro={ro} /></div>;
+            if (b.type === 'cut') return <div key={b.id} className={cls} data-block={b.id}><CutBlock project={p} block={b} ro={ro} /></div>;
+            if (b.type === 'gallery') {
+              // an empty one is a question, and only the people who write the page are asked
+              if (ro && !b.items?.length) return null;
+              return <div key={b.id} className={cls} data-block={b.id}><GalleryBlock project={p} block={b} ro={ro} focus={fresh === b.id} onMade={() => { setFresh(null); setWant({ id: lineAfter(b.id), at: 0 }); }} onCancel={(how) => unask(b, how)} /></div>;
+            }
             const only = blocks.length === 1 && !docText(b.html);
             return (
               <div key={b.id} className={cls} data-block={b.id}>
@@ -589,15 +781,45 @@ export function DocView({ project: p, readOnly = false, share = false }: {
               </div>
             );
           })}
+          {drop && drop.y !== undefined && !drop.into ? <div className="dv-dropline" style={{ top: drop.y }} aria-hidden="true" /> : null}
         </article>
       </div>
 
+      {tools ? (
+        <div className="dv-tools">
+          <div className="ck2-isl dv-isl" role="toolbar" aria-label="Page tools" aria-orientation="vertical">
+            <IslandButton
+              label={mediaOpen ? 'Close media' : 'Media'} icon="plus" primary pressed={mediaOpen} expanded={mediaOpen}
+              controls={mediaOpen ? mediaPanelId(p.id) : undefined} className="ck2-plus" onClick={toggleMedia}
+            />
+          </div>
+          <AssetsDrawer project={p} open={mediaOpen} onToggle={toggleMedia} floating />
+        </div>
+      ) : null}
+      {tools ? (
+        <input
+          ref={fileRef} type="file" multiple hidden accept="video/*,image/*,audio/*"
+          onChange={(e) => {
+            const fs = [...(e.target.files ?? [])];
+            e.target.value = '';
+            const at = uploadFor.current;
+            uploadFor.current = null;
+            const added = fs.length ? ingest(p.id, fs, DOC_FOLDER).added : [];
+            if (!added.length) { if (fs.length) toast('Only video, pictures and sound go in the page'); return; }
+            const id = putMedia(added.map((u) => ({ id: dm(), gen: u.id })), { after: at });
+            if (id) show(id);
+          }}
+        />
+      ) : null}
+
       {picker && picks.length ? createPortal(
-        <div className="menu dv-pick" role="listbox" aria-label={picker.via === 'at' ? 'People and the Library' : 'Turn this line into'} style={{ left: Math.max(8, Math.min(picker.x - 8, window.innerWidth - 268)), top: Math.min(picker.y + 6, window.innerHeight - Math.min(picks.length * 36 + 64, 330)), width: 260 }}>
+        <div className="menu dv-pick" role="listbox" aria-label={picker.via === 'at' ? 'People and the Library' : 'Turn this line into'} style={{ left: Math.max(8, Math.min(picker.x - 8, window.innerWidth - 268)), top: Math.min(picker.y + 6, window.innerHeight - Math.min(picks.length * 36 + 64, 340)), width: 260, maxHeight: 332 }}>
           {picks.map((k, n) => {
-            const head = picker.via === 'at' && k.kind !== picks[n - 1]?.kind ? (k.kind === 'person' ? 'Give this line to' : 'Library') : null;
+            const prev = picks[n - 1];
+            const head = picker.via === 'at' ? (k.kind !== prev?.kind ? (k.kind === 'person' ? 'Give this line to' : 'Library') : null)
+              : !picker.query && 'group' in k && (!prev || !('group' in prev) || prev.group !== k.group) ? k.group : null;
             return (
-              <div key={k.kind === 'lib' ? k.id : k.label}>
+              <div key={k.kind === 'lib' ? k.id : k.label} data-on={n === picker.i || undefined}>
                 {head ? <div className="menu-h">{head}</div> : null}
                 <button
                   type="button" role="option" aria-selected={n === picker.i} className={`menu-i${n === picker.i ? ' on' : ''}`}
@@ -605,6 +827,7 @@ export function DocView({ project: p, readOnly = false, share = false }: {
                 >
                   {k.kind === 'person' ? <Avatar person={k.person} size="xs" />
                     : k.kind === 'lib' ? <span className="at-th" aria-hidden="true">{k.image ? <img src={k.image} alt="" loading="lazy" /> : <Icon name={k.icon ?? 'library'} size={14} />}</span>
+                    : k.kind === 'ava' ? <AvaGlyph size={16} />
                     : <Icon name={k.icon} />}
                   <span className="ellipsis">{k.label}</span>
                   {k.kind === 'person' ? <small>{k.person.title}</small> : k.kind === 'lib' && k.hint ? <small>{k.hint}</small> : null}
@@ -619,7 +842,9 @@ export function DocView({ project: p, readOnly = false, share = false }: {
       {peek && !picker ? createPortal(<Peek item={peek.item} rect={peek.rect} studio={studio} />, document.body) : null}
 
       {bar && !ro ? createPortal(
-        <div className="dv-bar" role="toolbar" aria-label="Format" style={{ left: Math.max(96, Math.min(bar.x, window.innerWidth - 96)), top: Math.max(8, bar.y - 46) }} onPointerDown={(e) => e.preventDefault()}>
+        <div className="dv-bar" role="toolbar" aria-label="Format" style={{ left: Math.max(150, Math.min(bar.x, window.innerWidth - 150)), top: Math.max(8, bar.y - 46) }} onPointerDown={(e) => e.preventDefault()}>
+          <button type="button" className="dv-bar-see" title="Show these words as pictures  ⌘↵" onClick={() => visualise(bar.blockId, window.getSelection()?.toString() ?? '')}><AvaGlyph size={14} />Visualise</button>
+          <span className="dv-bar-sep" />
           <button type="button" className="ib sm" aria-label="Bold" title="Bold  ⌘B" onClick={() => { document.execCommand('bold'); commit(bar.blockId); }}><Icon name="bold" size={16} /></button>
           <button type="button" className="ib sm" aria-label="Italic" title="Italic  ⌘I" onClick={() => { document.execCommand('italic'); commit(bar.blockId); }}><Icon name="italic" size={16} /></button>
           <span className="dv-bar-sep" />

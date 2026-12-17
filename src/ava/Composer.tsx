@@ -1,60 +1,24 @@
-/* The composer: one box that grows with what you type. "@" names someone on the project (or AVA), so the message
-   is for them. "/" picks a skill (or anything else in the Library) and it becomes a chip; the last row of that
-   menu opens the Library itself. The / button does the same for people who don't type shortcuts. When a video has open comments, a small badge floats just above the
-   box: one click adds them to the message as context. The model chip remembers its choice in this browser.
-   Enter sends, Shift+Enter is a new line. */
+/* The composer: one quiet field that grows with what you type, and nothing else until it is needed. "@" names
+   someone on the project (or AVA), so the message is for them. "/" picks a skill (or anything else in the Library)
+   and it becomes a chip; the same list ends with the model and the way into the Library. The arrow that sends
+   appears with the first letter. Enter sends, Shift+Enter is a new line. */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { fmtTime, KIND_LABEL, sel, useAppState } from '@/data/store';
-import type { LibraryItem, LibraryKind, Note, Person, State } from '@/data/types';
-import { navigate, routes, useLocation } from '@/app/router';
+import { KIND_LABEL, sel, useAppState } from '@/data/store';
+import type { LibraryItem, LibraryKind, Person } from '@/data/types';
+import { navigate, routes } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
-import { Avatar, Menu } from '@/ui/parts';
+import { Avatar } from '@/ui/parts';
 import { MODELS, readModel, saveModel, type AvaModel } from './engine';
-import { SlashGlyph, StopGlyph } from './glyphs';
+import { StopGlyph } from './glyphs';
 
-type MenuItems = Parameters<typeof Menu>[0]['items'];
 type Ref = { id: string; name: string; kind: LibraryKind };
 type Picking = { mode: '/' | '@'; q: string; start: number; i: number };
 /** a row in the "/" menu (something to use, or the way into the Library) or in the "@" menu (someone to speak to) */
-type Opt = { t: 'item'; it: LibraryItem } | { t: 'lib' } | { t: 'person'; p: Person } | { t: 'ava' };
-/** the video's comments, attached to the message as context */
-type Ctx = { ids: string[]; label: string };
+type Opt = { t: 'item'; it: LibraryItem } | { t: 'model' } | { t: 'lib' } | { t: 'person'; p: Person } | { t: 'ava' };
 
-/** unsent text per thread, so closing the dock or switching projects doesn't lose it */
-const drafts = new Map<string, { text: string; refs: Ref[]; ctx: Ctx | null }>();
-/** comments the person already added or waved away, per thread: the badge only comes back for new ones */
-const seen = new Map<string, Set<string>>();
-
-/** "3 notes on v4" (or across cuts when they sit on more than one version) */
-function commentsLabel(s: State, notes: Note[]): string {
-  const n = notes.length;
-  const words = `${n} ${n === 1 ? 'note' : 'notes'}`;
-  const vids = [...new Set(notes.map((x) => x.versionId))];
-  const v = vids.length === 1 ? sel.version(s, vids[0]) : undefined;
-  return v ? `${words} on v${v.n}` : words;
-}
-
-/** what AVA reads: one line per comment, in front of the message */
-function commentsBlock(s: State, ctx: Ctx): string {
-  const notes = ctx.ids.map((id) => s.notes.find((n) => n.id === id)).filter((n): n is Note => !!n);
-  if (!notes.length) return '';
-  const lines = notes.map((n) => `${sel.person(s, n.authorId).short} at ${fmtTime(n.t)}: “${n.body.replace(/\s+/g, ' ').trim()}”`);
-  return `Using these ${ctx.label}:\n${lines.join('\n')}\n\n`;
-}
-
-/** open comments on the cut being watched: the timeline (?tl) and version (?v) in the URL, else the latest */
-function useOpenComments(projectId?: string): Note[] {
-  const s = useAppState();
-  const { query } = useLocation();
-  if (!projectId || !sel.project(s, projectId)) return [];
-  const tl = sel.timeline(s, query.get('tl')) ?? sel.timelines(s, projectId)[0];
-  if (!tl) return sel.openNotes(s, projectId);
-  const vs = sel.visibleVersions(s, projectId, tl.id);
-  const v = vs.find((x) => String(x.n) === query.get('v')) ?? vs[vs.length - 1];
-  if (!v) return [];
-  return sel.notes(s, projectId, v.id).filter((n) => n.status === 'open' || n.status === 'claude');
-}
+/** unsent text per thread, so closing the panel or switching projects doesn't lose it */
+const drafts = new Map<string, { text: string; refs: Ref[] }>();
 
 export function Composer({ thread, projectId, people, busy, autoFocus, onSend, onStop, go = navigate }: {
   thread: string;
@@ -71,40 +35,13 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
   const s = useAppState();
   const [text, setText] = useState(() => drafts.get(thread)?.text ?? '');
   const [refs, setRefs] = useState<Ref[]>(() => drafts.get(thread)?.refs ?? []);
-  const [ctx, setCtx] = useState<Ctx | null>(() => drafts.get(thread)?.ctx ?? null);
-  const [, bump] = useState(0);
-  const [added, setAdded] = useState(false);
-  const addedTimer = useRef(0);
   const [pick, setPick] = useState<Picking | null>(null);
   const [model, setModel] = useState<AvaModel>(readModel);
   const ta = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
   const focusTimer = useRef(0);
 
-  useEffect(() => { drafts.set(thread, { text, refs, ctx }); }, [thread, text, refs, ctx]);
-  useEffect(() => () => window.clearTimeout(addedTimer.current), []);
-
-  /* ---------- the comments badge: live, so it shows up the moment someone leaves a comment ---------- */
-  const open = useOpenComments(projectId);
-  const gone = seen.get(thread);
-  const fresh = open.filter((n) => !gone?.has(n.id) && !ctx?.ids.includes(n.id));
-  const markSeen = (ids: string[]) => {
-    const set = seen.get(thread) ?? new Set<string>();
-    ids.forEach((id) => set.add(id));
-    seen.set(thread, set);
-    bump((x) => x + 1);
-  };
-  const addComments = () => {
-    const ids = [...new Set([...(ctx?.ids ?? []), ...fresh.map((n) => n.id)])];
-    const notes = ids.map((id) => s.notes.find((n) => n.id === id)).filter((n): n is Note => !!n);
-    setCtx({ ids, label: commentsLabel(s, notes) });
-    markSeen(fresh.map((n) => n.id));
-    setAdded(true);
-    window.clearTimeout(addedTimer.current);
-    addedTimer.current = window.setTimeout(() => setAdded(false), 1400);
-    focusAt();
-  };
-  const dismiss = () => { markSeen(fresh.map((n) => n.id)); focusAt(); };
+  useEffect(() => { drafts.set(thread, { text, refs }); }, [thread, text, refs]);
 
   // grow with the text, up to about seven lines
   useLayoutEffect(() => {
@@ -145,7 +82,7 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
     return [...(people ?? []).filter(hit).map((p) => ({ t: 'person' as const, p })), ...(!q || 'ava'.startsWith(q) ? [{ t: 'ava' as const }] : [])];
   }, [pick, people]);
   const options: Opt[] = useMemo(
-    () => (!pick ? [] : pick.mode === '@' ? who : [...found.skills.map((it) => ({ t: 'item' as const, it })), ...found.items.map((it) => ({ t: 'item' as const, it })), { t: 'lib' as const }]),
+    () => (!pick ? [] : pick.mode === '@' ? who : [...found.skills.map((it) => ({ t: 'item' as const, it })), ...found.items.map((it) => ({ t: 'item' as const, it })), ...(pick.q ? [] : [{ t: 'model' as const }]), { t: 'lib' as const }]),
     [pick, found, who],
   );
 
@@ -184,6 +121,13 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
       setPick(null);
       return;
     }
+    if (o.t === 'model') {
+      // the next model in the list; the row stays under the pointer so it can be pressed again
+      const next = MODELS[(MODELS.findIndex((m) => m.value === model) + 1) % MODELS.length].value;
+      setModel(next);
+      saveModel(next);
+      return;
+    }
     if (pick && el) {
       const caret = el.selectionStart ?? text.length;
       setText(text.slice(0, pick.start) + text.slice(Math.max(caret, pick.start + 1)));
@@ -193,18 +137,15 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
     if (o.t === 'lib') { go(routes.library()); return; }
     addRef(o.it);
   };
-  const openLibrary = () => go(routes.library());
 
   const submit = () => {
     if (busy) return;
     const body = text.trim();
-    if (!body && !refs.length && !ctx) return;
+    if (!body && !refs.length) return;
     const tokens = refs.map((r) => `${r.kind === 'skill' ? '/' : '@'}[${r.name}]`);
-    const lead = ctx ? commentsBlock(s, ctx) : '';
-    onSend(lead + [...tokens, body].filter(Boolean).join(' '), model);
+    onSend([...tokens, body].filter(Boolean).join(' '), model);
     setText('');
     setRefs([]);
-    setCtx(null);
     setPick(null);
   };
 
@@ -222,46 +163,16 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
       }
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); return; }
-    if (e.key === 'Backspace' && !text && refs.length) { e.preventDefault(); setRefs((r) => r.slice(0, -1)); return; }
-    if (e.key === 'Backspace' && !text && ctx) { e.preventDefault(); setCtx(null); }
+    if (e.key === 'Backspace' && !text && refs.length) { e.preventDefault(); setRefs((r) => r.slice(0, -1)); }
   };
-
-  const skillItems: MenuItems = [
-    ...(skills.length
-      ? [
-          { header: 'Skills' },
-          ...skills.slice(0, 8).map((i) => ({ label: i.name, icon: 'skill', disabled: has(i.id), onSelect: () => { addRef(i); focusAt(); } })),
-        ]
-      : [{ header: 'No skills yet' }]),
-    'sep' as const,
-    { label: 'Open the Library', icon: 'library', onSelect: openLibrary },
-  ];
-  const modelItems: MenuItems = [
-    { header: 'Model' },
-    ...MODELS.map((m) => ({ label: m.value, hint: m.hint, checked: m.value === model, onSelect: () => { setModel(m.value); saveModel(m.value); } })),
-  ];
 
   const active = pick && options.length ? `${listId}-${Math.min(pick.i, options.length - 1)}` : undefined;
 
+  const ready = !!text.trim() || refs.length > 0;
+  const modelHint = MODELS.find((m) => m.value === model)?.hint;
+
   return (
     <div className="av-comp-wrap">
-      {!pick && fresh.length ? (
-        <div className="av-cbadge" role="status" key={fresh.map((n) => n.id).join()}>
-          <span className="av-cbadge-dot" aria-hidden="true" />
-          <span className="av-cbadge-t ellipsis">{commentsLabel(s, fresh)}</span>
-          <button type="button" className="av-cbadge-add" onClick={addComments} title="Add these notes to your message">
-            <Icon name="plus" size={13} />Add as context
-          </button>
-          <button type="button" className="av-cbadge-x" onClick={dismiss} aria-label="Dismiss" title="Not now">
-            <Icon name="close" size={12} />
-          </button>
-        </div>
-      ) : !pick && added ? (
-        <div className="av-cbadge done" role="status">
-          <Icon name="check" size={13} />
-          <span className="av-cbadge-t">Added to your message</span>
-        </div>
-      ) : null}
       {pick && pick.mode === '@' ? (
         options.length ? (
           <div className="av-pick" role="listbox" id={listId} aria-label="People on this project">
@@ -298,19 +209,19 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
           <div className="av-pick-h">Skills</div>
           {!found.skills.length ? <div className="av-opt-none">{pick.q ? <>No skill matches “{pick.q}”.</> : 'No skills yet.'}</div> : null}
           {options.map((o, i) => {
-            if (o.t !== 'item' && o.t !== 'lib') return null;
+            if (o.t !== 'item' && o.t !== 'lib' && o.t !== 'model') return null;
             const lead = o.t === 'item' && o.it.kind !== 'skill' && found.items[0] === o.it;
-            const libRow = o.t === 'lib';
+            const tail = o.t === 'model' || (o.t === 'lib' && !options.some((x) => x.t === 'model'));
             return (
-              <div key={o.t === 'item' ? o.it.id : 'lib'} style={{ display: 'contents' }}>
+              <div key={o.t === 'item' ? o.it.id : o.t} style={{ display: 'contents' }}>
                 {lead ? <div className="av-pick-h">From the Library</div> : null}
-                {libRow ? <div className="av-pick-sep" role="presentation" /> : null}
+                {tail ? <div className="av-pick-sep" role="presentation" /> : null}
                 <div
                   id={`${listId}-${i}`}
                   role="option"
                   aria-selected={i === pick.i}
-                  className={`av-opt${libRow ? ' av-opt-lib' : ''}`}
-                  data-id={o.t === 'item' ? o.it.id : 'library'}
+                  className={`av-opt${o.t === 'item' ? '' : ' av-opt-lib'}`}
+                  data-id={o.t === 'item' ? o.it.id : o.t === 'lib' ? 'library' : 'model'}
                   onPointerDown={(e) => e.preventDefault()}
                   onPointerEnter={() => setPick({ ...pick, i })}
                   onClick={() => choose(o)}
@@ -320,6 +231,12 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
                       <span className="av-opt-ic" aria-hidden="true"><Icon name="library" size={14} /></span>
                       <span className="ellipsis">Open the Library</span>
                       <small><Icon name="external" size={12} /></small>
+                    </>
+                  ) : o.t === 'model' ? (
+                    <>
+                      <span className="av-opt-ic" aria-hidden="true"><Icon name="bolt" size={14} /></span>
+                      <span className="ellipsis">Model: {model}</span>
+                      <small className="ellipsis">{modelHint}</small>
                     </>
                   ) : (
                     <>
@@ -334,18 +251,9 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
           })}
         </div>
       ) : null}
-      <form className="av-comp" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        {refs.length || ctx ? (
+      <form className={`av-comp${ready || busy ? ' has' : ''}`} onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        {refs.length ? (
           <div className="av-refs">
-            {ctx ? (
-              <span className="av-ref av-ref-notes" title={ctx.label}>
-                <span className="av-cbadge-dot" aria-hidden="true" />
-                <span className="ellipsis">{ctx.label}</span>
-                <button type="button" aria-label={`Remove ${ctx.label}`} onClick={() => { setCtx(null); focusAt(); }}>
-                  <Icon name="close" size={11} />
-                </button>
-              </span>
-            ) : null}
             {refs.map((r) => (
               <span key={r.id} className="av-ref" data-id={r.id}>
                 <Icon name={KIND_LABEL[r.kind].icon} />
@@ -362,7 +270,7 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
           className="av-ta"
           rows={1}
           value={text}
-          placeholder={ctx ? 'Ask AVA about these notes…' : people ? (people.length ? 'Message the team, or ask AVA…' : 'Ask AVA anything about this project…') : 'Ask AVA… type / for skills'}
+          placeholder={people ? (people.length ? 'Message the team, or ask AVA' : 'Ask AVA') : 'Ask AVA'}
           aria-label={people?.length ? 'Message the team or AVA' : 'Message AVA'}
           role="combobox"
           aria-expanded={!!pick}
@@ -375,36 +283,15 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
           onBlur={() => setPick(null)}
           onKeyDown={onKey}
         />
-        <div className="av-comp-bar">
-          <Menu
-            placement="top"
-            width={280}
-            items={skillItems}
-            trigger={(t) => <button type="button" className="ib sm" {...t} aria-label="Use a skill" title="Skills  /"><SlashGlyph /></button>}
-          />
-          <span className="spacer" />
-          <Menu
-            placement="top"
-            align="end"
-            width={240}
-            items={modelItems}
-            trigger={(t) => (
-              <button type="button" className="av-model" {...t} aria-label={`Model: ${model}. Change model`}>
-                {model}
-                <Icon name="chevronDown" size={13} />
-              </button>
-            )}
-          />
-          {busy ? (
-            <button type="button" className="ib av-stop" onClick={onStop} aria-label="Stop AVA" title="Stop">
-              <StopGlyph />
-            </button>
-          ) : (
-            <button type="submit" className="ib pri av-send" disabled={!text.trim() && !refs.length && !ctx} aria-label="Send" title="Send  ↵">
-              <Icon name="arrowUp" />
-            </button>
-          )}
-        </div>
+        {busy ? (
+          <button type="button" className="ib av-stop" onClick={onStop} aria-label="Stop AVA" title="Stop">
+            <StopGlyph />
+          </button>
+        ) : (
+          <button type="submit" className="ib pri av-send" disabled={!ready} tabIndex={ready ? 0 : -1} aria-label="Send" title="Send  ↵">
+            <Icon name="arrowUp" />
+          </button>
+        )}
       </form>
     </div>
   );

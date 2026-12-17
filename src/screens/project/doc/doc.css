@@ -1,23 +1,21 @@
-/* The Doc: a sheet of paper lying in the dark room. The sheet carries its own light (the paper tokens), so
-   everything written on it reads as ink on paper whatever the room's appearance. Nothing is drawn that is not the
-   writing, until it is called. The caret is the accent. */
-.dv { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; background: var(--bg); }
-.dv-scroll { grid-row: 2; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 6px 24px 0; scroll-padding: 96px 0 30vh; scrollbar-width: none; }
+/* The Doc: the project's page, written straight onto the room. The same ground, ink and colours as the rest of the
+   app: no sheet, no shadow, nothing between the writing and the work around it. Nothing is drawn that is not the
+   writing or what it shows, until it is called. The caret is the accent. */
+.dv { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; background: var(--bg); container: dv / inline-size; }
+.dv-scroll { grid-row: 2; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 64px; scroll-padding: 96px 0 30vh; scrollbar-width: none; transition: padding-left var(--t-med) var(--ease); }
 .dv-scroll::-webkit-scrollbar { display: none; }
-.dv-page {
-  /* the sheet's own light */
-  --bg: var(--paper); --bg-raise: var(--paper); --surface: var(--paper-2); --surface-2: color-mix(in srgb, var(--paper-ink) 9%, var(--paper)); --surface-3: color-mix(in srgb, var(--paper-ink) 14%, var(--paper));
-  --ink: var(--paper-ink); --ink-2: var(--paper-ink-2); --mute: var(--paper-mute); --faint: var(--paper-faint);
-  --line: var(--paper-line); --line-2: var(--paper-line-2);
-  --yellow: #e9b700; --yellow-soft: #fdeea6; --ava: #d6338a; --ava-soft: rgb(214 51 138 / .1); --claude: #5b66a3; --claude-soft: rgb(91 102 163 / .12);
-  color-scheme: light;
-  box-sizing: border-box; max-width: 840px; min-height: 100%; margin: 0 auto; padding: 84px 104px 46vh;
-  border-radius: 10px 10px 0 0; background: var(--paper); color: var(--paper-ink); box-shadow: var(--paper-shadow);
-  cursor: text;
-}
+.dv-page { position: relative; box-sizing: border-box; max-width: 760px; min-height: 100%; margin: 0 auto; padding: 52px 0 46vh; color: var(--ink); cursor: text; }
 .dv.ro .dv-page { cursor: auto; }
-:root[data-theme="light"] .dv { background: var(--surface); }
-@media (max-width: 900px) { .dv-scroll { padding: 4px 10px 0; } .dv-page { padding: 56px 28px 46vh; } }
+@media (max-width: 900px) { .dv-scroll { padding: 0 48px; } .dv-page { padding-top: 36px; } }
+
+/* the project's media, one press away: the same pink + as on the Canvas and in the Editor, the same panel beside it */
+.dv-tools { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.dv-tools > * { pointer-events: auto; }
+.dv-isl { position: absolute; left: 16px; top: 50%; translate: 0 -50%; }
+.dv-tools > .ad.is-float { left: 72px; height: min(760px, calc(100% - 24px)); }
+.dv-tools > .ad.is-float .ad-panel { width: min(var(--ad-w, 392px), calc(100cqw - 104px)); }
+/* the page moves over, so the writing is never under the panel */
+.dv.media-open .dv-scroll { padding-left: min(calc(var(--ad-w, 392px) + 104px), 56cqw); }
 
 .dv-title { margin: 0 0 26px; font: 400 clamp(32px, 3.4vw, 44px)/1.08 var(--font-display); letter-spacing: -.025em; font-variation-settings: 'opsz' 60; color: var(--ink); outline: none; caret-color: var(--pink); overflow-wrap: anywhere; }
 .dv-title:empty::before { content: attr(data-ph); color: var(--faint); }
@@ -92,6 +90,9 @@ button.dv-who:hover, button.dv-due:hover, .dv-go:hover, .dv-meta [aria-expanded=
 .dv-pick .menu-i.on { background: var(--surface-2); }
 .dv-bar { position: fixed; z-index: 190; translate: -50% 0; display: flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--bg-raise); box-shadow: var(--shadow-1); animation: pop var(--t-fast) var(--ease); }
 .dv-bar .ib { border-radius: 8px; }
+/* the first thing a selection can do here: be shown */
+.dv-bar-see { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 500 13px/1 var(--font-ui); white-space: nowrap; }
+.dv-bar-see:hover { background: var(--surface-2); }
 .dv-bar-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line-2); }
 
 /* ---------- footage and frames ---------- */
@@ -120,6 +121,100 @@ button.dv-who:hover, button.dv-due:hover, .dv-go:hover, .dv-meta [aria-expanded=
 .dv-frame-pic img { width: 100%; height: 100%; object-fit: cover; min-height: 0; }
 .dv-frame.gone { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px dashed var(--line-2); border-radius: 14px; color: var(--mute); font-size: 14px; }
 
+/* ---------- media in the page (gallery.tsx): pictures, clips and sounds in the flow of the writing ---------- */
+.dg { flex: 1; min-width: 0; display: grid; gap: 8px; margin: 14px 0 10px; }
+.dg-row { display: flex; gap: 8px; width: 100%; }
+.dg-cell { min-width: 0; display: grid; align-content: start; gap: 8px; }
+.dg-it { position: relative; width: 100%; border-radius: 12px; overflow: hidden; background: var(--surface); isolation: isolate; }
+.dg-it img, .dg-it video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.dg-it img { animation: fade .5s var(--ease); }
+.dg-it video { opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.dg-it:hover video { opacity: 1; }
+.dg-open { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; border-radius: inherit; background: none; cursor: zoom-in; }
+.dg-open:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.dg-open:disabled { cursor: progress; }
+.dg-d { position: absolute; left: 8px; bottom: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 6px; background: rgb(0 0 0 / .55); color: #fff; font-size: 11px; pointer-events: none; }
+/* what can be done to one: only under the pointer */
+.dg-acts { position: absolute; right: 6px; top: 6px; z-index: 3; display: flex; gap: 4px; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.dg-it:hover .dg-acts, .dg-acts:focus-within, .dg-acts:has([aria-expanded="true"]) { opacity: 1; }
+.dg-act { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / .62); color: #fff; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.dg-act:hover, .dg-act[aria-expanded="true"] { background: rgb(0 0 0 / .86); }
+/* being made: the place is already there, and light moves across it */
+.dg-shim { position: absolute; inset: 0; z-index: 1; background: linear-gradient(100deg, transparent 32%, rgb(255 255 255 / .075) 50%, transparent 68%) 0 0 / 240% 100% no-repeat; }
+.dg-it.busy img { filter: saturate(.5) brightness(.62); animation: none; }
+@media (prefers-reduced-motion: no-preference) { .dg-shim { animation: dg-shim 1.5s linear infinite; } }
+@keyframes dg-shim { from { background-position: 130% 0; } to { background-position: -130% 0; } }
+:root[data-theme="light"] .dg-shim { background-image: linear-gradient(100deg, transparent 32%, rgb(0 0 0 / .06) 50%, transparent 68%); }
+
+/* a storyboard: every frame stands over the line it shows */
+.dg-line { margin: 0 2px; font-size: 12.5px; line-height: 1.4; color: var(--mute); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.dg-line .mono { margin-right: 6px; font-size: 11px; color: var(--faint); }
+.dg.board { gap: 14px; }
+
+/* a sound plays where it stands */
+.dg-snd { position: relative; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 8px; border-radius: 12px; background: var(--surface); overflow: hidden; }
+.dg-snd-play { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: var(--bg); transition: transform var(--t-fast) var(--spring); }
+.dg-snd-play:active { transform: scale(.92); }
+.dg-snd-wave { flex: 0 1 200px; display: flex; align-items: center; gap: 2px; height: 26px; min-width: 56px; overflow: hidden; }
+.dg-snd-wave i { flex: 1; min-width: 1px; border-radius: 1px; background: var(--faint); }
+.dg-snd-wave i.on { background: var(--ink); }
+.dg-snd-n { flex: 1; min-width: 0; font-size: 13.5px; color: var(--ink-2); }
+.dg-snd-d { flex: none; font-size: 12px; color: var(--mute); }
+.dg-snd .dg-act { flex: none; background: none; color: var(--mute); opacity: 0; }
+.dg-snd:hover .dg-act, .dg-snd .dg-act[aria-expanded="true"], .dg-snd .dg-act:focus-visible { opacity: 1; }
+.dg-snd .dg-act:hover { background: var(--surface-2); color: var(--ink); }
+.dg-snd.busy { padding: 0 16px; }
+
+/* what they are, and what can be done to all of them */
+.dg-cap { display: flex; align-items: baseline; gap: 12px; min-height: 24px; margin: 0; font-size: 13px; line-height: 1.45; color: var(--mute); }
+.dg-cap-t { flex: 1; min-width: 0; outline: none; cursor: text; overflow-wrap: anywhere; caret-color: var(--pink); }
+.dg-cap-t:empty::before { content: attr(data-ph); color: var(--faint); }
+.dv.ro .dg-cap-t { cursor: auto; }
+.dg-do { flex: none; display: inline-flex; align-items: center; gap: 2px; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.dv-b:hover .dg-do, .dg-do:focus-within, .dg-do:has([aria-expanded="true"]) { opacity: 1; }
+.dg-do-b { display: inline-grid; place-items: center; height: 24px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--mute); font: 500 12.5px/1 var(--font-ui); white-space: nowrap; }
+.dg-do-b.ic-only { width: 24px; padding: 0; }
+.dg-do-b:hover, .dg-do-b[aria-expanded="true"] { background: var(--surface); color: var(--ink); }
+@media (hover: none) { .dg-acts, .dg-do, .dg-snd .dg-act { opacity: 1; } }
+
+/* empty: one field that asks what should be here */
+.dg-ask { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 8px 0 14px; border-radius: 14px; background: var(--surface); }
+.dg-ask-g { flex: none; display: grid; }
+.dg-ask-in { flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: none; color: var(--ink); font: 400 15.5px/1.4 var(--font-ui); caret-color: var(--pink); }
+.dg-ask-in::placeholder { color: var(--faint); }
+.dg-ask-k { flex: none; display: inline-flex; gap: 2px; }
+.dg-ask-kb { height: 28px; padding: 0 9px; border: 0; border-radius: 8px; background: none; color: var(--faint); font: 500 12.5px/1 var(--font-ui); transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.dg-ask-kb:hover { color: var(--ink-2); }
+.dg-ask-kb[aria-checked="true"] { background: var(--surface-2); color: var(--ink); }
+.dg-ask-up { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); }
+.dg-ask-up:hover { background: var(--surface-2); color: var(--ink); }
+
+/* a drag over the page: a line where it would land, or the gallery it would join */
+.dv-dropline { position: absolute; left: 0; right: 0; height: 2px; border-radius: 1px; background: var(--pink); pointer-events: none; }
+.dv-b.drop .dg { outline: 2px solid var(--pink); outline-offset: 6px; border-radius: 14px; }
+
+/* ---------- the project's video, in the page ---------- */
+.dv-cut { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 22px; margin: 14px 0 10px; }
+.dv-cut-pic { position: relative; flex: none; height: min(380px, 48vh); border-radius: 14px; overflow: hidden; background: #000; }
+.dv-cut-pic img, .dv-cut-pic video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dv-cut-none { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; text-align: center; font-size: 13px; color: var(--mute); background: var(--surface); }
+.dv-cut-play { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: grid; place-items: center; width: 56px; height: 56px; padding: 0 0 0 3px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .5); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: transform var(--t-med) var(--ease-out), background var(--t-fast) var(--ease); }
+.dv-cut-play:hover { background: rgb(0 0 0 / .7); transform: scale(1.06); }
+.dv-cut-cap { position: relative; display: grid; justify-items: start; gap: 4px; min-width: 0; margin: 0; padding-bottom: 4px; font-size: 13.5px; color: var(--mute); }
+.dv-cut-cap b { font: 500 17px/1.25 var(--font-ui); letter-spacing: -.01em; color: var(--ink); }
+.dv-cut-open { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); }
+.dv-cut-open i { width: 7px; height: 7px; border-radius: 50%; background: var(--yellow); }
+.dv-cut-go { display: inline-flex; align-items: center; gap: 5px; height: 32px; margin-top: 10px; padding: 0 12px 0 14px; border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font: 500 13px/1 var(--font-ui); transition: background var(--t-fast) var(--ease); }
+.dv-cut-go:hover { background: var(--surface-2); }
+.dv-cut-more { position: absolute; left: 0; top: -36px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.dv-b:hover .dv-cut-more, .dv-cut-more[aria-expanded="true"], .dv-cut-more:focus-visible { opacity: 1; }
+.dv-cut-more:hover { background: var(--surface); color: var(--ink); }
+.dv-cut.wide { display: grid; gap: 12px; }
+.dv-cut.wide .dv-cut-pic { width: 100%; height: auto; }
+.dv-cut.wide .dv-cut-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.dv-cut.wide .dv-cut-go { margin: 0 0 0 auto; }
+.dv-cut.wide .dv-cut-more { position: static; }
+
 .dv-peek { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 56px 24px; background: rgb(0 0 0 / .88); animation: fade var(--t-med) var(--ease); }
 .dv-peek video, .dv-peek img { max-width: 100%; max-height: calc(100dvh - 128px); border-radius: 12px; }
 .dv-peek-x { position: absolute; right: 16px; top: 16px; color: #fff; }
@@ -132,6 +227,10 @@ button.dv-who:hover, button.dv-due:hover, .dv-go:hover, .dv-meta [aria-expanded=
 @media (max-width: 760px) {
   .dv-scroll { padding: 0 20px; }
   .dv-page { padding: 28px 18px 40vh 0; }
+  .dv-tools { display: none; }
+  .dv-cut { display: grid; gap: 12px; }
+  .dv-cut-pic { height: auto; width: min(100%, 260px); }
+  .dg-ask-kb { padding: 0 6px; }
   .dv-title { font-size: 30px; margin-bottom: 18px; }
   .dv-ed { font-size: 16px; }
   .dv-pin { right: -30px; }
@@ -147,10 +246,10 @@ button.dv-who:hover, button.dv-due:hover, .dv-go:hover, .dv-meta [aria-expanded=
   .dv-notes { left: 12px !important; right: 12px; width: auto !important; top: auto !important; bottom: 12px; }
 }
 
-/* The room (December), on a phone: the sheet keeps a margin of its own on both sides */
+/* on a phone the page keeps a margin of its own on both sides */
 @media (max-width: 760px) {
   .dv-scroll { padding: 0 8px; }
-  .dv-page { padding: 30px 20px 40vh 20px; border-radius: 8px 8px 0 0; }
+  .dv-page { padding: 24px 20px 40vh 20px; }
   .dv-pin { right: -14px; }
   .dv-pin.has { right: -12px; }
   .dv-pin.has:empty { right: -10px; }
