@@ -957,7 +957,7 @@ export const actions = {
   /* --- libraries (canvases of sections) --- */
   createLibrary(name: string, description?: string): string {
     const id = uid('lbr');
-    update((s) => { s.libraries.push({ id, workspaceId: s.workspaceId, name: name.trim() || 'Untitled library', description, createdAt: nowIso(), updatedAt: nowIso(), by: s.viewer.personId, sections: [] }); });
+    update((s) => { s.libraries.push({ id, workspaceId: s.workspaceId, name: name.trim() || 'Untitled folder', description, createdAt: nowIso(), updatedAt: nowIso(), by: s.viewer.personId, sections: [] }); });
     return id;
   },
   /** this person's own library for a client (made the first time they keep something for themselves) */
@@ -968,7 +968,7 @@ export const actions = {
     const id = uid('lbr');
     update((s) => {
       s.libraries.push({
-        id, workspaceId, ownerId: me, name: 'My library', description: 'Only you see this. Move a thing to a shared library when the team should have it.',
+        id, workspaceId, ownerId: me, name: 'Sketchbook', description: 'Only you see this. Share a thing when the team should have it.',
         createdAt: nowIso(), updatedAt: nowIso(), by: me, sections: [{ id: uid('sec'), kind: 'custom', title: 'Keeps', x: 0, y: 0, w: 1000, h: 520 }],
       });
     });
@@ -987,6 +987,10 @@ export const actions = {
       if (patch.description !== undefined) l.description = patch.description.trim() || undefined;
       l.updatedAt = nowIso();
     });
+  },
+  /** a folder of one's own becomes the team's (or the other way): everything in it goes with it */
+  setLibraryOwner(id: string, ownerId: string | undefined) {
+    update((s) => { const l = s.libraries.find((x) => x.id === id); if (!l) return; if (ownerId) l.ownerId = ownerId; else delete l.ownerId; l.updatedAt = nowIso(); });
   },
   renameLibrary(id: string, name: string) { update((s) => { const l = s.libraries.find((x) => x.id === id); if (l && name.trim()) { l.name = name.trim(); l.updatedAt = nowIso(); } }); },
   deleteLibrary(id: string) { update((s) => { s.libraries = s.libraries.filter((l) => l.id !== id); s.library = s.library.filter((i) => i.libraryId !== id); }); },
@@ -1294,5 +1298,7 @@ export const KIND_LABEL: Record<LibraryKind, { one: string; many: string; icon: 
   style: { one: 'Style', many: 'Styles', icon: 'style' },
   voice: { one: 'Voice', many: 'Voices', icon: 'voice' },
   skill: { one: 'Skill', many: 'Skills', icon: 'skill' },
+  file: { one: 'File', many: 'Files', icon: 'doc' },
 };
+/** the kinds with a role (a plain file, kind 'file', is not one of them) */
 export const LIBRARY_KINDS: LibraryKind[] = ['brand', 'character', 'product', 'style', 'voice', 'skill'];

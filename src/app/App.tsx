@@ -19,7 +19,9 @@ import { Share } from '@/screens/share/Share';
 import { useFlow } from '@/flow/flow';
 
 // the Library is the heaviest screen: it loads when it is opened, not with the app.
-const Library = lazy(() => import('@/screens/library/Library').then((m) => ({ default: m.Library })));
+const LibraryFront = lazy(() => import('@/screens/library/Front').then((m) => ({ default: m.LibraryFront })));
+const LibraryFolder = lazy(() => import('@/screens/library/Folder').then((m) => ({ default: m.LibraryFolder })));
+const LibraryItemLink = lazy(() => import('@/screens/library/Folder').then((m) => ({ default: m.LibraryItemLink })));
 const LibraryBrowser = lazy(() => import('@/screens/library/Browser').then((m) => ({ default: m.LibraryBrowser })));
 
 /* v2: the Claude page is put away for now; its old links land on Home. */
@@ -79,11 +81,11 @@ export function App() {
   if (share) screen = <Share shareId={share.sid} timelineId={share.tl} draft={share.ver} />;
   else if (path === '/' || RETIRED(path)) screen = <Home />;
   else if (path === '/projects') screen = <Projects />;
-  else if (path === '/library') screen = <LibraryBrowser />;
-  else if (path === '/library/canvas') screen = <Library />;
-  else if ((m = match('/library/item/:id', path))) screen = <Library itemId={m.id} />;
-  else if ((m = match('/library/:lib/item/:id', path))) screen = <Library libraryId={m.lib} itemId={m.id} />;
-  else if ((m = match('/library/:x', path))) screen = (LIBRARY_KINDS as string[]).includes(m.x) ? <Library kind={m.x as LibraryKind} /> : <Library libraryId={m.x} />;
+  else if (path === '/library' || path === '/library/canvas') screen = <LibraryFront />;
+  else if (path === '/library/files') screen = <LibraryBrowser />;
+  else if ((m = match('/library/item/:id', path))) screen = <LibraryItemLink id={m.id} />;
+  else if ((m = match('/library/:lib/item/:id', path))) screen = <LibraryFolder libraryId={m.lib} itemId={m.id} />;
+  else if ((m = match('/library/:x', path))) screen = (LIBRARY_KINDS as string[]).includes(m.x) ? <LibraryFront kind={m.x as LibraryKind} /> : <LibraryFolder libraryId={m.x} />;
   else if ((m = match('/p/:id', path))) screen = <ProjectScreen id={m.id} view="video" />;
   else if ((m = match('/p/:id/doc', path))) screen = <ProjectScreen id={m.id} view="doc" />;
   else if ((m = match('/p/:id/canvas', path))) screen = <ProjectScreen id={m.id} view="canvas" />;

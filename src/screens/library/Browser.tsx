@@ -24,18 +24,12 @@ type View = 'grid' | 'list';
 const FIRST = 260;
 const MORE = 420;
 
-/** Grid, List, Canvas: the same three buttons on the browser and on a canvas, so the way back is where the way in was. */
-export function ViewSwitch({ view }: { view: View | 'canvas' }) {
-  const go = (v: View | 'canvas') => {
-    if (v === view) return;
-    if (v === 'canvas') navigate('/library/canvas');
-    else if (view === 'canvas') navigate(v === 'list' ? '/library?view=list' : '/library');
-    else setQuery({ view: v === 'list' ? 'list' : null });
-  };
+/** Grid or List */
+export function ViewSwitch({ view }: { view: View }) {
   return (
     <div className="lbb-views" role="group" aria-label="View">
-      {([['grid', 'grid', 'Grid'], ['list', 'list', 'List'], ['canvas', 'frame', 'Canvas']] as const).map(([v, icon, label]) => (
-        <button key={v} type="button" aria-pressed={view === v} aria-label={label} title={label} onClick={() => go(v)}><Icon name={icon} size={16} /></button>
+      {([['grid', 'grid', 'Grid'], ['list', 'list', 'List']] as const).map(([v, icon, label]) => (
+        <button key={v} type="button" aria-pressed={view === v} aria-label={label} title={label} onClick={() => { if (v !== view) setQuery({ view: v === 'list' ? 'list' : null }); }}><Icon name={icon} size={16} /></button>
       ))}
     </div>
   );
@@ -183,11 +177,12 @@ export function LibraryBrowser() {
     <div className={`page lbb${over ? ' is-over' : ''}`} ref={page} tabIndex={-1} {...drag}>
       <div className="lbb-head">
         <div className="lbb-bar">
+          <Link to={routes.library()} className="ib lbb-back" aria-label="Back to the Library" title="Library"><Icon name="chevronLeft" /></Link>
           <label className="lbb-search">
             <Icon name="search" size={18} />
             <input
               ref={field} type="search" value={q} spellCheck={false} autoComplete="off" enterKeyHint="search"
-              placeholder={`Search ${num(all.length)} assets`} aria-label="Search the Library"
+              placeholder={`Search ${num(all.length)} files from every project`} aria-label="Search every file"
               onChange={(e) => setQuery({ q: e.target.value })}
               onKeyDown={(e) => { if (e.key === 'Escape') { if (q) setQuery({ q: null }); else e.currentTarget.blur(); } }}
             />
@@ -310,7 +305,7 @@ const Tile = memo(function Tile({ a, picked, picking, onOpen, onPick }: TileProp
 });
 
 /** What an asset looks like when it is small: its picture, its sound, its first lines, or its kind. */
-function Face({ a, play }: { a: Asset; play?: boolean }) {
+export function Face({ a, play }: { a: Asset; play?: boolean }) {
   if (a.type === 'video' || a.type === 'image') {
     return (
       <>

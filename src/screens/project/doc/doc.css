@@ -166,8 +166,8 @@ button.dv-who:hover, button.dv-due:hover, .dv-go:hover, .dv-meta [aria-expanded=
 .dg-snd.busy { padding: 0 16px; }
 
 /* what they are, and what can be done to all of them */
-.dg-cap { display: flex; align-items: baseline; gap: 12px; min-height: 24px; margin: 0; font-size: 13px; line-height: 1.45; color: var(--mute); }
-.dg-cap-t { flex: 1; min-width: 0; outline: none; cursor: text; overflow-wrap: anywhere; caret-color: var(--pink); }
+.dg-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-height: 24px; margin: 0; font-size: 13px; line-height: 1.45; color: var(--mute); }
+.dg-cap-t { flex: 1 1 220px; min-width: 0; outline: none; cursor: text; overflow-wrap: anywhere; caret-color: var(--pink); }
 .dg-cap-t:empty::before { content: attr(data-ph); color: var(--faint); }
 .dv.ro .dg-cap-t { cursor: auto; }
 .dg-do { flex: none; display: inline-flex; align-items: center; gap: 2px; opacity: 0; transition: opacity var(--t-fast) var(--ease); }

@@ -169,7 +169,7 @@ export function LibrarySwitcher({ lib, libs, counts, studio, variant, onSwitch, 
           {studio && !libs.some((l) => l.ownerId) ? (
             // everyone has a library of their own; it exists from the first time it is opened or kept into
             <button type="button" role="menuitemradio" aria-checked={false} className="menu-i lb-swm-i" onClick={pick(() => onSwitch(actions.myLibrary()))}>
-              <span className="lb-swm-t"><b className="ellipsis">My library</b><small>Only you</small></span>
+              <span className="lb-swm-t"><b className="ellipsis">Sketchbook</b><small>Only you</small></span>
             </button>
           ) : null}
           {studio ? (

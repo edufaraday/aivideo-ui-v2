@@ -21,6 +21,7 @@ export function emptyCopy(kind: LibraryKind | 'custom', studio = true, phone = f
     case 'style': return phone ? 'Use Add style for images that share a look.' : 'Drop a few images that share a look, or use Add style.';
     case 'voice': return phone ? 'Use Add voice to bring a sample or design a voice.' : 'Drop an audio sample, or design a voice with Add voice.';
     case 'skill': return phone ? 'Use Add skill to write one.' : 'Drop a .md or .txt file, or write one with Add skill.';
+    case 'file':
     case 'custom': return phone ? 'Use Add to make something here.' : 'Drop anything here and AVA suggests its kind, or use Add.';
   }
 }

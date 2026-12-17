@@ -110,7 +110,7 @@ export function PhoneLibrary({
   return (
     <div className="lb-m" ref={scroller}>
       <header className="lb-m-head">
-        <p className="lb-m-k"><Icon name="library" size={14} />Library · {lib.sections.length} {lib.sections.length === 1 ? 'section' : 'sections'} · {things(items.length)}</p>
+        <p className="lb-m-k"><Icon name="library" size={14} />Folder · {lib.sections.length} {lib.sections.length === 1 ? 'section' : 'sections'} · {things(items.length)}</p>
         {switcher}
         {lib.description ? <p className="lb-m-d">{lib.description}</p> : null}
         {search}
@@ -135,7 +135,7 @@ export function PhoneLibrary({
 
       {!ordered.length ? (
         <div className="lb-m-start">
-          <b>{studio ? 'Start with a section' : 'Nothing in this library yet'}</b>
+          <b>{studio ? 'Start with a section' : 'Nothing in this folder yet'}</b>
           <span>{studio ? 'A section holds one kind of thing, or anything if it’s custom.' : 'The studio adds to it as they make things for you.'}</span>
           {studio ? (
             <div className="lb-m-kinds">

@@ -430,7 +430,7 @@ export function LibraryCanvas({
   const contextMenu = useCallback((key: string | null, target: HTMLElement): MenuEntry[] => {
     const c = L.current;
     if (key === null) {
-      return [{ label: 'Copy link to this library', icon: 'link', onSelect: () => void copyText(`${siteRoot()}${routes.library(c.lib.id)}`, 'Link copied') }];
+      return [{ label: 'Copy link to this folder', icon: 'link', onSelect: () => void copyText(`${siteRoot()}${routes.library(c.lib.id)}`, 'Link copied') }];
     }
     if (!key.startsWith('sec:')) return [];
     const id = key.slice(4);
@@ -576,7 +576,7 @@ function placeGhost(gh: HTMLElement, G: { px: number; py: number; offX: number; 
 const TitleBlock = memo(function TitleBlock({ lib, wsName, sections, total }: { lib: Library; wsName: string; sections: number; total: number }) {
   return (
     <header className="lb-titleb" data-ck-bounds="" style={{ left: TITLE.x, top: TITLE.y, width: TITLE.w }}>
-      <p className="lb-titleb-k">Library · {sections} {sections === 1 ? 'section' : 'sections'} · {things(total)}</p>
+      <p className="lb-titleb-k">Folder · {sections} {sections === 1 ? 'section' : 'sections'} · {things(total)}</p>
       <h1 className="lb-titleb-h">{lib.name}</h1>
       {lib.description ? <p className="lb-titleb-d">{lib.description}</p> : null}
     </header>
@@ -586,7 +586,7 @@ const TitleBlock = memo(function TitleBlock({ lib, wsName, sections, total }: { 
 function EmptyBoard({ studio, onAdd }: { studio: boolean; onAdd: (k: SectionKind) => void }) {
   return (
     <div className="lb-emptyb" data-ck-bounds="" style={{ left: EMPTY_CARD.x, top: EMPTY_CARD.y, width: EMPTY_CARD.w }}>
-      <b>{studio ? 'Start with a section' : 'Nothing in this library yet'}</b>
+      <b>{studio ? 'Start with a section' : 'Nothing in this folder yet'}</b>
       <span>{studio
         ? 'A section holds one kind of thing, or anything if it’s custom. Pick one here or with Library Section on the left, or drop files anywhere.'
         : 'The studio adds to it as they make things for you. You can still leave a comment or a stamp.'}</span>

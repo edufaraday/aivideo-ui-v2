@@ -1,5 +1,5 @@
 /* Phones: the sidebar becomes a tab bar with the places people use from a phone.
-   Home, Projects, Search (the palette) and AVA (full screen). Not shown inside a project. */
+   Home, Projects, Library (the studio's), Search (the palette) and AVA (full screen). Not shown inside a project. */
 import { actions, useAppState } from '@/data/store';
 import { Link, useLocation } from '@/app/router';
 import { NavIcon } from '@/ui/NavIcon';
@@ -17,6 +17,11 @@ export function TabBar() {
       <Link to="/projects" className="tb-i" aria-current={at('/projects') ? 'page' : undefined}>
         <NavIcon name="projects" active={at('/projects')} size={22} /><span>Projects</span>
       </Link>
+      {s.viewer.role === 'studio' ? (
+        <Link to="/library" className="tb-i" aria-current={at('/library') ? 'page' : undefined}>
+          <NavIcon name="library" active={at('/library')} size={22} /><span>Library</span>
+        </Link>
+      ) : null}
       <button className="tb-i" onClick={openCommandK} aria-label="Search and commands">
         <NavIcon name="search" size={22} /><span>Search</span>
       </button>

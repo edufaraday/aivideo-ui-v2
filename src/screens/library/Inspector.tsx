@@ -24,6 +24,10 @@ const upper = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 const aWord = (w: string) => `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`;
 const DEFAULT_SETTINGS: Settings = { stability: 0.5, style: 0.4, speed: 1 };
 
+/** a plain file is named for what it is */
+const fileWord = (item: LibraryItem) => (item.file?.type === 'video' ? 'Clip' : item.file?.type === 'image' ? 'Picture' : item.file?.type === 'audio' ? 'Sound' : 'Document');
+const fileIcon = (item: LibraryItem) => (item.file?.type === 'video' ? 'film' : item.file?.type === 'image' ? 'image' : item.file?.type === 'audio' ? 'wave' : 'doc');
+
 /** Enter commits, Esc throws the edit away (and does not close the inspector). */
 function lineKeys(revert: () => void) {
   return (e: KeyboardEvent<HTMLInputElement>) => {
@@ -77,10 +81,14 @@ export function InspectorBody({ itemId, onClose, onMoveKind, onMoveTo, onDelete,
   const libs = sel.libraries(s);
   // a voice stays a voice and a skill stays a skill; pictures can be any of the picture kinds
   const kinds = kindsFor(item);
+  // what a plain file can become: a picture or a clip a character, a product or a style; a sound a voice
+  const casts = kinds.filter((k) => k === 'character' || k === 'product' || k === 'style' || k === 'voice');
   return (
     <>
       <header className="lb-insp-h">
-        {studio && kinds.length > 1 ? (
+        {item.kind === 'file' ? (
+          <span className="lb-insp-kind"><Icon name={fileIcon(item)} size={16} /><span className="label">{fileWord(item)}</span></span>
+        ) : studio && kinds.length > 1 ? (
           <span className="lb-insp-kind">
             <Icon name={K.icon} size={16} />
             <label className="vh" htmlFor={kindId}>Kind</label>
@@ -96,8 +104,25 @@ export function InspectorBody({ itemId, onClose, onMoveKind, onMoveTo, onDelete,
         <button type="button" className="ib" onClick={onClose} aria-label="Close" title="Close  Esc"><Icon name="close" /></button>
       </header>
       <div className="lb-insp-b" key={item.id} data-id={item.id}>
-        {item.kind === 'voice' || item.kind === 'skill' ? null : <Preview item={item} studio={studio} />}
+        {item.kind === 'voice' || item.kind === 'skill' || (item.kind === 'file' && !item.images.length) ? null : <Preview item={item} studio={studio} />}
+        {item.kind === 'file' && item.file?.type === 'audio' && item.audio ? (
+          <section className="lb-insp-sec lb-insp-sound">
+            <PlayButton playKey={item.id} src={item.audio} name={item.name} />
+            <LiveWave playKey={item.id} seed={item.id} bars={44} className="lb-insp-wave" />
+          </section>
+        ) : null}
+        {item.kind === 'file' && !item.images.length && item.file?.text ? <pre className="lb-insp-code mono">{item.file.text}</pre> : null}
         <TitleBlock item={item} studio={studio} where={at ? at.sec.title : undefined} />
+        {studio && item.kind === 'file' && casts.length ? (
+          <section className="lb-insp-sec lb-insp-cast" aria-label="Make it a">
+            <h3 className="label">Make it a</h3>
+            <div className="lb-cast">
+              {casts.map((k) => (
+                <button key={k} type="button" className="btn sm" onClick={() => onMoveKind(item.id, k)}><Icon name={KIND_LABEL[k].icon} size={15} />{KIND_LABEL[k].one}</button>
+              ))}
+            </div>
+          </section>
+        ) : null}
         {isSessionItem(item) ? <p className="lb-note">Part of this lives in the browser tab it was added in, and is gone after a reload. Upload a smaller image to keep it.</p> : null}
         {item.kind === 'voice' ? <VoiceStudio item={item} studio={studio} /> : null}
         <Reads item={item} studio={studio} />
@@ -166,7 +191,8 @@ export function InspectorBody({ itemId, onClose, onMoveKind, onMoveTo, onDelete,
    ==================================================================================================== */
 
 function Preview({ item, studio }: { item: LibraryItem; studio: boolean }) {
-  const hasClip = item.kind === 'character' && !!item.video;
+  const isFile = item.kind === 'file';
+  const hasClip = (item.kind === 'character' || isFile) && !!item.video;
   const spec = item.kind === 'brand' && !!(item.colors?.length || item.fonts?.length);
   const [at, setAt] = useState<number | 'clip'>(hasClip ? 'clip' : 0);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -228,7 +254,7 @@ function Preview({ item, studio }: { item: LibraryItem; studio: boolean }) {
           ) : null}
         </div>
       )}
-      {n > 1 || hasClip ? (
+      {n > 1 || (hasClip && !isFile) ? (
         <div className="lb-thumbs" role="group" aria-label="Images">
           {hasClip ? (
             <button type="button" className="lb-thumb" aria-pressed={clip} aria-label="Clip" onClick={() => setAt('clip')}>
@@ -242,7 +268,7 @@ function Preview({ item, studio }: { item: LibraryItem; studio: boolean }) {
           ))}
         </div>
       ) : null}
-      {studio ? (
+      {studio && !isFile ? (
         <div className="lb-row lb-pv-tools">
           <button type="button" className="btn ghost xs" onClick={() => fileRef.current?.click()}><Icon name="plus" size={14} />Add images</button>
           {n && !clip ? <button type="button" className="btn ghost xs" onClick={removeCurrent}><Icon name="trash" size={14} />Remove this one</button> : null}

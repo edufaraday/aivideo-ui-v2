@@ -19,6 +19,61 @@ become the next cut. AIVideo owns that loop and makes every part of it readable 
 
 Everything in the product serves one of three verbs: **look**, **say**, **hand off**.
 
+## The refinement (December, fifth pass)
+
+The fourth pass set the structure, and it stands. This pass refines four places inside it. Where a section below
+disagrees with this one, this one wins.
+
+**Chat: the conversation, and almost nothing around it.** What a person says is a soft bubble on their side; what
+AVA says is plain text with no box. What AVA did folds into one grey line ("Read, used the Library, generated,
+edited and rendered"), a time stands between two moments of the day, and what could be asked next is two or three
+quiet lines under the last answer. The field is one soft shape with its words in it: no outline, no model menu, no
+row of buttons. In a view with no video on screen the panel has no tabs either.
+
+**The Timeline button belongs to the frame.** In an empty project the frame stands in the middle of the stage and
+says "Drop footage"; the word Timeline sits under it, on its axis, where the timeline opens. With a film on screen
+it is in the same place: under the picture. While there is nothing to draw on, the pen is not offered.
+
+**A Doc is the page the work happens on.** It has the application's own background and colours, dark or light: it
+is not a sheet of white paper inside the product. Writing, pictures, clips and sound share one column, and the
+strategist never leaves it:
+
+- **Make it here.** "/" on an empty line (or the + in the margin) offers Image, Video, Voice and Storyboard above
+  the kinds of line. Choosing one leaves a single field in the page that asks what to make; four pictures (or a
+  clip, or a read) arrive in that place. "More like this" adds to them.
+- **See a sentence.** Select a line and press "See it": the sentence is drawn in place, under itself.
+- **A script becomes a storyboard.** "Storyboard of the lines above" stands one frame over each line of the
+  script. A frame can be drawn again, and animated: the still becomes its clip in the same place.
+- **Bring it in.** Anything in the Media Panel drags into the page or is added with its +; files from the computer
+  drop where they should sit; a picture dropped on a group of pictures joins it. The video itself, a frame of the
+  Canvas and a folder of footage can stand in the page too.
+- **Nothing is a copy.** What the page makes is project media like any other (the folders "Doc" and "Storyboard"
+  in the Media Panel), so the Canvas and the Editor have it at once, and a picture kept in the Library is there for
+  every project.
+
+**The Library is folders, kinds and two spaces.** It is the file manager, the canvas and the creative library as
+one place, and it answers three questions in the order they are asked:
+
+- **Whose?** Two words at the top: **Team** (what everyone who works on the client shares; each thing says who
+  made it, and "Made by" narrows to one person) and **Mine** (what only this person sees). A thing in Mine is
+  shared with the team from its own menu, a whole folder from the folder's name. A client sees one Library: the
+  one the studio keeps for them.
+- **What kind?** Characters, Styles, Voices and Products gather their things from every folder of the space, show
+  a few on their face, and make a new one from their own corner. A new thing is a name and a few words, or
+  references dropped in; it appears first among its kind while AVA draws it.
+- **Where?** Folders hold anything: the kinds above, brand, skills, and plain clips, pictures and sound. A folder
+  shows what is inside it through its cover, so it is recognised without being opened. Inside, things sit in
+  sections.
+
+A folder opens three ways, with the same three words in the same corner: **Grid** to look through it, **List** to
+find one thing (what it is, its section, who made it, when), and **Board**, the same sections as frames on a
+canvas, to arrange, compare, draw on and talk over. The choice is remembered for that folder. A thing opens in the
+panel on the right in all three. A plain picture or clip can be made a character, a product or a style, and a
+sound a voice, where it sits. Files drop onto a folder's cover, onto a section or anywhere on the page.
+
+The search over every project's files (the fourth pass's Library) is still there, one step from the front page:
+"All files". On a phone the Library has its own tab.
+
 ## The structure (December, fourth pass)
 
 The third pass ("the room") took the sidebar away and put the conversation in one line at the foot of the screen.
@@ -36,9 +91,9 @@ edge, ⌘\), so another project is one click away from anywhere.
 
 **A project has three views and one side panel.** Doc, Canvas, Editor in the bar. On the right, one panel with
 two faces: **Chat** (the team and AVA in one conversation: a message with @name goes to that person, anything
-else AVA picks up) and **Notes** (the notes on the video on screen, at their moments). It has the Notes design:
-no bubbles, no boxes, a face, a name, a time, the words. ⌘J opens and closes it. In a narrow window it lies over
-the work and waits to be asked for.
+else AVA picks up) and **Notes** (the notes on the video on screen, at their moments). ⌘J opens and closes it.
+In a narrow window it lies over the work and waits to be asked for. How the conversation looks is in the fifth
+pass, above.
 
 **The Editor is the film and two buttons.** A small floating bar on the left: **+** opens the complete media
 panel (media, text, sound, the prompt) and the pen draws on the frame. Nothing else stands on the workspace.
@@ -55,10 +110,10 @@ there that can be ticked. (4) Templates, small. (5) Tutorials, smaller. (6) The 
 put away. Each is quieter than the one above. A video, a project and a task are different things: a video is
 watched, a project is opened, and only a task, which is a line of a brief with a name on it, is ever done.
 
-**The Library is one search over everything.** Built for thousands of files: one field (a letter typed anywhere
-goes to it), the types with their counts (videos, images, audio, code, other), project and time to narrow,
-results by month. Grid to browse, list to scan, and the canvas of sections stays as a third view for sets someone
-curates by hand. A tile opens large with what it is, who made it and the videos it was used in; arrows step
+**All files is one search over everything.** (The Library's front page is described in the fifth pass, above;
+this is its "All files".) Built for thousands of files: one field (a letter typed anywhere goes to it), the types
+with their counts (videos, images, audio, code, other), project and time to narrow, results by month. Grid to
+browse, list to scan. A tile opens large with what it is, who made it and the videos it was used in; arrows step
 through the results. Picked files go to a project, download or leave, with Undo. Uploads land at the top.
 
 **A link is one of two things.** *One draft*: one version of one video and nothing else. *All videos*: the
@@ -71,7 +126,7 @@ the people on the project. Folders are made, named and filled in that same dialo
 **AVA answers about what is on screen.** In a project with several videos, "the notes" and "the next version"
 mean the video being watched.
 
-**Kept on purpose.** The Canvas with its floating toolbar and task line, the Doc as a sheet of paper where a line
+**Kept on purpose.** The Canvas with its floating toolbar and task line, the Doc where a line
 with a name becomes a task ("@Marco cut a 15 second version by Friday" is enough), the caret that follows the
 person, names taken from the first sentence. Approve stays switched off.
 

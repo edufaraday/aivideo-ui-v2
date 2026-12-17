@@ -199,6 +199,7 @@ export function revoke(i: Intake) {
 
 /** which kinds a piece of media can become (a preset section only takes what fits it) */
 export function fits(m: IntakeMedia, kind: LibraryKind): boolean {
+  if (kind === 'file') return true;
   if (m === 'audio') return kind === 'voice';
   if (m === 'text' || m === 'link') return kind === 'skill';
   return kind !== 'voice' && kind !== 'skill';

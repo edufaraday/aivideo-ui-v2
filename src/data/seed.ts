@@ -5,7 +5,7 @@ import type { Activity, AvaMessage, ClaudeSession, Direction, Doc, DocBlock, Doc
 const M = '/media';
 /** The shape of the saved demo. The seed and the store read the same number, so a saved demo is either
     current or replaced by a fresh one; bump it when the seed changes in a way saved demos should pick up. */
-export const STATE_VERSION = 12;
+export const STATE_VERSION = 13;
 
 export const media = {
   video: (n: string) => `${M}/video/${n}.mp4`,
@@ -413,8 +413,8 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
   library.forEach((i) => { if (i.workspaceId === 'greenlight') { i.libraryId = 'lbr_gl_brand'; i.sectionId = `sec_gl_${i.kind}`; } });
   // a library of one's own: only its owner sees it, until a thing is moved to a shared one
   libraries.push(
-    { id: 'lbr_me_eduardo', workspaceId: 'greenlight', ownerId: 'eduardo', name: 'My library', description: 'Only you see this. Move a thing to a shared library when the team should have it.', createdAt: ago(20 * D), updatedAt: ago(2 * D), by: 'eduardo', sections: [{ id: 'sec_me_ed', kind: 'custom', title: 'Keeps', x: 0, y: 0, w: 1000, h: 520 }] },
-    { id: 'lbr_me_ana', workspaceId: 'greenlight', ownerId: 'ana', name: 'My library', description: 'Only you see this. Move a thing to a shared library when the team should have it.', createdAt: ago(12 * D), updatedAt: ago(1 * D), by: 'ana', sections: [{ id: 'sec_me_ana', kind: 'custom', title: 'Keeps', x: 0, y: 0, w: 1000, h: 520 }] },
+    { id: 'lbr_me_eduardo', workspaceId: 'greenlight', ownerId: 'eduardo', name: 'Sketchbook', description: 'Only you see this. Share a thing when the team should have it.', createdAt: ago(20 * D), updatedAt: ago(2 * D), by: 'eduardo', sections: [{ id: 'sec_me_ed', kind: 'custom', title: 'Keeps', x: 0, y: 0, w: 1000, h: 520 }] },
+    { id: 'lbr_me_ana', workspaceId: 'greenlight', ownerId: 'ana', name: 'Sketchbook', description: 'Only you see this. Share a thing when the team should have it.', createdAt: ago(12 * D), updatedAt: ago(1 * D), by: 'ana', sections: [{ id: 'sec_me_ana', kind: 'custom', title: 'Keeps', x: 0, y: 0, w: 1000, h: 520 }] },
   );
   library.push(
     { ...lib({ id: 'lib_me_grain', kind: 'style', name: 'Soft grain, late light', images: [media.img('ai_hub2.jpg')], tags: ['look'], by: 'eduardo', description: 'A look I keep coming back to: low sun, soft grain, nothing glossy.' }), libraryId: 'lbr_me_eduardo', sectionId: 'sec_me_ed' },
@@ -428,6 +428,81 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     { ...lib({ id: 'lib_hol_line', kind: 'skill', name: 'Holiday copy lines', tags: ['copy'], description: 'Lines Laura approved for the season.', skill: { trigger: 'Holiday statics and videos.', body: '- “The gift that teaches them money.”\n- “Their first card. Your peace of mind.”\n- Never say “Black Friday”.' } }), libraryId: 'lbr_gl_holiday', sectionId: 'sec_hol_mood' },
     { ...lib({ id: 'lib_hol_card', kind: 'product', name: 'Greenlight Card, gift box', images: [media.img('card_2.jpg')], tags: ['gift'], description: 'The card in its holiday sleeve.' }), libraryId: 'lbr_gl_holiday', sectionId: 'sec_hol_gifts' },
     { ...lib({ id: 'lib_hol_hub', kind: 'product', name: 'Family Hub, wrapped', images: [media.img('hub_3.jpg')], tags: ['gift'], description: 'Family Hub on the kitchen counter, bow on top.' }), libraryId: 'lbr_gl_holiday', sectionId: 'sec_hol_gifts' },
+  );
+
+  /* The Library is folders. A folder (a Library record) holds anything: the six kinds of resources, and plain
+     files (kind 'file': a clip, a picture, a sound). Inside it things sit in groups (its sections). These are the
+     team's other folders, and Eduardo's own. Who made what is spread across the studio, so the team library shows
+     the work of several people. */
+  const maker: Record<string, string> = {
+    lib_ch_creator: 'sofia', lib_ch_host: 'sofia', lib_ch_teen: 'marco',
+    lib_st_lesson: 'eduardo', lib_st_real: 'marco', lib_vo_creator: 'marco', lib_vo_host: 'sofia', lib_vo_teen: 'sofia',
+    lib_pr_chores: 'sofia', lib_pr_invest: 'marco', lib_hol_glossy: 'sofia', lib_hol_card: 'marco',
+  };
+  library.forEach((i) => { if (maker[i.id]) i.by = maker[i.id]; });
+  const mine = libraries.find((l) => l.id === 'lbr_me_eduardo')!;
+  mine.name = 'Sketchbook';
+  mine.description = 'Looks and people I am still working on. Only I see this until I share a thing with the team.';
+  mine.sections = [
+    { id: 'sec_me_ed', kind: 'custom', title: 'Keeps', x: 0, y: 0, w: 1000, h: 420 },
+    { id: 'sec_me_people', kind: 'custom', title: 'In progress', x: 1080, y: 0, w: 720, h: 420 },
+  ];
+  const grp = (id: string, title: string, x: number, y: number, w = 1000, h = 460): Library['sections'][number] => ({ id, kind: 'custom', title, x, y, w, h });
+  libraries.push(
+    { id: 'lbr_gl_props', workspaceId: 'greenlight', name: 'Lesson props', description: 'Every prop for the money lessons, cut out and ready to place.', createdAt: ago(16 * D), updatedAt: ago(5 * 60), by: 'sofia',
+      sections: [grp('sec_pp_money', 'Money', 0, 0), grp('sec_pp_time', 'Time', 1080, 0, 720), grp('sec_pp_every', 'Everyday', 0, 540)] },
+    { id: 'lbr_gl_footage', workspaceId: 'greenlight', name: 'Client footage', description: 'Raw takes from Greenlight’s shoots, and the scenes cut from them.', createdAt: ago(11 * D), updatedAt: ago(26 * 60), by: 'marco',
+      sections: [grp('sec_ft_talk', 'Interviews', 0, 0, 720), grp('sec_ft_scene', 'Scenes', 800, 0, 1000, 620)] },
+    { id: 'lbr_gl_sound', workspaceId: 'greenlight', name: 'Sound', description: 'Reads, beds and the paperwork that goes with them.', createdAt: ago(9 * D), updatedAt: ago(2 * D), by: 'marco',
+      sections: [grp('sec_sd_vo', 'Voice-over', 0, 0), grp('sec_sd_music', 'Music', 1080, 0, 520)] },
+    { id: 'lbr_gl_hooks', workspaceId: 'greenlight', name: 'Hooks and effects', description: 'Openers that stop the scroll. Try one on the first two seconds.', createdAt: ago(7 * D), updatedAt: ago(3 * D), by: 'ana',
+      sections: [grp('sec_hk_open', 'Openers', 0, 0, 1000, 620), grp('sec_hk_look', 'Looks', 1080, 0, 1000, 620)] },
+    { id: 'lbr_me_pitch', workspaceId: 'greenlight', ownerId: 'eduardo', name: 'Spring pitch', description: 'What I am collecting for the spring savings pitch. Not ready to show.', createdAt: ago(3 * D), updatedAt: ago(4 * 60), by: 'eduardo',
+      sections: [grp('sec_pt_ref', 'References', 0, 0), grp('sec_pt_frames', 'Frames I like', 0, 540)] },
+  );
+  let fileN = 0;
+  const fileIn = (libraryId: string, sectionId: string, by: string, days: number) =>
+    (name: string, o: { img?: string; video?: string; audio?: string; ext: string; duration?: number; text?: string; description?: string; tags?: string[] }): LibraryItem => ({
+      ...lib({ id: `lib_f_${++fileN}`, kind: 'file', name, description: o.description ?? '', images: o.img ? [o.img] : [], tags: o.tags ?? [], by }),
+      video: o.video, audio: o.audio, libraryId, sectionId, createdAt: ago((days + fileN * 0.13) * D), updatedAt: ago((days + fileN * 0.13) * D),
+      file: { type: o.audio ? 'audio' : o.video ? 'video' : o.img ? 'image' : 'other', ext: o.ext, duration: o.duration, text: o.text },
+    });
+  const prop = (f: string) => ({ img: media.img(`prop_${f}.webp`), ext: 'webp', tags: ['prop', 'isometric'] });
+  const scene = (n: string) => ({ img: media.poster(n), video: media.video(n), ext: 'mp4', duration: n.startsWith('clip_') ? 5.17 : 15.04 });
+  const effect = (n: string) => ({ img: media.fx(`${n}.jpg`), video: media.fx(`${n}.mp4`), ext: 'mp4', duration: 3.8, tags: ['hook'] });
+  const sound = (n: string, duration: number) => ({ audio: media.audio(n), ext: n === 'music' ? 'wav' : 'mp3', duration });
+  {
+    const money = fileIn('lbr_gl_props', 'sec_pp_money', 'sofia', 6), time = fileIn('lbr_gl_props', 'sec_pp_time', 'ana', 5), every = fileIn('lbr_gl_props', 'sec_pp_every', 'ava', 3);
+    const talk = fileIn('lbr_gl_footage', 'sec_ft_talk', 'marco', 10), cut = fileIn('lbr_gl_footage', 'sec_ft_scene', 'sofia', 4);
+    const vo = fileIn('lbr_gl_sound', 'sec_sd_vo', 'marco', 8), music = fileIn('lbr_gl_sound', 'sec_sd_music', 'marco', 8);
+    const opener = fileIn('lbr_gl_hooks', 'sec_hk_open', 'ana', 6), look = fileIn('lbr_gl_hooks', 'sec_hk_look', 'marco', 5);
+    const ref = fileIn('lbr_me_pitch', 'sec_pt_ref', 'eduardo', 2), frame = fileIn('lbr_me_pitch', 'sec_pt_frames', 'eduardo', 1);
+    library.push(
+      money('Fan of banknotes', prop('banknotes')), money('Stack of gold coins', prop('coins_1')), money('Envelope with banknotes', prop('envelope')), money('Pile of receipts', prop('receipts')), money('Padlock on a ledger', prop('padlock_1')),
+      time('Alarm clock', prop('alarm')), time('Wall calendar', prop('calendar')), time('Hourglass', prop('hourglass_1')), time('Stopwatch', prop('stopwatch')),
+      every('Gift boxes', prop('giftboxes')), every('Goal flag', prop('goalflag')), every('Magnifier', prop('magnifier')), every('Phone with subscription apps', prop('phone_apps')), every('Suitcase', prop('suitcase')),
+      talk('Jordan, kitchen interview', scene('creator')), talk('Dana, desk walkthrough', scene('host')), talk('Mia on the family calendar', scene('teen')),
+      cut('Price card slides in', scene('clip_canvas')), cut('Bar chart grows', scene('clip_charts')), cut('Money flows to bills', scene('clip_flow')), cut('Props settle on the desk', scene('clip_misc')),
+      cut('Numbers tick up', scene('clip_numbers')), cut('Calendar pages flip', scene('clip_speed')), cut('Card folds into 3D', scene('clip_to3d')), cut('App screen, subscriptions', scene('clip_ui')),
+      vo('Narrator, first read', sound('narrator', 3.4)), vo('Jordan, pickup 2', sound('voice_creator', 6.2)), vo('Dana, slow read', sound('voice_host', 7.1)), vo('Mia, alt line', sound('voice_teen', 5.4)),
+      music('Pizzicato bed, 92 bpm', sound('music', 30)),
+      music('Music licence', { ext: 'pdf', text: 'Pizzicato bed, 92 bpm\nLicensed for paid social, worldwide, 12 months.\nRenew before 1 November.', description: 'The licence for the pizzicato bed.' }),
+      opener('Paper cut reveal', effect('paper_cut')), opener('Checklist hook', effect('checklist')), opener('Headline match', effect('headline_match_ugc')), opener('Before and after split', effect('before_after')),
+      opener('Phone mock-up', effect('phone_mockup')), opener('Kinetic captions', effect('kinetic_captions')),
+      look('Photo collage', effect('photo_collage')), look('Comic panel', effect('comic_panel')), look('Light painting', effect('light_painting')), look('Living painting', effect('living_painting')),
+      look('Orbit', effect('orbit')), look('Clone chorus', effect('clone_chorus')),
+      ref('Key art, glossy frame', { img: media.img('gl_3.jpg'), ext: 'jpg' }), ref('Key art, price badge', { img: media.img('gl_7.jpg'), ext: 'jpg' }), ref('Glossy frame, snow outside', { img: media.img('ai_glossy2.jpg'), ext: 'jpg' }),
+      ref('Level Up, game board', { img: media.img('levelup_1.jpg'), ext: 'jpg' }), ref('Calendar pages flip', scene('clip_speed')),
+      frame('Cut-paper calendar', { img: media.img('gl_11.jpg'), ext: 'jpg' }), frame('Family at the Hub', { img: media.img('ai_hub1.jpg'), ext: 'jpg' }), frame('Chores, done state', { img: media.img('chores_3.jpg'), ext: 'jpg' }),
+    );
+  }
+  // more of the team's resources, by several people, and what Eduardo keeps to himself
+  library.push(
+    { ...lib({ id: 'lib_ch_family', kind: 'character', name: 'The Parkers', images: [media.img('parkers_1.jpg'), media.img('parkers_2.jpg')], tags: ['family'], by: 'sofia', usedIn: ['prj_holiday'], description: 'A family of four for everyday scenes: the car, the kitchen, the weekend. Use them when nobody speaks to camera.' }), libraryId: 'lbr_gl_brand', sectionId: 'sec_gl_character', createdAt: ago(6 * D), updatedAt: ago(9 * 60) },
+    { ...lib({ id: 'lib_st_calendar', kind: 'style', name: 'Cut-paper calendar', images: [media.img('gl_11.jpg'), media.img('ai_collage1.jpg'), media.img('ai_collage2.jpg')], tags: ['paper'], by: 'marco', description: 'Flat paper shapes with a soft drop shadow, for dates and countdowns.' }), libraryId: 'lbr_gl_brand', sectionId: 'sec_gl_style', createdAt: ago(5 * D), updatedAt: ago(30 * 60) },
+    { ...lib({ id: 'lib_me_dana', kind: 'character', name: 'Dana, weekend look', images: [media.poster('host')], video: media.video('host'), tags: ['test'], by: 'eduardo', description: 'Dana out of the studio: hoodie, kitchen light. Trying her for the spring pitch.' }), libraryId: 'lbr_me_eduardo', sectionId: 'sec_me_people', createdAt: ago(2 * D), updatedAt: ago(3 * 60) },
+    { ...lib({ id: 'lib_me_vo', kind: 'voice', name: 'Scratch read', audio: media.audio('voice_host'), tags: ['scratch'], by: 'eduardo', description: 'My own read of the spring script, to time the cut.', voice: { accent: 'US, neutral', settings: { stability: 0.6, style: 0.3, speed: 1 }, takes: [] } }), libraryId: 'lbr_me_eduardo', sectionId: 'sec_me_people', createdAt: ago(2 * D), updatedAt: ago(2 * D) },
+    { ...lib({ id: 'lib_me_card', kind: 'product', name: 'Card, matte black', images: [media.img('card_3.jpg')], tags: ['idea'], by: 'eduardo', description: 'A darker card for the teen line. An idea, not a product yet.' }), libraryId: 'lbr_me_eduardo', sectionId: 'sec_me_people', createdAt: ago(4 * D), updatedAt: ago(4 * D) },
   );
 
   /* Formats: projects saved so the team can make them again */

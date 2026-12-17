@@ -1,0 +1,268 @@
+/* What the Library's front page and a folder share (prefix lf-): a grid of things, the panel a thing opens in, the
+   sheet a new thing is made in, and the words Team and Mine. */
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import type { Library, LibraryItem, LibraryKind } from '@/data/types';
+import { actions, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
+import { openChat } from '@/shell/side';
+import { Icon } from '@/ui/Icon';
+import { Avatar, Menu, Sheet } from '@/ui/parts';
+import { toast } from '@/ui/toast';
+import { waveBars } from './audio';
+import { PHONE, useMedia } from './bits';
+import { CreateSheet, draftHasContent, newDraft, oneWord, type Draft, type DraftPatch } from './Create';
+import { InspectorBody } from './Inspector';
+import { fromFiles } from './intake';
+import { kindsFor } from './model';
+import { Tile } from './Tiles';
+import { castThing, commitDraft, deleteThing, foldersIn, groupFor, moveThing, scopeOf, shareThing, useMaking, type Peek, type Scope } from './space';
+
+type MenuItems = Parameters<typeof Menu>[0]['items'];
+
+/* ---------- Team and Mine ---------- */
+
+/** what each space is, said once, wherever it is named */
+export const SPACE: Record<Scope, { name: string; who: string; icon: string }> = {
+  team: { name: 'Team', who: 'Everyone in the studio', icon: 'users' },
+  mine: { name: 'Mine', who: 'Only you', icon: 'lock' },
+};
+
+/* ---------- a grid of things ---------- */
+
+/** What can be done to a thing without opening it: file it somewhere else, hand it to the team, take it back. */
+function thingMenu(item: LibraryItem, onOpen: (id: string) => void): MenuItems {
+  const s = getState();
+  const here = sel.libraryById(s, item.libraryId);
+  const scope: Scope = here ? scopeOf(here) : 'team';
+  const team = foldersIn(s, 'team').filter((l) => l.id !== here?.id);
+  const mine = foldersIn(s, 'mine').filter((l) => l.id !== here?.id);
+  const out: MenuItems = [{ label: 'Open', icon: KIND_LABEL[item.kind].icon, onSelect: () => onOpen(item.id) }];
+  // a plain picture or clip can become a character, a product or a style; a sound can become a voice
+  const casts = item.kind === 'file' ? kindsFor(item).filter((k) => k === 'character' || k === 'product' || k === 'style' || k === 'voice') : [];
+  if (casts.length) {
+    out.push('sep', { header: 'Make it a' });
+    casts.forEach((k) => out.push({ label: KIND_LABEL[k].one, icon: KIND_LABEL[k].icon, onSelect: () => castThing(item.id, k) }));
+  }
+  if (scope === 'mine') {
+    if (team.length) out.push('sep', { header: 'Share with the team, in' }, ...team.map((l) => ({ label: l.name, icon: 'users', onSelect: () => shareThing(item.id, l.id) })));
+    if (mine.length) out.push('sep', { header: 'Move to' }, ...mine.map((l) => ({ label: l.name, icon: 'folder', onSelect: () => moveThing(item.id, l.id) })));
+  } else {
+    if (team.length) out.push('sep', { header: 'Move to' }, ...team.map((l) => ({ label: l.name, icon: 'folder', onSelect: () => moveThing(item.id, l.id) })));
+    out.push('sep', { label: 'Keep a copy in Mine', icon: 'lock', onSelect: () => {
+      const { id: _id, ...rest } = structuredClone(item);
+      const lib = actions.myLibrary();
+      const id = actions.addLibraryItem({ ...rest, usedIn: [], libraryId: lib, sectionId: groupFor(lib, item.kind) });
+      toast(`A copy of ${item.name} is in Mine`, { action: { label: 'Undo', run: () => actions.deleteLibraryItem(id) } });
+    } });
+  }
+  out.push('sep', { label: 'Delete', icon: 'trash', danger: true, onSelect: () => deleteThing(item) });
+  return out;
+}
+
+export function ThingGrid({ items, selectedId, showBy, onOpen, lead, dim }: {
+  items: LibraryItem[];
+  selectedId?: string;
+  /** in the team's space every thing says who made it */
+  showBy?: boolean;
+  onOpen: (id: string) => void;
+  /** a first cell (the "New …" tile) */
+  lead?: ReactNode;
+  /** search: what does not match steps back */
+  dim?: Set<string> | null;
+}) {
+  const s = useAppState();
+  const making = useMaking();
+  const studio = s.viewer.role === 'studio';
+  return (
+    <div className="lf-grid">
+      {lead}
+      {items.map((it) => (
+        <div key={it.id} className={`lf-thing${making.has(it.id) ? ' is-making' : ''}${dim && !dim.has(it.id) ? ' is-dim' : ''}`}>
+          <Tile item={it} onOpen={onOpen} selected={selectedId === it.id} />
+          {making.has(it.id) ? <span className="lf-making" aria-live="polite">AVA is drawing it</span> : null}
+          {showBy ? <span className="lf-by"><Avatar person={sel.person(s, it.by)} size="xs" title={`Made by ${sel.person(s, it.by).name}`} /></span> : null}
+          {studio ? (
+            <Menu
+              align="end" width={236}
+              items={thingMenu(it, onOpen)}
+              trigger={(t) => <button type="button" className="lf-more" aria-label={`More for ${it.name}`} title="More" {...t}><Icon name="more" size={15} /></button>}
+            />
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** the dashed square that starts a new thing, first in a grid */
+export function NewTile({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="lf-newtile" onClick={onClick}>
+      <span className="lf-newtile-sq"><Icon name="plus" size={22} /></span>
+      <span className="lf-newtile-l">{label}</span>
+    </button>
+  );
+}
+
+/* ---------- what shows through a cover ---------- */
+
+/** one sheet of a folder's contents: its picture, or a sign of what it is */
+export function PeekSheet({ p, style }: { p: Peek; style?: CSSProperties }) {
+  return (
+    <span className={`lf-sheet k-${p.kind}${p.src ? '' : ' is-sign'}${p.src?.endsWith('.webp') ? ' is-cut' : ''}`} style={style}>
+      {p.src ? <img src={p.src} alt="" loading="lazy" decoding="async" draggable={false} />
+        : p.kind === 'voice' || p.kind === 'file' ? <Bars seed={p.id} n={14} />
+        : <Icon name={KIND_LABEL[p.kind].icon} size={22} />}
+    </span>
+  );
+}
+
+export function Bars({ seed, n = 24 }: { seed: string; n?: number }) {
+  return <span className="lf-bars" aria-hidden="true">{waveBars(seed, n).map((h, i) => <i key={i} style={{ height: `${Math.max(12, Math.round(h * 100))}%` }} />)}</span>;
+}
+
+/* ---------- the panel a thing opens in ---------- */
+
+export function ItemPanel({ itemId, onClose }: { itemId: string; onClose: () => void }) {
+  const s = useAppState();
+  const phone = useMedia(PHONE);
+  const item = sel.libraryItem(s, itemId);
+  const label = item ? `${item.name}, ${KIND_LABEL[item.kind].one.toLowerCase()}` : 'Library item';
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => { if (!phone) ref.current?.focus({ preventScroll: true }); }, [itemId, phone]);
+  // Esc closes it, unless something of its own (a menu, a field) is taking the key
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.('input, textarea, select, [contenteditable="true"]') || document.querySelector('.menu[role="menu"], .dialog, .lb-make')) return;
+      e.preventDefault();
+      onClose();
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  const body = (
+    <InspectorBody
+      itemId={itemId}
+      onClose={onClose}
+      onMoveKind={castThing}
+      onMoveTo={(id, lib, sec) => moveThing(id, lib, sec)}
+      onDelete={(it) => deleteThing(it, onClose)}
+      onAskAva={openChat}
+    />
+  );
+  if (phone) return <Sheet open onClose={onClose} label={label} className="lb-insp-sheet">{body}</Sheet>;
+  return <aside ref={ref} tabIndex={-1} className={`lb-insp glass lf-insp${item?.kind === 'skill' ? ' wide' : ''}`} aria-label={label}>{body}</aside>;
+}
+
+/* ---------- making something new ---------- */
+
+export type Making = { draft: Draft; libId: string; secId?: string };
+
+/** start a draft of `kind` that will land in `libId` */
+export const startMaking = (kind: LibraryKind, libId: string, secId?: string): Making => ({ draft: newDraft(kind, secId ?? ''), libId, secId });
+
+/** One sheet for every kind, over the page. Where the thing will live is said on the sheet, and can be changed
+    there: a folder of the team's, or one of your own. */
+export function MakeSheet({ making, onChange, onDone }: {
+  making: Making;
+  onChange: (m: Making | null) => void;
+  /** the new thing's id, and where it went */
+  onDone: (id: string, libId: string) => void;
+}) {
+  const s = useAppState();
+  const phone = useMedia(PHONE);
+  const { draft, libId } = making;
+  const lib = sel.libraryById(s, libId);
+  const patch = (p: DraftPatch) => onChange({ ...making, draft: { ...draft, ...(typeof p === 'function' ? p(draft) : p) } });
+  const cancel = () => {
+    onChange(null);
+    if (draftHasContent(draft)) toast(`Discarded the new ${oneWord(draft.kind)}`, { action: { label: 'Undo', run: () => onChange(making) } });
+  };
+  const add = () => {
+    if (!draftHasContent(draft)) {
+      toast(`Name the new ${oneWord(draft.kind)} first.`);
+      document.querySelector<HTMLInputElement>('.lb-make-title')?.focus({ preventScroll: true });
+      return;
+    }
+    const id = commitDraft(draft, libId, making.secId);
+    if (!id) return;
+    onChange(null);
+    onDone(id, libId);
+  };
+  const scope: Scope = lib ? scopeOf(lib) : 'team';
+  const dest = (l: Library) => ({ label: l.name, checked: l.id === libId, onSelect: () => onChange({ ...making, libId: l.id, secId: undefined }) });
+  const team = foldersIn(s, 'team'), mine = foldersIn(s, 'mine');
+  const where = (
+    <Menu
+      placement="top" width={260}
+      items={[
+        { header: 'The team sees it' }, ...team.map(dest),
+        'sep', { header: 'Only you see it' }, ...mine.map(dest),
+        ...(mine.length ? [] : [{ label: 'Sketchbook', onSelect: () => onChange({ ...making, libId: actions.myLibrary(), secId: undefined }) }]),
+      ]}
+      trigger={(t) => (
+        <button type="button" className="lf-where" {...t} title="Where it will live">
+          <Icon name={SPACE[scope].icon} size={14} />
+          <span className="ellipsis">{lib?.name ?? 'Choose a folder'}</span>
+          <Icon name="chevronDown" size={12} />
+        </button>
+      )}
+    />
+  );
+  const sheet = <CreateSheet key={draft.key} draft={draft} patch={patch} onAdd={add} onCancel={cancel} docked={phone} where={where} />;
+  if (phone) return <Sheet open onClose={cancel} label={`New ${oneWord(draft.kind)}`} className="lb-make-sheet">{sheet}</Sheet>;
+  return (
+    <div className="lb-make-veil lf-make-veil" onPointerDown={(e) => { if (e.target === e.currentTarget && !draftHasContent(draft)) cancel(); }}>
+      {sheet}
+    </div>
+  );
+}
+
+/** "New": the four kinds people make most, then the rest, a folder, and files from the computer */
+export function NewMenu({ onKind, onFolder, onFiles, label = 'New', quiet }: {
+  onKind: (k: LibraryKind) => void;
+  onFolder?: () => void;
+  onFiles: (files: File[]) => void;
+  label?: string;
+  quiet?: boolean;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const kind = (k: LibraryKind) => ({ label: KIND_LABEL[k].one, icon: KIND_LABEL[k].icon, onSelect: () => onKind(k) });
+  return (
+    <>
+      <Menu
+        align="end" width={220}
+        items={[
+          { header: 'Make' }, kind('character'), kind('style'), kind('voice'), kind('product'),
+          'sep', { label: 'Brand item', icon: KIND_LABEL.brand.icon, onSelect: () => onKind('brand') }, kind('skill'),
+          'sep',
+          ...(onFolder ? [{ label: 'Folder', icon: 'folder', onSelect: onFolder }] : []),
+          { label: 'Upload files', icon: 'upload', onSelect: () => input.current?.click() },
+        ]}
+        trigger={(t) => <button type="button" className={quiet ? 'btn sm lf-new' : 'btn ink sm lf-new'} {...t}><Icon name="plus" size={15} />{label}</button>}
+      />
+      <input ref={input} type="file" multiple hidden accept="image/*,video/*,audio/*" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) onFiles(f); }} />
+    </>
+  );
+}
+
+/** Files from the computer become plain files in a folder (pictures, clips and sound; the rest is skipped). */
+export async function bringFiles(files: File[], libId: string, secId?: string): Promise<string[]> {
+  const { list, skipped } = await fromFiles(files);
+  const lib = sel.libraryById(getState(), libId);
+  if (!lib) return [];
+  const media = list.filter((i) => (i.media === 'image' || i.media === 'video' || i.media === 'audio') && i.src);
+  if (skipped.length || media.length < list.length) toast('A folder takes pictures, clips and sound. The rest was skipped.');
+  if (!media.length) return [];
+  const sectionId = secId && lib.sections.some((x) => x.id === secId) ? secId : groupFor(libId, 'file');
+  const ids = [...media].reverse().map((i) => actions.addLibraryItem({
+    kind: 'file', name: i.name, description: '', libraryId: libId, sectionId,
+    images: i.media === 'image' ? [i.src!] : i.poster ? [i.poster] : [],
+    video: i.media === 'video' ? i.src : undefined,
+    audio: i.media === 'audio' ? i.src : undefined,
+    file: { type: i.media as 'image' | 'video' | 'audio', ext: i.media === 'image' ? 'png' : i.media === 'video' ? 'mp4' : 'mp3' },
+  })).reverse();
+  toast(ids.length === 1 ? `${media[0].name} is in ${lib.name}` : `${ids.length} files are in ${lib.name}`, { action: { label: 'Undo', run: () => ids.forEach((id) => actions.deleteLibraryItem(id)) } });
+  return ids;
+}

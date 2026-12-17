@@ -196,7 +196,11 @@ export interface Doc {
   history: DocSnapshot[];
 }
 
-export type LibraryKind = 'brand' | 'character' | 'product' | 'style' | 'voice' | 'skill';
+/** The six creative resources AVA and Claude use by name, and 'file': a plain clip, picture, sound or document kept
+    in a folder, which has no role of its own until someone makes it a character, a product or a style. */
+export type LibraryKind = 'brand' | 'character' | 'product' | 'style' | 'voice' | 'skill' | 'file';
+/** what a plain file is (LibraryItem.file) */
+export interface LibraryFile { type: 'video' | 'image' | 'audio' | 'code' | 'other'; ext: string; duration?: number; text?: string }
 
 export interface VoiceTake {
   id: string;
@@ -274,6 +278,8 @@ export interface LibraryItem {
   fonts?: { name: string; role: string }[];
   voice?: { settings: { stability: number; style: number; speed: number }; takes: VoiceTake[]; accent: string };
   skill?: { body: string; trigger: string };
+  /** set on a plain file (kind 'file'): what it is */
+  file?: LibraryFile;
   /** position on the Board view (a view, not storage) */
   board?: { x: number; y: number; w: number };
 }

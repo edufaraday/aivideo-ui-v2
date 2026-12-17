@@ -12,7 +12,7 @@ import { atMatch, type AtOption } from '@/ui/AtMenu';
 
 /** what the thing does when it is used, in one word */
 export const VERB: Record<LibraryKind, string> = {
-  character: 'Cast', voice: 'Speak', product: 'Place', style: 'Apply', brand: 'Follow', skill: 'Run',
+  character: 'Cast', voice: 'Speak', product: 'Place', style: 'Apply', brand: 'Follow', skill: 'Run', file: 'Use',
 };
 
 /** Library things for an "@" list: what this project already uses first, then what is used most. */

@@ -80,7 +80,17 @@ export function voiceMeta(item: LibraryItem): string {
   return [item.voice?.accent, ...item.tags].filter(Boolean).join(' · ');
 }
 
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+
+/** a plain file says what it is: "MP4 · 0:15", "PNG", "WAV · 0:06" */
+export function fileMeta(item: LibraryItem): string {
+  const f = item.file;
+  const word = f?.type === 'video' ? 'Clip' : f?.type === 'image' ? 'Picture' : f?.type === 'audio' ? 'Sound' : 'Document';
+  return `${word} · ${f?.duration ? clock(f.duration) : (f?.ext || 'file').toUpperCase()}`;
+}
+
 function metaOf(item: LibraryItem): string {
+  if (item.kind === 'file') return fileMeta(item);
   if (item.kind === 'voice') {
     const takes = item.voice?.takes.length ?? 0;
     return [item.voice?.accent, takes ? `${takes} ${takes === 1 ? 'take' : 'takes'}` : ''].filter(Boolean).join(' · ') || 'Voice';
@@ -135,6 +145,35 @@ function Square({ item, hover }: { item: LibraryItem; hover?: boolean }) {
           <SessionBadge item={item} />
         </div>
       );
+    case 'file': {
+      const f = item.file;
+      if (f?.type === 'audio' && item.audio) {
+        return (
+          <div className="lb-tv lb-tv-voice">
+            <PlayButton playKey={item.id} src={item.audio} name={item.name} size="lg" />
+            <LiveWave playKey={item.id} seed={item.id} bars={28} className="lb-tv-wave" />
+          </div>
+        );
+      }
+      if (item.images[0]) {
+        return (
+          <div className="lb-tv">
+            <Img src={item.images[0]} icon={item.video ? 'film' : 'image'} className="lb-tv-m" />
+            {hover && item.video ? <video className="lb-tv-m" src={item.video} autoPlay muted loop playsInline aria-hidden="true" /> : null}
+            {item.video ? <span className="lb-tv-clip" aria-hidden="true"><Icon name="play" size={11} /></span> : null}
+            <SessionBadge item={item} />
+          </div>
+        );
+      }
+      return (
+        <div className="lb-tv lb-tv-doc">
+          <div className="lb-doc">
+            <span className="lb-doc-w">{(f?.ext || 'file').toUpperCase()}</span>
+            <div className="lb-doc-b lb-doc-code" aria-hidden="true">{f?.text ?? item.description}</div>
+          </div>
+        </div>
+      );
+    }
     case 'skill':
       return (
         <div className="lb-tv lb-tv-doc">
@@ -185,7 +224,7 @@ function sameTileItem(a: LibraryItem, b: LibraryItem): boolean {
     && a.video === b.video && a.audio === b.audio && sameList(a.images, b.images) && sameList(a.tags, b.tags) && a.usedIn.length === b.usedIn.length
     && JSON.stringify(a.colors ?? null) === JSON.stringify(b.colors ?? null) && JSON.stringify(a.fonts ?? null) === JSON.stringify(b.fonts ?? null)
     && a.voice?.accent === b.voice?.accent && a.voice?.takes.length === b.voice?.takes.length
-    && a.skill?.trigger === b.skill?.trigger && a.skill?.body === b.skill?.body;
+    && a.skill?.trigger === b.skill?.trigger && a.skill?.body === b.skill?.body && a.file?.type === b.file?.type && a.file?.ext === b.file?.ext;
 }
 
 const sameTile = (p: TileProps, n: TileProps) =>

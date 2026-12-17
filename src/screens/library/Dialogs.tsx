@@ -24,12 +24,12 @@ export function NewLibraryDialog({ open, onClose, onCreate }: { open: boolean; o
     <Dialog
       open={open}
       onClose={onClose}
-      title="New library"
+      title="New folder"
       width={520}
       footer={(
         <>
           <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button type="submit" form={formId} className="btn ink" disabled={!name.trim()}>Create library</button>
+          <button type="submit" form={formId} className="btn ink" disabled={!name.trim()}>Create folder</button>
         </>
       )}
     >
@@ -70,7 +70,7 @@ export function RenameLibraryDialog({ lib, open, onClose, onRename }: { lib: Lib
     <Dialog
       open={open}
       onClose={onClose}
-      title="Rename library"
+      title="Rename folder"
       width={440}
       footer={(
         <>
@@ -99,7 +99,7 @@ export function DeleteLibraryDialog({ lib, count, open, onClose, onDelete }: { l
       footer={(
         <>
           <button type="button" className="btn ghost" onClick={onClose} autoFocus>Cancel</button>
-          <button type="button" className="btn lb-danger" onClick={onDelete}>Delete library</button>
+          <button type="button" className="btn lb-danger" onClick={onDelete}>Delete folder</button>
         </>
       )}
     >

@@ -6,7 +6,7 @@
      the prompt   what AVA and Claude should know or make (for a skill, its instructions)
    Cancel · Add <kind>. Esc cancels, Enter in the name moves to the prompt, ⌘Enter adds. Nothing reaches the library
    until "Add". */
-import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import type { LibraryKind } from '@/data/types';
 import { KIND_LABEL } from '@/data/store';
 import { Icon } from '@/ui/Icon';
@@ -45,6 +45,7 @@ const DROP: Record<LibraryKind, { accept: string; max: number; what: string }> =
   brand: { accept: 'image/*', max: 8, what: 'Logos and pages of the guide' },
   voice: { accept: 'audio/*', max: 6, what: 'Voice samples, a few seconds each' },
   skill: { accept: '.md,.markdown,.txt,text/markdown,text/plain', max: 6, what: '.md or .txt files' },
+  file: { accept: 'image/*,video/*,audio/*', max: 12, what: 'Pictures, clips and sound' },
 };
 const PROMPT_PH: Record<LibraryKind, string> = {
   character: 'Describe them for AVA and Claude: who they are, how they talk, when to use them.',
@@ -53,6 +54,7 @@ const PROMPT_PH: Record<LibraryKind, string> = {
   brand: 'Tell AVA and Claude how to use it: where it goes, and what never to do.',
   voice: 'Describe the voice for AVA and Claude: warm, unhurried, smiles on numbers…',
   skill: 'Write the instructions. What should AVA and Claude always do, and when?',
+  file: 'Say what it is, so it can be found later.',
 };
 
 export function newDraft(kind: LibraryKind, secId: string): Draft {
@@ -86,13 +88,15 @@ const accepts = (kind: LibraryKind, i: Intake): Ref['media'] | null => {
    the sheet
    ==================================================================================================== */
 
-export function CreateSheet({ draft, patch, onAdd, onCancel, docked }: {
+export function CreateSheet({ draft, patch, onAdd, onCancel, docked, where }: {
   draft: Draft;
   patch: (p: DraftPatch) => void;
   onAdd: () => void;
   onCancel: () => void;
   /** inside a phone's bottom sheet: no card of its own */
   docked?: boolean;
+  /** where it will live, when the sheet is opened outside a section (the Library's front page, a folder) */
+  where?: ReactNode;
 }) {
   const kind = draft.kind;
   const K = KIND_LABEL[kind];
@@ -233,7 +237,7 @@ export function CreateSheet({ draft, patch, onAdd, onCancel, docked }: {
       />
 
       <footer className="lb-make-f">
-        <span className="lb-make-hint">{session ? 'Clips and large files stay in this tab only' : `${modKey()}Enter to add`}</span>
+        {where ?? <span className="lb-make-hint">{session ? 'Clips and large files stay in this tab only' : `${modKey()}Enter to add`}</span>}
         <span className="spacer" />
         <button type="button" className="btn ghost sm" onClick={onCancel}>Cancel</button>
         <button type="button" className="btn ink sm" onClick={onAdd}>{addLabel(kind)}</button>
