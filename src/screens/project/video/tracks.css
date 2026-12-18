@@ -1,0 +1,97 @@
+/* The timeline under the player (Tracks.tsx). */
+.tk {
+  display: grid; grid-template-rows: auto minmax(0, 1fr); height: clamp(176px, var(--tk-need, 34dvh), min(46dvh, 420px)); min-height: 0; min-width: 0;
+  border-top: 1px solid var(--line); background: var(--bg-raise); user-select: none; -webkit-user-select: none;
+  animation: tk-in var(--t-med) var(--ease-out);
+}
+@keyframes tk-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* one row of controls, always in the same place */
+.tk-bar { display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 10px 0 8px; border-bottom: 1px solid var(--line); min-width: 0; }
+.tk-bar .ib:disabled, .tk-act:disabled { opacity: .3; pointer-events: none; }
+.tk-sep { flex: none; width: 1px; height: 16px; margin: 0 8px; background: var(--line-2); }
+.tk-act {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; height: 28px; padding: 0 10px 0 8px; border: 0; border-radius: 8px;
+  background: none; color: var(--ink-2); font: 500 12.5px/1 var(--font-ui); white-space: nowrap;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+}
+.tk-act .ic { width: 15px; height: 15px; }
+.tk-act:hover { background: var(--surface-2); color: var(--ink); }
+.tk-n { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--pink-soft); color: var(--pink-2); font: 600 10.5px/16px var(--font-ui); text-align: center; }
+.tk-picked { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; color: var(--mute); animation: tk-fade var(--t-fast) var(--ease); }
+@keyframes tk-fade { from { opacity: 0; } }
+.tk-picked-n { max-width: 240px; color: var(--ink-2); font-weight: 500; }
+.tk-picked-m { flex: none; font-size: 11.5px; color: var(--faint); }
+.tk-words { width: 210px; height: 26px; padding: 0 9px; border: 0; border-radius: 7px; background: var(--surface-2); color: var(--ink); font: 500 12.5px var(--font-ui); }
+.tk-words:focus { outline: none; box-shadow: 0 0 0 2px var(--line-2); }
+.tk-len { flex: none; margin-right: 6px; font-size: 11.5px; color: var(--mute); }
+
+/* the tracks */
+.tk-body { position: relative; overflow: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; }
+.tk-in { position: relative; width: calc(var(--tk-head) + var(--tk-w)); min-width: 100%; min-height: 100%; padding-bottom: 12px; }
+.tk-ruler { position: sticky; top: 0; z-index: 4; display: flex; height: 24px; background: var(--bg-raise); }
+.tk-head {
+  position: sticky; left: 0; z-index: 6; flex: none; width: var(--tk-head); display: flex; align-items: center; justify-content: center; gap: 2px;
+  color: var(--faint); background: var(--bg-raise);
+}
+.tk-head b { font: 600 9.5px/1 var(--font-mono); }
+.tk-ruler-lane { position: relative; flex: 1; cursor: ew-resize; border-bottom: 1px solid var(--line); touch-action: none; }
+.tk-tick { position: absolute; top: 6px; height: 12px; padding-left: 5px; border-left: 1px solid var(--line-2); font-size: 10px; line-height: 12px; color: var(--faint); pointer-events: none; }
+.tk-row { display: flex; margin-top: 4px; }
+.tk-row:first-of-type { margin-top: 6px; }
+.tk-lane { position: relative; flex: 1; min-width: 0; border-radius: 8px; background: rgb(255 255 255 / .022); touch-action: none; transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
+:root[data-theme="light"] .tk-lane { background: rgb(0 0 0 / .03); }
+.tk-body.is-carrying .tk-row:not(.is-fresh) .tk-lane { background: rgb(255 255 255 / .035); }
+.tk-body[data-carry="media"] .tk-row[data-kind="media"] .tk-lane,
+.tk-body[data-carry="audio"] .tk-row[data-kind="audio"] .tk-lane,
+.tk-body[data-carry="text"] .tk-row[data-kind="text"] .tk-lane { box-shadow: inset 0 0 0 1px var(--line-2); }
+.tk-lane.is-over { background: color-mix(in srgb, var(--pink) 7%, transparent); }
+
+/* a row that holds nothing: the kind's place before there is content, or the dashed row that makes a new track */
+.tk-row.is-fresh .tk-lane { display: flex; align-items: center; background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.tk-row.is-fresh:not(.is-empty) .tk-lane { box-shadow: none; outline: 1px dashed var(--line-2); outline-offset: -1px; animation: tk-fade var(--t-fast) var(--ease); }
+.tk-row.is-fresh.is-over .tk-lane { outline: 1px dashed var(--pink); outline-offset: -1px; box-shadow: none; background: color-mix(in srgb, var(--pink) 7%, transparent); }
+.tk-fresh-l { position: sticky; left: calc(var(--tk-head) + 12px); padding: 0 12px; font-size: 11.5px; color: var(--faint); white-space: nowrap; pointer-events: none; }
+.tk-row.is-fresh.is-over .tk-fresh-l { color: var(--pink-2); }
+
+/* clips */
+.tk-clip {
+  position: absolute; top: 2px; bottom: 2px; border-radius: 7px; overflow: hidden; cursor: grab; touch-action: none;
+  background: var(--surface-3); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09);
+  transition: opacity var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.tk-clip:active { cursor: grabbing; }
+.tk-clip[data-kind="video"], .tk-clip[data-kind="image"] { background: #1a1a1e var(--tk-still, none) left center / auto 100% repeat-x; }
+.tk-clip[data-kind="video"]::before, .tk-clip[data-kind="image"]::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / .55), rgb(0 0 0 / 0) 60%); pointer-events: none; }
+.tk-clip[data-kind="audio"] { background: color-mix(in srgb, var(--claude) 20%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--claude) 30%, transparent); }
+.tk-clip[data-kind="text"] { background: color-mix(in srgb, var(--yellow) 16%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--yellow) 30%, transparent); }
+.tk-clip.is-on { box-shadow: inset 0 0 0 2px var(--ink); z-index: 2; }
+.tk-clip.is-away { opacity: .3; }
+.tk-clip-l { position: absolute; left: 8px; right: 8px; top: 5px; display: block; font: 550 11.5px/1.25 var(--font-ui); color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / .65); pointer-events: none; }
+.tk-clip[data-kind="text"] .tk-clip-l { top: 50%; translate: 0 -50%; color: var(--ink); text-shadow: none; }
+.tk-clip[data-kind="audio"] .tk-clip-l { top: 4px; font-size: 11px; color: var(--ink-2); text-shadow: none; }
+.tk-badge { display: inline-block; margin-right: 6px; padding: 1px 5px; border-radius: 4px; background: rgb(255 255 255 / .2); font-style: normal; font-size: 10px; font-weight: 600; }
+.tk-wave { position: absolute; left: 0; right: 0; bottom: 3px; top: 17px; width: 100%; height: calc(100% - 20px); fill: color-mix(in srgb, var(--claude) 78%, var(--ink)); opacity: .75; pointer-events: none; }
+.tk-h { position: absolute; top: 0; bottom: 0; width: 9px; cursor: ew-resize; touch-action: none; }
+.tk-h.l { left: 0; } .tk-h.r { right: 0; }
+.tk-clip.is-on .tk-h::after { content: ''; position: absolute; top: 28%; bottom: 28%; width: 3px; border-radius: 2px; background: var(--ink); }
+.tk-clip.is-on .tk-h.l::after { left: 4px; } .tk-clip.is-on .tk-h.r::after { right: 4px; }
+.tk-ghost { position: absolute; top: 2px; bottom: 2px; z-index: 3; border-radius: 7px; background: color-mix(in srgb, var(--pink) 20%, transparent); box-shadow: inset 0 0 0 1.5px var(--pink); pointer-events: none; }
+
+/* a gap: something you can point at and close */
+.tk-gap {
+  position: absolute; top: 2px; bottom: 2px; z-index: 1; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; cursor: pointer;
+  background: repeating-linear-gradient(-45deg, transparent 0 6px, rgb(255 255 255 / .05) 6px 7px); color: var(--faint); overflow: hidden;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+:root[data-theme="light"] .tk-gap { background: repeating-linear-gradient(-45deg, transparent 0 6px, rgb(0 0 0 / .07) 6px 7px); }
+.tk-gap span { display: inline-flex; align-items: center; gap: 5px; font: 550 11.5px/1 var(--font-ui); white-space: nowrap; opacity: .0; transition: opacity var(--t-fast) var(--ease); }
+.tk-row[data-kind="media"] .tk-gap span { opacity: .7; }
+.tk-gap:hover, .tk-gap:focus-visible { background-color: var(--pink-soft); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pink) 55%, transparent); outline: none; }
+.tk-gap:hover span, .tk-gap:focus-visible span { opacity: 1; }
+
+/* the playhead */
+.tk-playhead { position: absolute; top: 0; bottom: 0; left: 0; width: 0; z-index: 5; pointer-events: none; will-change: transform; }
+.tk-playhead i { position: absolute; top: 4px; bottom: 0; left: -.75px; width: 1.5px; background: var(--pink); }
+.tk-playhead::before { content: ''; position: absolute; top: 3px; left: -5px; width: 10px; height: 11px; border-radius: 3px 3px 6px 6px; background: var(--pink); }
+

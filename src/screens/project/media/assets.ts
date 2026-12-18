@@ -102,7 +102,15 @@ export function laneItem(a: DrawerAsset): TimelineAdd {
 /** A still to show for an asset: its poster, or the picture itself. Never a clip's file, which an <img> can't draw. */
 export const stillOf = (a: Pick<AssetRef, 'kind' | 'src' | 'poster'>): string | undefined => a.poster ?? (a.kind === 'image' ? a.src : undefined);
 
+/** What is being dragged out of the panel right now. While something is dragged over a target the browser hides
+    the payload; this is how the player and the timeline can show what is coming before it is dropped. */
+let carried: DrawerAsset | null = null;
+export const dragged = (): DrawerAsset | null => carried;
+const letGo = () => { window.setTimeout(() => { carried = null; }, 0); window.removeEventListener('dragend', letGo); window.removeEventListener('drop', letGo); };
+
 export function dragAsset(a: DrawerAsset, e: DragEvent<HTMLElement>, ghost?: HTMLElement | null) {
+  carried = a;
+  window.addEventListener('dragend', letGo); window.addEventListener('drop', letGo);
   // the canvas keeps what it receives: prefer a still that outlives this session over an object URL
   const payload: AssetRef = { id: a.id, kind: a.kind, src: a.src, poster: a.poster, name: a.label ?? a.name, from: a.from };
   e.dataTransfer.setData(ASSET_MIME, JSON.stringify(payload));

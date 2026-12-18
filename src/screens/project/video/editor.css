@@ -1,0 +1,112 @@
+/* The Editor (Editor.tsx): the frame in the middle, Play under it, the timeline's bar at the foot. */
+.ed-stage { grid-template-rows: 0 minmax(0, 1fr) 0 auto; padding-bottom: 0; }
+
+/* The frame is in the middle of the window, and stays there. The Media Panel floats over the left of the stage and
+   the chat stands on the right; whichever needs more room, the stage keeps that much free on BOTH sides of the
+   window's centre. So a panel can make the frame smaller, about its centre, but never moves it.
+   --ed-need: what the Media Panel covers.  --ed-side: the chat's column (outside the stage, on the right). */
+.ed-area {
+  --ed-m: 28px; --ed-need: 0px; --ed-side: 0px;
+  --ed-x: min(max(var(--ed-need), var(--ed-side)), calc((100cqw + var(--ed-side)) / 2 - var(--ed-m) - 150px));
+  display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; justify-items: center;
+  padding: 20px calc(var(--ed-m) + max(0px, var(--ed-x) - var(--ed-side))) 6px calc(var(--ed-m) + max(0px, var(--ed-x)));
+  transition: padding var(--t-med) var(--ease-out);
+}
+.ed-stage.ed-media > .ed-area { --ed-need: calc(var(--ad-w, 392px) + 68px); }
+@media (min-width: 1100px) { .ed-stage.ed-side > .ed-area { --ed-side: var(--side-w, 400px); } }
+@media (prefers-reduced-motion: reduce) { .ed-area { transition: none; } }
+
+.ed-fit { container-type: size; display: grid; place-items: center; width: 100%; min-width: 0; min-height: 0; }
+.ed-frame {
+  position: relative; display: block; width: min(100cqw, calc(100cqh * var(--ar))); aspect-ratio: var(--ar); padding: 0; border: 0; font: inherit;
+  border-radius: 16px; overflow: hidden; background: var(--stage); cursor: pointer; isolation: isolate; user-select: none; -webkit-user-select: none;
+  box-shadow: 0 30px 90px rgb(0 0 0 / .55), 0 0 0 1px rgb(255 255 255 / .05);
+  transition: box-shadow var(--t-med) var(--ease);
+}
+:root[data-theme="light"] .ed-frame { box-shadow: 0 24px 60px rgb(0 0 0 / .16), 0 0 0 1px rgb(0 0 0 / .06); }
+.ed-frame:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+/* something is over the stage: the frame says it will take it */
+.ed-area.is-over .ed-frame { box-shadow: 0 0 0 2px var(--pink), 0 0 0 8px color-mix(in srgb, var(--pink) 16%, transparent), 0 30px 90px rgb(0 0 0 / .55); }
+
+/* a timeline with nothing on it: the same frame, in the same place, asking for a clip */
+.ed-blank {
+  display: grid; place-items: center; align-content: center; gap: 14px; color: var(--mute);
+  background: radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / .055), transparent 70%), var(--bg-raise);
+  box-shadow: inset 0 0 0 1px var(--line), 0 30px 80px -30px rgb(0 0 0 / .7);
+}
+:root[data-theme="light"] .ed-blank { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2); }
+.ed-blank:hover { color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2), 0 30px 80px -30px rgb(0 0 0 / .7); }
+.ed-blank:hover .vv-start-plus { background: var(--ink); color: var(--bg); transform: scale(1.04); }
+
+/* Play, the time and the line: under the frame, centred with it */
+.ed-tr-c { width: min(100%, 560px); justify-content: center; }
+.ed-tr-c .ib:disabled { opacity: .3; pointer-events: none; }
+.ed-scrub { position: relative; flex: 1; min-width: 60px; height: 28px; cursor: pointer; touch-action: none; border-radius: 6px; }
+.ed-scrub::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3px; translate: 0 -50%; border-radius: 2px; background: var(--surface-3); }
+.ed-scrub-f { position: absolute; left: 0; right: 0; top: 50%; height: 3px; translate: 0 -50%; border-radius: 2px; background: var(--ink); transform-origin: left center; }
+.ed-scrub-k { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--ink); opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.ed-scrub:hover .ed-scrub-k, .ed-scrub:focus-visible .ed-scrub-k { opacity: 1; }
+.ed-scrub:focus-visible { outline: 2px solid var(--line-2); outline-offset: 2px; }
+
+/* the island's second button: the notes on this timeline's latest render */
+.ed-pen { position: relative; display: grid; place-items: center; }
+.ed-pen i { position: absolute; top: -7px; right: -9px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--pink); color: #fff; font: 600 10px/15px var(--font-ui); font-style: normal; text-align: center; }
+
+/* the timeline's bar: Timeline, which timeline, and Render */
+.tk-toggle {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; height: 28px; padding: 0 10px 0 6px; border: 0; border-radius: 8px;
+  background: none; color: var(--ink-2); font: 600 12.5px/1 var(--font-ui);
+}
+.tk-toggle:hover { background: var(--surface-2); color: var(--ink); }
+.tk-toggle-c { width: 16px; height: 16px; transition: transform var(--t-med) var(--ease-out); }
+.tk-toggle[aria-expanded="true"] .tk-toggle-c { transform: rotate(180deg); }
+
+.ed-tls { position: relative; flex: none; min-width: 0; margin-left: 2px; }
+.ed-tl {
+  display: inline-flex; align-items: center; gap: 7px; max-width: 300px; height: 28px; padding: 0 8px 0 9px; border: 0; border-radius: 8px;
+  background: var(--surface); color: var(--ink); font: 550 12.5px/1 var(--font-ui);
+  transition: background var(--t-fast) var(--ease);
+}
+.ed-tl > .ic:first-child { width: 14px; height: 14px; color: var(--mute); }
+.ed-tl small { flex: none; font-size: 11px; font-weight: 500; color: var(--faint); }
+.ed-tl-c { width: 14px; height: 14px; color: var(--mute); }
+.ed-tl:hover, .ed-tl[aria-expanded="true"] { background: var(--surface-2); }
+.ed-tls-pop {
+  position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 30; width: 340px; max-height: min(420px, 60dvh); display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  border-radius: 14px; background: var(--menu-bg); backdrop-filter: blur(24px) saturate(1.4); box-shadow: var(--shadow-float);
+  animation: ed-pop var(--t-fast) var(--ease-out);
+}
+@keyframes ed-pop { from { opacity: 0; transform: translateY(6px); } }
+.ed-tls-h { padding: 12px 14px 6px; }
+.ed-tls-list { overflow: auto; padding: 0 6px 6px; }
+.ed-tls-f { display: flex; align-items: center; gap: 6px; padding: 8px 8px 4px; font-size: 11.5px; font-weight: 600; color: var(--mute); }
+.ed-tls-row { display: flex; align-items: center; gap: 2px; border-radius: 9px; }
+.ed-tls-row:hover, .ed-tls-row.is-on { background: rgb(255 255 255 / .06); }
+:root[data-theme="light"] .ed-tls-row:hover, :root[data-theme="light"] .ed-tls-row.is-on { background: rgb(0 0 0 / .05); }
+.ed-tls-b { flex: 1; min-width: 0; display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 6px; align-items: center; padding: 7px 4px 7px 8px; border: 0; background: none; color: var(--ink); text-align: left; font: inherit; }
+.ed-tls-ck { grid-row: 1 / 3; display: grid; place-items: center; color: var(--ink); }
+.ed-tls-n { font-size: 13.5px; font-weight: 550; }
+.ed-tls-m { grid-column: 2; font-size: 11.5px; color: var(--mute); }
+.ed-tls-more { flex: none; margin-right: 4px; opacity: 0; }
+.ed-tls-row:hover .ed-tls-more, .ed-tls-more:focus-visible, .ed-tls-more[aria-expanded="true"] { opacity: 1; }
+.ed-tls-in { flex: 1; min-width: 0; height: 34px; margin: 4px 4px 4px 30px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--surface-3); color: var(--ink); font: 550 13.5px var(--font-ui); }
+.ed-tls-in:focus { outline: none; box-shadow: 0 0 0 2px var(--line-2); }
+.ed-tls-new { display: flex; align-items: center; gap: 8px; margin: 0 6px 6px; padding: 9px 10px; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 9px 9px; background: none; color: var(--ink-2); font: 550 13px var(--font-ui); }
+.ed-tls-new:hover { color: var(--ink); background: rgb(255 255 255 / .05); }
+
+.ed-render {
+  display: inline-flex; align-items: center; gap: 7px; flex: none; height: 28px; padding: 0 12px 0 9px; border: 0; border-radius: 8px;
+  background: none; color: var(--mute); font: 550 12.5px/1 var(--font-ui); white-space: nowrap;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.ed-render .ic { width: 15px; height: 15px; }
+button.ed-render:hover { background: var(--surface-2); color: var(--ink); }
+.ed-render.is-due { background: var(--ink); color: var(--bg); }
+button.ed-render.is-due:hover { background: var(--ink-2); color: var(--bg); }
+.ed-render:disabled { opacity: .3; pointer-events: none; }
+.ed-render.is-busy { color: var(--ink-2); }
+.ed-spin { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--line-2); border-top-color: var(--ink); animation: ed-spin .8s linear infinite; }
+@keyframes ed-spin { to { transform: rotate(360deg); } }
+
+.tk.is-closed { height: auto; grid-template-rows: auto; animation: none; }
+.tk.is-closed .tk-bar { border-bottom: 0; }

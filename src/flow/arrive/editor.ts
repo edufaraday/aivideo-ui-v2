@@ -197,7 +197,7 @@ function answerChips(ctx: ArriveCtx) {
   if (!thread) return;
   const w = wordsOf(ctx.prompt);
   const here = () => getLocation().path.startsWith(`/p/${projectId}`);
-  const hasCut = () => sel.versions(getState(), projectId).length > 0;
+  const hasCut = () => { const st = getState(); const tl = sel.mainTimeline(st, projectId); return sel.versions(st, projectId).length > 0 || !!(tl && st.comps?.[tl.id]?.tracks.length); };
   const acts: Record<string, () => string> = {
     [CHIP_TIMELINE]: () => {
       // the blank stage's own way in opens the timeline with the media panel beside it

@@ -5,7 +5,7 @@ import { POOLS, STATE_VERSION, media, seed, seedFolders } from './seed';
 import type {
   AvaMessage, AvaStep, GenKind, Generation, Timeline, Folder, Format, Library, LibrarySection,
   Activity, ClaudeTarget, Direction, Doc, DocBlock, LibraryItem, LibraryKind, Note, NoteStatus, Permissions, Person, Project,
-  ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect,
+  ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect, Composition, ContextEntry, ContextSource, ProjectContext,
 } from './types';
 import { isTextBlock } from './types';
 
@@ -374,7 +374,9 @@ export const sel = {
     s.generations.filter((g) => g.projectId === projectId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
   /** AVA keeps one conversation per project, and one for everything else */
   avaThread: (s: State, key: string): AvaMessage[] => s.ava[key] ?? [],
-  isPinned: (s: State, id: string) => s.pinned.includes(id),
+  /** this person's pinned projects: a pin is personal, also in a folder the whole team shares */
+  pins: (s: State): string[] => s.pins?.[s.viewer.personId] ?? [],
+  isPinned: (s: State, id: string) => sel.pins(s).includes(id),
   isFavorite: (s: State, id: string) => s.favorites.includes(id),
 };
 
@@ -438,6 +440,22 @@ function docOf(s: State, projectId: string): Doc {
   return d;
 }
 
+export type DeletedTimeline = { timeline: Timeline; versions: Version[]; notes: Note[]; comp?: Composition };
+/** a project's context, made the first time something is kept in it */
+function ctxOf(s: State, projectId: string): ProjectContext {
+  return ((s.context ??= {})[projectId] ??= { instructions: '', entries: [], fromNotes: true, ads: false });
+}
+/** A render as the Library keeps it: a file that points at its version, so its notes are the render's own. */
+export function renderItem(s: State, v: Version, libraryId: string, sectionId?: string): LibraryItem {
+  const p = s.projects.find((x) => x.id === v.projectId);
+  const tl = s.timelines.find((t) => t.id === v.timelineId);
+  const many = s.timelines.filter((t) => t.projectId === v.projectId).length > 1;
+  const name = `${p?.title ?? 'Render'}${many && tl ? ` · ${tl.name}` : ''} v${v.n}`;
+  return {
+    id: uid('lib'), workspaceId: p?.workspaceId ?? s.workspaceId, libraryId, sectionId, kind: 'file', name, description: '', images: v.poster ? [v.poster] : [], video: v.src || undefined,
+    tags: [], usedIn: p ? [p.id] : [], createdAt: nowIso(), updatedAt: nowIso(), by: s.viewer.personId, file: { type: 'video', ext: 'mp4', duration: v.duration }, renderId: v.id,
+  };
+}
 export type DeletedProject = { project: Project; index: number; timelines: Timeline[]; versions: Version[]; notes: Note[]; pinned: boolean; favorite: boolean; recent: number; doc?: Doc };
 
 export const actions = {
@@ -476,7 +494,14 @@ export const actions = {
   },
 
   /* --- projects --- */
-  togglePin(id: string) { update((s) => { s.pinned = s.pinned.includes(id) ? s.pinned.filter((x) => x !== id) : [...s.pinned, id]; }); },
+  /** pin or unpin a project for the person looking: nobody else's pins change */
+  togglePin(id: string) {
+    update((s) => {
+      const me = s.viewer.personId;
+      const mine = (s.pins ??= {})[me] ?? [];
+      s.pins[me] = mine.includes(id) ? mine.filter((x) => x !== id) : [...mine, id];
+    });
+  },
   toggleFavorite(id: string) { update((s) => { s.favorites = s.favorites.includes(id) ? s.favorites.filter((x) => x !== id) : [...s.favorites, id]; }); },
   touchRecent(id: string) {
     if (state.recent[0] === id) return;
@@ -542,7 +567,7 @@ export const actions = {
         timelines: s.timelines.filter((t) => t.projectId === id),
         versions: s.versions.filter((v) => v.projectId === id),
         notes: s.notes.filter((n) => n.projectId === id),
-        pinned: s.pinned.includes(id), favorite: s.favorites.includes(id), recent: s.recent.indexOf(id),
+        pinned: sel.pins(s).includes(id), favorite: s.favorites.includes(id), recent: s.recent.indexOf(id),
         doc: s.docs.find((d) => d.projectId === id),
       };
       s.projects.splice(index, 1);
@@ -550,7 +575,7 @@ export const actions = {
       s.timelines = s.timelines.filter((t) => t.projectId !== id);
       s.versions = s.versions.filter((v) => v.projectId !== id);
       s.notes = s.notes.filter((n) => n.projectId !== id);
-      s.pinned = s.pinned.filter((x) => x !== id);
+      Object.keys(s.pins ?? {}).forEach((k) => { s.pins[k] = s.pins[k].filter((x) => x !== id); });
       s.favorites = s.favorites.filter((x) => x !== id);
       s.recent = s.recent.filter((x) => x !== id);
     });
@@ -564,7 +589,7 @@ export const actions = {
       s.versions.push(...d.versions);
       s.notes.push(...d.notes);
       if (d.doc && !s.docs.some((x) => x.projectId === d.project.id)) s.docs.push(d.doc);
-      if (d.pinned) s.pinned.push(d.project.id);
+      if (d.pinned) ((s.pins ??= {})[s.viewer.personId] ??= []).push(d.project.id);
       if (d.favorite) s.favorites.push(d.project.id);
       if (d.recent >= 0) s.recent.splice(Math.min(d.recent, s.recent.length), 0, d.project.id);
     });
@@ -618,28 +643,29 @@ export const actions = {
       s.activity.unshift({ id: uid('act'), workspaceId: p.workspaceId, projectId, actorId: s.viewer.personId, verb, text, versionId: v.id, createdAt: nowIso(), thumb: v.poster });
     });
   },
-  /** Footage dropped on an empty timeline becomes its first cut (v1), so the Editor turns into the player at once. */
+  /** Footage brought to a timeline that holds nothing yet becomes its first clip, so the Editor shows it at once.
+      (Nothing is rendered: a render is made when someone asks for one.) */
   firstCut(projectId: string, timelineId: string, m: { src: string; poster?: string; duration: number; label: string }): string | null {
     let made: string | null = null;
     update((s) => {
       const p = s.projects.find((x) => x.id === projectId); if (!p) return;
-      if (s.versions.some((v) => v.timelineId === timelineId)) return; // only the first one
-      const id = uid('ver');
-      s.versions.push({ id, projectId, timelineId, n: 1, src: m.src, poster: m.poster ?? '', duration: m.duration, createdAt: nowIso(), by: s.viewer.personId, changes: [{ text: `Started from ${m.label}.` }] });
-      p.versionIds.push(id);
+      if (s.versions.some((v) => v.timelineId === timelineId) || s.comps?.[timelineId]?.tracks.length) return; // only the first one
+      const id = uid('c');
+      (s.comps ??= {})[timelineId] = { tracks: [{ id: uid('tr'), kind: 'media', clips: [{ id, kind: 'video', label: m.label, start: 0, dur: m.duration, src: m.src, poster: m.poster, max: m.duration }] }] };
       if (!p.poster && m.poster) p.poster = m.poster;
       p.updatedAt = nowIso();
       made = id;
     });
     return made;
   },
-  /** a new timeline (a new video) in the project; optionally starting from another timeline's latest cut */
-  createTimeline(projectId: string, input: { name: string; aspect?: Aspect; from?: string }): string {
+  /** a new timeline in the project: blank, a copy of a composition, or starting from another timeline's latest render */
+  createTimeline(projectId: string, input: { name: string; aspect?: Aspect; from?: string; comp?: Composition; folder?: string }): string {
     const id = uid('tl');
     update((s) => {
       const p = s.projects.find((x) => x.id === projectId); if (!p) return;
       const tls = s.timelines.filter((t) => t.projectId === projectId);
-      s.timelines.push({ id, projectId, name: input.name.trim() || `Video ${tls.length + 1}`, aspect: input.aspect ?? p.aspect, order: tls.length, createdAt: nowIso() });
+      s.timelines.push({ id, projectId, name: input.name.trim() || `Timeline ${tls.length + 1}`, aspect: input.aspect ?? p.aspect, order: tls.length, createdAt: nowIso(), folder: input.folder });
+      if (input.comp) (s.comps ??= {})[id] = structuredClone(input.comp);
       const src = input.from ? s.versions.filter((v) => v.timelineId === input.from).sort((a, b) => b.n - a.n)[0] : undefined;
       if (src) {
         const vid = uid('ver');
@@ -652,6 +678,140 @@ export const actions = {
     return id;
   },
   renameTimeline(id: string, name: string) { update((s) => { const t = s.timelines.find((x) => x.id === id); if (t && name.trim()) t.name = name.trim(); }); },
+  /** the shape of a timeline's frame (a variation of a 9:16 video can be 16:9) */
+  setTimelineAspect(id: string, aspect: Aspect) { update((s) => { const t = s.timelines.find((x) => x.id === id); if (t) t.aspect = aspect; }); },
+  /** Take a timeline out of its project, with its renders and their notes. Returns what was taken, for Undo. */
+  deleteTimeline(id: string): DeletedTimeline | null {
+    let out: DeletedTimeline | null = null;
+    update((s) => {
+      const timeline = s.timelines.find((t) => t.id === id); if (!timeline) return;
+      const p = s.projects.find((x) => x.id === timeline.projectId);
+      if (!p || s.timelines.filter((t) => t.projectId === p.id).length < 2) return; // a project keeps one
+      const versions = s.versions.filter((v) => v.timelineId === id);
+      const vids = new Set(versions.map((v) => v.id));
+      out = { timeline, versions, notes: s.notes.filter((n) => vids.has(n.versionId)), comp: s.comps?.[id] };
+      s.timelines = s.timelines.filter((t) => t.id !== id);
+      s.versions = s.versions.filter((v) => !vids.has(v.id));
+      s.notes = s.notes.filter((n) => !vids.has(n.versionId));
+      p.versionIds = p.versionIds.filter((x) => !vids.has(x));
+      if (s.comps) delete s.comps[id];
+      s.timelines.filter((t) => t.projectId === p.id).sort((a, b) => a.order - b.order).forEach((t, i) => { t.order = i; });
+    });
+    return out ? structuredClone(out) : null;
+  },
+  restoreTimeline(d: DeletedTimeline) {
+    update((s) => {
+      const p = s.projects.find((x) => x.id === d.timeline.projectId);
+      if (!p || s.timelines.some((t) => t.id === d.timeline.id)) return;
+      s.timelines.push({ ...d.timeline, order: s.timelines.filter((t) => t.projectId === p.id).length });
+      s.versions.push(...d.versions);
+      s.notes.push(...d.notes);
+      p.versionIds.push(...d.versions.map((v) => v.id));
+      if (d.comp) (s.comps ??= {})[d.timeline.id] = d.comp;
+    });
+  },
+
+  /* --- the Editor: a timeline's composition, and its renders --- */
+  /** keep what the Editor made of a timeline */
+  setComp(timelineId: string, comp: Composition) {
+    update((s) => {
+      (s.comps ??= {})[timelineId] = comp;
+      const tl = s.timelines.find((t) => t.id === timelineId);
+      const p = tl ? s.projects.find((x) => x.id === tl.projectId) : undefined;
+      if (p) p.updatedAt = nowIso();
+    });
+  },
+  /** Keep renders in a folder of the Library. A render that is already there is not added twice. */
+  addRendersToLibrary(libraryId: string, versionIds: string[], sectionId?: string): number {
+    let n = 0;
+    update((s) => {
+      versionIds.forEach((id) => {
+        const v = s.versions.find((x) => x.id === id);
+        if (!v || s.library.some((i) => i.libraryId === libraryId && i.renderId === id)) return;
+        s.library.unshift(renderItem(s, v, libraryId, sectionId));
+        n += 1;
+      });
+      const l = s.libraries.find((x) => x.id === libraryId);
+      if (l && n) l.updatedAt = nowIso();
+    });
+    return n;
+  },
+  /** A folder follows a project (or stops): every render the project makes from now on arrives there by itself. */
+  syncFolder(libraryId: string, projectId: string, on: boolean) {
+    update((s) => {
+      const l = s.libraries.find((x) => x.id === libraryId); if (!l) return;
+      const cur = l.syncProjectIds ?? [];
+      l.syncProjectIds = on ? [...new Set([...cur, projectId])] : cur.filter((x) => x !== projectId);
+      l.updatedAt = nowIso();
+    });
+  },
+  /** Render a timeline: the next version of it, a frozen copy of the composition as it stands. The render belongs
+      to the project; folders of the Library that follow the project take it too. */
+  renderTimeline(projectId: string, timelineId: string, comp: Composition, length: number): string | null {
+    let made: string | null = null;
+    update((s) => {
+      const p = s.projects.find((x) => x.id === projectId);
+      const tl = s.timelines.find((t) => t.id === timelineId);
+      if (!p || !tl) return;
+      const vs = s.versions.filter((v) => v.timelineId === timelineId).sort((a, b) => a.n - b.n);
+      const last = vs[vs.length - 1];
+      const media = comp.tracks.filter((t) => t.kind === 'media').flatMap((t) => t.clips).sort((a, b) => a.start - b.start);
+      const first = media[0];
+      const poster = first?.poster ?? (first?.kind === 'image' ? first.src : undefined) ?? last?.poster ?? '';
+      const clips = comp.tracks.reduce((n, t) => n + t.clips.length, 0);
+      const d = last ? Math.round(length - last.duration) : 0;
+      const what = !last ? `First render: ${clips} ${clips === 1 ? 'clip' : 'clips'}, ${fmtTime(length)}.`
+        : d ? `Rendered from the timeline: ${fmtTime(length)}, ${Math.abs(d)} s ${d > 0 ? 'longer' : 'shorter'} than v${last.n}.` : `Rendered from the timeline: ${fmtTime(length)}.`;
+      const id = uid('ver');
+      const v: Version = { id, projectId, timelineId, n: (last?.n ?? 0) + 1, src: media.find((c) => c.kind === 'video' && c.src)?.src ?? last?.src ?? '', poster, duration: length, createdAt: nowIso(), by: s.viewer.personId, changes: [{ text: what }], comp: structuredClone(comp) };
+      s.versions.push(v);
+      p.versionIds.push(id);
+      if (!p.poster && poster) p.poster = poster;
+      p.updatedAt = nowIso();
+      const many = s.timelines.filter((t) => t.projectId === projectId).length > 1;
+      s.activity.unshift({ id: uid('act'), workspaceId: p.workspaceId, projectId, actorId: s.viewer.personId, verb: 'delivered', text: `v${v.n} of ${many ? `${p.title} · ${tl.name}` : p.title}`, versionId: id, createdAt: nowIso(), thumb: poster });
+      (s.libraries ?? []).forEach((l) => { if (l.syncProjectIds?.includes(projectId)) s.library.unshift(renderItem(s, v, l.id)); });
+      made = id;
+    });
+    return made;
+  },
+  /* --- what a project knows: its context --- */
+  setContextInstructions(projectId: string, text: string) {
+    update((s) => { ctxOf(s, projectId).instructions = text; });
+  },
+  /** remember something; a note is remembered once */
+  addContext(projectId: string, e: { text: string; source: ContextSource; versionId?: string; noteId?: string; by?: string }): string | null {
+    const text = e.text.trim();
+    if (!text) return null;
+    let id: string | null = null;
+    update((s) => {
+      const c = ctxOf(s, projectId);
+      if (e.noteId && c.entries.some((x) => x.noteId === e.noteId)) return;
+      id = uid('ctx');
+      c.entries.unshift({ id, text, source: e.source, at: nowIso(), by: e.by ?? s.viewer.personId, versionId: e.versionId, noteId: e.noteId });
+    });
+    return id;
+  },
+  editContext(projectId: string, id: string, text: string) {
+    update((s) => { const e = ctxOf(s, projectId).entries.find((x) => x.id === id); if (e && text.trim()) e.text = text.trim(); });
+  },
+  removeContext(projectId: string, id: string): { entry: ContextEntry; index: number } | null {
+    let out: { entry: ContextEntry; index: number } | null = null;
+    update((s) => {
+      const c = ctxOf(s, projectId);
+      const index = c.entries.findIndex((x) => x.id === id);
+      if (index < 0) return;
+      out = { entry: structuredClone(c.entries[index]), index };
+      c.entries.splice(index, 1);
+    });
+    return out;
+  },
+  restoreContext(projectId: string, d: { entry: ContextEntry; index: number }) {
+    update((s) => { const c = ctxOf(s, projectId); if (!c.entries.some((x) => x.id === d.entry.id)) c.entries.splice(Math.min(d.index, c.entries.length), 0, d.entry); });
+  },
+  setContextSource(projectId: string, key: 'fromNotes' | 'ads', on: boolean) {
+    update((s) => { ctxOf(s, projectId)[key] = on; });
+  },
   /** file a video in one of its project's folders; no name takes it out of its folder */
   setTimelineFolder(id: string, folder?: string) { update((s) => { const t = s.timelines.find((x) => x.id === id); if (t) t.folder = folder?.trim() || undefined; }); },
   /** a folder is the name its videos carry: renaming it renames it on each of them */

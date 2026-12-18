@@ -1,31 +1,21 @@
-/* Video view: the Editor and the review, one player.
-   - The player is the hero. Under it, one row of transport. Nothing else is on the stage until it is asked for.
-   - The studio, on a computer, has two tools on a small floating island at the left of the player (the Canvas has
-     the same island): the pink + opens the complete Media Panel beside it, the pen annotates the frame on screen.
-     The timeline is closed until Timeline (T) opens it under the transport.
-   - On a computer the notes are not in this view: they are the Notes face of the project's side panel
-     (shell/SidePanel), next to the Chat, and this view draws them there. A marker on the scrubber, N, or the pen
-     brings that face up.
-   - The review link (mode 'share') has no side panel: the same player with its notes beside it and the field to
-     add one under them. No tools, no timeline.
+/* Video view: the player of a render, with its notes. (The studio's Editor, on a computer, is Editor.tsx: it
+   shows a timeline's composition. This shows what a timeline made.)
+   - The player is the hero. Under it, one row of transport.
+   - It is what a client sees in the app, what a review link shows (mode 'share'), what a phone shows, and what
+     the render viewer shows (`viewer`: one render, opened from the project's render history, the Editor or the
+     Library). In all of them the notes sit beside the player, with the field to add one under them.
    - Phones keep the one-handed layout: player, a thumb-row transport, the notes, the composer at the bottom. */
-import './video.css'; // before Timeline, which brings its own stylesheet (tl- classes)
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as RDragEvent, type ReactNode, type SyntheticEvent } from 'react';
+import './video.css';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { actions, docText, fmtDue, getState, sel, useAppState } from '@/data/store';
+import { actions, getState, sel, useAppState } from '@/data/store';
 import type { Note, Project, Stroke, Timeline as TimelineT, Version } from '@/data/types';
-import { Link, navigate, routes, setQuery, useLocation } from '@/app/router';
+import { navigate, routes, setQuery, useLocation } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { toast } from '@/ui/toast';
-import { IslandButton } from '@/canvaskit/Island';
 import { side, useSide } from '@/shell/side';
-import { AssetsDrawer, mediaPanelId } from '../AssetsDrawer';
-import { useLocal } from '../media/local';
 import { Player, type MediaHandlers } from './Player';
 import { DrawBar, Transport } from './Transport';
-import { Timeline, itemsFromDrop, useTimelineAdds } from './Timeline';
-import { ASSET_MIME } from '../media/assets';
-import { addToTimeline, TIMELINE_ADD, type TimelineAdd } from '@/shell/events';
 import { NotesPanel } from './NotesPanel';
 import { Composer, type Visibility } from './Composer';
 import { TimelineTabs } from './TimelineTabs';
@@ -38,7 +28,6 @@ import { useKeyboardRoom, usePhone, useStable, useWidthClass } from './hooks';
 const EMPTY_STROKES: Stroke[] = [];
 const EMPTY_NOTES: Note[] = [];
 const EMPTY_SHOWN: { id: string; strokes: Stroke[] }[] = [];
-const noop = () => {};
 /** keys are the player's, except while someone is writing or talking in the chat */
 const NOT_OURS = 'input, textarea, select, [contenteditable="true"], [contenteditable=""], .chat, .ava-dock, .ctray, .ad';
 
@@ -53,10 +42,12 @@ function sizeFor(w: number): string {
 
 type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 
-export function VideoView({ project, mode, timelineId, pin }: {
+export function VideoView({ project, mode, timelineId, pin, viewer }: {
   project: Project; mode: 'app' | 'share'; timelineId?: string;
   /** a link to one draft: this version of the video and no other */
   pin?: number;
+  /** the render viewer: this render (a version's id), whatever the address says about timelines and versions */
+  viewer?: string;
 }) {
   const s = useAppState();
   const { query } = useLocation();
@@ -64,41 +55,31 @@ export function VideoView({ project, mode, timelineId, pin }: {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const studio = s.viewer.role === 'studio';
   const full = studio && mode === 'app';
-  /** the island, the Media Panel and the timeline: the studio, in the app, on a computer */
-  const tools = full && !phone;
-  /** the notes sit in this view (a review link, a phone); otherwise they are the side panel's Notes */
-  const inline = mode === 'share' || phone || s.viewer.role === 'guest';
-  const cut = project.versionIds.length > 0;
-  // ready to cut: a project that has footage and no cut yet opens with its media beside the stage
-  const local = useLocal(project.id);
-  const brought = local.uploads.length + sel.generations(s, project.id).length;
-  const [mediaOpen, setMediaOpen] = useState(false);
-  const ready = useRef(false);
-  ready.current = !cut && brought > 0;
-  useEffect(() => { setMediaOpen(tools && ready.current); }, [project.id, tools]);
-  const toggleMedia = useCallback(() => setMediaOpen((o) => !o), []);
-  const openMedia = useCallback(() => setMediaOpen(true), []);
+  const shown = viewer ? sel.version(s, viewer) : undefined;
+  /** the notes sit in this view: a review link, a phone, a client, the render viewer */
+  const inline = true;
   // beside the player the notes narrow, then go under it
-  const size = useWidthClass(rootRef, (w) => (inline ? sizeFor(w) : ''), !inline);
+  const size = useWidthClass(rootRef, (w) => sizeFor(w), false);
   useKeyboardRoom(rootRef, phone);
 
   const tlParam = query.get('tl');
   const noteParam = query.get('note');
   const tl = useMemo<TimelineT | undefined>(() => {
+    if (shown) return sel.timeline(s, shown.timelineId);
     if (mode === 'app') return pickTimeline(s, project, tlParam, noteParam);
     const byId = timelineId ? sel.timeline(s, timelineId) : undefined;
     if (byId && byId.projectId === project.id) return byId;
     return shareTimelines(s, project)[0] ?? sel.mainTimeline(s, project.id);
-  }, [s, project, mode, tlParam, noteParam, timelineId]);
+  }, [s, project, mode, tlParam, noteParam, timelineId, shown]);
   // The URL names the video the player shows, so the top bar (versions, Share) always agrees with it:
   // a link into another video's note gets its ?tl=, and a ?tl= this viewer can't see (or that doesn't exist) goes.
   const tlId = tl?.id;
   useEffect(() => {
-    if (mode !== 'app' || !tlId) return;
+    if (mode !== 'app' || !tlId || viewer) return;
     const main = sel.mainTimeline(getState(), project.id);
     const want = main && main.id === tlId ? null : tlId;
     if ((tlParam || null) !== want) setQuery({ tl: want });
-  }, [mode, tlId, tlParam, project.id]);
+  }, [mode, tlId, tlParam, project.id, viewer]);
   const tlCount = sel.timelines(s, project.id).length;
   const sharedCount = sel.sharedTimelines(s, project.id).length;
   const multi = tlCount > 1;
@@ -107,19 +88,17 @@ export function VideoView({ project, mode, timelineId, pin }: {
     () => (pin ? sel.versions(s, project.id, tl?.id).filter((x) => x.n === pin) : versionsFor(s, project, mode, tl)),
     [s, project, mode, tl, pin],
   );
-  const v = chooseVersion(s, project, mode, versions, query.get('v'), noteParam, tl);
+  const v = shown ?? chooseVersion(s, project, mode, versions, query.get('v'), noteParam, tl);
   // anyone who can see two versions can compare them (the version menus offer it)
   const cmpN = Number(query.get('compare'));
   const cmpV = v && cmpN && cmpN !== v.n ? versions.find((x) => x.n === cmpN) : undefined;
 
-  // a project's videos are tabs above the player, once it has more than one
-  const showTabs = mode === 'app' && (studio ? tlCount > 1 : sharedCount > 1);
-  const tabs = showTabs ? <TimelineTabs project={project} current={tl} canEdit={tools} compact={phone} /> : null;
+  // a project's videos are tabs above the player, once it has more than one (not in the viewer: it is one render)
+  const showTabs = mode === 'app' && !viewer && (studio ? tlCount > 1 : sharedCount > 1);
+  const tabs = showTabs ? <TimelineTabs project={project} current={tl} canEdit={false} compact={phone} /> : null;
 
-  const cls = ['vv', tools ? 'has-tools' : '', inline ? 'inline' : '', mode === 'share' ? 'share' : '', showTabs ? 'has-tabs' : '', phone ? 'phone' : size]
+  const cls = ['vv', 'inline', mode === 'share' ? 'share' : '', viewer ? 'in-viewer' : '', showTabs ? 'has-tabs' : '', phone ? 'phone' : size]
     .filter(Boolean).join(' ');
-  // the complete Media Panel, floating beside the island while it is asked for
-  const media = tools ? <AssetsDrawer project={project} open={mediaOpen} onToggle={toggleMedia} floating tabsHead /> : null;
 
   return (
     <div className={cls} ref={rootRef} data-id={project.id}>
@@ -134,262 +113,47 @@ export function VideoView({ project, mode, timelineId, pin }: {
           cmpV={cmpV}
           mode={mode}
           full={full}
-          tools={tools}
           inline={inline}
           phone={phone}
-          mediaOpen={tools && mediaOpen}
-          onToggleMedia={toggleMedia}
-          media={media}
           tabs={tabs}
         />
       ) : (
-        <EmptyStage project={project} tl={tl} mode={mode} tools={tools} inline={inline} footage={brought > 0} tabs={tabs} mediaOpen={tools && mediaOpen} onToggleMedia={toggleMedia} onOpenMedia={openMedia} media={media} />
+        <EmptyStage project={project} tl={tl} mode={mode} tabs={tabs} />
       )}
     </div>
   );
 }
 
-/** The Editor's two tools, on a small island at the left of the player: the pink + opens the complete Media Panel
-    beside it, the pen annotates the frame on screen. Nothing else stands on the stage. */
-function Tools({ project, mediaOpen, onToggleMedia, media, pen }: {
-  project: Project; mediaOpen: boolean; onToggleMedia: () => void; media: ReactNode;
-  /** only while there is a frame to draw on */
-  pen?: { on: boolean; toggle: () => void };
-}) {
-  return (
-    <div className="vv-tools">
-      <div className="ck2-isl vv-isl" role="toolbar" aria-label="Editor tools" aria-orientation="vertical">
-        <IslandButton
-          label={mediaOpen ? 'Close media' : 'Media'} hotkey="A" icon="plus" primary pressed={mediaOpen} expanded={mediaOpen}
-          controls={mediaOpen ? mediaPanelId(project.id) : undefined} className="ck2-plus" onClick={onToggleMedia}
-        />
-        {pen ? <IslandButton label={pen.on ? 'Done drawing' : 'Annotate'} hotkey="D" icon={<Icon name="draw" />} pressed={pen.on} onClick={pen.toggle} /> : null}
-      </div>
-      {media}
-    </div>
-  );
-}
-
-/** The one extra control in the transport, for the people who cut: the timeline, closed until asked for. */
-function TimelineToggle({ open }: { open: boolean }) {
-  return (
-    <button
-      type="button"
-      className="vv-tlbtn"
-      data-keep
-      aria-expanded={open}
-      aria-controls={open ? 'vv-timeline' : undefined}
-      onClick={() => actions.setTimelineOpen(!getState().timelineOpen)}
-      title={open ? 'Hide the timeline  T' : 'Show the timeline  T'}
-    >
-      <Icon name="timeline" /><span>Timeline</span>
-    </button>
-  );
-}
-
 /* ---------- nothing rendered yet ---------- */
-/** How long an empty timeline's ruler runs before anything is on it. */
-const BLANK_LEN = 30;
-function EmptyStage({ project: p, tl, mode, tools, inline, footage, tabs, mediaOpen, onToggleMedia, onOpenMedia, media }: {
-  project: Project; tl?: TimelineT; mode: ViewMode; tools: boolean; inline: boolean;
-  /** there is footage in the media panel already */
-  footage?: boolean;
-  tabs: ReactNode; mediaOpen: boolean; onToggleMedia: () => void; onOpenMedia: () => void; media: ReactNode;
-}) {
+function EmptyStage({ project: p, tl, mode, tabs }: { project: Project; tl?: TimelineT; mode: ViewMode; tabs: ReactNode }) {
   const s = useAppState();
   const studio = s.viewer.role === 'studio';
   const dirs = sel.directions(s, p.id).length;
   const share = mode === 'share';
-  // the empty timeline takes what the media panel adds, like any other
-  useTimelineAdds(tools);
-
-  /* the timeline, open or closed as the person left it: an empty strip over a default length */
-  const tlOpen = tools && s.timelineOpen;
-  const [t, setT] = useState(0);
-  /** where the timeline shows what can be done to the thing that is picked on it */
-  const [ctxHost, setCtxHost] = useState<HTMLElement | null>(null);
-  const blankV = useMemo<Version>(() => ({
-    id: `blank:${tl?.id ?? p.id}`, projectId: p.id, timelineId: tl?.id ?? '', n: 0, src: '', poster: '', duration: BLANK_LEN,
-    createdAt: p.createdAt, by: s.viewer.personId, changes: [],
-  }), [p.id, p.createdAt, tl?.id, s.viewer.personId]);
-  useEffect(() => {
-    if (!tools) return;
-    const k = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
-      const key = e.key.toLowerCase();
-      if (key !== 't' && key !== 'a') return;
-      const tg = e.target as HTMLElement | null;
-      if (tg?.closest?.(NOT_OURS) || document.querySelector('.dialog, .sheet, .menu, [aria-modal="true"]')) return;
-      e.preventDefault();
-      if (key === 't') actions.setTimelineOpen(!getState().timelineOpen);
-      else onToggleMedia();
-    };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [tools, onToggleMedia]);
-
-  /* the stage takes footage: from the media panel or the computer, onto the timeline */
-  const fileRef = useRef<HTMLInputElement | null>(null);
-  const [over, setOver] = useState(false);
-  const take = (items: TimelineAdd[]) => {
-    if (!items.length) { toast('That can’t go on the timeline. Try a clip, a picture or a sound.'); return; }
-    items.forEach(addToTimeline);
-  };
-  /* the first clip that lands here (dropped, picked, or added from the media panel) becomes v1: the stage turns
-     into the normal player with that footage */
-  const tlId = tl?.id;
-  useEffect(() => {
-    if (!tools || !tlId) return;
-    const h = (e: Event) => {
-      const it = (e as CustomEvent<TimelineAdd>).detail;
-      if (!it || it.lane !== 'video' || !it.src) return;
-      if (it.poster && it.poster === it.src) return; // a picture stays a timeline item; footage becomes the cut
-      const src = it.src;
-      const make = (duration: number) => {
-        const id = actions.firstCut(p.id, tlId, { src, poster: it.poster, duration: Math.max(1, duration), label: it.label || 'your footage' });
-        if (id) toast(`${it.label || 'Your footage'} is v1. Play it, note on it, or keep building.`);
-      };
-      if (it.duration) { make(it.duration); return; }
-      // a file from the computer: read its length first (a picture or unreadable file gets 5s, like a still)
-      const probe = document.createElement('video');
-      let done = false;
-      const finish = (d: number) => { if (done) return; done = true; probe.removeAttribute('src'); make(d); };
-      probe.preload = 'metadata';
-      probe.muted = true;
-      probe.onloadedmetadata = () => finish(Number.isFinite(probe.duration) && probe.duration > 0 ? probe.duration : 5);
-      probe.onerror = () => finish(5);
-      window.setTimeout(() => finish(5), 2500);
-      probe.src = src;
-    };
-    window.addEventListener(TIMELINE_ADD, h);
-    return () => window.removeEventListener(TIMELINE_ADD, h);
-  }, [tools, tlId, p.id]);
-  const dropProps = tools ? {
-    onDragOver: (e: RDragEvent<HTMLElement>) => {
-      if (!e.dataTransfer.types.includes(ASSET_MIME) && !e.dataTransfer.types.includes('Files')) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'copy';
-      if (!over) setOver(true);
-    },
-    onDragLeave: (e: RDragEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); },
-    onDrop: (e: RDragEvent<HTMLElement>) => {
-      if (!e.dataTransfer.types.includes(ASSET_MIME) && !e.dataTransfer.types.includes('Files')) return;
-      e.preventDefault();
-      setOver(false);
-      take(itemsFromDrop(e.dataTransfer));
-    },
-  } : {};
-  const ar = aspectRatio(tl?.aspect ?? p.aspect);
-  const name = tl && sel.timelines(s, p.id).length > 1 ? tl.name : p.title;
-  // someone who was asked to cut this starts from what they were asked: the task, who it is from, and the brief
-  const me = s.viewer.personId;
-  const task = studio && !share ? sel.tasks(s, p.id).find((b) => !b.done && b.assigneeId === me && b.target?.view !== 'canvas') : undefined;
-  const asker = task?.by && task.by !== me ? sel.person(s, task.by) : null;
-  const due = fmtDue(task?.due);
-
-  /* the ways in are already on screen: the empty frame takes footage, the + has the media, the chat asks AVA */
-  const canStart = studio && !share;
-  /** a finger has nothing to drag from: the screen says what a tap does */
-  const touch = useMemo(() => { try { return window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(max-width: 760px)').matches; } catch { return false; } }, []);
-
   return (
     <>
-      <section className={`vv-stage vv-stage-empty${tabs ? ' has-tabs' : ''}${tlOpen ? ' tl-open' : ''}${mediaOpen ? ' media-open' : ''}`} aria-label="Player">
+      <section className={`vv-stage vv-stage-empty${tabs ? ' has-tabs' : ''}`} aria-label="Player">
         {tabs}
-        {canStart ? (
-          <div className={`vv-start${over ? ' over' : ''}`} {...dropProps}>
-            {/* the empty screen is the way in: footage dropped or picked here becomes the first cut */}
-            {/* the frame and, right under it on the same axis, its timeline: where the transport sits once there is a film */}
-            <div className="vv-start-unit">
-              <button type="button" className="vv-start-frame" style={{ '--ar': ar } as CSSProperties} onClick={() => fileRef.current?.click()} aria-label="Add footage from your computer">
-                <span className="vv-start-plus" aria-hidden="true"><Icon name="plus" size={20} /></span>
-                <span className="vv-start-frame-l">{over ? 'Drop it here' : touch ? 'Add footage' : footage ? 'Drag a clip here' : 'Drop footage'}</span>
-              </button>
-              {tools ? <TimelineToggle open={tlOpen} /> : null}
+        <div className="empty vv-empty">
+          <b>{share ? 'Nothing to review yet' : tl ? `Nothing rendered on ${tl.name} yet` : 'No video yet'}</b>
+          <span>{studio ? 'A render plays here once the timeline has one. The timeline itself is edited on a computer.' : 'When the studio sends a version, it plays here.'}</span>
+          {!share && !studio && dirs ? (
+            <div className="vv-empty-row">
+              {/* same choice as the project top bar: clients with directions see them presented, not the canvas */}
+              <button type="button" className="btn sm" onClick={() => navigate(routes.present(p.id))}><Icon name="present" />See the directions</button>
             </div>
-            {task ? (
-              <p className="vv-start-task">
-                <b>{docText(task.html)}</b>
-                <span>
-                  {asker ? <>From {asker.short}</> : null}
-                  {asker && due ? <i aria-hidden="true"> · </i> : null}
-                  {due ? due.label : null}
-                  {asker || due ? <i aria-hidden="true"> · </i> : null}
-                  <Link to={routes.doc(p.id, task.id)} className="link">Read the brief</Link>
-                </span>
-              </p>
-            ) : null}
-            {/* AVA's "start from the timeline" suggestion presses this: the timeline with the media beside it */}
-            <button type="button" hidden className="vv-start-card" data-start="timeline" tabIndex={-1} onClick={() => { actions.setTimelineOpen(true); onOpenMedia(); }} />
-            <input
-              ref={fileRef}
-              type="file"
-              hidden
-              multiple
-              accept="video/*,image/*,audio/*"
-              onChange={(e) => {
-                const fs = [...(e.currentTarget.files ?? [])];
-                e.currentTarget.value = '';
-                if (!fs.length) return;
-                const dt = new DataTransfer();
-                fs.forEach((f) => dt.items.add(f));
-                take(itemsFromDrop(dt));
-              }}
-            />
-          </div>
-        ) : (
-          <div className="empty vv-empty">
-            <b>{share ? 'Nothing to review yet' : tl ? `Nothing rendered on ${tl.name} yet` : 'No video yet'}</b>
-            <span>When the studio sends a version, it plays here.</span>
-            {!share && !studio && dirs ? (
-              <div className="vv-empty-row">
-                {/* same choice as the project top bar: clients with directions see them presented, not the canvas */}
-                <button type="button" className="btn sm" onClick={() => navigate(routes.present(p.id))}><Icon name="present" />See the directions</button>
-              </div>
-            ) : null}
-          </div>
-        )}
-        {tools ? <Tools project={p} mediaOpen={mediaOpen} onToggleMedia={onToggleMedia} media={media} /> : null}
-        {/* closed, the Timeline button stands under the frame and this row is not there at all. Open, the row holds
-            only what can be done to the thing picked on the timeline; without a frame to stand under, the button too. */}
-        {tools && (tlOpen || !canStart) ? (
-          <div className="vv-tr-row">
-            <div className="vv-transport bare" role="group" aria-label="Timeline">
-              <div className="vv-tr-mid" ref={setCtxHost} />
-              {canStart ? null : <TimelineToggle open={tlOpen} />}
-            </div>
-          </div>
-        ) : null}
-        {tlOpen ? (
-          <div className="vv-tl-wrap">
-            <Timeline
-              key={blankV.id}
-              project={p}
-              version={blankV}
-              aspect={tl?.aspect}
-              duration={BLANK_LEN}
-              time={t}
-              playing={false}
-              notes={EMPTY_NOTES}
-              onSeek={setT}
-              onSelectNote={noop}
-              actionsHost={ctxHost}
-              blank
-            />
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </section>
-      {inline ? (
-        <aside className="vv-panel" aria-label="Notes">
-          <p className="vv-panel-none">Notes appear here once there’s a version to watch.</p>
-        </aside>
-      ) : null}
+      <aside className="vv-panel" aria-label="Notes">
+        <p className="vv-panel-none">Notes appear here once there’s a version to watch.</p>
+      </aside>
     </>
   );
 }
 
-/* ---------- the review: player, transport, timeline, notes ---------- */
-function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, tools, inline, phone, mediaOpen, onToggleMedia, media, tabs }: {
+/* ---------- the review: player, transport, notes ---------- */
+function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, inline, phone, tabs }: {
   project: Project;
   tl?: TimelineT;
   multi: boolean;
@@ -398,15 +162,9 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, tools, i
   cmpV?: Version;
   mode: ViewMode;
   full: boolean;
-  /** the island, the Media Panel and the timeline are here */
-  tools: boolean;
   /** the notes sit in this view; otherwise they are drawn into the side panel */
   inline: boolean;
   phone: boolean;
-  mediaOpen: boolean;
-  onToggleMedia: () => void;
-  /** the Media Panel itself (floating beside the island) */
-  media: ReactNode;
   /** the project's videos as tabs, when it has more than one */
   tabs: ReactNode;
 }) {
@@ -443,8 +201,6 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, tools, i
   inlineRef.current = inline;
   /** N asked for the note field before the panel had drawn it: the words go there as soon as it is */
   const wantFocus = useRef(false);
-  /** where the timeline shows what can be done to the thing that is picked on it (the middle of the transport) */
-  const [ctxHost, setCtxHost] = useState<HTMLElement | null>(null);
 
   /* notes */
   const allNotes = useMemo(() => notesFor(s, p, v, mode), [s, p, v, mode]);
@@ -820,10 +576,6 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, tools, i
   const toggleMute = useCallback(() => setMuted((m) => !m), []);
   const unmute = useCallback(() => setMuted(false), []);
 
-  /* the timeline (the studio, on a computer): closed until asked for; open or closed is remembered */
-  const tlOpen = tools && s.timelineOpen;
-  // what the Media Panel adds goes on the timeline, which opens to show it
-  useTimelineAdds(tools, full && !tools ? () => toast('The timeline needs a wider window. Open this project on a computer to add to it.') : undefined);
 
   /* keys. Ignored while typing, while a menu or dialog owns the keyboard, and while focus is in the chat, the
      Media Panel or the Claude tray (their buttons are not the player's). */
@@ -854,8 +606,6 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, tools, i
         else openNote();
         break;
       case 'd': e.preventDefault(); toggleDraw(); break;
-      case 't': if (tools) { e.preventDefault(); actions.setTimelineOpen(!getState().timelineOpen); } break;
-      case 'a': if (tools) { e.preventDefault(); onToggleMedia(); } break;
       case 'm': e.preventDefault(); toggleMute(); break;
       case 'f': e.preventDefault(); toggleFs(); break;
       case '[': e.preventDefault(); stepNote(-1); break;
@@ -866,7 +616,6 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, tools, i
         break;
       case 'Escape':
         if (drawMode) { e.preventDefault(); stopDraw(); }
-        else if (mediaOpen) { /* the Media Panel closes itself */ }
         else if (selectedId) { e.preventDefault(); deselect(); }
         break;
     }
@@ -877,7 +626,7 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, tools, i
     return () => window.removeEventListener('keydown', h);
   }, []);
 
-  const transportW = tools ? Math.min(800, Math.max(620, frameW + 120)) : Math.min(720, Math.max(560, frameW));
+  const transportW = Math.min(720, Math.max(560, frameW));
   const typing = phone && composing && !drawMode;
   const naming = phone && needsName && nameOpen;
 
@@ -935,7 +684,7 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, tools, i
   return (
     <>
       <section
-        className={`vv-stage${tabs ? ' has-tabs' : ''}${tlOpen ? ' tl-open' : ''}${mediaOpen ? ' media-open' : ''}${fs ? ' fs' : ''}${typing ? ' typing' : ''}${naming ? ' naming' : ''}`}
+        className={`vv-stage${tabs ? ' has-tabs' : ''}${fs ? ' fs' : ''}${typing ? ' typing' : ''}${naming ? ' naming' : ''}`}
         ref={stageRef}
         aria-label="Player"
       >
@@ -968,7 +717,6 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, tools, i
           muted={muted}
           onUnmute={unmute}
         />
-        {tools ? <Tools project={p} mediaOpen={mediaOpen} onToggleMedia={onToggleMedia} media={media} pen={{ on: drawMode, toggle: toggleDraw }} /> : null}
         <div className="vv-tr-row">
           {drawMode ? (
             <DrawBar
@@ -998,29 +746,9 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, tools, i
               onRate={setRate}
               onMute={toggleMute}
               onFullscreen={toggleFs}
-              /* with the timeline open, the strip is the scrubber: its place takes what the timeline offers */
-              mid={tlOpen ? <div className="vv-tr-mid" ref={setCtxHost} /> : undefined}
-              extra={tools ? <TimelineToggle open={tlOpen} /> : null}
             />
           )}
         </div>
-        {tlOpen ? (
-          <div className="vv-tl-wrap">
-            <Timeline
-              project={p}
-              version={v}
-              aspect={tl?.aspect}
-              duration={dur}
-              time={time}
-              playing={playing}
-              notes={allNotes}
-              selected={selected}
-              onSeek={seek}
-              onSelectNote={selectNote}
-              actionsHost={ctxHost}
-            />
-          </div>
-        ) : null}
       </section>
 
       {inline ? (

@@ -177,7 +177,8 @@
    player's row and lets clicks through; only the island and the panel take them. */
 .vv-tools { position: relative; z-index: 6; min-width: 0; min-height: 0; pointer-events: none; }
 .vv-tools > * { pointer-events: auto; }
-.vv-isl { position: absolute; left: 16px; top: 50%; translate: 0 -50%; }
+/* (two classes: the island's own sheet says position: relative, and may load after this one) */
+.vv-tools > .vv-isl { position: absolute; left: 16px; top: 50%; translate: 0 -50%; }
 .vv-isl .ck2-ib .ic { width: 18px; height: 18px; }
 /* the Media Panel beside the island: the player moves over, so the picture is never under it */
 .vv-tools > .ad.is-float { left: 72px; height: min(760px, calc(100% - 24px)); }

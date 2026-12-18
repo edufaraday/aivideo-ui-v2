@@ -6,6 +6,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type C
 import type { Stroke, Version } from '@/data/types';
 import { Icon } from '@/ui/Icon';
 import { DrawingLayer } from './Drawing';
+import { CompVideo } from './CompStage';
 
 type MediaHandler = (e: SyntheticEvent<HTMLVideoElement>) => void;
 export type MediaHandlers = {
@@ -205,7 +206,9 @@ export const Player = memo(function Player({
           onPointerDown={onFrameDown}
           onClick={onFrameClick}
         >
-          <Vid key={v.id} vref={mainRef} v={v} label={`${title}, v${v.n}`} {...handlers} />
+          {v.comp
+            ? <CompVideo key={v.id} vref={mainRef} comp={v.comp} aspect={aspect} label={`${title}, v${v.n}`} {...handlers} />
+            : <Vid key={v.id} vref={mainRef} v={v} label={`${title}, v${v.n}`} {...handlers} />}
           <DrawingLayer shown={shown} draft={draft} active={drawMode} onStroke={onStroke} />
           {sideBySide ? <span className="pill-dark vv-flabel">v{v.n}</span> : null}
           {atStart && !playing && !drawMode && !loadErr ? (

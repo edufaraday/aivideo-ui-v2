@@ -5,7 +5,7 @@ import type { Activity, AvaMessage, ClaudeSession, Direction, Doc, DocBlock, Doc
 const M = '/media';
 /** The shape of the saved demo. The seed and the store read the same number, so a saved demo is either
     current or replaced by a fresh one; bump it when the seed changes in a way saved demos should pick up. */
-export const STATE_VERSION = 13;
+export const STATE_VERSION = 14;
 
 export const media = {
   video: (n: string) => `${M}/video/${n}.mp4`,
@@ -30,13 +30,14 @@ export function seedFolders(now = Date.now()): { folders: Folder[]; assign: Reco
   const ago = (d: number) => new Date(now - d * 24 * 60 * 60_000).toISOString();
   return {
     folders: [
-      { id: 'fld_gl_lessons', workspaceId: 'greenlight', name: 'Money lessons', createdAt: ago(30) },
-      { id: 'fld_gl_ads', workspaceId: 'greenlight', name: 'Paid social', createdAt: ago(20) },
-      { id: 'fld_asp_weekly', workspaceId: 'aspire', name: 'Weekly batches', createdAt: ago(14) },
+      { id: 'fld_gl_lessons', workspaceId: 'greenlight', name: 'Money lessons', createdAt: ago(30), by: 'eduardo', access: 'team' },
+      { id: 'fld_gl_ads', workspaceId: 'greenlight', name: 'Paid social', createdAt: ago(20), by: 'sofia', access: 'team' },
+      { id: 'fld_gl_mine', workspaceId: 'greenlight', name: 'My experiments', createdAt: ago(6), by: 'eduardo', access: 'private' },
+      { id: 'fld_asp_weekly', workspaceId: 'aspire', name: 'Weekly batches', createdAt: ago(14), by: 'eduardo', access: 'team' },
     ],
     assign: {
       prj_money_lesson: 'fld_gl_lessons', prj_spend: 'fld_gl_lessons',
-      prj_safekids: 'fld_gl_ads', prj_effects: 'fld_gl_ads', prj_hub_ugc: 'fld_gl_ads',
+      prj_safekids: 'fld_gl_ads', prj_effects: 'fld_gl_ads', prj_hub_ugc: 'fld_gl_ads', prj_hub_launch: 'fld_gl_mine',
       prj_aspire_w1: 'fld_asp_weekly',
     },
   };
@@ -679,7 +680,8 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     people, workspaces, versions, notes, library, directions, activity, sessions,
     projects: projects.map((p) => (folderSeed.assign[p.id] ? { ...p, folderId: folderSeed.assign[p.id] } : p)),
     folders: folderSeed.folders,
-    pinned: ['prj_money_lesson', 'prj_holiday'],
+    // every person has their own pins, also inside a folder the team shares
+    pins: { eduardo: ['prj_money_lesson', 'prj_holiday'], sofia: ['prj_hub_ugc', 'prj_safekids'], marco: ['prj_spend'], ana: ['prj_hub_ugc'] },
     favorites: ['prj_money_lesson'],
     recent: ['prj_money_lesson', 'prj_holiday', 'prj_hub_launch', 'prj_hub_ugc', 'prj_spend', 'prj_safekids'],
     tray: [],
@@ -690,6 +692,26 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     formats,
     libraries,
     docs,
+    comps: {},
+    context: {
+      prj_money_lesson: {
+        instructions: 'Lessons for teens, 60 to 90 seconds. Every number stays on screen for at least two seconds. Lesson palette only: blue, yellow, lavender.',
+        fromNotes: true, ads: false,
+        entries: [
+          { id: 'ctx_m1', source: 'notes', text: 'Laura wants the question on screen in the first second. The 6 second intro was cut to 3.2 in v3.', at: ago(5 * H), by: 'laura', versionId: 'ver_money_2', noteId: 'nte_m0a' },
+          { id: 'ctx_m2', source: 'notes', text: 'Charts use the lesson palette (blue, yellow, lavender), never pink.', at: ago(18), by: 'laura', versionId: 'ver_money_3', noteId: 'nte_m4' },
+          { id: 'ctx_m3', source: 'notes', text: 'A price always carries “plus tax” under it, at the same size.', at: ago(42), by: 'mark', versionId: 'ver_money_3', noteId: 'nte_m3' },
+          { id: 'ctx_m4', source: 'you', text: 'The narrator voice at normal speed is the approved one for this series.', at: ago(6 * D), by: 'eduardo' },
+        ],
+      },
+      prj_hub_ugc: {
+        instructions: 'Creator-led, handheld, one idea per video. The product appears by second 8.',
+        fromNotes: true, ads: false,
+        entries: [
+          { id: 'ctx_h1', source: 'you', text: 'Jordan’s kitchen take is the reference for tone.', at: ago(3 * D), by: 'eduardo' },
+        ],
+      },
+    },
     avaOpen: false,
     ava: { prj_money_lesson: avaMoney },
   };

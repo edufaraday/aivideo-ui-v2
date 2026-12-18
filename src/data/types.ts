@@ -57,15 +57,51 @@ export interface Project {
 }
 
 /** A way to group a client's projects on the Projects page. Deleting one never deletes its projects. */
-export interface Folder { id: string; workspaceId: string; name: string; createdAt: string }
+export interface Folder {
+  id: string; workspaceId: string; name: string; createdAt: string;
+  /** who made it */
+  by?: string;
+  /** 'private': only the person who made it sees the folder and what is in it. 'team' (the default): everyone on the team. */
+  access?: 'private' | 'team';
+}
 
 export interface VersionChange {
   text: string;
   noteId?: string;
 }
 
-/** One video in a project. A project can hold several (a main cut, cut-downs, one per speaker, Ad 1–4…).
-    Each timeline has its own versions, and is sent for review and approved on its own. */
+/* ---------- Compositions: what a timeline holds ---------- */
+/** A timeline is a composition: tracks of clips, each with a place and a length. Media tracks hold clips and
+    pictures (a higher track covers a lower one), audio tracks hold voices and sound, text tracks hold titles and
+    captions. A render is a frozen copy of it. */
+export type TrackKind = 'media' | 'audio' | 'text';
+export type ClipKind = 'video' | 'image' | 'audio' | 'text';
+export interface Clip {
+  id: string;
+  kind: ClipKind;
+  label: string;
+  /** where it starts on the timeline, and how long it runs (seconds) */
+  start: number;
+  dur: number;
+  src?: string;
+  poster?: string;
+  /** where in its source the clip begins */
+  in?: number;
+  /** how long the source is, when known: a clip cannot be stretched past it */
+  max?: number;
+  /** a clip whose sound sits on an audio track of its own plays silent */
+  mute?: boolean;
+  /** text: the look it was added with; audio: 'voice' or 'sound' */
+  style?: string;
+  /** a transition into this clip, and an effect on it (names from the Media Panel) */
+  tr?: string;
+  fx?: string;
+}
+export interface Track { id: string; kind: TrackKind; clips: Clip[] }
+export interface Composition { tracks: Track[] }
+
+/** One timeline in a project: a composition of its own (the main cut, a cut-down, a variation, one per speaker…).
+    Every render of it is a version of that timeline, sent for review and approved on its own. */
 export interface Timeline {
   id: string; // tl_…
   projectId: string;
@@ -97,6 +133,29 @@ export interface Version {
   by: string; // person id or 'claude'
   via?: string; // "Eduardo's Claude Code"
   changes: VersionChange[];
+  /** a render made in the Editor keeps the composition it was made from, and plays it */
+  comp?: Composition;
+}
+
+/* ---------- Project context: what a project has learned ---------- */
+export type ContextSource = 'you' | 'notes' | 'ads' | 'ava';
+export interface ContextEntry {
+  id: string;
+  text: string;
+  source: ContextSource;
+  at: string;
+  by?: string;
+  /** learned from a note: the render it was written on */
+  versionId?: string;
+  noteId?: string;
+}
+export interface ProjectContext {
+  /** what AVA and Claude should always keep in mind here */
+  instructions: string;
+  entries: ContextEntry[];
+  /** the sources that feed it: notes on renders, and ad results once connected */
+  fromNotes: boolean;
+  ads: boolean;
 }
 
 export type NoteStatus = 'open' | 'claude' | 'fixed' | 'resolved';
@@ -216,6 +275,7 @@ export interface VoiceTake {
     a custom section can hold any kind. */
 export interface LibrarySection {
   id: string; // sec_…
+  /** how the section started (a preset or 'custom'); every section holds anything and can be renamed */
   kind: LibraryKind | 'custom';
   title: string;
   x: number;
@@ -234,6 +294,11 @@ export interface Library {
   updatedAt: string;
   by: string;
   sections: LibrarySection[];
+  /** a folder inside another folder, and the section of that folder it sits under */
+  parentId?: string;
+  sectionId?: string;
+  /** projects whose new renders arrive in this folder by themselves */
+  syncProjectIds?: string[];
 }
 
 /* ---------- Formats: a project saved so it can be made again ---------- */
@@ -280,6 +345,8 @@ export interface LibraryItem {
   skill?: { body: string; trigger: string };
   /** set on a plain file (kind 'file'): what it is */
   file?: LibraryFile;
+  /** a render kept in the Library: the version it is. Its notes stay with the render, wherever it is opened. */
+  renderId?: string;
   /** position on the Board view (a view, not storage) */
   board?: { x: number; y: number; w: number };
 }
@@ -416,7 +483,8 @@ export interface State {
   directions: Direction[];
   activity: Activity[];
   sessions: ClaudeSession[];
-  pinned: string[]; // project ids, per viewer in a real product
+  /** pinned projects, each person's own (person id → project ids): a pin never changes anyone else's view */
+  pins: Record<string, string[]>;
   favorites: string[];
   recent: string[]; // project ids, most recent first
   tray: TrayItem[];
@@ -433,6 +501,10 @@ export interface State {
   libraries: Library[];
   /** one page per project */
   docs: Doc[];
+  /** the composition of a timeline once it has been edited (key = timeline id); until then it is read from its latest render */
+  comps: Record<string, Composition>;
+  /** what each project has learned (key = project id) */
+  context: Record<string, ProjectContext>;
   /** AVA dock open/closed, and one thread per project (key = project id) or 'home' */
   avaOpen: boolean;
   ava: Record<string, AvaMessage[]>;

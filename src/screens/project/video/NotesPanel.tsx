@@ -10,6 +10,7 @@ import { ClaudeGlyph, Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
 import { fixWithAva } from './fixWithAva';
 import { Avatar, AvatarStack, ClaudeAvatar, Menu, OrgLabel, Segmented, Timecode } from '@/ui/parts';
+import { rememberNote } from '../Context';
 import { copyText, toast } from '@/ui/toast';
 import { prefersReducedMotion, revealInList, type ViewMode } from './model';
 
@@ -332,6 +333,8 @@ function NoteItem({ s, n, project: p, version: v, versions, mode, full, selected
   const menu = [
     { label: 'Copy link to this note', icon: 'link', onSelect: link },
     { label: 'Copy note ID', icon: 'copy', hint: n.id, onSelect: () => void copyText(n.id, 'Note ID copied') },
+    // what a client said can become something the project knows
+    ...(s.viewer.role === 'studio' && mode !== 'share' ? ['sep' as const, { label: 'Remember for this project', icon: 'context', onSelect: () => rememberNote(n) }] : []),
     ...(own ? ['sep' as const, { label: 'Edit note', icon: 'text', onSelect: () => onEdit(true) }] : []),
   ];
 

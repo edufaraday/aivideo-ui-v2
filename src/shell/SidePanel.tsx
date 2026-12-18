@@ -4,7 +4,7 @@
    choose between them. The button in the project's bar and ⌘J open and close it. */
 import { useCallback, useEffect } from 'react';
 import { sel, useAppState } from '@/data/store';
-import { Icon } from '@/ui/Icon';
+import { NavIcon } from '@/ui/NavIcon';
 import { Chat } from '@/ava/Chat';
 import { side, useSide } from './side';
 import './side.css';
@@ -37,7 +37,7 @@ export function SidePanel({ projectId }: { projectId: string }) {
   );
 }
 
-/** The button in the project's bar that opens and closes the panel. */
+/** The button in the project's bar that opens and closes the panel: AVA's own mark, since AVA is who is there. */
 export function SideToggle() {
   const st = useSide();
   return (
@@ -45,11 +45,11 @@ export function SideToggle() {
       type="button"
       className="ib side-toggle"
       aria-pressed={st.open}
-      aria-label={st.open ? 'Close chat and notes' : 'Open chat and notes'}
-      title={'Chat and notes  ⌘J'}
+      aria-label={st.open ? 'Close AVA' : 'Open AVA'}
+      title={'AVA  ⌘J'}
       onClick={() => side.toggle()}
     >
-      <Icon name="panel" />
+      <NavIcon name="ava" active={st.open} />
       {!st.open && st.notes && st.count ? <i className="side-dot" aria-hidden="true" /> : null}
     </button>
   );

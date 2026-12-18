@@ -1,7 +1,8 @@
 /* A project is one place with three views of the same work, in the order the work happens:
-   Doc (say what it is), Canvas (explore how it looks) and Editor (watch it, talk about it, cut it).
-   The top bar is shared so the project always feels like one place; so is the panel on the right, where the
-   project's chat lives (and, while a video is on screen, its notes). */
+   Doc (say what it is), Canvas (explore how it looks) and Editor (cut it: the project's timelines).
+   The top bar is shared so the project always feels like one place. It holds what belongs to the whole project,
+   whichever view is up: its render history (every render of every timeline, each with its own notes), its
+   context (what the project has learned), Download and Share, and AVA, whose panel is on the right. */
 import { useEffect, useRef, useState } from 'react';
 import { actions, fmtAgoLong, getState, sel, useAppState } from '@/data/store';
 import type { Project } from '@/data/types';
@@ -18,7 +19,9 @@ import { usePhone } from '@/ava/AvaPanel';
 import { MiniFrame } from '@/ui/MiniFrame';
 import { slideTo } from '@/app/slide';
 import { VideoView } from './video/VideoView';
-import { selectTimeline } from './video/TimelineTabs';
+import { Editor } from './video/Editor';
+import { RenderHistory, openRender } from './renders';
+import { ContextSheet, OPEN_CONTEXT } from './Context';
 import { DocView } from './doc/DocView';
 import { CanvasView } from './canvas/CanvasView';
 import { Present } from './canvas/Present';
@@ -45,16 +48,38 @@ export function ProjectScreen({ id, view }: { id: string; view: ProjectViewName 
     );
   }
   if (view === 'present') return <Present project={p} />;
+  /** the studio, on a computer: the Editor is the timeline. Everyone else, and every phone, watches renders. */
+  const desk = s.viewer.role === 'studio' && !phone;
   return (
     <div className="prj">
       <ProjectTopBar project={p} view={view} />
-      <div className="prj-body">{view === 'doc' ? <DocView project={p} /> : view === 'canvas' ? <CanvasView project={p} /> : <VideoView project={p} mode="app" />}</div>
+      {desk && view === 'video' ? <RenderLinks project={p} /> : null}
+      <div className="prj-body">{view === 'doc' ? <DocView project={p} /> : view === 'canvas' ? <CanvasView project={p} /> : desk ? <Editor project={p} /> : <VideoView project={p} mode="app" />}</div>
       {!phone && s.viewer.role !== 'guest' ? <SidePanel projectId={p.id} /> : null}
     </div>
   );
 }
 
+/** A link to a note or to a version (Home, the feed, a task) names a render: in the Editor it opens that render,
+    with its notes, over the timeline. */
+function RenderLinks({ project: p }: { project: Project }) {
+  const s = useAppState();
+  const { query } = useLocation();
+  const note = query.get('note'), v = query.get('v'), tl = query.get('tl'), render = query.get('render');
+  useEffect(() => {
+    if (render || (!note && !v)) return;
+    const st = getState();
+    const byNote = note ? st.notes.find((n) => n.id === note && n.projectId === p.id)?.versionId : undefined;
+    const byN = v ? sel.versions(st, p.id, sel.timeline(st, tl)?.id).find((x) => x.n === Number(v))?.id : undefined;
+    const id = byNote || byN;
+    if (id) setQuery({ render: id, v: null });
+    else setQuery({ v: null, note: null });
+  }, [note, v, tl, render, p.id, s.versions.length]);
+  return null;
+}
+
 export function ProjectTopBar({ project: p, view }: { project: Project; view: ProjectViewName }) {
+  const phone = usePhone();
   const s = useAppState();
   const { query } = useLocation();
   const studio = s.viewer.role === 'studio';
@@ -65,7 +90,13 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
   const v = versions.find((x) => x.n === vNum) ?? versions[versions.length - 1];
   const latest = versions[versions.length - 1];
   const [sharing, setSharing] = useState(false);
+  const [context, setContext] = useState(false);
   const [editing, setEditing] = useState(false);
+  const desk = studio && !phone;
+  /** what Download gives: in the Editor the latest render of the timeline on screen, elsewhere the project's newest */
+  const newest = view === 'video' ? sel.latest(s, p.id, tl?.id) : [...s.versions].filter((x) => x.projectId === p.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const newestTl = newest ? sel.timeline(s, newest.timelineId) : undefined;
+  const ctxCount = s.context?.[p.id]?.entries.length ?? 0;
   const titleRef = useRef<HTMLInputElement>(null);
   const dirs = sel.directions(s, p.id);
   const doc = sel.doc(s, p.id);
@@ -81,6 +112,12 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
   };
 
   useEffect(() => { if (editing) titleRef.current?.select(); }, [editing]);
+  useEffect(() => {
+    if (!studio) return;
+    const on = () => setContext(true);
+    window.addEventListener(OPEN_CONTEXT, on);
+    return () => window.removeEventListener(OPEN_CONTEXT, on);
+  }, [studio]);
 
   return (
     <header className="ptb">
@@ -100,7 +137,13 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
         ) : (
           <h1 className="ptb-title ellipsis" onDoubleClick={() => studio && setEditing(true)} title={studio ? 'Double-click to rename' : p.title}>{p.title.trim() || 'Untitled'}</h1>
         )}
-        {view === 'video' && versions.length ? (
+        {/* the project, what it has made, what it knows */}
+        {desk ? <RenderHistory project={p} /> : null}
+        {desk ? (
+          <button type="button" className="ptb-ver ctx-btn" onClick={() => setContext(true)} aria-haspopup="dialog" title="What this project knows: instructions, what clients said, what worked">
+            <Icon name="context" size={15} />Context{ctxCount ? <span>{ctxCount}</span> : null}
+          </button>
+        ) : view === 'video' && versions.length ? (
           <Menu
             width={340}
             items={[
@@ -155,17 +198,11 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
               ...[...doc.history].reverse().map((h) => ({ label: `As ${sel.person(s, h.by).short} left it`, hint: fmtAgoLong(h.at), checked: h.id === snap?.id, onSelect: () => setQuery({ h: h.id }) })),
               'sep' as const,
             ] : []),
-            // a project can hold more than one video; the second one starts here
-            ...(view === 'video' && studio ? [
-              { label: 'New video in this project', icon: 'plus', onSelect: () => { const id = actions.createTimeline(p.id, { name: `Video ${tls.length + 1}`, aspect: tls[0]?.aspect ?? p.aspect }); selectTimeline(p, id); } },
-              'sep' as const,
-            ] : []),
-            { label: sel.isPinned(s, p.id) ? 'Unpin from the navigation' : 'Pin to the navigation', icon: 'pin', onSelect: () => actions.togglePin(p.id) },
+            { label: sel.isPinned(s, p.id) ? 'Unpin' : 'Pin for me', icon: 'pin', onSelect: () => actions.togglePin(p.id) },
             { label: sel.isFavorite(s, p.id) ? 'Remove from favourites' : 'Add to favourites', icon: 'star', onSelect: () => actions.toggleFavorite(p.id) },
             // what worked once is worth making again: the project becomes a template on Home
             ...(studio && (p.versionIds.length || p.poster) ? [{ label: 'Save as a template', icon: 'copy', onSelect: () => openSaveFormat(p.id, view === 'video' ? tl?.id : undefined) }] : []),
             'sep',
-            { label: 'Copy link to this moment', icon: 'link', onSelect: () => void copyText(window.location.href, 'Link copied') },
             { label: 'Copy project ID', icon: 'copy', hint: p.id, onSelect: () => void copyText(p.id, 'Project ID copied') },
             ...(studio ? ['sep' as const, {
               label: 'Delete project', icon: 'trash', danger: true,
@@ -179,7 +216,14 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
           ]}
           trigger={(t) => <button className="ib" {...t} aria-label="More"><Icon name="more" /></button>}
         />
-        {/* v2: no 'Preview as the client sees it' in the header */}
+        {/* the newest render, one click away */}
+        {studio ? (
+          newest?.src ? (
+            <a className="ib ptb-dl" href={newest.src} download={`${p.title} ${tls.length > 1 ? `${newestTl?.name ?? ''} ` : ''}v${newest.n}.mp4`.replace(/\s+/g, ' ')} aria-label={`Download ${tls.length > 1 ? `${newestTl?.name ?? ''} ` : ''}v${newest.n}`} title={`Download ${tls.length > 1 ? `${newestTl?.name ?? ''} · ` : ''}v${newest.n}`} onClick={() => toast(`Downloading ${tls.length > 1 ? `${newestTl?.name ?? ''} · ` : ''}v${newest.n}`)}><Icon name="download" /></a>
+          ) : (
+            <button type="button" className="ib ptb-dl" disabled aria-label="Download" title="Nothing is rendered yet"><Icon name="download" /></button>
+          )
+        ) : null}
         {p.shareId || studio ? <button className="btn sm ptb-share" onClick={() => { actions.ensureShare(p.id); setSharing(true); }} aria-label="Share"><Icon name="share" /><span>Share</span></button> : null}
         {/* the chat: the panel on the right on a computer, a sheet on a phone */}
         <SideToggle />
@@ -187,7 +231,8 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
           <NavIcon name="ava" active={s.avaOpen} />
         </button>
       </div>
-      <ShareDialog project={p} open={sharing} onClose={() => setSharing(false)} view={view} timelineId={tl?.id} versionN={view === 'video' ? v?.n : undefined} />
+      <ShareDialog project={p} open={sharing} onClose={() => setSharing(false)} view={view} timelineId={tl?.id} versionN={view === 'video' && !desk ? v?.n : undefined} />
+      {studio ? <ContextSheet project={p} open={context} onClose={() => setContext(false)} onOpenRender={openRender} /> : null}
     </header>
   );
 }

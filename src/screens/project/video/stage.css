@@ -1,0 +1,31 @@
+/* The frame that plays a composition (CompStage). It fills the box it is given; the box has the timeline's shape. */
+.cs { position: absolute; inset: 0; background: #000; overflow: hidden; border-radius: inherit; container-type: size; }
+.cs-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.cs-blank { display: grid; place-items: center; background: #101012; color: rgba(255, 255, 255, 0.5); font-size: 13px; }
+
+/* text clips: sized by the frame, never by the window */
+.cs-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8cqh 7cqw; pointer-events: none; text-align: center; }
+.cs-text span { color: #fff; font-weight: 700; font-size: clamp(14px, 7.5cqmin, 64px); line-height: 1.12; letter-spacing: -0.01em; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.55); text-wrap: balance; max-width: 100%; overflow-wrap: anywhere; }
+.cs-text[data-look='subheading'] span { font-size: clamp(12px, 5cqmin, 44px); font-weight: 600; }
+.cs-text[data-look='paragraph'] span { font-size: clamp(11px, 3.6cqmin, 30px); font-weight: 500; line-height: 1.3; }
+.cs-text[data-look='caption'] { align-items: flex-end; padding-bottom: 14cqh; }
+.cs-text[data-look='caption'] span { font-size: clamp(12px, 4.6cqmin, 40px); font-weight: 700; background: rgba(0, 0, 0, 0.62); padding: 0.28em 0.6em; border-radius: 0.4em; text-shadow: none; }
+.cs-text[data-look='tiktok-card'] span, .cs-text[data-look='dark'] span, .cs-text[data-look='comment'] span, .cs-text[data-look='question'] span,
+.cs-text[data-look='step'] span, .cs-text[data-look='listicle'] span, .cs-text[data-look='stat'] span {
+  font-size: clamp(12px, 5.4cqmin, 46px); background: rgba(12, 12, 14, 0.82); padding: 0.4em 0.7em; border-radius: 0.5em; text-shadow: none;
+}
+.cs-text[data-look='subscribe'], .cs-text[data-look='follow'], .cs-text[data-look='bio-link'], .cs-text[data-look='save'],
+.cs-text[data-look='tap'], .cs-text[data-look='price'], .cs-text[data-look='sale'] { align-items: flex-end; padding-bottom: 20cqh; }
+.cs-text[data-look='subscribe'] span, .cs-text[data-look='follow'] span, .cs-text[data-look='bio-link'] span, .cs-text[data-look='save'] span,
+.cs-text[data-look='tap'] span, .cs-text[data-look='price'] span, .cs-text[data-look='sale'] span {
+  font-size: clamp(12px, 4.8cqmin, 40px); background: var(--pink); color: #fff; padding: 0.42em 0.95em; border-radius: 999px; text-shadow: none;
+}
+.cs-text[data-look='outline'] span { color: transparent; -webkit-text-stroke: 0.045em #fff; text-shadow: none; }
+
+/* what is being dragged over the frame: shown in it, a little dimmed, until it is dropped */
+.cs-ghost { position: absolute; inset: 0; background: #000; display: grid; place-items: center; }
+.cs-ghost img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0.86; }
+.cs-ghost-l { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: calc(100% - 28px); padding: 6px 12px; border-radius: 999px; background: rgba(12, 12, 14, 0.78); color: #fff; font-size: 12.5px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* behind the render player it stands where the <video> stood */
+.cs-host { display: block; }

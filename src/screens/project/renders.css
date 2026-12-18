@@ -1,0 +1,94 @@
+/* Renders (prefix rh- for the history, rv- for the viewer).
+   The history is one quiet list under a button in the project's bar. The viewer is a sheet over whatever is on
+   screen: the render on the left, its own notes on the right. Roles only, no raw greys. */
+
+/* ---------- the button and the list ---------- */
+.rh { position: relative; flex: none; }
+.rh-btn { gap: 6px; padding: 0 10px; font-weight: 500; }
+.rh-btn .ic { color: var(--mute); }
+.rh-btn[aria-expanded="true"] { background: var(--surface-2); }
+.rh-n { color: var(--mute); font-variant-numeric: tabular-nums; }
+.rh-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--yellow); margin-left: 1px; }
+.rh-hue { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+
+.rh-pop {
+  position: absolute; left: 0; top: calc(100% + 8px); z-index: 60; width: 420px; max-width: calc(100vw - 32px);
+  display: grid; grid-template-rows: auto minmax(0, 1fr); max-height: min(560px, calc(100dvh - 96px));
+  border-radius: 18px; background: var(--menu-bg); box-shadow: var(--shadow-float);
+  -webkit-backdrop-filter: blur(24px) saturate(1.3); backdrop-filter: blur(24px) saturate(1.3);
+  animation: rh-in var(--t-med) var(--ease-out);
+}
+@keyframes rh-in { from { opacity: 0; translate: 0 -6px; } }
+.rh-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 16px 10px 18px; }
+.rh-h > div { display: grid; gap: 3px; min-width: 0; }
+.rh-h b { font: 600 14px/1.2 var(--font-ui); letter-spacing: -.01em; }
+.rh-h span { color: var(--mute); font-size: 12.5px; line-height: 1.35; }
+.rh-filter {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 170px; height: 28px; padding: 0 8px 0 10px; border: 0;
+  border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink); font: 500 12.5px/1 var(--font-ui);
+}
+.rh-filter:hover { background: var(--surface-3); }
+.rh-filter .ic { color: var(--mute); flex: none; }
+
+.rh-list { list-style: none; margin: 0; padding: 0 8px 8px; overflow-y: auto; overscroll-behavior: contain; }
+.rh-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0;
+  border-radius: 12px; background: none; color: var(--ink); text-align: left;
+  transition: background var(--t-fast) var(--ease);
+}
+.rh-row:hover, .rh-row:focus-visible { background: var(--surface-2); }
+.rh-row.is-on { background: var(--surface-2); }
+.rh-pic { display: grid; place-items: center; height: 52px; max-width: 76px; min-width: 30px; border-radius: 7px; overflow: hidden; background: var(--stage); color: var(--faint); }
+.rh-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rh-b { display: grid; gap: 3px; min-width: 0; }
+.rh-t { display: flex; align-items: center; gap: 6px; min-width: 0; font: 500 13px/1.2 var(--font-ui); }
+.rh-t b { font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
+.rh-t em { flex: none; font-style: normal; font: 500 11px/1 var(--font-ui); color: var(--mute); padding: 3px 6px; border-radius: var(--r-pill); background: var(--surface-3); }
+.rh-t em.is-st { color: var(--ink); }
+.rh-c { color: var(--ink-2); font-size: 12.5px; line-height: 1.3; }
+.rh-m { color: var(--mute); font-size: 11.5px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.rh-notes { display: inline-flex; align-items: center; gap: 4px; min-width: 30px; justify-content: flex-end; color: var(--mute); font: 500 12px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.rh-notes.is-open { color: var(--yellow); }
+:root[data-theme="light"] .rh-notes.is-open { color: var(--ink); }
+:root[data-theme="light"] .rh-notes.is-open .ic { color: #b8860b; }
+
+/* ---------- the viewer ---------- */
+.rv { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 28px; }
+.rv-scrim { position: absolute; inset: 0; background: var(--scrim); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: rv-fade var(--t-med) var(--ease); }
+.rv-sheet {
+  position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(1480px, 100%); height: min(940px, 100%);
+  border-radius: 22px; overflow: hidden; background: var(--bg); box-shadow: var(--shadow-2), 0 0 0 1px var(--line);
+  animation: rv-in var(--t-slow) var(--ease-out);
+}
+@keyframes rv-fade { from { opacity: 0; } }
+@keyframes rv-in { from { opacity: 0; scale: .985; translate: 0 10px; } }
+.rv-h { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 8px 12px 8px 20px; border-bottom: 1px solid var(--line); }
+.rv-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rv-id > .rh-hue { width: 10px; height: 10px; }
+.rv-names { display: grid; gap: 2px; min-width: 0; }
+.rv-names b { font: 600 15px/1.2 var(--font-ui); letter-spacing: -.01em; }
+.rv-names b span { font-variant-numeric: tabular-nums; }
+.rv-names b em { margin-left: 6px; font: 500 12px/1 var(--font-ui); font-style: normal; color: var(--mute); }
+.rv-names > span { color: var(--mute); font-size: 12.5px; line-height: 1.3; }
+.rv-link { padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.rv-link:hover { color: var(--ink); text-decoration-color: currentColor; }
+.rv-acts { display: flex; align-items: center; gap: 4px; flex: none; }
+.rv-acts a.btn { text-decoration: none; }
+.rv-sep { width: 1px; height: 20px; margin: 0 6px; background: var(--line-2); }
+.rv-body { min-height: 0; min-width: 0; }
+.rv-body > .vv { height: 100%; }
+/* inside the sheet the player is the render alone: no tabs of the project, and the notes keep their column */
+.vv.in-viewer .vv-stage { padding-bottom: 14px; }
+.vv.in-viewer > .vv-panel { border-left: 1px solid var(--line); }
+
+@media (max-width: 900px) {
+  .rv { padding: 0; }
+  .rv-sheet { width: 100%; height: 100%; border-radius: 0; }
+  .rv-acts .btn span, .rv-sep { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .rv-sheet, .rv-scrim, .rh-pop { animation: none; } }
+
+/* ---------- the bar: Download, one click away ---------- */
+.ptb-dl { flex: none; color: var(--ink-2); }
+.ptb-dl:hover { color: var(--ink); }
+.ptb-dl[disabled] { color: var(--faint); }

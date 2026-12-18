@@ -3,6 +3,21 @@ import type { CSSProperties } from 'react';
 
 const P: Record<string, string> = {
   plus: 'M12 5v14M5 12h14',
+  /* close a gap: two arrows meeting at a line */
+  'tk-gaps': 'M12 5v14M3.5 12h5.5M6.5 9.5 9 12l-2.5 2.5M20.5 12H15M17.5 9.5 15 12l2.5 2.5',
+  render: 'M5 6.5A1.5 1.5 0 0 1 6.5 5h11A1.5 1.5 0 0 1 19 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 17.5zM10 9v6l5-3z',
+  stack: 'M12 4 20 8l-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4',
+  alignLeft: 'M5 6.5h14M5 10.5h9M5 14.5h14M5 18.5h9',
+  alignCenter: 'M5 6.5h14M7.5 10.5h9M5 14.5h14M7.5 18.5h9',
+  alignRight: 'M5 6.5h14M10 10.5h9M5 14.5h14M10 18.5h9',
+  underline: 'M7.5 5v6a4.5 4.5 0 0 0 9 0V5M6 19.5h12',
+  strike: 'M5 12h14M16 7.5c-.6-1.5-2-2.5-4-2.5-2.4 0-4 1.3-4 3.2 0 .7.2 1.3.6 1.8M8 16c.5 1.8 2 3 4.2 3 2.4 0 4-1.3 4-3.2 0-.6-.1-1.2-.5-1.8',
+  code: 'M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5',
+  listBullet: 'M9 7h10.5M9 12h10.5M9 17h10.5M5 7h.01M5 12h.01M5 17h.01',
+  listNumber: 'M10 7h9.5M10 12h9.5M10 17h9.5M4.5 5.5 5.5 5v4M4.5 15h2l-2 3h2',
+  divider: 'M4 12h16M8 7.5h8M8 16.5h8',
+  /* what a project knows: a notebook */
+  context: 'M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5zM5 18.5A1.5 1.5 0 0 0 6.5 20H19M9 8h6M9 11h4',
   minus: 'M5 12h14',
   search: 'M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4.5 4.5',
   home: 'M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z',

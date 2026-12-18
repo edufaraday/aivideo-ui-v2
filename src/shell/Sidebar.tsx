@@ -68,8 +68,8 @@ export function Sidebar() {
   const docked = !inProject && !s.sidebarCollapsed;
   const ws = sel.workspace(s);
   const mine = (p: Project | undefined): p is Project => !!p && p.workspaceId === ws.id && sel.canSee(s, p);
-  const pinned = s.pinned.map((id) => sel.project(s, id)).filter(mine);
-  const recent = s.recent.map((id) => sel.project(s, id)).filter(mine).filter((p) => !s.pinned.includes(p.id)).slice(0, 6);
+  const pinned = sel.pins(s).map((id) => sel.project(s, id)).filter(mine);
+  const recent = s.recent.map((id) => sel.project(s, id)).filter(mine).filter((p) => !sel.pins(s).includes(p.id)).slice(0, 6);
   const at = (to: string) => (to === '/' ? path === '/' : path.startsWith(to));
 
   // a place was chosen: the navigation steps back

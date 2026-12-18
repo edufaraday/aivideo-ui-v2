@@ -7,6 +7,7 @@ import { TopBar } from '@/shell/TopBar';
 import { Sidebar } from '@/shell/Sidebar';
 import { isPhone, side } from '@/shell/side';
 import { CommandK } from '@/shell/CommandK';
+import { RenderViewer } from '@/screens/project/renders';
 import { TabBar } from '@/shell/TabBar';
 import { AvaPanel } from '@/ava/AvaPanel';
 import { Toasts } from '@/ui/toast';
@@ -134,6 +135,7 @@ export function App() {
         {sheet ? <AvaPanel key="ava" /> : null}
       </div>
       {tabbar || layered ? <TabBar /> : null}
+      <RenderViewer />
       <CommandK />
       <SaveFormatDialog />
       <KeepHost />
