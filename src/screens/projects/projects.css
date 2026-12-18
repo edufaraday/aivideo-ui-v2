@@ -368,6 +368,8 @@
   .pj-pins { --pins-pad: 14px; margin-bottom: 28px; border-radius: 20px; }
   .pj-pins-row { grid-auto-columns: minmax(0, 168px); gap: 12px; }
   .pj-pins-who { display: none; }
+  /* two tiles to a row: the icon says who sees the folder, the name keeps the room */
+  .pj-ft-acc, .pj-ft-n i { display: none; }
   .pj-org { margin: 4px calc(var(--gut) * -1) 0; padding: 0 var(--gut); overflow-x: auto; scrollbar-width: none; }
   .pj-org::-webkit-scrollbar { display: none; }
   .pj-org > .pj-chip:first-child { margin-left: -10px; }

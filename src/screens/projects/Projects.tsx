@@ -619,7 +619,7 @@ function FolderTile({ folder: x, projects }: { folder: Folder; projects: Project
         ) : (
           <Link to={folderHref(x.id)} replace={false} className="pj-ft-name ellipsis">{x.name}</Link>
         )}
-        <span className="pj-ft-n"><Icon name={x.access === 'private' ? 'lock' : 'users'} size={12} />{x.access === 'private' ? 'Private' : 'Team'}<i aria-hidden="true">·</i>{n === 0 ? 'Empty' : n === 1 ? '1 project' : `${n} projects`}</span>
+        <span className="pj-ft-n"><Icon name={x.access === 'private' ? 'lock' : 'users'} size={12} /><span className="pj-ft-acc">{x.access === 'private' ? 'Private' : 'Team'}</span><i aria-hidden="true">·</i>{n === 0 ? 'Empty' : n === 1 ? '1 project' : `${n} projects`}</span>
       </span>
       {ui.studio && ui.renaming !== x.id ? <FolderMenu folder={x} count={n} /> : null}
     </div>

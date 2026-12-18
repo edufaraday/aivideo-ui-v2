@@ -19,6 +19,38 @@ become the next cut. AIVideo owns that loop and makes every part of it readable 
 
 Everything in the product serves one of three verbs: **look**, **say**, **hand off**.
 
+## The connections (December, sixth pass)
+
+The brief: make the relationship between projects, timelines, renders and Library things obvious in the interface,
+and keep the product simpler as it gets more capable.
+
+**The model, in five sentences.** A project holds the work and what it has learned. A timeline is one composition
+in a project: tracks of clips. A render is a frozen output of a timeline, and the notes written on it stay with it.
+The Library organizes resources and renders, for one person or for the team. Sections and folders are how the
+Library is organized; neither says what a thing is.
+
+- **Editor** (`video/Editor.tsx`, `Tracks.tsx`, `comp.ts`, `clock.ts`, `CompStage.tsx`). The frame plays the
+  timeline itself, not the last render: position, length and layering come from the tracks. Media, audio and text
+  each have tracks; dropping on the dashed row under a kind makes a new track. Dropping on the frame shows the
+  thing at once and inserts it at the playhead. Removing leaves a gap; one press closes gaps. The frame is centred
+  in the window and stays there when the Media Panel or the chat opens. Remove, Undo and Redo have one fixed row.
+- **Timelines** are switched from the name above the frame. All of them belong to the one project.
+- **Renders** (`project/renders.tsx`). "Render" freezes the timeline as its next version. "Renders n" in the
+  project bar lists every render of the project across timelines; any one opens in the render viewer with its own
+  notes. `?render=<id>` is the one address of a render, from the project, a link or the Library.
+- **Context** (`project/Context.tsx`). "Context n" beside it: instructions, what the project remembers, and its
+  sources (clients' notes, chosen one at a time; a place for ad results, shown with labelled sample numbers).
+- **Projects** (`screens/projects/Projects.tsx`). A folder is Private or Team, chosen with its name. Pinned
+  projects come first in a row of their own, at the top and inside a folder; pins are per person. One row says how
+  the page is organized: who sees the folder, whose projects, open notes, the order. A card shows Share and Pin
+  under the pointer; the rest is under More.
+- **Doc** (`doc/Toolbar.tsx`). One formatting toolbar floats near the bottom of the page, with Undo and Redo for
+  the whole page. Numbered lists, dividers and alignment are kinds of line.
+- **Library** (`screens/library/Front.tsx`, `Folder.tsx`, `AddRender.tsx`). Two spaces, Personal and Team.
+  Sections are names people give, at the top of a space and inside a folder. Folders hold folders. A folder's four
+  actions are New section, New folder, Upload and Add render. A folder can follow a project, so each new render
+  arrives by itself; a render kept in the Library opens the same viewer, with the same notes.
+
 ## The refinement (December, fifth pass)
 
 The fourth pass set the structure, and it stands. This pass refines four places inside it. Where a section below
