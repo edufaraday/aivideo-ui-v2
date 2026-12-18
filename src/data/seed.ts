@@ -26,6 +26,11 @@ export const POOLS = {
 };
 
 /** Folders on the Projects page, and which seed projects sit in them (the rest stay loose). */
+/** who started each seeded project (the Projects page filters a team folder by this) */
+const OWNER: Record<string, string> = {
+  prj_money_lesson: 'eduardo', prj_spend: 'sofia', prj_holiday: 'ana', prj_hub_ugc: 'marco', prj_safekids: 'marco', prj_effects: 'eduardo', prj_hub_launch: 'eduardo',
+};
+
 export function seedFolders(now = Date.now()): { folders: Folder[]; assign: Record<string, string> } {
   const ago = (d: number) => new Date(now - d * 24 * 60 * 60_000).toISOString();
   return {
@@ -703,10 +708,11 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     sidebarCollapsed: false,
     timelineOpen: false,
     people, workspaces, versions, notes, library, directions, activity, sessions,
-    projects: projects.map((p) => (folderSeed.assign[p.id] ? { ...p, folderId: folderSeed.assign[p.id] } : p)),
+    // whose each project is: the person who started it
+    projects: projects.map((p) => ({ ...p, ...(OWNER[p.id] ? { by: OWNER[p.id] } : null), ...(folderSeed.assign[p.id] ? { folderId: folderSeed.assign[p.id] } : null) })),
     folders: folderSeed.folders,
     // every person has their own pins, also inside a folder the team shares
-    pins: { eduardo: ['prj_money_lesson', 'prj_holiday'], sofia: ['prj_hub_ugc', 'prj_safekids'], marco: ['prj_spend'], ana: ['prj_hub_ugc'] },
+    pins: { eduardo: ['prj_money_lesson', 'prj_hub_ugc'], sofia: ['prj_spend', 'prj_safekids'], marco: ['prj_spend'], ana: ['prj_holiday'] },
     favorites: ['prj_money_lesson'],
     recent: ['prj_money_lesson', 'prj_holiday', 'prj_hub_launch', 'prj_hub_ugc', 'prj_spend', 'prj_safekids'],
     tray: [],

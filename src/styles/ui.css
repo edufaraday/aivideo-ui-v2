@@ -221,6 +221,17 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 
 /* project card pin: hidden until hover, always visible when pinned */
 .pcard-pin { opacity: 0; transition: opacity var(--t-fast); }
+/* what else shows on a card under the pointer (Share), beside the pin */
+.pcard-act { opacity: 0; transition: opacity var(--t-fast), background var(--t-fast), color var(--t-fast); }
+.pcard:hover .pcard-act, .pcard-act:focus-visible { opacity: 1; }
+.pcard-act:hover, .pcard-pin:hover { background: rgb(255 255 255 / .92); color: #000; }
+.pcard-act .ic { width: 13px; height: 13px; }
+@media (hover: none) { .pcard-act { display: none; } }
+/* the folder a card lives in, when it is shown outside it */
+.pcard-where { display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--ink-2); }
+.pcard-m > .pcard-where { flex: 0 1 auto; margin-right: -4px; }
+.pcard-where .ic { flex: none; color: var(--faint); }
+.pcard-where + .pcard-ago::before { content: "·"; margin-right: 6px; color: var(--faint); }
 .pcard:hover .pcard-pin, .pcard-pin:focus-visible { opacity: 1; }
 .pcard-pin.on { opacity: 1; background: rgb(255 255 255 / .92); color: #000; }
 .pcard-pin .ic { width: 13px; height: 13px; }

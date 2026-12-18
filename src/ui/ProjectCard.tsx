@@ -11,8 +11,10 @@ import { useLocal } from '@/screens/project/media/local';
 import { Icon } from './Icon';
 import { AspectIcon, AvatarStack, Poster } from './parts';
 
-/** `menu`: an optional ⋯ trigger at the end of the meta row (the Projects page puts folder moves there). */
-export function ProjectCard({ project: p, showMembers, showPin = true, menu }: { project: Project; showMembers?: boolean; showPin?: boolean; menu?: ReactNode }) {
+/** `menu`: an optional ⋯ trigger at the end of the meta row (the Projects page puts folder moves there).
+    `actions`: what shows beside the pin when the pointer is over the card. `where`: the folder it lives in, when
+    the card is shown outside it (the Pinned row, a search). */
+export function ProjectCard({ project: p, showMembers, showPin = true, menu, actions: extra, where }: { project: Project; showMembers?: boolean; showPin?: boolean; menu?: ReactNode; actions?: ReactNode; where?: string }) {
   const s = useAppState();
   const visible = sel.visibleVersions(s, p.id);
   const shown = visible[visible.length - 1];
@@ -41,14 +43,15 @@ export function ProjectCard({ project: p, showMembers, showPin = true, menu }: {
         </span>
       ) : null}
       {showPin ? (
-        <span style={{ position: 'absolute', right: 10, top: 10, zIndex: 3, display: 'flex', gap: 6 }}>
+        <span className="pcard-acts" style={{ position: 'absolute', right: 10, top: 10, zIndex: 3, display: 'flex', gap: 6 }}>
+          {extra}
           <button
             type="button"
             aria-pressed={pinned}
             className={`pill-dark pcard-pin${pinned ? ' on' : ''}`}
             onClick={(e) => { e.preventDefault(); actions.togglePin(p.id); }}
-            aria-label={pinned ? `Unpin ${p.title}` : `Pin ${p.title} to the menu`}
-            title={pinned ? 'Unpin' : 'Pin to the menu'}
+            aria-label={pinned ? `Unpin ${p.title}` : `Pin ${p.title}`}
+            title={pinned ? 'Unpin' : 'Pin: only you see your pins'}
             style={{ border: 0, cursor: 'pointer' }}
           >
             <Icon name="pin" />
@@ -58,8 +61,9 @@ export function ProjectCard({ project: p, showMembers, showPin = true, menu }: {
       <div className="pcard-b">
         <Link to={href} className="pcard-t ellipsis">{p.title}</Link>
         <div className="pcard-m">
+          {where ? <span className="pcard-where ellipsis"><Icon name="folder" size={12} />{where}</span> : null}
           <time className="pcard-ago ellipsis" dateTime={p.updatedAt} title={new Date(p.updatedAt).toLocaleString()} style={{ minWidth: 0 }}>
-            {ago === 'just now' ? 'Edited just now' : `Edited ${ago}`}
+            {where ? ago : ago === 'just now' ? 'Edited just now' : `Edited ${ago}`}
           </time>
           {showMembers ? <span style={{ marginLeft: 'auto' }}><AvatarStack ids={p.members.filter((m) => m !== 'claude')} max={3} size="xs" /></span> : null}
           {menu ? <span className="pcard-menu" style={showMembers ? undefined : { marginLeft: 'auto' }}>{menu}</span> : null}

@@ -41,6 +41,8 @@ export interface Project {
   createdAt: string;
   updatedAt: string;
   members: string[]; // person ids
+  /** who started it (the first person on it, when nobody said) */
+  by?: string;
   versionIds: string[]; // oldest → newest
   /** the version the studio sent to the client for review, if any */
   reviewVersionId?: string;

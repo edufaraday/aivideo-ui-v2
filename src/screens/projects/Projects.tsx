@@ -2,26 +2,31 @@
    so a link opens exactly this list: /projects?q=hub&sort=name&view=list
    Phones get the same list as cards: search opens from an icon, and the grid is forced.
    Folders group projects: the plain list shows folders, then loose projects; ?folder=<id> opens one in place.
-   A search lists matching projects flat, wherever they live. */
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+   A folder is the team's or private (only the person who made it sees it and what is in it).
+   Pinned projects come first, in a row of their own; pins are each person's own, also in a folder the team shares.
+   A search or a filter (a team member, open notes) lists matching projects flat, wherever they live. */
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { actions, fmtAgoLong, sel, useAppState } from '@/data/store';
 import type { Folder, Project, ProjectKind, State, Version } from '@/data/types';
 import { Link, navigate, routes, setQuery, useLocation, siteRoot } from '@/app/router';
 import { openPath } from '@/app/open';
 import { Icon } from '@/ui/Icon';
-import { AvatarStack, Menu } from '@/ui/parts';
+import { Avatar, AvatarStack, Dialog, Menu } from '@/ui/parts';
 import { ProjectCard } from '@/ui/ProjectCard';
 import { copyText, toast } from '@/ui/toast';
 import { usePhone } from '@/screens/project/canvas/usePhone';
+import { compOf } from '@/screens/project/video/comp';
+import { ShareDialog } from '@/screens/share/ShareDialog';
 import './projects.css';
 
 type Sort = 'updated' | 'name';
 type View = 'grid' | 'list';
-type Params = { q: string; sort: Sort; folder: Folder | undefined };
-type Group = { key: 'all'; label?: string; items: Project[] };
+type Access = 'private' | 'team';
+type Params = { q: string; sort: Sort; folder: Folder | undefined; /** only this person's projects */ by: string | null; /** only projects with open notes */ notes: boolean; /** under each person's name */ grouped: boolean };
+type Group = { key: string; label?: string; person?: string; items: Project[] };
 
 const SORTS: { value: Sort; label: string }[] = [
-  { value: 'updated', label: 'Recently edited' },
+  { value: 'updated', label: 'Most recent' },
   { value: 'name', label: 'Name' },
 ];
 const VIEWS: readonly View[] = ['grid', 'list'];
@@ -37,6 +42,11 @@ const KIND_NAME: Record<ProjectKind, string> = {
 
 /** Per-person convenience: the layout you picked last time, used when a link doesn't say. */
 const VIEW_KEY = 'aivideo.projects.view';
+/** and who the last folder you made was for */
+const ACCESS_KEY = 'aivideo.projects.folderAccess';
+function savedAccess(): Access {
+  try { return localStorage.getItem(ACCESS_KEY) === 'private' ? 'private' : 'team'; } catch { return 'team'; }
+}
 
 function savedView(): View {
   try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; }
@@ -51,6 +61,9 @@ function readParams(query: URLSearchParams): Params {
     q: query.get('q') ?? '',
     sort: oneOf(query.get('sort'), SORTS.map((x) => x.value), 'updated'),
     folder: undefined,
+    by: query.get('by'),
+    notes: query.get('show') === 'notes',
+    grouped: query.get('group') === 'member',
   };
 }
 
@@ -85,21 +98,38 @@ function sortProjects(list: Project[], sort: Sort): Project[] {
 }
 
 /** Everything the screen shows, derived from state and the URL. */
-function deriveList(s: State, { q, sort, folder }: Params) {
+function deriveList(s: State, { q, sort, folder, by, notes, grouped }: Params) {
   const all = sel.projects(s);
   const folders = sel.folders(s);
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const filtering = words.length > 0;
+  const searching = words.length > 0;
   const known = new Set(folders.map((x) => x.id));
   const loose = (p: Project) => !p.folderId || !known.has(p.folderId);
-  // inside a folder: only its projects. At the top: folders, then loose projects; a search lists everything flat.
-  const scoped = folder ? all.filter((p) => p.folderId === folder.id) : filtering ? all : all.filter(loose);
-  const shown = sortProjects(scoped.filter((p) => matchesQuery(p, words)), sort);
+  // what this page is about: one folder's projects, or all of them
+  const here = folder ? all.filter((p) => p.folderId === folder.id) : all;
+  // whose they are, the person with the most first
+  const tally = new Map<string, number>();
+  here.forEach((p) => { const o = sel.owner(s, p); tally.set(o, (tally.get(o) ?? 0) + 1); });
+  const owners = [...tally].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n || sel.person(s, a.id).name.localeCompare(sel.person(s, b.id).name));
+  const who = by && tally.has(by) ? by : null;
+  const hasNotes = (p: Project) => openNoteCount(s, p, shownVersion(s, p)) > 0;
+  const withNotes = here.filter(hasNotes).length;
+  const filtering = searching || !!who || notes;
+  // pinned: first, in a row of their own, and not a second time on the page. One person's pins, nobody else's.
+  const mine = new Set(sel.pins(s));
+  const pinned = filtering ? [] : sortProjects(here.filter((p) => mine.has(p.id)), sort);
+  const up = new Set(pinned.map((p) => p.id));
+  // inside a folder: only its projects. At the top: folders, then loose projects; a search or a filter lists everything flat.
+  const scoped = folder || filtering ? here : all.filter(loose);
+  const shown = sortProjects(scoped.filter((p) => !up.has(p.id) && matchesQuery(p, words) && (!who || sel.owner(s, p) === who) && (!notes || hasNotes(p))), sort);
   const showFolders = !folder && !filtering && folders.length > 0;
-  // pinned projects already live in the left menu: no second copy of them here
-  const groups: Group[] = [{ key: 'all', label: showFolders && shown.length ? 'Projects' : undefined, items: shown }];
+  const me = s.viewer.personId;
+  const groups: Group[] = grouped && shown.length
+    ? owners.filter((o) => shown.some((p) => sel.owner(s, p) === o.id)).sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : 0))
+        .map((o) => ({ key: o.id, person: o.id, label: o.id === me ? 'Yours' : sel.person(s, o.id).name, items: shown.filter((p) => sel.owner(s, p) === o.id) }))
+    : [{ key: 'all', label: (showFolders || pinned.length) && shown.length ? 'Projects' : undefined, items: shown }];
   const inFolder = (id: string) => all.filter((p) => p.folderId === id);
-  return { total: all.length, shown, groups, searching: filtering, filtering, folders: showFolders ? folders : [], inFolder };
+  return { total: all.length, here: here.length, shown, groups, pinned, searching, filtering, folders: showFolders ? folders : [], inFolder, owners, who, withNotes };
 }
 
 /* ====================================================================================================
@@ -111,10 +141,13 @@ export function Projects() {
   const { query } = useLocation();
   const studio = s.viewer.role === 'studio';
 
-  const { q, sort } = readParams(query);
-  // a folder from another client (or one just deleted) opens the top level instead
+  const { q, sort, by, notes, grouped } = readParams(query);
+  // a folder from another client (or one just deleted, or someone else's private one) opens the top level instead
   const folder = ((x) => (x && x.workspaceId === s.workspaceId ? x : undefined))(sel.folder(s, query.get('folder')));
   const [renaming, setRenaming] = useState<string | null>(null);
+  /** a new folder being named: from the page's own button, or for a project that is going into it */
+  const [naming, setNaming] = useState<{ projectId?: string } | null>(null);
+  const [sharing, setSharing] = useState<string | null>(null);
   const phone = usePhone();
   const [fallbackView, setFallbackView] = useState<View>(savedView);
   // a table doesn't fit a phone: the cards are the list there, whatever the link says
@@ -132,7 +165,7 @@ export function Projects() {
   // the URL is the source of truth; keep the field in step when it changes from elsewhere (Clear filters, back)
   useEffect(() => { setText((cur) => (cur === q ? cur : q)); }, [q]);
 
-  const data = useMemo(() => deriveList(s, { q, sort, folder }), [s, q, sort, folder]);
+  const data = useMemo(() => deriveList(s, { q, sort, folder, by, notes, grouped }), [s, q, sort, folder, by, notes, grouped]);
   const hasAny = data.total > 0;
 
   // The toolbar sticks to the top of the scroll area: a hairline once it is stuck, and keyboard focus
@@ -192,23 +225,35 @@ export function Projects() {
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage unavailable */ }
   };
   const setSearch = (v: string) => { setText(v); setQuery({ q: v || null }); };
-  const clearAll = () => { setText(''); setSearchOpen(false); setQuery({ q: null }); };
+  const clearAll = () => { setText(''); setSearchOpen(false); setQuery({ q: null, by: null, show: null }); };
   // the field is always in the DOM, so focusing it inside the tap brings up the phone's keyboard
   const openSearch = () => { setSearchOpen(true); search.current?.focus(); };
   const closeSearch = () => { setSearch(''); setSearchOpen(false); search.current?.blur(); };
 
   const openFolder = (id: string | null) => setQuery({ folder: id }, { push: true });
-  /** New folder: named in place, on its tile at the top level, or in the breadcrumb when tiles aren't showing. */
-  const newFolder = (projectId?: string) => {
-    const id = actions.createFolder('New folder');
-    if (projectId) actions.moveToFolder(projectId, id);
-    if (projectId && (folder || data.filtering)) openFolder(id);
-    else if (folder || data.filtering) { setText(''); setSearchOpen(false); setQuery({ folder: null, q: null }, { push: true }); }
-    setRenaming(id);
+  /** New folder: its name and who sees it, asked once, where New folder was pressed */
+  const newFolder = (projectId?: string) => setNaming({ projectId });
+  const makeFolder = (name: string, access: Access) => {
+    const id = actions.createFolder(name, access);
+    try { localStorage.setItem(ACCESS_KEY, access); } catch { /* storage unavailable */ }
+    const projectId = naming?.projectId;
+    setNaming(null);
+    if (projectId) { actions.moveToFolder(projectId, id); openFolder(id); return; }
+    // show it where folders are: the top of Projects
+    if (folder || data.filtering) { setText(''); setSearchOpen(false); setQuery({ folder: null, q: null, by: null, show: null }, { push: true }); }
   };
-  const folderUi: FolderUi = { studio, renaming, setRenaming, newFolder, openFolder, current: folder };
+  const duplicate = (p: Project) => {
+    const comps = Object.fromEntries(sel.timelines(s, p.id).map((t) => [t.id, compOf(s, p, t)]));
+    const id = actions.duplicateProject(p.id, comps);
+    if (id) toast(`Made “${p.title} copy”, with the page and the timelines`, { action: { label: 'Open', run: () => navigate(routes.project(id)) } });
+  };
+  const folderUi: FolderUi = { studio, renaming, setRenaming, newFolder, openFolder, current: folder, share: (p) => setSharing(p.id), duplicate };
+  const shared = sharing ? sel.project(s, sharing) : undefined;
+  const who = data.who ? sel.person(s, data.who) : null;
+  /** one person's projects make no list of people */
+  const people = studio && data.owners.length > 1 && folder?.access !== 'private';
 
-  const sortLabel = SORTS.find((x) => x.value === sort)?.label ?? 'Recently edited';
+  const sortLabel = SORTS.find((x) => x.value === sort)?.label ?? 'Most recent';
 
   return (
     <FolderCtx.Provider value={folderUi}>
@@ -224,10 +269,13 @@ export function Projects() {
               <h1 className="t-title">Projects</h1>
             </div>
           )}
-          {studio && hasAny ? (
-            <button type="button" className="btn sm pj-newf" onClick={() => newFolder()}>
-              <Icon name="folder" />New folder
-            </button>
+          {studio && hasAny && !folder ? (
+            <span className="pj-newf-w">
+              <button type="button" className="btn sm pj-newf" aria-haspopup="dialog" aria-expanded={!!naming && !naming.projectId} onClick={() => setNaming(naming && !naming.projectId ? null : {})}>
+                <Icon name="folder" />New folder
+              </button>
+              {naming && !naming.projectId ? <NewFolder onClose={() => setNaming(null)} onCreate={makeFolder} /> : null}
+            </span>
           ) : null}
         </header>
 
@@ -281,28 +329,6 @@ export function Projects() {
                   <button type="button" className="btn ghost sm pj-cancel" onPointerDown={(e) => e.preventDefault()} onClick={closeSearch}>Cancel</button>
                 ) : null}
 
-                {phone && searchShown ? null : <Menu
-                  align="end"
-                  width={220}
-                  items={[
-                    { header: 'Sort by' },
-                    ...SORTS.map((o) => ({ label: o.label, checked: sort === o.value, onSelect: () => setQuery({ sort: o.value === 'updated' ? null : o.value }) })),
-                  ]}
-                  trigger={(t) => (
-                    <button
-                      type="button"
-                      className={`btn ghost sm pj-sort${sort === 'updated' || phone ? ' pj-sort-icon' : ''}${sort !== 'updated' ? ' pj-sort-on' : ''}`}
-                      {...t}
-                      aria-label={`Sort by: ${sortLabel}`}
-                      title={`Sort by: ${sortLabel}`}
-                    >
-                      <Icon name="filter" />
-                      {/* the default order needs no words; any other order says what it is */}
-                      {sort !== 'updated' && !phone ? <span className="pj-sort-t">{sortLabel}</span> : null}
-                    </button>
-                  )}
-                />}
-
                 <div className="seg pj-seg" role="group" aria-label="Layout" hidden={phone}>
                   <button type="button" aria-pressed={view === 'grid'} aria-label="Grid" title="Grid" onClick={() => setView('grid')}>
                     <Icon name="grid" size={15} />
@@ -314,9 +340,65 @@ export function Projects() {
               </div>
             </div>
 
+            {/* how this page is organized: who sees the folder, whose projects, which need an answer, in what order */}
+            <div className="pj-org">
+              {folder ? <FolderAccess folder={folder} /> : null}
+              {people ? (
+                <Menu
+                  width={240}
+                  items={[
+                    { header: folder ? 'Projects in this folder by' : 'Projects by' },
+                    { label: 'Anyone', checked: !who, onSelect: () => setQuery({ by: null }) },
+                    ...data.owners.map((o) => ({ label: o.id === s.viewer.personId ? 'You' : sel.person(s, o.id).name, hint: String(o.n), checked: who?.id === o.id, onSelect: () => setQuery({ by: o.id }) })),
+                    'sep' as const,
+                    { label: 'Group by team member', icon: 'users', checked: grouped, onSelect: () => setQuery({ group: grouped ? null : 'member' }) },
+                  ]}
+                  trigger={(t) => (
+                    <button type="button" className={`pj-chip${who || grouped ? ' on' : ''}`} {...t} aria-label={who ? `Team member: ${who.name}` : 'Team member'} title="Filter or group by team member">
+                      {who ? <Avatar person={who} size="xs" /> : <Icon name="users" />}
+                      <span>{who ? (who.id === s.viewer.personId ? 'You' : who.short) : grouped ? 'By team member' : 'Team member'}</span>
+                      <Icon name="chevronDown" className="pj-chip-c" />
+                    </button>
+                  )}
+                />
+              ) : null}
+              {data.withNotes || notes ? (
+                <button type="button" className={`pj-chip${notes ? ' on' : ''}`} aria-pressed={notes} onClick={() => setQuery({ show: notes ? null : 'notes' })} title="Only projects with open notes">
+                  <i className="pj-chip-dot" aria-hidden="true" /><span>Open notes</span><span className="n">{data.withNotes}</span>
+                </button>
+              ) : null}
+              <Menu
+                width={200}
+                items={[
+                  { header: 'Sort by' },
+                  ...SORTS.map((o) => ({ label: o.label, checked: sort === o.value, onSelect: () => setQuery({ sort: o.value === 'updated' ? null : o.value }) })),
+                ]}
+                trigger={(t) => (
+                  <button type="button" className={`pj-chip${sort !== 'updated' ? ' on' : ''}`} {...t} aria-label={`Sort by: ${sortLabel}`} title={`Sort by: ${sortLabel}`}>
+                    <Icon name="filter" /><span>{sortLabel}</span><Icon name="chevronDown" className="pj-chip-c" />
+                  </button>
+                )}
+              />
+            </div>
+
             <p className="vh" role="status">{data.shown.length === 1 ? '1 project' : `${data.shown.length} projects`}</p>
 
             <div className="pj-body">
+              {data.pinned.length && view !== 'list' ? (
+                <section className="pj-pins" aria-labelledby="pj-sec-pins">
+                  <div className="pj-pins-h">
+                    <Icon name="pin" /><h2 className="label" id="pj-sec-pins">Pinned</h2>
+                    <span className="pj-pins-who">{folder?.access === 'team' ? 'Your pins in this folder. Everyone on the team has their own.' : 'Only you see your pins'}</span>
+                  </div>
+                  <div className="pj-pins-row">
+                    {data.pinned.map((p) => (
+                      <div key={p.id} className="pj-cell" draggable={studio || undefined} onDragStart={studio ? (e) => dragProject(e, p.id) : undefined}>
+                        <ProjectCard project={p} where={folder ? undefined : sel.folder(s, p.folderId)?.name} actions={studio ? <CardActions project={p} /> : undefined} menu={studio ? <CardMenu project={p} /> : undefined} />
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
               {data.folders.length ? (
                 <section className="sec pj-fsec" aria-labelledby="pj-sec-folders">
                   <div className="sec-h"><h2 className="label" id="pj-sec-folders">Folders</h2></div>
@@ -325,7 +407,7 @@ export function Projects() {
                   </div>
                 </section>
               ) : null}
-              {data.shown.length === 0 && data.folders.length ? null : data.shown.length === 0 && folder && !data.filtering ? (
+              {data.shown.length === 0 && (data.folders.length || data.pinned.length) ? null : data.shown.length === 0 && folder && !data.filtering ? (
                 <div className="empty pj-empty">
                   <b>Nothing in this folder yet.</b>
                   {studio ? <span>Drag a project onto the folder, or use ⋯ on a project to move it here.</span> : null}
@@ -333,11 +415,11 @@ export function Projects() {
                 </div>
               ) : data.shown.length === 0 ? (
                 <div className="empty pj-empty">
-                  <b>{data.searching ? `No projects match “${q.trim()}”.` : 'No projects here.'}</b>
+                  <b>{data.searching ? `No projects match “${q.trim()}”.` : who ? `${who.id === s.viewer.personId ? 'You have' : `${who.short} has`} no projects${notes ? ' with open notes' : ''} here.` : notes ? 'No project here has open notes.' : 'No projects here.'}</b>
                   <button type="button" className="btn sm" onClick={clearAll}>{data.searching ? 'Clear search' : 'Show all projects'}</button>
                 </div>
               ) : view === 'list' ? (
-                <ProjectTable groups={data.groups} sort={sort} />
+                <ProjectTable groups={data.pinned.length ? [{ key: 'pinned', label: 'Pinned', items: data.pinned }, ...data.groups.map((g) => ({ ...g, label: g.label ?? 'Projects' }))] : data.groups} sort={sort} />
               ) : (
                 <div className="pj-secs">
                   {/* keyed sections, so the "all" grid stays mounted when a Pinned section appears above it */}
@@ -345,13 +427,13 @@ export function Projects() {
                     <section className="sec" key={g.key} aria-labelledby={g.label ? `pj-sec-${g.key}` : undefined} aria-label={g.label ? undefined : 'Projects'}>
                       {g.label ? (
                         <div className="sec-h">
-                          <h2 className="label" id={`pj-sec-${g.key}`}>{g.label}</h2>
+                          <h2 className="label" id={`pj-sec-${g.key}`}>{g.person ? <Avatar person={sel.person(s, g.person)} size="sm" /> : null}{g.label}{g.person ? <span className="n">{g.items.length}</span> : null}</h2>
                         </div>
                       ) : null}
                       <div className="grid-cards pj-grid">
                         {g.items.map((p) => (
                           <div key={p.id} className="pj-cell" draggable={studio || undefined} onDragStart={studio ? (e) => dragProject(e, p.id) : undefined}>
-                            <ProjectCard project={p} showMembers menu={studio ? <CardMenu project={p} /> : undefined} />
+                            <ProjectCard project={p} showMembers where={data.filtering && !folder ? sel.folder(s, p.folderId)?.name : undefined} actions={studio ? <CardActions project={p} /> : undefined} menu={studio ? <CardMenu project={p} /> : undefined} />
                           </div>
                         ))}
                       </div>
@@ -377,6 +459,10 @@ export function Projects() {
           </div>
         )}
       </div>
+      <Dialog open={!!naming?.projectId} onClose={() => setNaming(null)} title="New folder" width={360}>
+        {naming?.projectId ? <NewFolderForm onCreate={makeFolder} moving={sel.project(s, naming.projectId)?.title} /> : null}
+      </Dialog>
+      {shared ? <ShareDialog project={shared} open onClose={() => setSharing(null)} view="video" /> : null}
     </div>
     </FolderCtx.Provider>
   );
@@ -393,8 +479,82 @@ type FolderUi = {
   newFolder: (projectId?: string) => void;
   openFolder: (id: string | null) => void;
   current: Folder | undefined;
+  share: (p: Project) => void;
+  duplicate: (p: Project) => void;
 };
-const FolderCtx = createContext<FolderUi>({ studio: false, renaming: null, setRenaming: () => {}, newFolder: () => {}, openFolder: () => {}, current: undefined });
+const FolderCtx = createContext<FolderUi>({ studio: false, renaming: null, setRenaming: () => {}, newFolder: () => {}, openFolder: () => {}, current: undefined, share: () => {}, duplicate: () => {} });
+
+const ACCESS: Record<Access, { icon: string; name: string; says: string }> = {
+  private: { icon: 'lock', name: 'Private', says: 'Only you' },
+  team: { icon: 'users', name: 'Team', says: 'Everyone on your team' },
+};
+
+/** A new folder: its name, and one choice. Private: only you. Team: everyone on your team. */
+function NewFolderForm({ onCreate, moving }: { onCreate: (name: string, access: Access) => void; /** the project that goes into it */ moving?: string }) {
+  const [name, setName] = useState('');
+  const [access, setAccess] = useState<Access>(savedAccess);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => { const t = window.setTimeout(() => field.current?.focus(), 30); return () => window.clearTimeout(t); }, []);
+  const submit = (e: FormEvent) => { e.preventDefault(); if (name.trim()) onCreate(name.trim(), access); };
+  return (
+    <form className="pj-nf-form" onSubmit={submit}>
+      <input ref={field} className="input" value={name} maxLength={60} autoComplete="off" spellCheck={false} placeholder="Folder name" aria-label="Folder name" onChange={(e) => setName(e.target.value)} />
+      <div className="pj-nf-opts" role="radiogroup" aria-label="Who sees this folder">
+        {(['private', 'team'] as const).map((a) => (
+          <button key={a} type="button" role="radio" aria-checked={access === a} onClick={() => { setAccess(a); field.current?.focus(); }}>
+            <Icon name={ACCESS[a].icon} size={16} />
+            <span><b>{ACCESS[a].name}</b><small>{ACCESS[a].says}</small></span>
+          </button>
+        ))}
+      </div>
+      <div className="pj-nf-f">
+        {moving ? <span className="ellipsis">{moving} moves into it</span> : <span />}
+        <button type="submit" className="btn ink sm" disabled={!name.trim()}>Create</button>
+      </div>
+    </form>
+  );
+}
+
+/** the same form, hanging from the New folder button */
+function NewFolder({ onClose, onCreate }: { onClose: () => void; onCreate: (name: string, access: Access) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const down = (e: PointerEvent) => { const t = e.target as Node | null; if (t && !box.current?.parentElement?.contains(t)) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('keydown', key, true);
+    return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', key, true); };
+  }, [onClose]);
+  return (
+    <div className="pj-nf" role="dialog" aria-label="New folder" ref={box}>
+      <NewFolderForm onCreate={onCreate} />
+    </div>
+  );
+}
+
+/** who sees the folder that is open: said once, beside its name */
+function FolderAccess({ folder: x }: { folder: Folder }) {
+  const s = useAppState();
+  const a: Access = x.access === 'private' ? 'private' : 'team';
+  const team = s.people.filter((p) => p.role === 'studio' && p.id !== 'claude' && p.id !== 'ava').map((p) => p.id);
+  return (
+    <span className={`pj-access is-${a}`} title={a === 'private' ? 'Only you see this folder and what is in it' : 'Everyone on your team sees this folder and what is in it'}>
+      <Icon name={ACCESS[a].icon} size={14} />
+      <span>{a === 'private' ? 'Private, only you' : 'Team folder'}</span>
+      {a === 'team' ? <AvatarStack ids={team} max={5} size="xs" /> : null}
+    </span>
+  );
+}
+
+/** what shows on a card when the pointer is over it, beside the pin: Share. The rest is one press away, under ⋯ */
+function CardActions({ project: p }: { project: Project }) {
+  const ui = useContext(FolderCtx);
+  return (
+    <button type="button" className="pill-dark pcard-act" onClick={(e) => { e.preventDefault(); ui.share(p); }} aria-label={`Share ${p.title}`} title="Share" style={{ border: 0, cursor: 'pointer' }}>
+      <Icon name="share" />
+    </button>
+  );
+}
 
 const DRAG_TYPE = 'application/x-aivideo-project';
 
@@ -409,8 +569,8 @@ function moveProject(s: State, projectId: string, folderId: string | null) {
   if (!p || (p.folderId ?? null) === folderId) return;
   const from = p.folderId ?? null;
   actions.moveToFolder(projectId, folderId);
-  const name = folderId ? sel.folder(s, folderId)?.name : undefined;
-  toast(name ? `Moved to ${name}` : 'Removed from folder', { action: { label: 'Undo', run: () => actions.moveToFolder(projectId, from) } });
+  const to = folderId ? sel.folder(s, folderId) : undefined;
+  toast(to ? `Moved to ${to.name}${to.access === 'private' ? '. Only you see it there.' : ''}` : 'Removed from folder', { action: { label: 'Undo', run: () => actions.moveToFolder(projectId, from) } });
 }
 
 /** Drop a dragged project here to move it into `folderId` (null: out of any folder). */
@@ -459,7 +619,7 @@ function FolderTile({ folder: x, projects }: { folder: Folder; projects: Project
         ) : (
           <Link to={folderHref(x.id)} replace={false} className="pj-ft-name ellipsis">{x.name}</Link>
         )}
-        <span className="pj-ft-n">{n === 0 ? 'Empty' : n === 1 ? '1 project' : `${n} projects`}</span>
+        <span className="pj-ft-n"><Icon name={x.access === 'private' ? 'lock' : 'users'} size={12} />{x.access === 'private' ? 'Private' : 'Team'}<i aria-hidden="true">·</i>{n === 0 ? 'Empty' : n === 1 ? '1 project' : `${n} projects`}</span>
       </span>
       {ui.studio && ui.renaming !== x.id ? <FolderMenu folder={x} count={n} /> : null}
     </div>
@@ -473,8 +633,12 @@ function FolderMenu({ folder: x, count, onDeleted }: { folder: Folder; count: nu
       align="end"
       width={200}
       items={[
-        { label: 'Rename', onSelect: () => ui.setRenaming(x.id) },
-        { label: 'Delete folder', danger: true, onSelect: () => {
+        { label: 'Rename', icon: 'edit', onSelect: () => ui.setRenaming(x.id) },
+        x.access === 'private'
+          ? { label: 'Share with the team', icon: 'users', onSelect: () => { actions.setFolderAccess(x.id, 'team'); toast(`Everyone on your team now sees “${x.name}”${count ? ' and what is in it' : ''}`, { action: { label: 'Undo', run: () => actions.setFolderAccess(x.id, 'private') } }); } }
+          : { label: 'Make private', icon: 'lock', onSelect: () => { actions.setFolderAccess(x.id, 'private'); toast(`Only you see “${x.name}” now${count ? ', and what is in it' : ''}`, { action: { label: 'Undo', run: () => actions.setFolderAccess(x.id, 'team') } }); } },
+        'sep',
+        { label: 'Delete folder', icon: 'trash', danger: true, onSelect: () => {
           actions.deleteFolder(x.id);
           onDeleted?.();
           toast(count ? `Deleted “${x.name}”. Its ${count === 1 ? 'project is' : `${count} projects are`} back in Projects.` : `Deleted “${x.name}”`);
@@ -551,6 +715,31 @@ function folderItems(s: State, p: Project, ui: FolderUi) {
   ];
 }
 
+/** What can be done to a project from outside it. Pin and Share show on the card; these are one press away.
+    (The old cards had Play, Delete, Duplicate, Share and Download on hover: a card plays when the pointer is over
+    it, Share stayed in sight, and the rest are here, because they are used once in a while.) */
+function projectItems(s: State, p: Project, ui: FolderUi, href: string) {
+  const latest = sel.latest(s, p.id);
+  const tl = latest ? sel.timeline(s, latest.timelineId) : undefined;
+  return [
+    { label: 'Share', icon: 'share', onSelect: () => ui.share(p) },
+    { label: 'Copy link', icon: 'link', onSelect: () => void copyText(siteRoot() + href, 'Link copied') },
+    { label: 'Duplicate', icon: 'copy', onSelect: () => ui.duplicate(p) },
+    ...(latest?.src ? [{ label: 'Download the latest render', icon: 'download', hint: `v${latest.n}`, onSelect: () => download(latest.src!, `${p.title} ${tl?.name ?? ''} v${latest.n}.mp4`.replace(/\s+/g, ' ')) }] : []),
+    'sep' as const,
+    ...folderItems(s, p, ui),
+    'sep' as const,
+    { label: 'Delete project', icon: 'trash', danger: true, onSelect: () => removeProject(p) },
+  ];
+}
+
+function download(src: string, name: string) {
+  const a = document.createElement('a');
+  a.href = src; a.download = name; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Downloading the latest render');
+}
+
 function CardMenu({ project: p }: { project: Project }) {
   const s = useAppState();
   const ui = useContext(FolderCtx);
@@ -558,14 +747,8 @@ function CardMenu({ project: p }: { project: Project }) {
   return (
     <Menu
       align="end"
-      width={240}
-      items={[
-        ...folderItems(s, p, ui),
-        'sep',
-        { label: 'Copy link', icon: 'link', onSelect: () => void copyText(siteRoot() + href, 'Link copied') },
-        'sep',
-        { label: 'Delete project', icon: 'trash', danger: true, onSelect: () => removeProject(p) },
-      ]}
+      width={250}
+      items={projectItems(s, p, ui, href)}
       trigger={(t) => (
         <button type="button" className="ib sm pj-card-more" {...t} aria-label={`More for ${p.title}`} title="More">
           <Icon name="more" />
@@ -598,7 +781,7 @@ function ProjectTable({ groups, sort }: { groups: Group[]; sort: Sort }) {
           <tbody key={g.key}>
             {g.label ? (
               <tr className="pj-group">
-                <th scope="rowgroup" colSpan={6} className="label">{g.label}</th>
+                <th scope="rowgroup" colSpan={6} className="label">{g.key === 'pinned' ? <Icon name="pin" size={12} /> : null}{g.label}</th>
               </tr>
             ) : null}
             {g.items.map((p) => <ProjectRow key={p.id} project={p} />)}
@@ -696,19 +879,7 @@ function ProjectRow({ project: p }: { project: Project }) {
           <Menu
             align="end"
             width={250}
-            items={[
-              { label: 'Copy link', icon: 'link', onSelect: () => void copyText(siteRoot() + href, 'Link copied') },
-              { label: 'Copy project ID', icon: 'copy', hint: p.id, onSelect: () => void copyText(p.id, 'Project ID copied') },
-              ...(studio
-                ? [
-                    'sep' as const,
-                    ...folderItems(s, p, ui),
-                    ...(p.shareId ? ['sep' as const, { label: 'See what is shared', icon: 'external', onSelect: () => navigate(routes.share(p.shareId!)) }] : []),
-                    'sep' as const,
-                    { label: 'Delete project', icon: 'trash', danger: true, onSelect: () => removeProject(p) },
-                  ]
-                : []),
-            ]}
+            items={studio ? projectItems(s, p, ui, href) : [{ label: 'Copy link', icon: 'link', onSelect: () => void copyText(siteRoot() + href, 'Link copied') }]}
             trigger={(t) => (
               <button type="button" className="ib sm pj-more" {...t} aria-label={`More for ${p.title}`} title="More">
                 <Icon name="more" />

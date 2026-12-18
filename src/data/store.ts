@@ -193,6 +193,9 @@ export const sel = {
       From then on the studio sees it, as it sees every client's work. */
   canSee: (s: State, p: Project): boolean => {
     if (s.viewer.role !== 'studio') return true;
+    // a private folder: only the person who made it sees what is in it
+    const f = p.folderId ? (s.folders ?? []).find((x) => x.id === p.folderId) : undefined;
+    if (f && f.access === 'private' && f.by && f.by !== s.viewer.personId) return false;
     const people = p.members.filter((m) => m !== 'claude');
     return people.length !== 1 || people[0] === s.viewer.personId;
   },
@@ -358,8 +361,10 @@ export const sel = {
   },
   /** one client's folders, A to Z */
   folders: (s: State, workspaceId = s.workspaceId): Folder[] =>
-    (s.folders ?? []).filter((f) => f.workspaceId === workspaceId).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true })),
-  folder: (s: State, id?: string | null): Folder | undefined => (id ? (s.folders ?? []).find((f) => f.id === id) : undefined),
+    (s.folders ?? []).filter((f) => f.workspaceId === workspaceId && (f.access !== 'private' || !f.by || f.by === s.viewer.personId)).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true })),
+  folder: (s: State, id?: string | null): Folder | undefined => (id ? (s.folders ?? []).find((f) => f.id === id && (f.access !== 'private' || !f.by || f.by === s.viewer.personId)) : undefined),
+  /** who a project belongs to: the person who started it */
+  owner: (s: State, p: Project): string => p.by ?? p.members.find((m) => m !== 'claude' && m !== 'ava') ?? s.viewer.personId,
   formats: (s: State, workspaceId = s.workspaceId): Format[] =>
     s.formats.filter((f) => f.workspaceId === workspaceId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
   /** the libraries this person can open for a client: the shared ones, then their own */
@@ -528,10 +533,14 @@ export const actions = {
     update((s) => { s.recent = [id, ...s.recent.filter((x) => x !== id)].slice(0, 12); });
   },
   /* --- folders (Projects page) --- */
-  createFolder(name: string): string {
+  /** a folder is the team's, or private: then only the person who made it sees it and what is in it */
+  createFolder(name: string, access: 'private' | 'team' = 'team'): string {
     const id = uid('fld');
-    update((s) => { (s.folders ??= []).push({ id, workspaceId: s.workspaceId, name: name.trim() || 'Untitled folder', createdAt: nowIso() }); });
+    update((s) => { (s.folders ??= []).push({ id, workspaceId: s.workspaceId, name: name.trim() || 'Untitled folder', createdAt: nowIso(), by: s.viewer.personId, access }); });
     return id;
+  },
+  setFolderAccess(id: string, access: 'private' | 'team') {
+    update((s) => { const f = s.folders.find((x) => x.id === id); if (f) { f.access = access; f.by ??= s.viewer.personId; } });
   },
   renameFolder(id: string, name: string) {
     if (!name.trim()) return;
@@ -558,7 +567,7 @@ export const actions = {
       const p: Project = {
         id, workspaceId: s.workspaceId, title: input.title, kind: input.kind, aspect: input.aspect ?? '9:16',
         poster: input.poster ?? '', brief: input.brief, createdAt: nowIso(), updatedAt: nowIso(),
-        members: [...new Set([s.viewer.personId, ...(input.members ?? []), 'claude'])], versionIds: [], hasCanvas: input.canvas ?? true,
+        members: [...new Set([s.viewer.personId, ...(input.members ?? []), 'claude'])], by: s.viewer.personId, versionIds: [], hasCanvas: input.canvas ?? true,
         shareId: `${s.workspaceId.slice(0, 2)}-${id.slice(4)}`,
       };
       s.projects.unshift(p);
@@ -574,6 +583,35 @@ export const actions = {
       s.recent = [id, ...s.recent.filter((x) => x !== id)].slice(0, 12);
     });
     return id;
+  },
+  /** A copy to take somewhere else: its page and its timelines as they stand now. Renders and their notes stay
+      with the original, because they are what was made and said there. `comps`: each timeline's composition. */
+  duplicateProject(id: string, comps: Record<string, Composition>): string | null {
+    const nid = uid('prj');
+    let ok = false;
+    update((s) => {
+      const src = s.projects.find((x) => x.id === id);
+      if (!src) return;
+      const me = s.viewer.personId;
+      const copy: Project = {
+        ...structuredClone(src), id: nid, title: `${src.title} copy`, createdAt: nowIso(), updatedAt: nowIso(), by: me,
+        members: [...new Set([me, ...src.members])], versionIds: [], shareId: `${s.workspaceId.slice(0, 2)}-${nid.slice(4)}`,
+      };
+      delete copy.reviewVersionId; delete copy.approvedVersionId; delete copy.working;
+      s.projects.splice(s.projects.indexOf(src), 0, copy);
+      const doc = s.docs.find((d) => d.projectId === id);
+      s.docs.push({ projectId: nid, blocks: (doc?.blocks ?? [{ id: '', type: 'p' as const, html: '' }]).map((b) => ({ ...structuredClone(b), id: uid('blk') })), updatedAt: nowIso(), updatedBy: me, history: [] });
+      s.timelines.filter((t) => t.projectId === id).forEach((t) => {
+        const tid = uid('tl');
+        s.timelines.push({ ...structuredClone(t), id: tid, projectId: nid, createdAt: nowIso() });
+        if (comps[t.id]) (s.comps ??= {})[tid] = structuredClone(comps[t.id]);
+      });
+      const ctx = s.context?.[id];
+      if (ctx) s.context[nid] = structuredClone(ctx);
+      s.recent = [nid, ...s.recent.filter((x) => x !== nid)].slice(0, 12);
+      ok = true;
+    });
+    return ok ? nid : null;
   },
   /** Delete a project with everything in it (timelines, versions, notes). Returns what Undo needs to put it back. */
   deleteProject(id: string): DeletedProject | null {
