@@ -461,6 +461,31 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     { id: 'lbr_me_pitch', workspaceId: 'greenlight', ownerId: 'eduardo', name: 'Spring pitch', description: 'What I am collecting for the spring savings pitch. Not ready to show.', createdAt: ago(3 * D), updatedAt: ago(4 * 60), by: 'eduardo',
       sections: [grp('sec_pt_ref', 'References', 0, 0), grp('sec_pt_frames', 'Frames I like', 0, 540)] },
   );
+  /* Finished videos: renders kept in the Library. Each is the project's own render (renderId), so its notes are the
+     same notes wherever it is opened. The folder follows the money lesson: that project's new renders arrive here by
+     themselves. A folder can sit inside another: the earlier cuts are one level down. */
+  libraries.push(
+    { id: 'lbr_gl_videos', workspaceId: 'greenlight', name: 'Finished videos', description: 'Renders from the projects, kept where the team looks for them.', createdAt: ago(8 * D), updatedAt: ago(5 * H), by: 'eduardo',
+      sectionId: 'ssc_gl_work', syncProjectIds: ['prj_money_lesson'], sections: [grp('sec_vd_lessons', 'Lessons', 0, 0), grp('sec_vd_ugc', 'UGC', 1080, 0)] },
+    { id: 'lbr_gl_cuts', workspaceId: 'greenlight', parentId: 'lbr_gl_videos', sectionId: 'sec_vd_lessons', name: 'Earlier cuts', createdAt: ago(8 * D), updatedAt: ago(3 * D), by: 'eduardo',
+      sections: [grp('sec_ct_all', 'Money lesson', 0, 0)] },
+  );
+  const kept = (id: string, libraryId: string, sectionId: string, versionId: string, name: string, days: number): LibraryItem => {
+    const v = rawVersions.find((x) => x.id === versionId)!;
+    return {
+      ...lib({ id, kind: 'file', name, description: '', images: [v.poster], by: 'eduardo', usedIn: [v.projectId] }), video: v.src, libraryId, sectionId,
+      createdAt: ago(days * D), updatedAt: ago(days * D), file: { type: 'video', ext: 'mp4', duration: v.duration }, renderId: versionId,
+    };
+  };
+  library.push(
+    kept('lib_rd_money3', 'lbr_gl_videos', 'sec_vd_lessons', 'ver_money_3', 'Money lesson: Fixed costs · Main lesson v3', 0.2),
+    kept('lib_rd_hub2', 'lbr_gl_videos', 'sec_vd_ugc', 'ver_hub_2', 'Family Hub: creator UGC · Jordan v2', 0.12),
+    kept('lib_rd_spend1', 'lbr_gl_videos', 'sec_vd_ugc', 'ver_spend_1', 'Spend smarter: host explainer v1', 1),
+    kept('lib_rd_money2', 'lbr_gl_cuts', 'sec_ct_all', 'ver_money_2', 'Money lesson: Fixed costs · Main lesson v2', 3),
+    kept('lib_rd_money1', 'lbr_gl_cuts', 'sec_ct_all', 'ver_money_1', 'Money lesson: Fixed costs · Main lesson v1', 6),
+  );
+  // the top of the team's space, as someone might arrange it: two sections, and folders nobody has filed
+  { const at: Record<string, string> = { lbr_gl_brand: 'ssc_gl_brand', lbr_gl_props: 'ssc_gl_brand', lbr_gl_holiday: 'ssc_gl_work' }; libraries.forEach((l) => { if (at[l.id]) l.sectionId = at[l.id]; }); }
   let fileN = 0;
   const fileIn = (libraryId: string, sectionId: string, by: string, days: number) =>
     (name: string, o: { img?: string; video?: string; audio?: string; ext: string; duration?: number; text?: string; description?: string; tags?: string[] }): LibraryItem => ({
@@ -693,6 +718,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     libraries,
     docs,
     comps: {},
+    spaceSections: { 'greenlight:team': [{ id: 'ssc_gl_brand', title: 'Brand' }, { id: 'ssc_gl_work', title: 'Productions' }] },
     context: {
       prj_money_lesson: {
         instructions: 'Lessons for teens, 60 to 90 seconds. Every number stays on screen for at least two seconds. Lesson palette only: blue, yellow, lavender.',

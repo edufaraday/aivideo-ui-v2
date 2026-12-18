@@ -39,15 +39,35 @@ export function useScope(): [Scope, (v: Scope) => void] {
 }
 export const rememberScope = (v: Scope) => lsSet(SCOPE_KEY, v);
 
-/** the folders of a space: the team's oldest first (the kit leads), one's own newest first */
-export function foldersIn(s: State, scope: Scope): Library[] {
+/** every folder of a space, at any depth: the team's oldest first (the kit leads), one's own newest first */
+export function everyFolderIn(s: State, scope: Scope): Library[] {
   const list = sel.libraries(s).filter((l) => scopeOf(l) === scope);
   return scope === 'team' ? list.sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
+/** the folders at the top of a space */
+export const foldersIn = (s: State, scope: Scope): Library[] => everyFolderIn(s, scope).filter((l) => !l.parentId || !sel.libraryById(s, l.parentId));
+/** the folders inside a folder, oldest first */
+export const foldersInside = (s: State, id: string): Library[] => sel.libraries(s).filter((l) => l.parentId === id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+/** the folders a folder sits in, outermost first */
+export function pathOf(s: State, lib: Library): Library[] {
+  const out: Library[] = [];
+  for (let p = sel.libraryById(s, lib.parentId); p && !out.includes(p); p = sel.libraryById(s, p.parentId)) out.unshift(p);
+  return out;
+}
+/** a folder's name with where it sits: "Finished videos / Earlier cuts" */
+export const folderLabel = (s: State, lib: Library): string => [...pathOf(s, lib), lib].map((l) => l.name).join(' / ');
+/** what a folder holds, with what the folders inside it hold */
+export function deepItems(s: State, id: string): LibraryItem[] {
+  const ids = new Set([id]);
+  for (let grew = true; grew;) { grew = false; s.libraries.forEach((l) => { if (l.parentId && ids.has(l.parentId) && !ids.has(l.id)) { ids.add(l.id); grew = true; } }); }
+  return s.library.filter((i) => i.libraryId && ids.has(i.libraryId));
+}
+/** the sections at the top of a space are kept per workspace: the team's, and each person's own */
+export const spaceKey = (s: State, scope: Scope): string => `${s.workspaceId}:${scope === 'team' ? 'team' : s.viewer.personId}`;
 
 /** everything in a space, newest first */
 export function thingsIn(s: State, scope: Scope): LibraryItem[] {
-  const ids = new Set(foldersIn(s, scope).map((l) => l.id));
+  const ids = new Set(everyFolderIn(s, scope).map((l) => l.id));
   return s.library.filter((i) => i.libraryId && ids.has(i.libraryId)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
@@ -184,7 +204,7 @@ export function deleteThing(item: LibraryItem, after?: () => void) {
   toast(`Deleted ${item.name}`, { action: { label: 'Undo', run: () => actions.restoreLibraryItem(snapshot, index) } });
 }
 
-/** file a thing in another folder (and group); it keeps its kind unless the group holds one kind only */
+/** file a thing in another folder (and section); it stays what it is: a section holds anything */
 export function moveThing(id: string, libId: string, secId?: string, say?: string) {
   const st = getState();
   const it = sel.libraryItem(st, id);
@@ -193,10 +213,7 @@ export function moveThing(id: string, libId: string, secId?: string, say?: strin
   const sectionId = secId && dest.sections.some((x) => x.id === secId) ? secId : groupFor(libId, it.kind);
   if (!sectionId || (it.libraryId === libId && it.sectionId === sectionId)) return;
   const prev: Partial<LibraryItem> = { libraryId: it.libraryId, sectionId: it.sectionId, kind: it.kind };
-  const sec = sel.libraryById(getState(), libId)?.sections.find((x) => x.id === sectionId);
   actions.placeItem(id, libId, sectionId);
-  // placeItem gives a thing the kind of a one-kind group; a plain file filed among files stays a file
-  if (sec && (sec.kind === 'custom' || sec.kind === it.kind) && sel.libraryItem(getState(), id)?.kind !== it.kind) actions.updateLibraryItem(id, { kind: it.kind });
   toast(say ?? `Moved ${it.name} to ${dest.name}`, { action: { label: 'Undo', run: () => actions.updateLibraryItem(id, prev) } });
 }
 
@@ -212,11 +229,8 @@ export function castThing(id: string, to: LibraryKind) {
   const it = sel.libraryItem(getState(), id);
   if (!it || it.kind === to) return;
   const was = { kind: it.kind, sectionId: it.sectionId };
-  const lib = sel.libraryById(getState(), it.libraryId);
-  const here = lib?.sections.find((x) => x.id === it.sectionId);
-  // in a group of one kind it moves to the group of its new kind; in a group that holds anything it stays put
-  const sectionId = here && here.kind !== 'custom' && lib ? groupFor(lib.id, to) : it.sectionId;
-  actions.updateLibraryItem(id, { kind: to, sectionId, ...(to === 'voice' && !it.voice ? { voice: { accent: ACCENTS[0], settings: { stability: 0.6, style: 0.3, speed: 1 }, takes: [] } } : null) });
+  // it stays where it is filed: a section holds anything
+  actions.updateLibraryItem(id, { kind: to, ...(to === 'voice' && !it.voice ? { voice: { accent: ACCENTS[0], settings: { stability: 0.6, style: 0.3, speed: 1 }, takes: [] } } : null) });
   const a = to === 'brand' ? 'part of the brand' : to === 'file' ? 'a plain file again' : `${/^[aeiou]/i.test(KIND_LABEL[to].one) ? 'an' : 'a'} ${KIND_LABEL[to].one.toLowerCase()}`;
   toast(`${it.name} is now ${a}`, { action: { label: 'Undo', run: () => actions.updateLibraryItem(id, was) } });
 }

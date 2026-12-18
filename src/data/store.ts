@@ -5,7 +5,7 @@ import { POOLS, STATE_VERSION, media, seed, seedFolders } from './seed';
 import type {
   AvaMessage, AvaStep, GenKind, Generation, Timeline, Folder, Format, Library, LibrarySection,
   Activity, ClaudeTarget, Direction, Doc, DocBlock, LibraryItem, LibraryKind, Note, NoteStatus, Permissions, Person, Project,
-  ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect, Composition, ContextEntry, ContextSource, ProjectContext,
+  ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect, Composition, ContextEntry, ContextSource, ProjectContext, SpaceSection,
 } from './types';
 import { isTextBlock } from './types';
 
@@ -441,6 +441,12 @@ function docOf(s: State, projectId: string): Doc {
 }
 
 export type DeletedTimeline = { timeline: Timeline; versions: Version[]; notes: Note[]; comp?: Composition };
+/** a folder and every folder inside it */
+export function withChildren(s: State, id: string): string[] {
+  const out = [id];
+  for (let i = 0; i < out.length; i++) s.libraries.forEach((l) => { if (l.parentId === out[i] && !out.includes(l.id)) out.push(l.id); });
+  return out;
+}
 /** a project's context, made the first time something is kept in it */
 function ctxOf(s: State, projectId: string): ProjectContext {
   return ((s.context ??= {})[projectId] ??= { instructions: '', entries: [], fromNotes: true, ads: false });
@@ -455,6 +461,20 @@ export function renderItem(s: State, v: Version, libraryId: string, sectionId?: 
     id: uid('lib'), workspaceId: p?.workspaceId ?? s.workspaceId, libraryId, sectionId, kind: 'file', name, description: '', images: v.poster ? [v.poster] : [], video: v.src || undefined,
     tags: [], usedIn: p ? [p.id] : [], createdAt: nowIso(), updatedAt: nowIso(), by: s.viewer.personId, file: { type: 'video', ext: 'mp4', duration: v.duration }, renderId: v.id,
   };
+}
+/** Where a render goes in a folder when nobody said: the section that already holds renders of the same project,
+    else one that holds renders, else a section called Renders (made when there is none). */
+function renderHome(s: State, libraryId: string): string | undefined {
+  const l = s.libraries.find((x) => x.id === libraryId);
+  if (!l) return undefined;
+  const inFolder = s.library.filter((i) => i.libraryId === libraryId && i.renderId && l.sections.some((x) => x.id === i.sectionId));
+  if (inFolder[0]?.sectionId) return inFolder[0].sectionId;
+  const named = l.sections.find((x) => /render/i.test(x.title));
+  if (named) return named.id;
+  const id = uid('sec');
+  const y = l.sections.reduce((m, x) => Math.max(m, x.y + x.h + 80), 0);
+  l.sections.push({ id, kind: 'custom', title: 'Renders', x: 0, y, w: 1000, h: 460 });
+  return id;
 }
 export type DeletedProject = { project: Project; index: number; timelines: Timeline[]; versions: Version[]; notes: Note[]; pinned: boolean; favorite: boolean; recent: number; doc?: Doc };
 
@@ -728,7 +748,7 @@ export const actions = {
       versionIds.forEach((id) => {
         const v = s.versions.find((x) => x.id === id);
         if (!v || s.library.some((i) => i.libraryId === libraryId && i.renderId === id)) return;
-        s.library.unshift(renderItem(s, v, libraryId, sectionId));
+        s.library.unshift(renderItem(s, v, libraryId, sectionId ?? renderHome(s, libraryId)));
         n += 1;
       });
       const l = s.libraries.find((x) => x.id === libraryId);
@@ -770,7 +790,7 @@ export const actions = {
       p.updatedAt = nowIso();
       const many = s.timelines.filter((t) => t.projectId === projectId).length > 1;
       s.activity.unshift({ id: uid('act'), workspaceId: p.workspaceId, projectId, actorId: s.viewer.personId, verb: 'delivered', text: `v${v.n} of ${many ? `${p.title} · ${tl.name}` : p.title}`, versionId: id, createdAt: nowIso(), thumb: poster });
-      (s.libraries ?? []).forEach((l) => { if (l.syncProjectIds?.includes(projectId)) s.library.unshift(renderItem(s, v, l.id)); });
+      (s.libraries ?? []).forEach((l) => { if (l.syncProjectIds?.includes(projectId)) { s.library.unshift(renderItem(s, v, l.id, renderHome(s, l.id))); l.updatedAt = nowIso(); } });
       made = id;
     });
     return made;
@@ -1115,10 +1135,51 @@ export const actions = {
   },
 
   /* --- libraries (canvases of sections) --- */
-  createLibrary(name: string, description?: string): string {
+  /** A new folder: at the top of a space, or inside another folder (it is then seen by whoever sees that one). */
+  createLibrary(name: string, description?: string, at?: { parentId?: string; sectionId?: string }): string {
     const id = uid('lbr');
-    update((s) => { s.libraries.push({ id, workspaceId: s.workspaceId, name: name.trim() || 'Untitled folder', description, createdAt: nowIso(), updatedAt: nowIso(), by: s.viewer.personId, sections: [] }); });
+    update((s) => {
+      const parent = at?.parentId ? s.libraries.find((l) => l.id === at.parentId) : undefined;
+      s.libraries.push({
+        id, workspaceId: parent?.workspaceId ?? s.workspaceId, ...(parent?.ownerId ? { ownerId: parent.ownerId } : null), name: name.trim() || 'Untitled folder', description,
+        createdAt: nowIso(), updatedAt: nowIso(), by: s.viewer.personId, sections: [], ...(parent ? { parentId: parent.id } : null), ...(at?.sectionId ? { sectionId: at.sectionId } : null),
+      });
+      if (parent) parent.updatedAt = nowIso();
+    });
     return id;
+  },
+  /** put a folder under a section (of the space, or of the folder it is in), or take it out of one */
+  moveLibrary(id: string, sectionId: string | undefined) {
+    update((s) => { const l = s.libraries.find((x) => x.id === id); if (!l) return; if (sectionId) l.sectionId = sectionId; else delete l.sectionId; l.updatedAt = nowIso(); });
+  },
+  /* --- the sections at the top of a space --- */
+  addSpaceSection(key: string, title: string): string {
+    const id = uid('ssc');
+    update((s) => { ((s.spaceSections ??= {})[key] ??= []).push({ id, title: title.trim() || 'New section' }); });
+    return id;
+  },
+  renameSpaceSection(key: string, id: string, title: string) {
+    update((s) => { const x = s.spaceSections?.[key]?.find((q) => q.id === id); if (x && title.trim()) x.title = title.trim(); });
+  },
+  /** a section goes; the folders that sat under it stay, loose */
+  removeSpaceSection(key: string, id: string): { section: SpaceSection; index: number; folders: string[] } | null {
+    let out: { section: SpaceSection; index: number; folders: string[] } | null = null;
+    update((s) => {
+      const list = s.spaceSections?.[key]; if (!list) return;
+      const index = list.findIndex((q) => q.id === id); if (index < 0) return;
+      const folders = s.libraries.filter((l) => !l.parentId && l.sectionId === id).map((l) => l.id);
+      out = { section: { ...list[index] }, index, folders };
+      list.splice(index, 1);
+      s.libraries.forEach((l) => { if (folders.includes(l.id)) delete l.sectionId; });
+    });
+    return out;
+  },
+  restoreSpaceSection(key: string, d: { section: SpaceSection; index: number; folders: string[] }) {
+    update((s) => {
+      const list = ((s.spaceSections ??= {})[key] ??= []);
+      if (!list.some((q) => q.id === d.section.id)) list.splice(Math.min(d.index, list.length), 0, d.section);
+      s.libraries.forEach((l) => { if (d.folders.includes(l.id)) l.sectionId = d.section.id; });
+    });
   },
   /** this person's own library for a client (made the first time they keep something for themselves) */
   myLibrary(workspaceId = state.workspaceId): string {
@@ -1150,10 +1211,24 @@ export const actions = {
   },
   /** a folder of one's own becomes the team's (or the other way): everything in it goes with it */
   setLibraryOwner(id: string, ownerId: string | undefined) {
-    update((s) => { const l = s.libraries.find((x) => x.id === id); if (!l) return; if (ownerId) l.ownerId = ownerId; else delete l.ownerId; l.updatedAt = nowIso(); });
+    update((s) => {
+      const l = s.libraries.find((x) => x.id === id); if (!l) return;
+      // the folders inside it go with it; the section of the space it sat under does not exist on the other side
+      const all = new Set(withChildren(s, id));
+      s.libraries.forEach((x) => { if (!all.has(x.id)) return; if (ownerId) x.ownerId = ownerId; else delete x.ownerId; });
+      if (!l.parentId) delete l.sectionId;
+      l.updatedAt = nowIso();
+    });
   },
   renameLibrary(id: string, name: string) { update((s) => { const l = s.libraries.find((x) => x.id === id); if (l && name.trim()) { l.name = name.trim(); l.updatedAt = nowIso(); } }); },
-  deleteLibrary(id: string) { update((s) => { s.libraries = s.libraries.filter((l) => l.id !== id); s.library = s.library.filter((i) => i.libraryId !== id); }); },
+  /** a folder goes with the folders inside it and everything they hold */
+  deleteLibrary(id: string) {
+    update((s) => {
+      const all = new Set(withChildren(s, id));
+      s.libraries = s.libraries.filter((l) => !all.has(l.id));
+      s.library = s.library.filter((i) => !(i.libraryId && all.has(i.libraryId)));
+    });
+  },
   addSection(libraryId: string, input: { kind: LibrarySection['kind']; title?: string; x: number; y: number; w?: number; h?: number }): string {
     const id = uid('sec');
     update((s) => {
@@ -1186,13 +1261,11 @@ export const actions = {
       items.forEach((i) => { if (!s.library.some((x) => x.id === i.id)) s.library.push(i); });
     });
   },
-  /** move an item to another section (and library); in a preset section it takes that section's kind */
+  /** move an item to another section (and library); it stays the kind of thing it is */
   placeItem(itemId: string, libraryId: string, sectionId: string) {
     update((s) => {
       const i = s.library.find((x) => x.id === itemId); if (!i) return;
-      const sec = s.libraries.find((x) => x.id === libraryId)?.sections.find((q) => q.id === sectionId);
       i.libraryId = libraryId; i.sectionId = sectionId;
-      if (sec && sec.kind !== 'custom') i.kind = sec.kind;
       i.updatedAt = nowIso();
     });
   },

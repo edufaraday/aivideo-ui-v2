@@ -283,6 +283,8 @@ export interface LibrarySection {
   w: number;
   h: number;
 }
+/** A section at the top of a space (Personal or Team): a name that folders sit under. */
+export interface SpaceSection { id: string; title: string }
 export interface Library {
   id: string; // lbr_…
   workspaceId: string;
@@ -505,6 +507,8 @@ export interface State {
   comps: Record<string, Composition>;
   /** what each project has learned (key = project id) */
   context: Record<string, ProjectContext>;
+  /** the sections at the top of each space of the Library: key is `<workspace>:team` or `<workspace>:<person>` */
+  spaceSections: Record<string, SpaceSection[]>;
   /** AVA dock open/closed, and one thread per project (key = project id) or 'home' */
   avaOpen: boolean;
   ava: Record<string, AvaMessage[]>;

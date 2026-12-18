@@ -1,6 +1,6 @@
 /* What the Library's front page and a folder share (prefix lf-): a grid of things, the panel a thing opens in, the
-   sheet a new thing is made in, and the words Team and Mine. */
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+   sheet a new thing is made in, the four things a folder is filled with, and the words Personal and Team. */
+import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { Library, LibraryItem, LibraryKind } from '@/data/types';
 import { actions, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
 import { openChat } from '@/shell/side';
@@ -14,16 +14,18 @@ import { InspectorBody } from './Inspector';
 import { fromFiles } from './intake';
 import { kindsFor } from './model';
 import { Tile } from './Tiles';
-import { castThing, commitDraft, deleteThing, foldersIn, groupFor, moveThing, scopeOf, shareThing, useMaking, type Peek, type Scope } from './space';
+import { castThing, commitDraft, deleteThing, everyFolderIn, folderLabel, groupFor, moveThing, scopeOf, shareThing, useMaking, type Peek, type Scope } from './space';
+import { navigate, routes } from '@/app/router';
+import { openRender } from '@/screens/project/renders';
 
 type MenuItems = Parameters<typeof Menu>[0]['items'];
 
-/* ---------- Team and Mine ---------- */
+/* ---------- Personal and Team ---------- */
 
 /** what each space is, said once, wherever it is named */
 export const SPACE: Record<Scope, { name: string; who: string; icon: string }> = {
   team: { name: 'Team', who: 'Everyone in the studio', icon: 'users' },
-  mine: { name: 'Mine', who: 'Only you', icon: 'lock' },
+  mine: { name: 'Personal', who: 'Only you', icon: 'lock' },
 };
 
 /* ---------- a grid of things ---------- */
@@ -33,28 +35,32 @@ function thingMenu(item: LibraryItem, onOpen: (id: string) => void): MenuItems {
   const s = getState();
   const here = sel.libraryById(s, item.libraryId);
   const scope: Scope = here ? scopeOf(here) : 'team';
-  const team = foldersIn(s, 'team').filter((l) => l.id !== here?.id);
-  const mine = foldersIn(s, 'mine').filter((l) => l.id !== here?.id);
-  const out: MenuItems = [{ label: 'Open', icon: KIND_LABEL[item.kind].icon, onSelect: () => onOpen(item.id) }];
+  const team = everyFolderIn(s, 'team').filter((l) => l.id !== here?.id);
+  const mine = everyFolderIn(s, 'mine').filter((l) => l.id !== here?.id);
+  const render = item.renderId ? sel.version(s, item.renderId) : undefined;
+  const out: MenuItems = [{ label: render ? 'Open the render' : 'Open', icon: render ? 'render' : KIND_LABEL[item.kind].icon, onSelect: () => onOpen(item.id) }];
+  // a render knows the project it came from
+  if (render) out.push({ label: 'Open its project', icon: 'film', onSelect: () => navigate(routes.project(render.projectId, { tl: sel.timelines(s, render.projectId)[0]?.id === render.timelineId ? undefined : render.timelineId })) });
   // a plain picture or clip can become a character, a product or a style; a sound can become a voice
-  const casts = item.kind === 'file' ? kindsFor(item).filter((k) => k === 'character' || k === 'product' || k === 'style' || k === 'voice') : [];
+  const casts = item.kind === 'file' && !item.renderId ? kindsFor(item).filter((k) => k === 'character' || k === 'product' || k === 'style' || k === 'voice') : [];
   if (casts.length) {
     out.push('sep', { header: 'Make it a' });
     casts.forEach((k) => out.push({ label: KIND_LABEL[k].one, icon: KIND_LABEL[k].icon, onSelect: () => castThing(item.id, k) }));
   }
   if (scope === 'mine') {
-    if (team.length) out.push('sep', { header: 'Share with the team, in' }, ...team.map((l) => ({ label: l.name, icon: 'users', onSelect: () => shareThing(item.id, l.id) })));
-    if (mine.length) out.push('sep', { header: 'Move to' }, ...mine.map((l) => ({ label: l.name, icon: 'folder', onSelect: () => moveThing(item.id, l.id) })));
+    if (team.length) out.push('sep', { header: 'Share with the team, in' }, ...team.map((l) => ({ label: folderLabel(s, l), icon: 'users', onSelect: () => shareThing(item.id, l.id) })));
+    if (mine.length) out.push('sep', { header: 'Move to' }, ...mine.map((l) => ({ label: folderLabel(s, l), icon: 'folder', onSelect: () => moveThing(item.id, l.id) })));
   } else {
-    if (team.length) out.push('sep', { header: 'Move to' }, ...team.map((l) => ({ label: l.name, icon: 'folder', onSelect: () => moveThing(item.id, l.id) })));
-    out.push('sep', { label: 'Keep a copy in Mine', icon: 'lock', onSelect: () => {
+    if (team.length) out.push('sep', { header: 'Move to' }, ...team.map((l) => ({ label: folderLabel(s, l), icon: 'folder', onSelect: () => moveThing(item.id, l.id) })));
+    out.push('sep', { label: 'Keep a copy in Personal', icon: 'lock', onSelect: () => {
       const { id: _id, ...rest } = structuredClone(item);
       const lib = actions.myLibrary();
       const id = actions.addLibraryItem({ ...rest, usedIn: [], libraryId: lib, sectionId: groupFor(lib, item.kind) });
-      toast(`A copy of ${item.name} is in Mine`, { action: { label: 'Undo', run: () => actions.deleteLibraryItem(id) } });
+      toast(`A copy of ${item.name} is in Personal`, { action: { label: 'Undo', run: () => actions.deleteLibraryItem(id) } });
     } });
   }
-  out.push('sep', { label: 'Delete', icon: 'trash', danger: true, onSelect: () => deleteThing(item) });
+  // a render taken out of a folder is still the project's: only its place here goes
+  out.push('sep', { label: render ? 'Remove from this folder' : 'Delete', icon: 'trash', danger: true, onSelect: () => deleteThing(item) });
   return out;
 }
 
@@ -72,24 +78,53 @@ export function ThingGrid({ items, selectedId, showBy, onOpen, lead, dim }: {
   const s = useAppState();
   const making = useMaking();
   const studio = s.viewer.role === 'studio';
+  const live = useRef({ onOpen });
+  live.current = { onOpen };
+  /** a render opens as a render, with its notes: the same viewer the project uses */
+  const open = useCallback((id: string) => { if (!openAsRender(id)) live.current.onOpen(id); }, []);
   return (
     <div className="lf-grid">
       {lead}
       {items.map((it) => (
-        <div key={it.id} className={`lf-thing${making.has(it.id) ? ' is-making' : ''}${dim && !dim.has(it.id) ? ' is-dim' : ''}`}>
-          <Tile item={it} onOpen={onOpen} selected={selectedId === it.id} />
+        <div key={it.id} className={`lf-thing${making.has(it.id) ? ' is-making' : ''}${dim && !dim.has(it.id) ? ' is-dim' : ''}${it.renderId ? ' is-render' : ''}`}>
+          <Tile item={it} onOpen={open} selected={selectedId === it.id} />
+          {it.renderId ? <RenderMark item={it} /> : null}
           {making.has(it.id) ? <span className="lf-making" aria-live="polite">AVA is drawing it</span> : null}
           {showBy ? <span className="lf-by"><Avatar person={sel.person(s, it.by)} size="xs" title={`Made by ${sel.person(s, it.by).name}`} /></span> : null}
           {studio ? (
             <Menu
               align="end" width={236}
-              items={thingMenu(it, onOpen)}
+              items={thingMenu(it, open)}
               trigger={(t) => <button type="button" className="lf-more" aria-label={`More for ${it.name}`} title="More" {...t}><Icon name="more" size={15} /></button>}
             />
           ) : null}
         </div>
       ))}
     </div>
+  );
+}
+
+/** A thing that is a render opens in the render viewer (true), with the notes that belong to it. */
+export function openAsRender(itemId: string): boolean {
+  const s = getState();
+  const it = sel.libraryItem(s, itemId);
+  if (!it?.renderId || !sel.version(s, it.renderId)) return false;
+  openRender(it.renderId);
+  return true;
+}
+
+/** what marks a render among the files of a folder: that it is one, and the notes waiting on it */
+export function RenderMark({ item }: { item: LibraryItem }) {
+  const s = useAppState();
+  const v = item.renderId ? sel.version(s, item.renderId) : undefined;
+  if (!v) return null;
+  const all = s.notes.filter((n) => n.versionId === v.id);
+  const open = all.filter((n) => n.status === 'open' || n.status === 'claude').length;
+  return (
+    <span className="lf-render" title={`A render of ${sel.project(s, v.projectId)?.title ?? 'a project'}${all.length ? `, ${all.length} ${all.length === 1 ? 'note' : 'notes'}` : ''}`}>
+      <Icon name="render" size={13} />Render
+      {all.length ? <b className={open ? 'is-open' : ''}><Icon name="note" size={12} />{open || all.length}</b> : null}
+    </span>
   );
 }
 
@@ -191,8 +226,8 @@ export function MakeSheet({ making, onChange, onDone }: {
     onDone(id, libId);
   };
   const scope: Scope = lib ? scopeOf(lib) : 'team';
-  const dest = (l: Library) => ({ label: l.name, checked: l.id === libId, onSelect: () => onChange({ ...making, libId: l.id, secId: undefined }) });
-  const team = foldersIn(s, 'team'), mine = foldersIn(s, 'mine');
+  const dest = (l: Library) => ({ label: folderLabel(s, l), checked: l.id === libId, onSelect: () => onChange({ ...making, libId: l.id, secId: undefined }) });
+  const team = everyFolderIn(s, 'team'), mine = everyFolderIn(s, 'mine');
   const where = (
     <Menu
       placement="top" width={260}
@@ -219,11 +254,35 @@ export function MakeSheet({ making, onChange, onDone }: {
   );
 }
 
+/** What a folder (or the top of a space) is filled with, always the same four, in the same order:
+    a section, a folder, files from the computer, renders from the projects. */
+export function FolderActions({ onSection, onFolder, onFiles, onRender, children }: {
+  onSection: () => void;
+  onFolder: () => void;
+  onFiles: (files: File[]) => void;
+  onRender: () => void;
+  /** at the end of the row, set apart: what is made here (characters, styles, voices…) */
+  children?: ReactNode;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="lf-acts" role="toolbar" aria-label="Add">
+      <button type="button" className="lf-act" onClick={onSection}><Icon name="divider" size={16} />New section</button>
+      <button type="button" className="lf-act" onClick={onFolder}><Icon name="folder" size={16} />New folder</button>
+      <button type="button" className="lf-act" onClick={() => input.current?.click()}><Icon name="upload" size={16} />Upload</button>
+      <button type="button" className="lf-act" onClick={onRender}><Icon name="render" size={16} />Add render</button>
+      <input ref={input} type="file" multiple hidden accept="image/*,video/*,audio/*" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) onFiles(f); }} />
+      {children ? <><span className="spacer" />{children}</> : null}
+    </div>
+  );
+}
+
 /** "New": the four kinds people make most, then the rest, a folder, and files from the computer */
 export function NewMenu({ onKind, onFolder, onFiles, label = 'New', quiet }: {
   onKind: (k: LibraryKind) => void;
   onFolder?: () => void;
-  onFiles: (files: File[]) => void;
+  /** left out where Upload has its own button: the menu then makes resources only */
+  onFiles?: (files: File[]) => void;
   label?: string;
   quiet?: boolean;
 }) {
@@ -236,13 +295,13 @@ export function NewMenu({ onKind, onFolder, onFiles, label = 'New', quiet }: {
         items={[
           { header: 'Make' }, kind('character'), kind('style'), kind('voice'), kind('product'),
           'sep', { label: 'Brand item', icon: KIND_LABEL.brand.icon, onSelect: () => onKind('brand') }, kind('skill'),
-          'sep',
+          ...(onFolder || onFiles ? ['sep' as const] : []),
           ...(onFolder ? [{ label: 'Folder', icon: 'folder', onSelect: onFolder }] : []),
-          { label: 'Upload files', icon: 'upload', onSelect: () => input.current?.click() },
+          ...(onFiles ? [{ label: 'Upload files', icon: 'upload', onSelect: () => input.current?.click() }] : []),
         ]}
         trigger={(t) => <button type="button" className={quiet ? 'btn sm lf-new' : 'btn ink sm lf-new'} {...t}><Icon name="plus" size={15} />{label}</button>}
       />
-      <input ref={input} type="file" multiple hidden accept="image/*,video/*,audio/*" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) onFiles(f); }} />
+      <input ref={input} type="file" multiple hidden accept="image/*,video/*,audio/*" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) onFiles?.(f); }} />
     </>
   );
 }

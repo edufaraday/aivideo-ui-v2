@@ -2,12 +2,14 @@
 
    Someone comes here to find a character, to make a new one, to see what a teammate made, or to put things away
    for later. So the page answers three questions in the order they are asked:
-   - Whose? Two words at the top, Team and Mine. Team is what the whole studio shares, and everything in it says
-     who made it; Mine is what only this person sees.
+   - Whose? Two words at the top, Personal and Team, and nothing else. Team is what the whole studio shares;
+     Personal is what only this person sees.
    - What kind? Characters, Styles, Voices and Products: each gathers its things from every folder of the space,
      shows a few of them on its face, and makes a new one from its own corner.
-   - Where? Folders, which hold anything (the kinds above, and plain clips, pictures and sound). A folder shows
-     what is inside it through its cover, so it does not have to be opened to be recognised.
+   - Where? Folders, which hold anything (resources, plain files, renders from the projects, other folders). A
+     folder shows what is inside it through its cover. Sections are names the folders sit under: any name, made,
+     renamed and removed here. The top of a space is filled like a folder is, with the same four things in the
+     same row: New section, New folder, Upload, Add render.
    Under them, the newest files from the projects, and the way to all of them. One field looks through everything.
    A kind's own page (/library/character) is the same page with one kind in it. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from 'react';
@@ -15,15 +17,17 @@ import type { Library, LibraryItem, LibraryKind } from '@/data/types';
 import { actions, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
 import { Link, navigate, routes, setQuery, useLocation } from '@/app/router';
 import { Icon } from '@/ui/Icon';
-import { Avatar, Dialog } from '@/ui/parts';
+import { Dialog, Menu } from '@/ui/parts';
 import { toast } from '@/ui/toast';
 import { find, useAssets } from './assets';
 import { matches, things } from './bits';
 import { Face } from './Browser';
 import { oneWord } from './Create';
 import { fileUnplaced, unplaced } from './model';
-import { Bars, bringFiles, ItemPanel, MakeSheet, NewMenu, NewTile, PeekSheet, SPACE, startMaking, ThingGrid, type Making } from './parts';
-import { faceOf, foldersIn, holds, makersOf, peekOf, rememberScope, SHELVES, thingsIn, useScope, type Scope } from './space';
+import { AddRenderDialog } from './AddRender';
+import { Bars, bringFiles, FolderActions, ItemPanel, MakeSheet, NewMenu, NewTile, PeekSheet, SPACE, startMaking, ThingGrid, type Making } from './parts';
+import { deepItems, everyFolderIn, faceOf, foldersIn, holds, peekOf, rememberScope, SHELVES, spaceKey, thingsIn, useScope, type Scope } from './space';
+import { InlineTitle } from './bits';
 import './library.css';
 import './browser.css';
 import './front.css';
@@ -57,7 +61,12 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
   const shown = useMemo(() => all.filter((i) => (!kind || i.kind === kind) && (!by || i.by === by) && (!term || matches(i, term))), [all, kind, by, term]);
 
   const [making, setMaking] = useState<Making | null>(null);
-  const [naming, setNaming] = useState(false);
+  /** New folder says where: the top of the space, or one of its sections */
+  const [naming, setNaming] = useState<{ section?: string } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const key = spaceKey(s, scope);
+  const sections = s.spaceSections?.[key] ?? [];
   const field = useRef<HTMLInputElement>(null);
   const page = useRef<HTMLDivElement>(null);
 
@@ -107,21 +116,41 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
     void bringFiles(files, dest);
   };
   const newFolder = (name: string) => {
-    const id = actions.createLibrary(name);
-    if (scope === 'mine') actions.setLibraryOwner(id, me);
-    setNaming(false);
+    const id = actions.createLibrary(name, undefined, { sectionId: naming?.section });
+    if (scope === 'mine') { actions.setLibraryOwner(id, me); if (naming?.section) actions.moveLibrary(id, naming.section); }
+    setNaming(null);
     navigate(routes.library(id));
   };
+  const newSection = () => {
+    const id = actions.addSpaceSection(key, 'New section');
+    setRenaming(id);
+    requestAnimationFrame(() => document.querySelector(`.lf [data-sec="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  };
+  const removeSection = (id: string, title: string) => {
+    const d = actions.removeSpaceSection(key, id);
+    if (d) toast(d.folders.length ? `Removed ${title}. Its folders are still here.` : `Removed ${title}`, { action: { label: 'Undo', run: () => actions.restoreSpaceSection(key, d) } });
+  };
+  /** a folder's cover, with where it can be put */
+  const card = (l: Library) => (
+    <FolderCard
+      key={l.id} lib={l} items={deepItems(s, l.id)} team={scope === 'team'} onFiles={studio ? (f) => upload(f, l.id) : undefined}
+      menu={studio && sections.length ? [
+        { label: 'Open', icon: 'folder', onSelect: () => navigate(routes.library(l.id)) },
+        'sep', { header: 'Put under' },
+        ...sections.map((x) => ({ label: x.title, checked: l.sectionId === x.id, onSelect: () => actions.moveLibrary(l.id, x.id) })),
+        ...(l.sectionId && sections.some((x) => x.id === l.sectionId) ? [{ label: 'No section', onSelect: () => actions.moveLibrary(l.id, undefined) }] : []),
+      ] : undefined}
+    />
+  );
 
   /* ---------- what the page shows ---------- */
 
   const count = (k: LibraryKind) => all.filter((i) => i.kind === k);
-  const makers = useMemo(() => makersOf(all), [all]);
   const files = useMemo(() => {
     const own = assets.filter((a) => a.made !== 'Saved' && (scope === 'team' || a.by === me));
     return term ? find(own, { q: term, type: 'all', project: '', when: 'any' }) : own;
   }, [assets, scope, me, term]);
-  const hitFolders = term && !kind ? folders.filter((l) => l.name.toLowerCase().includes(term.toLowerCase())) : [];
+  const hitFolders = term && !kind ? everyFolderIn(s, scope).filter((l) => l.name.toLowerCase().includes(term.toLowerCase())) : [];
   const K = kind ? KIND_LABEL[kind] : null;
   const person = by ? sel.person(s, by) : null;
 
@@ -130,16 +159,7 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
       {kind ? <Link to={`${routes.library()}?in=${scope}`} className="ib lf-back" aria-label="Back to the Library" title="Library"><Icon name="chevronLeft" /></Link> : null}
       <h1 className="lf-title">{K ? K.many : 'Library'}</h1>
       {studio ? <div className="lf-spaces" role="group" aria-label="Whose library">
-        {(['team', 'mine'] as Scope[]).map((v) => (
-          <button key={v} type="button" aria-pressed={scope === v} onClick={() => setScope(v)} title={SPACE[v].who}>
-            {v === 'team' ? (
-              <span className="lf-spaces-f" aria-hidden="true">{s.people.filter((p) => p.org === 'studio' && p.id !== me).slice(0, 3).map((p) => <Avatar key={p.id} person={p} size="xs" />)}</span>
-            ) : (
-              <span className="lf-spaces-f" aria-hidden="true"><Avatar person={sel.person(s, me)} size="xs" /></span>
-            )}
-            {SPACE[v].name}
-          </button>
-        ))}
+        {(['mine', 'team'] as Scope[]).map((v) => <button key={v} type="button" aria-pressed={scope === v} onClick={() => setScope(v)} title={SPACE[v].who}>{SPACE[v].name}</button>)}
       </div> : null}
       <span className="spacer" />
       <label className="lf-search">
@@ -152,7 +172,7 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
         />
         {q ? <button type="button" className="lf-search-x" onClick={() => { setQ(''); field.current?.focus(); }} aria-label="Clear the search"><Icon name="close" size={13} /></button> : <kbd aria-hidden="true">/</kbd>}
       </label>
-      {studio ? <NewMenu onKind={make} onFolder={kind ? undefined : () => setNaming(true)} onFiles={(f) => upload(f)} /> : null}
+      {studio && kind ? <NewMenu onKind={make} label={`New ${oneWord(kind)}`} /> : null}
     </header>
   );
 
@@ -162,20 +182,6 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
         <Icon name={SPACE[scope].icon} size={14} />
         {!studio ? `What the studio keeps for ${ws.name}.` : scope === 'team' ? `Shared with everyone who works on ${ws.name}.` : 'Only you see what is here. Share a thing when the team should have it.'}
       </p>
-      {scope === 'team' && makers.length > 1 ? (
-        <div className="lf-people" role="group" aria-label="Made by">
-          <span className="lf-people-l">Made by</span>
-          {makers.slice(0, 7).map((id) => {
-            const p = sel.person(s, id);
-            return (
-              <button key={id} type="button" aria-pressed={by === id} onClick={() => setQuery({ by: by === id ? null : id })} title={id === me ? 'You' : p.name}>
-                <Avatar person={p} size="sm" title={id === me ? 'You' : p.name} />
-                <span>{id === me ? 'You' : p.short}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
     </div>
   );
 
@@ -200,7 +206,7 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
         {hitFolders.length ? (
           <section className="lf-sec">
             <h2 className="lf-h">Folders</h2>
-            <div className="lf-folders">{hitFolders.map((l) => <FolderCard key={l.id} lib={l} items={all.filter((i) => i.libraryId === l.id)} team={scope === 'team'} />)}</div>
+            <div className="lf-folders">{hitFolders.map((l) => <FolderCard key={l.id} lib={l} items={deepItems(s, l.id)} team={scope === 'team'} />)}</div>
           </section>
         ) : null}
         {groups.map((g) => (
@@ -226,19 +232,52 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
             {SHELVES.map((k) => <KindCard key={k} kind={k} items={count(k)} scope={scope} studio={studio} onNew={() => make(k)} />)}
           </div>
         </section>
-        <section className="lf-sec">
-          <h2 className="lf-h">Folders</h2>
-          <div className="lf-folders">
-            {folders.map((l) => <FolderCard key={l.id} lib={l} items={all.filter((i) => i.libraryId === l.id)} team={scope === 'team'} onFiles={studio ? (f) => upload(f, l.id) : undefined} />)}
-            {studio ? (
-              <button type="button" className="lf-folder is-new" onClick={() => setNaming(true)}>
-                <span className="lf-folder-back" aria-hidden="true" />
-                <span className="lf-folder-plus" aria-hidden="true"><Icon name="plus" size={20} /></span>
-                <span className="lf-folder-front"><b>New folder</b></span>
-              </button>
-            ) : null}
-          </div>
-        </section>
+        {studio ? (
+          <FolderActions onSection={newSection} onFolder={() => setNaming({})} onFiles={(f) => upload(f)} onRender={() => setAdding(true)}>
+            <NewMenu quiet label="New resource" onKind={make} />
+          </FolderActions>
+        ) : null}
+        {(() => {
+          const loose = folders.filter((l) => !l.sectionId || !sections.some((x) => x.id === l.sectionId));
+          return (
+            <>
+              {loose.length || !sections.length ? (
+                <section className="lf-sec">
+                  <h2 className="lf-h">Folders{loose.length ? <span className="n">{loose.length}</span> : null}</h2>
+                  {loose.length ? <div className="lf-folders">{loose.map(card)}</div> : <p className="lf-group-empty">{studio ? 'No folders yet. Start with New folder, or drop files anywhere on the page.' : 'No folders yet.'}</p>}
+                </section>
+              ) : null}
+              {sections.map((sec) => {
+                const list = folders.filter((l) => l.sectionId === sec.id);
+                return (
+                  <section key={sec.id} data-sec={sec.id} className="lf-sec lf-group">
+                    <h2 className="lf-group-h">
+                      {renaming === sec.id ? (
+                        <InlineTitle value={sec.title} label="Section name" className="lb-sh-tin" onDone={(v) => { setRenaming(null); const x = v?.trim(); if (x && x !== sec.title) actions.renameSpaceSection(key, sec.id, x); }} />
+                      ) : <span onDoubleClick={studio ? () => setRenaming(sec.id) : undefined} title={studio ? 'Double-click to rename' : undefined}>{sec.title}</span>}
+                      <span className="n">{list.length}</span>
+                      {studio ? (
+                        <>
+                          <button type="button" className="ib sm" onClick={() => setNaming({ section: sec.id })} aria-label={`New folder in ${sec.title}`} title={`New folder in ${sec.title}`}><Icon name="plus" /></button>
+                          <Menu
+                            width={200}
+                            items={[
+                              { label: 'Rename', icon: 'text', onSelect: () => setRenaming(sec.id) },
+                              'sep',
+                              { label: 'Remove section', icon: 'trash', danger: true, onSelect: () => removeSection(sec.id, sec.title) },
+                            ]}
+                            trigger={(x) => <button type="button" className="ib sm" aria-label={`More for ${sec.title}`} title="More" {...x}><Icon name="more" /></button>}
+                          />
+                        </>
+                      ) : null}
+                    </h2>
+                    {list.length ? <div className="lf-folders">{list.map(card)}</div> : <p className="lf-group-empty">{studio ? 'No folders under this section yet. Press + for a new one, or put one here from its menu.' : 'Nothing here yet.'}</p>}
+                  </section>
+                );
+              })}
+            </>
+          );
+        })()}
         {files.length ? (
           <section className="lf-sec">
             <h2 className="lf-h">{scope === 'team' ? 'Latest from projects' : 'Files you added to projects'}<Link className="lf-all" to="/library/files">All {assets.length.toLocaleString()} files<Icon name="arrowRight" size={14} /></Link></h2>
@@ -260,7 +299,8 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
       </div>
       {itemId ? <ItemPanel itemId={itemId} onClose={close} /> : null}
       {making ? <MakeSheet making={making} onChange={setMaking} onDone={made} /> : null}
-      <NameFolder open={naming} scope={scope} onClose={() => setNaming(false)} onCreate={newFolder} />
+      <NameFolder open={!!naming} scope={scope} inside={naming?.section ? sections.find((x) => x.id === naming.section)?.title : undefined} onClose={() => setNaming(null)} onCreate={newFolder} />
+      <AddRenderDialog open={adding} onClose={() => setAdding(false)} scope={scope} />
     </div>
   );
 }
@@ -300,13 +340,12 @@ function KindCard({ kind, items, scope, studio, onNew }: { kind: LibraryKind; it
 
 /* ---------- a folder: what is inside shows through its cover ---------- */
 
-export function FolderCard({ lib, items, team, onFiles }: { lib: Library; items: LibraryItem[]; team: boolean; onFiles?: (files: File[]) => void }) {
-  const s = useAppState();
+export function FolderCard({ lib, items, team, onFiles, menu }: { lib: Library; items: LibraryItem[]; team: boolean; onFiles?: (files: File[]) => void; menu?: Parameters<typeof Menu>[0]['items'] }) {
   const peek = useMemo(() => peekOf(lib, items, 3), [lib, items]);
-  const makers = makersOf(items).slice(0, 3);
   const [over, setOver] = useState(false);
   const hasFiles = (e: DragEvent) => !!onFiles && [...e.dataTransfer.types].includes('Files');
-  return (
+  const follows = (lib.syncProjectIds ?? []).length > 0;
+  const cover = (
     <Link
       to={routes.library(lib.id)}
       className={`lf-folder n${peek.length}${over ? ' is-over' : ''}`}
@@ -323,11 +362,17 @@ export function FolderCard({ lib, items, team, onFiles }: { lib: Library; items:
       <span className="lf-folder-front">
         <b className="ellipsis">{lib.name}</b>
         <span className="lf-folder-m ellipsis">{over ? 'Drop to add here' : items.length ? holds(items, 2) : 'Empty'}</span>
-        {team ? (
-          <span className="lf-folder-by" aria-label={`Made by ${makers.map((id) => sel.person(s, id).short).join(', ')}`}>{makers.map((id) => <Avatar key={id} person={sel.person(s, id)} size="xs" />)}</span>
-        ) : <span className="lf-folder-by"><Icon name="lock" size={13} /></span>}
+        {follows ? <span className="lf-folder-by" title="New renders of a project arrive here by themselves"><Icon name="link" size={13} /></span>
+          : team ? null : <span className="lf-folder-by"><Icon name="lock" size={13} /></span>}
       </span>
     </Link>
+  );
+  if (!menu?.length) return cover;
+  return (
+    <div className="lf-fw">
+      {cover}
+      <Menu align="end" width={220} items={menu} trigger={(t) => <button type="button" className="lf-more" aria-label={`More for ${lib.name}`} title="More" {...t}><Icon name="more" size={15} /></button>} />
+    </div>
   );
 }
 
@@ -350,7 +395,7 @@ function FileStrip({ files }: { files: ReturnType<typeof useAssets> }) {
 
 /* ---------- a new folder: one field ---------- */
 
-function NameFolder({ open, scope, onClose, onCreate }: { open: boolean; scope: Scope; onClose: () => void; onCreate: (name: string) => void }) {
+export function NameFolder({ open, scope, inside, onClose, onCreate }: { open: boolean; scope: Scope; /** the folder or section it will sit in */ inside?: string; onClose: () => void; onCreate: (name: string) => void }) {
   const [name, setName] = useState('');
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => { if (open) { setName(''); const t = window.setTimeout(() => ref.current?.focus(), 30); return () => window.clearTimeout(t); } }, [open]);
@@ -359,7 +404,7 @@ function NameFolder({ open, scope, onClose, onCreate }: { open: boolean; scope: 
     <Dialog open={open} onClose={onClose} title="New folder" width={420} footer={<button type="submit" form="lf-newfolder" className="btn ink" disabled={!name.trim()}>Create</button>}>
       <form id="lf-newfolder" className="lf-nf" onSubmit={submit}>
         <input ref={ref} className="input" value={name} maxLength={60} autoComplete="off" placeholder="Name" aria-label="Folder name" onChange={(e) => setName(e.target.value)} />
-        <p><Icon name={SPACE[scope].icon} size={14} />{scope === 'team' ? 'The team sees it and what goes in it.' : 'Only you see it, until you share it.'}</p>
+        <p><Icon name={SPACE[scope].icon} size={14} />{inside ? `In ${inside}. ` : ''}{scope === 'team' ? 'The team sees it and what goes in it.' : 'Only you see it, until you share it.'}</p>
       </form>
     </Dialog>
   );
