@@ -194,9 +194,9 @@ export interface Note {
 }
 
 /* ---------- the Doc: one page per project. The brief, the script, the plan: whatever needs writing down. ---------- */
-export type DocBlockType = 'p' | 'h' | 'task' | 'li' | 'quote' | 'media' | 'frame' | 'gallery' | 'cut';
+export type DocBlockType = 'p' | 'h' | 'task' | 'li' | 'ol' | 'quote' | 'hr' | 'media' | 'frame' | 'gallery' | 'cut';
 /** the kinds of block that are a line of writing (the rest show something: media, a frame, the video) */
-export const isTextBlock = (t: DocBlockType): boolean => t === 'p' || t === 'h' || t === 'task' || t === 'li' || t === 'quote';
+export const isTextBlock = (t: DocBlockType): boolean => t === 'p' || t === 'h' || t === 'task' || t === 'li' || t === 'ol' || t === 'quote';
 
 /** one picture, clip or sound in the page. Made here or kept in the project's media it points at that (`gen`) and
     follows it, so a picture still being made shows up the moment it is ready; anything else carries itself. */
@@ -219,8 +219,10 @@ export interface DocMedia {
 export interface DocBlock {
   id: string; // blk_…
   type: DocBlockType;
-  /** the line's text: inline HTML limited to <b>, <i> and <a> */
+  /** the line's text: inline HTML limited to <b>, <i>, <u>, <s>, <code> and <a> */
   html: string;
+  /** how a sentence is set on the page; left when nothing is said */
+  align?: 'center' | 'right';
   /** bumped when something other than the person typing changes the text, so the line redraws */
   rev?: number;
   /* a task is a line with a name and a date */

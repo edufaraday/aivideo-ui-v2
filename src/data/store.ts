@@ -912,6 +912,16 @@ export const actions = {
       touchBrief(s, d);
     });
   },
+  /** the page as it stood a moment ago (Undo, Redo): every line is drawn again */
+  docSet(projectId: string, blocks: DocBlock[]) {
+    update((s) => {
+      const d = docOf(s, projectId);
+      touchDoc(s, d);
+      const rev = Math.max(0, ...d.blocks.map((b) => b.rev ?? 0), ...blocks.map((b) => b.rev ?? 0)) + 1;
+      d.blocks = structuredClone(blocks).map((b) => ({ ...b, rev }));
+      touchBrief(s, d);
+    });
+  },
   /** change a line from outside it: its kind, who it is for, when it is due, its text */
   docPatch(projectId: string, blockId: string, patch: Partial<Omit<DocBlock, 'id'>>) {
     update((s) => {

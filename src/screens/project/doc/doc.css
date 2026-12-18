@@ -254,3 +254,67 @@ button.dv-who:hover, button.dv-due:hover, .dv-go:hover, .dv-meta [aria-expanded=
   .dv-pin.has { right: -12px; }
   .dv-pin.has:empty { right: -10px; }
 }
+
+/* ====================================================================================================
+   Round 6. How a line is set: one toolbar, floating near the bottom of the page and centred on it.
+   It never covers the line being written (the page scrolls clear of it) and never takes the caret.
+   ==================================================================================================== */
+.dv-fmt-w { position: sticky; bottom: 22px; z-index: 7; height: 0; display: flex; justify-content: center; align-items: flex-end; pointer-events: none; container: dvfmt / inline-size; }
+.dv-fmt {
+  pointer-events: auto; flex: none; display: flex; align-items: center; gap: 1px; max-width: 100%; padding: 5px; border-radius: 18px;
+  background: color-mix(in srgb, var(--bg-raise) 86%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow: var(--shadow-float); transition: opacity var(--t-med) var(--ease);
+  animation: dv-fmt-in var(--t-slow) var(--ease-out) both;
+}
+@keyframes dv-fmt-in { from { opacity: 0; transform: translateY(10px); } }
+/* no caret on the page: the toolbar waits, quieter */
+.dv-fmt.is-idle { opacity: .72; }
+.dv-fmt:hover, .dv-fmt:focus-within { opacity: 1; }
+.dv-fmt-g { display: contents; }
+.dv-fmt-b {
+  flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 11px; background: none; color: var(--ink-2); cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast), transform var(--t-fast);
+}
+.dv-fmt-b .ic { stroke-width: 1.75; }
+.dv-fmt-b:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+.dv-fmt-b:active:not(:disabled) { transform: scale(.94); }
+.dv-fmt-b[aria-pressed="true"] { background: var(--surface-3); color: var(--ink); }
+.dv-fmt-b:disabled, .dv-fmt-style:disabled { color: var(--faint); opacity: .55; cursor: default; }
+.dv-fmt-b:focus-visible, .dv-fmt-style:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
+.dv-fmt-style {
+  flex: none; display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 132px; height: 34px; padding: 0 9px 0 12px; border: 0; border-radius: 11px;
+  background: none; color: var(--ink); font: 500 13.5px/1 var(--font-ui); cursor: pointer; transition: background var(--t-fast) var(--ease);
+}
+.dv-fmt-style .ic { flex: none; color: var(--mute); }
+.dv-fmt-style:hover:not(:disabled), .dv-fmt-style[aria-expanded="true"] { background: var(--surface-2); }
+.dv-fmt-sep { flex: none; width: 1px; height: 18px; margin: 0 5px; background: var(--line-2); }
+/* a narrower page keeps the essentials */
+@container dvfmt (max-width: 720px) { .dv-fmt .is-more, .dv-fmt-g.is-undo { display: none; } .dv-fmt-style { width: 122px; } }
+@container dvfmt (max-width: 560px) { .dv-fmt-style, .dv-fmt-style + .dv-fmt-sep { display: none; } }
+@container dvfmt (max-width: 420px) { .dv-fmt-b { width: 30px; } .dv-fmt-sep { margin: 0 3px; } }
+/* with the toolbar there, the words selected only offer what is about them: show them, note them */
+.dv-bar-fmt { display: none; }
+/* the last line can always be scrolled clear of the toolbar */
+.dv:not(.ro) .dv-scroll { scroll-padding-bottom: max(30vh, 120px); }
+
+/* what the toolbar sets */
+.dv-ed u { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.dv-ed s { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--mute); }
+.dv-ed code { padding: 1px 6px; border-radius: 6px; background: var(--surface-2); font: 500 .88em/1.4 var(--font-mono); color: var(--ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.dv-b.al-center .dv-ed { text-align: center; }
+.dv-b.al-right .dv-ed { text-align: right; }
+.dv-b.t-quote.al-center .dv-ed, .dv-b.t-quote.al-right .dv-ed { padding-left: 0; border-left: 0; }
+.dv-b.t-quote.al-right .dv-ed { padding-right: 18px; border-right: 2px solid var(--line-2); }
+.dv-num { flex: none; min-width: 22px; margin: 0 0 0 2px; text-align: right; font-size: 16.5px; line-height: 1.65; font-variant-numeric: tabular-nums; color: var(--mute); user-select: none; }
+.dv-b.t-hr { align-items: center; padding: 16px 0; }
+.dv-b.t-hr hr { flex: 1; height: 1px; margin: 0; border: 0; background: var(--line-2); }
+.dv-hr-x { position: absolute; right: -44px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--faint); opacity: 0; cursor: pointer; transition: opacity var(--t-fast), background var(--t-fast), color var(--t-fast); }
+.dv-b.t-hr:hover .dv-hr-x, .dv-hr-x:focus-visible { opacity: 1; }
+.dv-hr-x:hover { background: var(--surface); color: var(--ink); }
+
+/* a phone keeps the page: formatting stays with the selected words there */
+@media (max-width: 760px) {
+  .dv-fmt-w { display: none; }
+  .dv-bar-fmt { display: revert; }
+  .dv-hr-x { right: -6px; opacity: 1; background: var(--bg); }
+}

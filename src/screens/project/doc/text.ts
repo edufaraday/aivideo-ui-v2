@@ -1,9 +1,9 @@
 /* Editing one line of text in a contentEditable: what the caret is doing, and keeping the markup to what a brief
-   needs (bold, italic, links). */
+   needs (bold, italic, underline, strikethrough, code, links). */
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** Whatever the browser put in the line → text with <b>, <i> and <a> only. */
+/** Whatever the browser put in the line → text with <b>, <i>, <u>, <s>, <code> and <a> only. */
 export function clean(html: string): string {
   if (!/[<& ]/.test(html)) return html;
   const t = document.createElement('template');
@@ -18,6 +18,9 @@ export function clean(html: string): string {
     if (tag === 'BR') return '';
     if (tag === 'B' || tag === 'STRONG' || /font-weight:\s*(bold|[6-9]00)/.test(style)) return inner ? `<b>${inner}</b>` : '';
     if (tag === 'I' || tag === 'EM' || /font-style:\s*italic/.test(style)) return inner ? `<i>${inner}</i>` : '';
+    if (tag === 'U' || /text-decoration[^;]*underline/.test(style)) return inner ? `<u>${inner}</u>` : '';
+    if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL' || /text-decoration[^;]*line-through/.test(style)) return inner ? `<s>${inner}</s>` : '';
+    if (tag === 'CODE') return inner ? `<code>${inner}</code>` : '';
     if (tag === 'A') {
       const href = el.getAttribute('href') ?? '';
       return /^(https?:|mailto:|\/)/.test(href) && inner ? `<a href="${href.replace(/"/g, '&quot;')}">${inner}</a>` : inner;

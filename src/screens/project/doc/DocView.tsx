@@ -11,6 +11,9 @@
    A line becomes a task when it gets a name (@) and a day; a line takes a note the way a moment of a video does.
    Every tool shows up when it is called and leaves after. The caret is the page's one accent.
 
+   How a line is set (its style, bold, alignment, lists, a divider) lives in one toolbar that floats near the bottom
+   of the page (./Toolbar.tsx), with Undo and Redo for the whole page.
+
    "@" reaches people and the Library alike. A person's name leaves the sentence and becomes whose line it is; a
    Library thing stays in the sentence as its name, shows its face when pointed at, and from then on comes first
    wherever this project generates. */
@@ -28,6 +31,7 @@ import { AvaGlyph } from '@/ui/NavIcon';
 import { Avatar, Menu } from '@/ui/parts';
 import { sameName } from '@/ui/AtMenu';
 import { toast } from '@/ui/toast';
+import { DocToolbar, NO_MARKS, type Align, type Marks } from './Toolbar';
 import { libraryAt, VERB } from '@/screens/library/at';
 import { AssetsDrawer, mediaPanelId } from '../AssetsDrawer';
 import { ingest } from '../media/local';
@@ -59,14 +63,34 @@ const KINDS: Pick[] = [
   { kind: 'type', type: 'p', label: 'Text', icon: 'text', keys: 'text paragraph plain', group: WRITE },
   { kind: 'type', type: 'h', label: 'Heading', icon: 'heading', keys: 'heading title section h1 h2', group: WRITE },
   { kind: 'type', type: 'task', label: 'Task', icon: 'checkCircle', keys: 'task todo to-do assign check', group: WRITE },
-  { kind: 'type', type: 'li', label: 'Bullet', icon: 'list', keys: 'bullet list point', group: WRITE },
+  { kind: 'type', type: 'li', label: 'Bullet', icon: 'listBullet', keys: 'bullet list point', group: WRITE },
+  { kind: 'type', type: 'ol', label: 'Numbered list', icon: 'listNumber', keys: 'numbered list number ordered steps 1', group: WRITE },
   { kind: 'type', type: 'quote', label: 'Quote', icon: 'quote', keys: 'quote key line', group: WRITE },
+  { kind: 'type', type: 'hr', label: 'Divider', icon: 'divider', keys: 'divider line rule separator hr', group: WRITE },
   { kind: 'upload', label: 'Upload', icon: 'upload', keys: 'upload file computer picture video sound', group: BRING },
   { kind: 'type', type: 'cut', label: 'The video', icon: 'play', keys: 'video cut version render latest player', group: BRING },
   { kind: 'type', type: 'frame', label: 'Frame from the Canvas', icon: 'frame', keys: 'frame canvas board direction picture', group: BRING },
   { kind: 'type', type: 'media', label: 'Folder of footage', icon: 'folder', keys: 'footage folder media files strip', group: BRING },
 ];
-const PLACEHOLDER: Partial<Record<DocBlockType, string>> = { h: 'Heading', task: 'To do', li: 'List', quote: 'Quote' };
+const PLACEHOLDER: Partial<Record<DocBlockType, string>> = { h: 'Heading', task: 'To do', li: 'List', ol: 'List', quote: 'Quote' };
+/** a page, without the counters that only say "draw this line again" */
+const sig = (b: DocBlock[]) => JSON.stringify(b, (k, v) => (k === 'rev' ? undefined : v));
+const esc1 = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** the words selected become code, or stop being it */
+function toggleCode() {
+  const sl = window.getSelection();
+  if (!sl || !sl.rangeCount) return;
+  const at = sl.anchorNode;
+  const inside = (at?.nodeType === 1 ? (at as Element) : at?.parentElement)?.closest('code');
+  if (inside) {
+    const t = document.createTextNode(inside.textContent ?? '');
+    inside.replaceWith(t);
+    const r = document.createRange(); r.selectNodeContents(t); sl.removeAllRanges(); sl.addRange(r);
+    return;
+  }
+  const text = sl.toString();
+  if (text) document.execCommand('insertHTML', false, `<code>${esc1(text)}</code>`);
+}
 const isLine = (b?: DocBlock): boolean => !!b && isTextBlock(b.type);
 /** the lines a storyboard would show: the list right above, or failing that the paragraphs up to the last heading */
 function linesAbove(blocks: DocBlock[], i: number): string[] {
@@ -291,6 +315,12 @@ export function DocView({ project: p, readOnly = false, share = false }: {
   const [fresh, setFresh] = useState<string | null>(null);
   /** where a drag would land: in a gallery, or on the line between two blocks */
   const [drop, setDrop] = useState<{ into?: string; after?: string | null; y?: number } | null>(null);
+  /** the line that holds the caret, and how the words there are set: what the toolbar acts on and shows */
+  const [cur, setCur] = useState<string | null>(null);
+  const [marks, setMarks] = useState<Marks>(NO_MARKS);
+  /** the page's own Undo and Redo: what it said before each change, typing taken a burst at a time */
+  const hist = useRef<{ pid: string; past: DocBlock[][]; future: DocBlock[][]; last: DocBlock[]; json: string; at: number }>({ pid: '', past: [], future: [], last: [], json: '', at: 0 });
+  const [, setTick] = useState(0);
   const [mediaOpen, setMediaOpen] = useState(false);
   useEffect(() => { setMediaOpen(false); }, [p.id]);
   const toggleMedia = useCallback(() => setMediaOpen((o) => !o), []);
@@ -365,10 +395,22 @@ export function DocView({ project: p, readOnly = false, share = false }: {
     return () => { io.disconnect(); root.removeAttribute('data-doc-titled'); };
   }, [p.id]);
 
-  /* ---------- the selection bar ---------- */
+  /* ---------- the selection bar, and what the toolbar knows about the caret ---------- */
+  const readMarks = useCallback(() => {
+    const sl = window.getSelection();
+    const at = sl && sl.rangeCount ? sl.anchorNode : null;
+    const el = at ? (at.nodeType === 1 ? (at as Element) : at.parentElement) : null;
+    const host = el?.closest<HTMLElement>('[data-edit]');
+    if (!host || !page.current?.contains(host)) return;
+    setCur(host.dataset.edit!);
+    const q = (c: string) => { try { return document.queryCommandState(c); } catch { return false; } };
+    const now: Marks = { bold: q('bold'), italic: q('italic'), underline: q('underline'), strike: q('strikeThrough'), code: !!el?.closest('code') };
+    setMarks((m) => (m.bold === now.bold && m.italic === now.italic && m.underline === now.underline && m.strike === now.strike && m.code === now.code ? m : now));
+  }, []);
   useEffect(() => {
     if (ro) return;
     const onSel = () => {
+      readMarks();
       const sl = window.getSelection();
       const node = sl && sl.rangeCount && !sl.isCollapsed ? sl.anchorNode : null;
       const host = node ? (node.nodeType === 1 ? (node as Element) : node.parentElement)?.closest<HTMLElement>('[data-edit]') : null;
@@ -379,7 +421,70 @@ export function DocView({ project: p, readOnly = false, share = false }: {
     };
     document.addEventListener('selectionchange', onSel);
     return () => document.removeEventListener('selectionchange', onSel);
-  }, [ro]);
+  }, [ro, readMarks]);
+
+  /* ---------- Undo and Redo, for the whole page ---------- */
+  useEffect(() => {
+    if (ro) return;
+    const h = hist.current;
+    const json = sig(blocks);
+    if (h.pid !== p.id) { hist.current = { pid: p.id, past: [], future: [], last: blocks, json, at: 0 }; setTick((n) => n + 1); return; }
+    if (json === h.json) return; // nothing on the page changed (or the change was an Undo)
+    const now = Date.now();
+    const shape = h.last.length !== blocks.length || blocks.some((b, i) => h.last[i]?.id !== b.id || h.last[i].type !== b.type || h.last[i].align !== b.align);
+    // a burst of typing is one step back; anything that changes the page's shape is its own
+    if (shape || now - h.at > 900) { h.past.push(h.last); if (h.past.length > 200) h.past.shift(); }
+    h.future = []; h.at = now; h.last = blocks; h.json = json;
+    setTick((n) => n + 1);
+  }, [blocks, p.id, ro]);
+  const stepPage = (dir: 'undo' | 'redo') => {
+    // what is still on its way from the keyboard is part of the page first
+    timers.current.forEach((t, id) => { window.clearTimeout(t); const el = lineEl(id); if (el) actions.docType(p.id, id, clean(el.innerHTML)); });
+    timers.current.clear();
+    const h = hist.current;
+    const now = sel.doc(getState(), p.id)?.blocks ?? [];
+    const json = sig(now);
+    if (json !== h.json) { h.past.push(h.last); h.future = []; h.last = now; h.json = json; }
+    const to = (dir === 'undo' ? h.past : h.future).pop();
+    if (!to) return;
+    (dir === 'undo' ? h.future : h.past).push(h.last);
+    const was = h.last;
+    h.last = to; h.json = sig(to); h.at = 0;
+    actions.docSet(p.id, to);
+    // the caret goes to the first line that changed
+    const hit = to.find((b, i) => isLine(b) && (was[i]?.id !== b.id || was[i].html !== b.html || was[i].type !== b.type || was[i].align !== b.align)) ?? to.find((b) => b.id === cur);
+    if (hit && isLine(hit)) setWant({ id: hit.id, at: 'end' });
+    setTick((n) => n + 1);
+  };
+
+  /* ---------- the toolbar: the line with the caret, and the words selected in it ---------- */
+  const curBlock = cur ? blocks.find((x) => x.id === cur && isLine(x)) : undefined;
+  const setKind = (type: DocBlockType, menu?: boolean) => {
+    if (!curBlock) return;
+    const el = lineEl(curBlock.id);
+    actions.docPatch(p.id, curBlock.id, { type, html: el ? clean(el.innerHTML) : curBlock.html, ...(type === 'p' || type === 'h' || type === 'quote' ? null : { align: undefined }) });
+    if (menu || document.activeElement !== el) setWant({ id: curBlock.id, at: 'end' });
+  };
+  const setAlign = (a: Align) => { if (curBlock) actions.docPatch(p.id, curBlock.id, { align: a === 'left' ? undefined : a }); };
+  const setMark = (m: keyof Marks) => {
+    if (!curBlock) return;
+    const el = lineEl(curBlock.id);
+    if (!el) return;
+    if (document.activeElement !== el) setCaret(el, 'end');
+    if (m === 'code') toggleCode(); else document.execCommand(m === 'strike' ? 'strikeThrough' : m);
+    commit(curBlock.id, el);
+    readMarks();
+  };
+  /** a divider goes under the line with the caret (an empty line becomes it), and writing goes on below */
+  const addDivider = () => {
+    if (!curBlock) return;
+    const el = lineEl(curBlock.id);
+    if (el) commit(curBlock.id, el);
+    const empty = curBlock.type === 'p' && !(el?.textContent ?? docText(curBlock.html));
+    const id = empty ? curBlock.id : actions.docInsert(p.id, curBlock.id, { type: 'hr' });
+    if (empty) actions.docPatch(p.id, id, { type: 'hr', html: '' });
+    setWant({ id: lineAfter(id), at: 0 });
+  };
 
   /* ---------- what "/" and "@" offer ---------- */
   const picks = useMemo<Pick[]>(() => {
@@ -554,6 +659,7 @@ export function DocView({ project: p, readOnly = false, share = false }: {
       setWant({ id: lineAfter(b.id), at: 0 });
       return;
     }
+    if (pick.type === 'hr') { actions.docPatch(p.id, b.id, { type: 'hr', html: '' }); setWant({ id: lineAfter(b.id), at: 0 }); return; }
     actions.docPatch(p.id, b.id, { type: pick.type, html: '' });
     setWant({ id: b.id, at: 0 });
   };
@@ -570,7 +676,10 @@ export function DocView({ project: p, readOnly = false, share = false }: {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setPicker(null); return; }
     }
     const mod = e.metaKey || e.ctrlKey;
-    if (mod && (e.key === 'b' || e.key === 'i')) { e.preventDefault(); document.execCommand(e.key === 'b' ? 'bold' : 'italic'); later(b.id, el); return; }
+    if (mod && (e.key === 'b' || e.key === 'i' || e.key === 'u')) { e.preventDefault(); document.execCommand(e.key === 'b' ? 'bold' : e.key === 'i' ? 'italic' : 'underline'); later(b.id, el); readMarks(); return; }
+    // the page's own Undo: lines, lists and dividers come back too, not only the words of this line
+    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); stepPage(e.shiftKey ? 'redo' : 'undo'); return; }
+    if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); stepPage('redo'); return; }
     if (mod && e.key === 'Enter' && b.type === 'task') { e.preventDefault(); actions.toggleTask(p.id, b.id); return; }
     // ⌘↵ on a line shows it: the selected words, or the whole line
     if (mod && e.key === 'Enter') { e.preventDefault(); const picked = window.getSelection()?.toString().trim(); visualise(b.id, picked || el.textContent || ''); return; }
@@ -585,7 +694,7 @@ export function DocView({ project: p, readOnly = false, share = false }: {
       const due = b.type === 'task' && !tail ? parseDue(docText(html)) : null;
       if (due) { html = clean(html.replace(due.match, '').trimEnd()); actions.docPatch(p.id, b.id, { html, due: due.day }); }
       else commit(b.id, el);
-      const next = b.type === 'li' || b.type === 'task' ? b.type : 'p';
+      const next = b.type === 'li' || b.type === 'ol' || b.type === 'task' ? b.type : 'p';
       setWant({ id: actions.docInsert(p.id, b.id, { type: next, html: tail }), at: 0 });
       return;
     }
@@ -620,9 +729,11 @@ export function DocView({ project: p, readOnly = false, share = false }: {
     const text = (el.textContent ?? '').replace(/ /g, ' ');
     // shortcuts at the start of a plain line
     if (b.type === 'p') {
-      const m = /^(#{1,3}|-|\*|\[\s?\]|>)\s$/.exec(text);
+      // three dashes are a divider
+      if (text === '---') { setPicker(null); actions.docPatch(p.id, b.id, { type: 'hr', html: '' }); setWant({ id: lineAfter(b.id), at: 0 }); return; }
+      const m = /^(#{1,3}|-|\*|\[\s?\]|>|1\.)\s$/.exec(text);
       if (m) {
-        const type: DocBlockType = m[1].startsWith('#') ? 'h' : m[1] === '>' ? 'quote' : m[1].startsWith('[') ? 'task' : 'li';
+        const type: DocBlockType = m[1].startsWith('#') ? 'h' : m[1] === '>' ? 'quote' : m[1].startsWith('[') ? 'task' : m[1] === '1.' ? 'ol' : 'li';
         setPicker(null);
         actions.docPatch(p.id, b.id, { type, html: '' });
         setWant({ id: b.id, at: 0 });
@@ -706,7 +817,13 @@ export function DocView({ project: p, readOnly = false, share = false }: {
         <article
           ref={page} className="dv-page"
           {...dragProps}
-          onFocusCapture={(e) => { const id = (e.target as HTMLElement).dataset?.edit; if (id) { lastAt.current = id; filling.current = null; } }}
+          onFocusCapture={(e) => { const id = (e.target as HTMLElement).dataset?.edit; if (id) { lastAt.current = id; filling.current = null; setCur(id); } }}
+          onBlurCapture={(e) => {
+            // the toolbar and its style list act on the line that was left; anywhere else, it rests
+            const to = e.relatedTarget as HTMLElement | null;
+            if (to?.closest('.dv-page, .dv-fmt, .menu')) return;
+            if ((e.target as HTMLElement).dataset?.edit) setCur(null);
+          }}
           onClick={(e) => {
             const t = thingAt(e.target);
             if (!t) return;
@@ -745,7 +862,16 @@ export function DocView({ project: p, readOnly = false, share = false }: {
 
           {blocks.map((b, i) => {
             const mine = notes.filter((n) => n.blockId === b.id && n.status !== 'resolved');
-            const cls = `dv-b t-${b.type}${b.done ? ' done' : ''}${flash === b.id ? ' flash' : ''}${thread?.blockId === b.id ? ' noted' : ''}${drop?.into === b.id ? ' drop' : ''}`;
+            const cls = `dv-b t-${b.type}${b.align ? ` al-${b.align}` : ''}${b.done ? ' done' : ''}${flash === b.id ? ' flash' : ''}${thread?.blockId === b.id ? ' noted' : ''}${drop?.into === b.id ? ' drop' : ''}`;
+            if (b.type === 'hr') return (
+              <div key={b.id} className={cls} data-block={b.id} role="separator">
+                <hr />
+                {!ro ? <button type="button" className="dv-hr-x" aria-label="Remove the divider" title="Remove" onClick={() => actions.docRemove(p.id, b.id)}><Icon name="close" size={13} /></button> : null}
+              </div>
+            );
+            // a numbered line counts from the first of its run
+            let num = 0;
+            if (b.type === 'ol') for (let j = i; j >= 0 && blocks[j].type === 'ol'; j -= 1) num += 1;
             if (b.type === 'media') return <div key={b.id} className={cls} data-block={b.id}><MediaBlock project={p} block={b} ro={ro} /></div>;
             if (b.type === 'frame') return <div key={b.id} className={cls} data-block={b.id}><FrameBlock project={p} block={b} ro={ro} /></div>;
             if (b.type === 'cut') return <div key={b.id} className={cls} data-block={b.id}><CutBlock project={p} block={b} ro={ro} /></div>;
@@ -762,7 +888,7 @@ export function DocView({ project: p, readOnly = false, share = false }: {
                     key="lead" type="button" className="dv-check" role="checkbox" aria-checked={!!b.done} disabled={ro && b.assigneeId !== s.viewer.personId}
                     aria-label={b.done ? 'Done. Mark as not done' : 'Mark as done'} onClick={() => actions.toggleTask(p.id, b.id)}
                   ><Icon name="check" size={13} /></button>
-                ) : b.type === 'li' ? <span key="lead" className="dv-dot" aria-hidden="true" /> : null}
+                ) : b.type === 'li' ? <span key="lead" className="dv-dot" aria-hidden="true" /> : b.type === 'ol' ? <span key="lead" className="dv-num" aria-hidden="true">{num}.</span> : null}
                 <Line
                   key="ed" b={b} ro={ro}
                   label={b.type === 'task' ? 'Task' : b.type === 'h' ? 'Heading' : 'Text'}
@@ -783,6 +909,14 @@ export function DocView({ project: p, readOnly = false, share = false }: {
           })}
           {drop && drop.y !== undefined && !drop.into ? <div className="dv-dropline" style={{ top: drop.y }} aria-hidden="true" /> : null}
         </article>
+        {!ro ? (
+          <DocToolbar
+            block={curBlock} marks={curBlock ? marks : NO_MARKS}
+            canUndo={hist.current.past.length > 0} canRedo={hist.current.future.length > 0}
+            onUndo={() => stepPage('undo')} onRedo={() => stepPage('redo')}
+            onType={setKind} onAlign={setAlign} onMark={setMark} onDivider={addDivider}
+          />
+        ) : null}
       </div>
 
       {tools ? (
@@ -844,12 +978,12 @@ export function DocView({ project: p, readOnly = false, share = false }: {
       {bar && !ro ? createPortal(
         <div className="dv-bar" role="toolbar" aria-label="Format" style={{ left: Math.max(150, Math.min(bar.x, window.innerWidth - 150)), top: Math.max(8, bar.y - 46) }} onPointerDown={(e) => e.preventDefault()}>
           <button type="button" className="dv-bar-see" title="Show these words as pictures  ⌘↵" onClick={() => visualise(bar.blockId, window.getSelection()?.toString() ?? '')}><AvaGlyph size={14} />Visualise</button>
-          <span className="dv-bar-sep" />
-          <button type="button" className="ib sm" aria-label="Bold" title="Bold  ⌘B" onClick={() => { document.execCommand('bold'); commit(bar.blockId); }}><Icon name="bold" size={16} /></button>
-          <button type="button" className="ib sm" aria-label="Italic" title="Italic  ⌘I" onClick={() => { document.execCommand('italic'); commit(bar.blockId); }}><Icon name="italic" size={16} /></button>
-          <span className="dv-bar-sep" />
-          <button type="button" className="ib sm" aria-label="Heading" title="Heading" onClick={() => { const b = blocks.find((x) => x.id === bar.blockId); const el = lineEl(bar.blockId); if (b && el) actions.docPatch(p.id, b.id, { type: b.type === 'h' ? 'p' : 'h', html: clean(el.innerHTML) }); setBar(null); }}><Icon name="heading" size={16} /></button>
-          <button type="button" className="ib sm" aria-label="Task" title="Task" onClick={() => { const b = blocks.find((x) => x.id === bar.blockId); const el = lineEl(bar.blockId); if (b && el) actions.docPatch(p.id, b.id, { type: b.type === 'task' ? 'p' : 'task', html: clean(el.innerHTML) }); setBar(null); }}><Icon name="checkCircle" size={16} /></button>
+          <span className="dv-bar-sep dv-bar-fmt" />
+          <button type="button" className="ib sm dv-bar-fmt" aria-label="Bold" title="Bold  ⌘B" onClick={() => { document.execCommand('bold'); commit(bar.blockId); }}><Icon name="bold" size={16} /></button>
+          <button type="button" className="ib sm dv-bar-fmt" aria-label="Italic" title="Italic  ⌘I" onClick={() => { document.execCommand('italic'); commit(bar.blockId); }}><Icon name="italic" size={16} /></button>
+          <span className="dv-bar-sep dv-bar-fmt" />
+          <button type="button" className="ib sm dv-bar-fmt" aria-label="Heading" title="Heading" onClick={() => { const b = blocks.find((x) => x.id === bar.blockId); const el = lineEl(bar.blockId); if (b && el) actions.docPatch(p.id, b.id, { type: b.type === 'h' ? 'p' : 'h', html: clean(el.innerHTML) }); setBar(null); }}><Icon name="heading" size={16} /></button>
+          <button type="button" className="ib sm dv-bar-fmt" aria-label="Task" title="Task" onClick={() => { const b = blocks.find((x) => x.id === bar.blockId); const el = lineEl(bar.blockId); if (b && el) actions.docPatch(p.id, b.id, { type: b.type === 'task' ? 'p' : 'task', html: clean(el.innerHTML) }); setBar(null); }}><Icon name="checkCircle" size={16} /></button>
           <span className="dv-bar-sep" />
           <button type="button" className="ib sm" aria-label="Note on this line" title="Note" onClick={() => { const id = bar.blockId; setBar(null); window.getSelection()?.removeAllRanges(); addNote(id); }}><Icon name="note" size={16} /></button>
         </div>,
