@@ -7,8 +7,9 @@
 import { useSyncExternalStore } from 'react';
 import { actions, docText, fmtAgoLong, fmtDue, fmtTime, getState, KIND_LABEL, sel } from '@/data/store';
 import { media, POOLS } from '@/data/seed';
-import type { AvaMessage, AvaStep, AvaStepKind, Aspect, DocBlock, GenKind, Library, LibraryItem, Note, Place, Project, ProjectKind, State, Talk, Version } from '@/data/types';
-import { change, figure, fmtChange, fmtMetric, series, shareOut } from '@/data/metrics';
+import type { AvaMessage, AvaStep, AvaStepKind, Aspect, Board, DocBlock, GenKind, Library, LibraryItem, Note, Place, Project, ProjectKind, State, Talk, Version, Widget } from '@/data/types';
+import { change, figure, fmtChange, fmtMetric, METRICS, series, shareOut, type MetricId } from '@/data/metrics';
+import { readTask, teamOf } from '@/screens/tasks/read';
 import { applyGroup, finishOrganize, messyFolders, planOrganize, startUndo, undoOrganize } from './organize';
 import { getLocation, match, routes } from '@/app/router';
 import { notePlan } from './notes';
@@ -447,7 +448,12 @@ async function route(c: Ctx) {
   if (c.refs.length) await readRefs(c);
   if (!L) return aboutRefs(c);
   // things AVA does anywhere, project or not
-  if (/^(undo|put (it|them|that|everything) back)\b/.test(L) && undoers.has(c.run.thread)) return undoLast(c);
+  if (/^(undo|put (it|them|that|everything) back|take (it|that) (back|off))\b/.test(L) && undoers.has(c.run.thread)) return undoLast(c);
+  if (!c.client) {
+    if (HOME_RE.test(L)) return addToHome(c);
+    if (TASK_RE.test(L)) return makeTask(c);
+    if (BOARD_RE.test(L) && boardFor(c)) return boardStatus(c);
+  }
   if (/\b(organi[sz]e|tidy|sort out|clean up|structure)\b/.test(L) && /\b(library|folders?|uploads?|uploaded|assets?|files?|footage|everything|this|here|there)\b/.test(L)) return organize(c);
   if (AD_RE.test(L)) return adAccount(c);
   if (TEAM_RE.test(L)) return teamPerformance(c);
@@ -1101,6 +1107,166 @@ const AD_RE = /\b(ad account|ads? (account|performance|spend|results|manager)|me
 const TEAM_RE = /\b(team|everyone|studio|we)\b.*\b(perform\w*|doing|output|deliver\w*|velocity|productiv\w*|workload|busy)\b|\b(perform\w*|workload|output)\b.*\bteam\b|\bhow many (videos|renders)\b|\bwho (delivered|made|is (busy|free))\b/;
 const MAKE_RE = /\b(start|new project|kick off)\b|\b(ad|explainer|video) for\b|\b(make|build|create|produce|cut|write|draft|outline|storyboard|pitch|shoot|launch)\b.*\b(videos?|ads?|spot|reel|explainer|ugc|script|storyboard|concept|campaign|directions?|brief|lesson|trailer|teaser)\b/;
 
+/* ---------- tasks: a task is a project on a board, so AVA makes one by making the project and placing it ---------- */
+
+const TASK_RE = /^(?:please |can you |could you |ava,? )*(?:create|add|make|file|log|start|open)\b[^.?!]*\btask\b|^(?:new )?task\s*[:,-]|\bput\b[^.?!]*\bon (?:the|this|a|my|our) (?:[\w ]+ )?board\b|\b(?:make|turn) (?:it|this|that) (?:into )?a task\b/;
+const BOARD_RE = /\bwho has what\b|\b(?:what(?:'s| is)|anything|which (?:tasks?|videos?) (?:is|are)) (?:late|overdue|stuck|unassigned)\b|\b(?:where|how) (?:does|do|is|are) (?:the |this |our )?(?:[\w ]+ )?(?:board|production|pipeline)\b|\b(?:board|pipeline)\b.*\b(?:stand|status|late|overdue|summar\w*)\b|\bsummari[sz]e (?:the |this )?(?:[\w ]+ )?board\b/;
+const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** the board a sentence is about: one it names, the one on screen, the one this project is on, else the first */
+function boardFor(c: Ctx, orFirst = true): Board | undefined {
+  const s = getState();
+  const boards = sel.boards(s);
+  const named = [...boards].sort((a, b) => b.name.length - a.name.length).find((b) => c.lower.includes(b.name.toLowerCase()));
+  return named ?? (c.place?.kind === 'board' ? sel.board(s, c.place.id) : undefined) ?? (c.here?.task ? sel.board(s, c.here.task.boardId) : undefined) ?? (orFirst ? boards[0] : undefined);
+}
+
+async function makeTask(c: Ctx) {
+  const s = getState();
+  const people = teamOf(s.people);
+  let board = boardFor(c);
+  // "put this on the board", said inside a project: the project becomes the task
+  const itself = /\b(?:put|add|move) (?:it|this|that|this project|the project)\b|\b(?:make|turn) (?:it|this|that) (?:into )?a task\b/.test(c.lower);
+  if (itself && c.here) {
+    if (!board) { const id = actions.createBoard('Video production', ['Brief', 'In production', 'In review', 'Done']); board = sel.board(getState(), id)!; }
+    const was = c.here.task ? { ...c.here.task } : null;
+    const col = board.columns[0];
+    await step(c.run, 'edit', `Putting it on ${board.name}`, `Put it on ${board.name}`, { ms: jitter(400, 650) });
+    ensureAlive(c.run);
+    const pid = c.here.id, bid = board.id;
+    actions.moveTask(pid, bid, col.id);
+    undoers.set(c.run.thread, { what: c.here.title, run: () => { if (was) actions.moveTask(pid, was.boardId, was.col, was.order); else actions.removeTask(pid); } });
+    return answer(c, `**${c.here.title}** is a task on ${link(board.name, routes.tasks(board.id))} now, in **${col.name}**. It is the same project: the chip beside its name moves it along.`, { suggestions: ['Undo that'] });
+  }
+
+  // what the task is: the sentence without its lead, its board, who and when
+  let t = c.text.trim().replace(/[.!]+$/, '');
+  t = t.replace(/^(?:please |can you |could you |ava,? )*(?:create|add|make|file|log|start|open)\s+(?:(?:a|an|the|one|new|video|another)\s+)*task\b\s*/i, '').replace(/^(?:new )?task\b\s*/i, '');
+  if (board) t = t.replace(new RegExp(`\\b(?:on|to|in|onto)\\s+(?:the\\s+|our\\s+|my\\s+)?${esc(board.name)}(?:\\s+board)?\\b`, 'i'), ' ');
+  t = t.replace(/\b(?:on|to|in|onto)\s+(?:the|this|our|my)\s+board\b/i, ' ').replace(/\s+/g, ' ').replace(/^[\s:,\-–]+/, '').trim();
+  let assigneeId: string | undefined;
+  const who = (re: RegExp) => {
+    const m = re.exec(t);
+    if (!m) return false;
+    const name = m[1].toLowerCase();
+    const x = name === 'me' || name === 'myself' ? people.find((q) => q.id === s.viewer.personId) : people.find((q) => q.short.toLowerCase() === name || q.name.split(' ')[0].toLowerCase() === name);
+    if (!x) return false;
+    assigneeId = x.id;
+    t = `${t.slice(0, m.index)} ${t.slice(m.index + m[0].length)}`.replace(/\s+/g, ' ').trim();
+    return true;
+  };
+  void (who(/^for ([\p{L}]+)\b[:,]?\s*/u) || who(/(?:^|\s)@([\p{L}]+)/u) || who(/[,;]?\s*(?:and )?(?:assign(?:ed)? (?:it )?to|give it to|owner:?)\s+([\p{L}]+)\b/iu) || who(/\s+for ([\p{L}]+)(?=\s+(?:by|due|before|today|tomorrow|next week)\b|$)/iu));
+  t = t.replace(/^(?:to|that says|called|named|titled)\s+/i, '').replace(/^["“](.+)["”]$/, '$1').trim();
+  const read = readTask(t, people);
+  const draft = c.talk?.draft;
+  // "make it a task" in a conversation where a brief was drafted: the task is that brief
+  const title = read.title.trim() && !/^(it|this|that)$/i.test(read.title.trim()) ? read.title.trim() : draft?.title ?? '';
+  if (!title) return answer(c, 'What is the task? Say it in a line, with a name and a day if you like.', { suggestions: [`Create a task for ${people.find((x) => x.id !== s.viewer.personId)?.short ?? 'me'} to cut a 15-second teaser by Friday`] });
+  if (!board) {
+    await step(c.run, 'edit', 'Starting a board', 'Started the board Video production', { ms: jitter(350, 600) });
+    ensureAlive(c.run);
+    board = sel.board(getState(), actions.createBoard('Video production', ['Brief', 'In production', 'In review', 'Done']))!;
+  }
+  const col = board.columns[0];
+  await step(c.run, 'edit', `Adding it to ${board.name}`, `Added a task to ${board.name}`, { ms: jitter(450, 700), detail: col.name });
+  ensureAlive(c.run);
+  const brief = draft && title === draft.title ? draft.brief : '';
+  const person = assigneeId ? sel.person(s, assigneeId) : undefined;
+  const pid = actions.createTask(board.id, col.id, { title, brief, assigneeId, due: read.due ?? undefined, kind: draft && title === draft.title ? draft.kind : undefined, aspect: draft && title === draft.title ? draft.aspect : undefined });
+  if (!pid) return answer(c, 'I could not add that task. Try it from the board.', { link: { label: `Open ${board.name}`, to: routes.tasks(board.id) } });
+  undoers.set(c.run.thread, { what: title, run: () => { actions.deleteProject(pid); } });
+  const due = fmtDue(read.due);
+  await answer(c, `**${title}** is on ${link(board.name, routes.tasks(board.id))}, in **${col.name}**${person ? `, with ${person.id === s.viewer.personId ? 'you' : person.short}` : ''}${due ? `, due ${/^(Today|Tomorrow|Yesterday)$/.test(due.label) ? due.label.toLowerCase() : due.label}` : ''}.\n\nThe task is a project: ${brief ? 'the brief is on its page' : 'its page is ready for the brief'}, with a first to-do list, and its Canvas and Editor are there when the work starts.`, {
+    link: { label: brief ? 'Open its brief' : 'Write its brief', to: routes.doc(pid) },
+    suggestions: ['Undo that', ...(person ? [] : ['Who has what on this board?'])],
+  });
+}
+
+/** where a board stands: what each column holds, what is late, what nobody has */
+async function boardStatus(c: Ctx) {
+  const s = getState();
+  const board = boardFor(c);
+  if (!board) return help(c);
+  await step(c.run, 'read', `Reading ${board.name}`, `Read ${board.name}`, { ms: jitter(450, 700) });
+  const cards = sel.cards(s, board.id);
+  const done = new Set(board.columns.filter((x) => x.done).map((x) => x.id));
+  const open = cards.filter((p) => !done.has(p.task!.col));
+  const late = open.filter((p) => fmtDue(p.task!.due)?.late);
+  const nobody = open.filter((p) => !p.task!.assigneeId);
+  const task = (p: Project) => link(p.title, routes.doc(p.id));
+  if (/\bwho has what\b|\bwho\b/.test(c.lower)) {
+    const by = new Map<string, Project[]>();
+    open.forEach((p) => { const k = p.task!.assigneeId ?? ''; by.set(k, [...(by.get(k) ?? []), p]); });
+    const lines = [...by.entries()].sort((a, b) => (a[0] ? 0 : 1) - (b[0] ? 0 : 1) || b[1].length - a[1].length)
+      .map(([id, ps]) => `- **${id ? (id === s.viewer.personId ? 'You' : sel.person(s, id).short) : 'Nobody yet'}** · ${list(ps.map(task))}`);
+    return answer(c, open.length ? `On ${link(board.name, routes.tasks(board.id))}, ${num(open.length)} ${plural(open.length, 'task is', 'tasks are')} open:\n\n${lines.join('\n')}` : `Nothing is open on ${link(board.name, routes.tasks(board.id))}.`, { link: placeNow()?.id === board.id ? undefined : { label: `Open ${board.name}`, to: routes.tasks(board.id) } });
+  }
+  const lines = board.columns.map((col) => {
+    const xs = cards.filter((p) => p.task!.col === col.id);
+    return `- **${col.name}** · ${xs.length}${xs.length && !col.done ? `: ${list(xs.slice(0, 3).map(task))}${xs.length > 3 ? ` and ${num(xs.length - 3)} more` : ''}` : ''}`;
+  });
+  const notes = [
+    late.length ? `${Num(late.length)} ${plural(late.length, 'is', 'are')} past ${plural(late.length, 'its', 'their')} day: ${list(late.map(task))}.` : 'Nothing is late.',
+    nobody.length ? `${Num(nobody.length)} ${plural(nobody.length, 'has', 'have')} nobody on ${plural(nobody.length, 'it', 'them')} yet: ${list(nobody.slice(0, 3).map(task))}.` : '',
+  ].filter(Boolean).join(' ');
+  await answer(c, `${link(board.name, routes.tasks(board.id))} has ${num(cards.length)} ${plural(cards.length, 'task')}, ${num(open.length)} still open.\n\n${lines.join('\n')}\n\n${notes}`, {
+    link: placeNow()?.id === board.id ? undefined : { label: `Open ${board.name}`, to: routes.tasks(board.id) },
+    suggestions: ['Who has what on this board?'],
+  });
+}
+
+/* ---------- Home: a widget is asked for in a sentence ---------- */
+
+const HOME_RE = /\b(?:add|put|pin|show|track|keep|create|make|give me)\b.*\b(?:(?:to|on|in) (?:my |the )?(?:home ?page|home|dashboard)|widget)\b/;
+const METRIC_WORDS: [MetricId, RegExp][] = [
+  ['delivered', /\b(?:videos? )?deliver\w*|\bvideos? (?:a|per|each|every) day\b|\boutput\b/],
+  ['renders', /\brenders?\b/],
+  ['tasks', /\btasks? (?:done|completed|finished|closed)\b/],
+  ['resolved', /\b(?:notes?|feedback) (?:resolved|closed|addressed)\b|\bresolved (?:notes?|feedback)\b|\bresolved\b/],
+  ['comments', /\bnotes?\b|\bfeedback\b/],
+  ['approved', /\bapprov\w*/],
+  ['spend', /\b(?:ad )?spend\b|\bspent\b/],
+  ['roas', /\broas\b|\breturn on ad\b/],
+  ['ctr', /\bctr\b|\bclick.?through\b/],
+  ['cpa', /\bcpa\b|\bcost per\b/],
+];
+
+/** the widget a sentence asks for */
+export function widgetFrom(lower: string, boards: Board[]): Omit<Widget, 'id'> | null {
+  const days: 7 | 14 | 30 = /\b(30|thirty) days\b|\bmonth\b/.test(lower) ? 30 : /\b(14|fourteen) days\b|\btwo weeks\b|\bfortnight\b/.test(lower) ? 14 : 7;
+  const found = METRIC_WORDS.map(([id, re]) => ({ id, at: lower.search(re) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at);
+  // "comments resolved" is one thing, not comments and resolved
+  const ids = found.map((x) => x.id).filter((id, i, a) => !(id === 'comments' && a.includes('resolved') && !/\bnotes? (?:received|left|in)\b|\breceived\b/.test(lower)) && a.indexOf(id) === i);
+  if (ids.length) return { kind: 'metric', size: 'm', metric: ids[0], ...(ids[1] ? { compare: ids[1] } : null), days };
+  if (/\bad account\b|\bads?\b|\bmeta\b/.test(lower)) return { kind: 'ads', size: 'm' };
+  const board = [...boards].sort((a, b) => b.name.length - a.name.length).find((b) => lower.includes(b.name.toLowerCase()));
+  if (board || /\b(?:board|pipeline|production|kanban)\b/.test(lower)) return boards.length ? { kind: 'board', size: 'm', boardId: (board ?? boards[0]).id } : null;
+  if (/\b(?:up next|what's next|next|my tasks|to.?dos?|due|mine)\b/.test(lower)) return { kind: 'next', size: 'm' };
+  return null;
+}
+
+async function addToHome(c: Ctx) {
+  const s = getState();
+  const w = widgetFrom(c.lower, sel.boards(s));
+  if (!w) return answer(c, 'What should it show? A widget can count something each day (videos delivered, renders, comments, approvals, ad spend, ROAS), stand two of those side by side, or show a board, what is next for you, or the ad account.', { suggestions: ['Add videos delivered per day next to comments to my Home', 'Add the ad account to my Home', 'Add what is next for me to my Home'] });
+  const mine = sel.home(s).widgets;
+  const same = mine.find((x) => x.kind === w.kind && x.metric === w.metric && x.compare === w.compare && (x.days ?? 7) === (w.days ?? 7) && x.boardId === w.boardId);
+  const what = w.kind === 'metric'
+    ? `**${METRICS[w.metric!].label}** per day${w.compare ? `, next to **${METRICS[w.compare].label.toLowerCase()}**` : ''}, over the last ${w.days} days`
+    : w.kind === 'ads' ? 'the **ad account**: spend, ROAS and the creative carrying it'
+    : w.kind === 'board' ? `**${sel.board(s, w.boardId)?.name ?? 'the board'}**, column by column`
+    : '**Up next**: what is yours, by day';
+  if (same) return answer(c, `That one is already on your Home: ${what}.`, { link: { label: 'Open Home', to: routes.home() } });
+  await step(c.run, 'edit', 'Adding a widget to your Home', 'Added a widget to your Home', { ms: jitter(450, 700) });
+  ensureAlive(c.run);
+  const id = actions.addWidget(w);
+  undoers.set(c.run.thread, { what: 'Your Home', run: () => { actions.removeWidget(id); } });
+  await answer(c, `It is on your Home: ${what}.${w.kind === 'metric' && !w.compare ? ' Ask for a second number and I will stand it beside this one.' : ''}${w.kind === 'ads' || (w.kind === 'metric' && METRICS[w.metric!].group === 'Ad account') ? ` ${SAMPLE}` : ''}\n\nIts size and what it shows change from the widget itself.`, {
+    link: { label: 'Open Home', to: routes.home() },
+    suggestions: ['Undo that'],
+  });
+}
+
 /** what the last thing AVA did in a thread takes back */
 const undoers = new Map<string, { what: string; run: () => void }>();
 
@@ -1275,6 +1441,10 @@ export function freeStarters(s: State, place?: Place): string[] {
     const lib = sel.libraryById(s, place.id);
     const waiting = lib ? planOrganize(s, lib.id)?.count ?? 0 : 0;
     return [waiting ? 'Organize everything in this folder' : 'Is this folder in order?', 'How is the ad account doing this week?', 'What needs me today?'];
+  }
+  if (place?.kind === 'board') {
+    const other = teamOf(s.people).find((x) => x.id !== s.viewer.personId);
+    return ['Where does this board stand?', 'Who has what on this board?', `Create a task for ${other?.short ?? 'me'} to cut a 15-second teaser by Friday`];
   }
   return ['How is the ad account doing this week?', 'How is the team doing this week?', 'What needs me today?', 'Organize what I just uploaded'];
 }

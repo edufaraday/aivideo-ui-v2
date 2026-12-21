@@ -8,6 +8,7 @@ import { Sidebar } from '@/shell/Sidebar';
 import { isPhone, side, useSide } from '@/shell/side';
 import { AvaFloat, AvaSide } from '@/shell/SidePanel';
 import { TalkScreen } from '@/screens/talk/Talk';
+import { BoardScreen, TasksHome } from '@/screens/tasks/Tasks';
 import { CommandK } from '@/shell/CommandK';
 import { RenderViewer } from '@/screens/project/renders';
 import { TabBar } from '@/shell/TabBar';
@@ -84,6 +85,8 @@ export function App() {
   else if (path === '/' || RETIRED(path)) screen = <Home />;
   else if (path === '/projects') screen = <Projects />;
   else if ((m = match('/c/:id', path))) screen = <TalkScreen key={m.id === 'new' ? 'new' : 'talk'} id={m.id} />;
+  else if (path === '/tasks') screen = <TasksHome />;
+  else if ((m = match('/tasks/:id', path))) screen = <BoardScreen id={m.id} />;
   else if (path === '/library' || path === '/library/canvas') screen = <LibraryFront />;
   else if (path === '/library/files') screen = <LibraryBrowser />;
   else if ((m = match('/library/item/:id', path))) screen = <LibraryItemLink id={m.id} />;

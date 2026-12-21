@@ -37,7 +37,7 @@
 .dv-thing-tx .dv-thing-do { color: var(--faint); }
 .dv-ed::selection, .dv-ed *::selection, .dv-title::selection { background: var(--pink-soft); }
 /* the hint shows where the caret is (and on a page with nothing on it yet); a typed line always says what it is */
-.dv-ed:empty:focus::before, .dv-b:only-of-type .dv-ed:empty::before, .dv-b:not(.t-p) .dv-ed:empty::before { content: attr(data-ph); color: var(--faint); pointer-events: none; }
+.dv-ed:empty:focus::before, .dv-b:only-of-type .dv-ed:empty::before, .dv-b.t-p:first-of-type .dv-ed:empty::before, .dv-b:not(.t-p) .dv-ed:empty::before { content: attr(data-ph); color: var(--faint); pointer-events: none; }
 
 .dv-b.t-h { margin-top: 20px; }
 .dv-b.t-h .dv-ed { font-size: 21px; font-weight: 600; line-height: 1.35; letter-spacing: -.012em; color: var(--ink); }

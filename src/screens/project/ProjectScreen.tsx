@@ -14,6 +14,7 @@ import { copyText, toast } from '@/ui/toast';
 import { NavIcon } from '@/ui/NavIcon';
 import { NavToggle } from '@/shell/Sidebar';
 import { SidePanel, SideToggle } from '@/shell/SidePanel';
+import { TaskChip } from '@/screens/tasks/Tasks';
 import { side, useSide } from '@/shell/side';
 import { openSaveFormat } from '@/shell/events';
 import { usePhone } from '@/ava/AvaPanel';
@@ -153,6 +154,8 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
         ) : (
           <h1 className="ptb-title ellipsis" onDoubleClick={() => studio && setEditing(true)} title={studio ? 'Double-click to rename' : p.title}>{p.title.trim() || 'Untitled'}</h1>
         )}
+        {/* a project that is a task says where it stands, and moves from here */}
+        {desk ? <TaskChip project={p} /> : null}
         {/* the project, what it has made, what it knows */}
         {desk ? <RenderHistory project={p} /> : null}
         {desk && view === 'video' ? <CommentsButton project={p} timelineId={tl?.id} /> : null}
@@ -213,6 +216,12 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
             ] : []),
             // what the project knows (instructions, what was said on renders, what worked): asked for now and then
             ...(studio ? [{ label: 'Project context', icon: 'context', hint: ctxCount ? String(ctxCount) : undefined, onSelect: () => setContext(true) }, 'sep' as const] : []),
+            // a project becomes a task by being put on a board; nothing else changes
+            ...(studio && !(p.task && sel.board(s, p.task.boardId)) && sel.boards(s).length ? [
+              { header: 'Make it a task on' } as const,
+              ...sel.boards(s).map((b) => ({ label: b.name, icon: 'board', onSelect: () => { actions.moveTask(p.id, b.id, b.columns[0].id); toast(`On ${b.name}, in ${b.columns[0].name}`, { action: { label: 'Open the board', run: () => navigate(routes.tasks(b.id)) } }); } })),
+              'sep' as const,
+            ] : []),
             { label: sel.isPinned(s, p.id) ? 'Unpin' : 'Pin for me', icon: 'pin', onSelect: () => actions.togglePin(p.id) },
             { label: sel.isFavorite(s, p.id) ? 'Remove from favourites' : 'Add to favourites', icon: 'star', onSelect: () => actions.toggleFavorite(p.id) },
             // what worked once is worth making again: the project becomes a template on Home

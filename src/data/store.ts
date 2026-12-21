@@ -5,7 +5,7 @@ import { POOLS, STATE_VERSION, media, seed, seedFolders } from './seed';
 import type {
   AvaMessage, AvaStep, GenKind, Generation, Timeline, Folder, Format, Library, LibrarySection,
   Activity, ClaudeTarget, Direction, Doc, DocBlock, LibraryItem, LibraryKind, Note, NoteStatus, Permissions, Person, Project,
-  ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect, Composition, ContextEntry, ContextSource, ProjectContext, SpaceSection, Talk, Place,
+  ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect, Composition, ContextEntry, ContextSource, ProjectContext, SpaceSection, Talk, Place, Board, TaskPlace, Widget, HomeSetup,
 } from './types';
 import { isTextBlock } from './types';
 
@@ -381,6 +381,19 @@ export const sel = {
     s.generations.filter((g) => g.projectId === projectId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
   /** AVA keeps one conversation per project, and one for everything else */
   avaThread: (s: State, key: string): AvaMessage[] => s.ava[key] ?? [],
+  /** the boards of a workspace, oldest first */
+  boards: (s: State, workspaceId = s.workspaceId): Board[] => (s.boards ?? []).filter((b) => b.workspaceId === workspaceId).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+  board: (s: State, id?: string | null): Board | undefined => (id ? (s.boards ?? []).find((b) => b.id === id) : undefined),
+  /** the cards of a board: the projects placed on it, in the order they sit in their columns */
+  cards: (s: State, boardId: string): Project[] =>
+    s.projects.filter((p) => p.task?.boardId === boardId && sel.canSee(s, p)).sort((a, b) => (a.task!.order - b.task!.order) || a.createdAt.localeCompare(b.createdAt)),
+  /** the to-dos on a project's page, as "done of all" */
+  todo: (s: State, projectId: string): { done: number; all: number } => {
+    const t = sel.tasks(s, projectId);
+    return { done: t.filter((b) => b.done).length, all: t.length };
+  },
+  /** a person's Home: their widgets and how they arranged the page */
+  home: (s: State, personId = s.viewer.personId): HomeSetup => s.home?.[personId] ?? { widgets: [], order: [], hidden: [], learned: [] },
   /** this person's conversations with AVA, the one touched last first */
   talks: (s: State, workspaceId = s.workspaceId): Talk[] =>
     (s.talks ?? []).filter((t) => t.workspaceId === workspaceId && t.by === s.viewer.personId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
@@ -1385,6 +1398,148 @@ export const actions = {
   },
 
   /* --- AVA, the in-app copilot --- */
+  /* --- tasks: a board is columns of cards, and a card is a project (Project.task) --- */
+  createBoard(name: string, columns: string[] = ['To do', 'Doing', 'Done']): string {
+    const id = uid('brd');
+    update((s) => {
+      s.boards.push({ id, workspaceId: s.workspaceId, name: name.trim() || 'New board', by: s.viewer.personId, createdAt: nowIso(), columns: columns.map((n, i) => ({ id: uid('col'), name: n, ...(i === columns.length - 1 && columns.length > 1 ? { done: true } : null) })) });
+    });
+    return id;
+  },
+  renameBoard(id: string, name: string) { update((s) => { const b = s.boards.find((x) => x.id === id); if (b && name.trim()) b.name = name.trim(); }); },
+  /** a board goes; its cards stay projects, off any board */
+  deleteBoard(id: string): { board: Board; index: number; cards: Record<string, TaskPlace> } | null {
+    const index = state.boards.findIndex((x) => x.id === id);
+    if (index < 0) return null;
+    const cards: Record<string, TaskPlace> = {};
+    state.projects.forEach((p) => { if (p.task?.boardId === id) cards[p.id] = { ...p.task }; });
+    const out = { board: structuredClone(state.boards[index]), index, cards };
+    update((s) => { s.boards.splice(index, 1); s.projects.forEach((p) => { if (p.task?.boardId === id) delete p.task; }); });
+    return out;
+  },
+  restoreBoard(d: { board: Board; index: number; cards: Record<string, TaskPlace> }) {
+    update((s) => {
+      if (!s.boards.some((x) => x.id === d.board.id)) s.boards.splice(Math.min(d.index, s.boards.length), 0, d.board);
+      s.projects.forEach((p) => { if (d.cards[p.id] && !p.task) p.task = d.cards[p.id]; });
+    });
+  },
+  addColumn(boardId: string, name: string): string {
+    const id = uid('col');
+    update((s) => { const b = s.boards.find((x) => x.id === boardId); if (b) b.columns.push({ id, name: name.trim() || 'New column' }); });
+    return id;
+  },
+  renameColumn(boardId: string, colId: string, name: string) {
+    update((s) => { const c = s.boards.find((x) => x.id === boardId)?.columns.find((q) => q.id === colId); if (c && name.trim()) c.name = name.trim(); });
+  },
+  /** a column goes; its cards move to the column before it (a board keeps at least one column) */
+  removeColumn(boardId: string, colId: string) {
+    update((s) => {
+      const b = s.boards.find((x) => x.id === boardId);
+      if (!b || b.columns.length < 2) return;
+      const i = b.columns.findIndex((q) => q.id === colId);
+      if (i < 0) return;
+      const to = b.columns[i > 0 ? i - 1 : 1].id;
+      let n = s.projects.filter((p) => p.task?.boardId === boardId && p.task.col === to).length;
+      s.projects.forEach((p) => { if (p.task?.boardId === boardId && p.task.col === colId) { p.task.col = to; p.task.order = n++; } });
+      b.columns.splice(i, 1);
+    });
+  },
+  /** put a project on a board (or move its card): into `col`, at `index` among that column's cards (the end when missing) */
+  moveTask(projectId: string, boardId: string, col: string, index?: number) {
+    update((s) => {
+      const p = s.projects.find((x) => x.id === projectId);
+      const b = s.boards.find((x) => x.id === boardId);
+      if (!p || !b || !b.columns.some((q) => q.id === col)) return;
+      const others = s.projects.filter((x) => x.id !== projectId && x.task?.boardId === boardId && x.task.col === col).sort((a, c) => a.task!.order - c.task!.order);
+      const at = Math.max(0, Math.min(index ?? others.length, others.length));
+      p.task = { ...(p.task ?? {}), boardId, col, order: at };
+      others.splice(at, 0, p);
+      others.forEach((x, i) => { x.task!.order = i; });
+      p.updatedAt = nowIso();
+    });
+  },
+  setTask(projectId: string, patch: Partial<Pick<TaskPlace, 'assigneeId' | 'due'>>) {
+    update((s) => {
+      const p = s.projects.find((x) => x.id === projectId);
+      if (!p?.task) return;
+      (Object.keys(patch) as (keyof typeof patch)[]).forEach((k) => { if (patch[k] === undefined) delete p.task![k]; else p.task![k] = patch[k]!; });
+      // whoever has the task is on the project
+      if (patch.assigneeId && !p.members.includes(patch.assigneeId)) p.members.push(patch.assigneeId);
+    });
+  },
+  /** the card leaves the board; the project stays where it is */
+  removeTask(projectId: string): TaskPlace | null {
+    const was = state.projects.find((x) => x.id === projectId)?.task;
+    if (!was) return null;
+    update((s) => { const p = s.projects.find((x) => x.id === projectId); if (p) delete p.task; });
+    return { ...was };
+  },
+  /** A new task is a new project, placed on the board: its page is where the brief goes, and its Canvas and Editor
+      are where the work happens. Nothing else is made. */
+  createTask(boardId: string, col: string, input: { title: string; brief?: string; assigneeId?: string; due?: string; kind?: ProjectKind; aspect?: Aspect; blocks?: Omit<DocBlock, 'id'>[] }): string | null {
+    const b = state.boards.find((x) => x.id === boardId);
+    if (!b || !input.title.trim()) return null;
+    const recent = [...state.recent];
+    const me = state.viewer.personId;
+    const brief = (input.brief ?? '').trim();
+    // the page a task starts with: the brief (or the line that waits for it), then the way from the page to the cut
+    const blocks: Omit<DocBlock, 'id'>[] = input.blocks ?? [
+      ...(brief ? brief.split(/\n{2,}/).map((t) => ({ type: 'p' as const, html: esc(t) })) : [{ type: 'p' as const, html: '' }]),
+      { type: 'h', html: 'To do' },
+      { type: 'task', html: brief ? 'Agree on the brief' : 'Write the brief', by: me },
+      { type: 'task', html: 'Find the look on the Canvas', by: me, target: { view: 'canvas' } },
+      { type: 'task', html: 'Make the first cut in the Editor', by: me, target: { view: 'editor' } },
+    ];
+    const id = actions.createProject({ title: input.title.trim(), kind: input.kind ?? 'ad', aspect: input.aspect, brief, blocks, members: input.assigneeId ? [input.assigneeId] : undefined, canvas: true });
+    update((s) => {
+      const p = s.projects.find((x) => x.id === id);
+      if (!p) return;
+      const n = s.projects.filter((x) => x.task?.boardId === boardId && x.task.col === col).length;
+      p.task = { boardId, col: b.columns.some((q) => q.id === col) ? col : b.columns[0].id, order: n, ...(input.assigneeId ? { assigneeId: input.assigneeId } : null), ...(input.due ? { due: input.due } : null) };
+      // a card added to a board was not opened: it does not jump the queue of what was
+      s.recent = recent;
+    });
+    return id;
+  },
+
+  /* --- Home, each person's own: widgets, the order of its parts, lessons done --- */
+  addWidget(w: Omit<Widget, 'id'>, at?: number): string {
+    const id = uid('wdg');
+    update((s) => {
+      const h = (s.home[s.viewer.personId] ??= { widgets: [], order: [], hidden: [], learned: [] });
+      h.widgets.splice(at ?? h.widgets.length, 0, { ...w, id });
+    });
+    return id;
+  },
+  updateWidget(id: string, patch: Partial<Omit<Widget, 'id'>>) {
+    update((s) => { const w = s.home[s.viewer.personId]?.widgets.find((x) => x.id === id); if (w) Object.assign(w, patch); });
+  },
+  removeWidget(id: string): { widget: Widget; index: number } | null {
+    const list = state.home[state.viewer.personId]?.widgets ?? [];
+    const index = list.findIndex((x) => x.id === id);
+    if (index < 0) return null;
+    const out = { widget: { ...list[index] }, index };
+    update((s) => { s.home[s.viewer.personId].widgets.splice(index, 1); });
+    return out;
+  },
+  moveWidget(id: string, to: number) {
+    update((s) => {
+      const list = s.home[s.viewer.personId]?.widgets; if (!list) return;
+      const from = list.findIndex((x) => x.id === id); if (from < 0) return;
+      const [w] = list.splice(from, 1);
+      list.splice(Math.max(0, Math.min(to, list.length)), 0, w);
+    });
+  },
+  setHomeLayout(patch: Partial<Pick<HomeSetup, 'order' | 'hidden'>>) {
+    update((s) => { Object.assign((s.home[s.viewer.personId] ??= { widgets: [], order: [], hidden: [], learned: [] }), patch); });
+  },
+  setLearned(id: string, done = true) {
+    update((s) => {
+      const h = (s.home[s.viewer.personId] ??= { widgets: [], order: [], hidden: [], learned: [] });
+      h.learned = done ? [...new Set([...h.learned, id])] : h.learned.filter((x) => x !== id);
+    });
+  },
+
   /* --- conversations with AVA that are not projects (yet) --- */
   createTalk(input: { title: string; place?: Place }): string {
     const id = uid('c');

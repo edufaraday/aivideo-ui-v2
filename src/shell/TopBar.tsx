@@ -1,9 +1,11 @@
-/* Phones only: a slim strip with the mark and you. The places are in the tab bar (TabBar.tsx).
+/* Phones only: a slim strip with the mark, search and you. The places are in the tab bar (TabBar.tsx).
    On a computer the left navigation (Sidebar.tsx) holds all of it. */
 import { actions, sel, useAppState, VIEWERS } from '@/data/store';
 import { Link, navigate } from '@/app/router';
 import { Logo } from '@/ui/Icon';
 import { Avatar, Menu } from '@/ui/parts';
+import { NavIcon } from '@/ui/NavIcon';
+import { openCommandK } from './events';
 import { side } from './side';
 import './nav.css';
 
@@ -12,6 +14,7 @@ export function TopBar() {
     <header className="top" aria-label="Main">
       <Link to="/" className="top-logo" aria-label="aivideo.com, Home"><Logo height={15} /></Link>
       <span className="spacer" />
+      <button type="button" className="top-find" onClick={openCommandK} aria-label="Search and commands"><NavIcon name="search" size={21} /></button>
       <AccountMenu />
     </header>
   );

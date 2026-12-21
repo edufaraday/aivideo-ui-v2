@@ -128,6 +128,8 @@ export const routes = {
     const s = sp.toString();
     return `/share/${shareId}/${timelineId}/v${n}${s ? '?' + s : ''}`;
   },
+  /** tasks: everything that is yours, or one board */
+  tasks: (boardId?: string) => (boardId ? `/tasks/${boardId}` : '/tasks'),
   /** a conversation with AVA that is not a project (yet) */
   talk: (id: string) => `/c/${id}`,
   claude: () => '/claude',

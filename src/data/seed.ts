@@ -774,13 +774,13 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
       columns: [{ id: 'col_todo', name: 'To do' }, { id: 'col_doing', name: 'Doing' }, { id: 'col_sdone', name: 'Done', done: true }] },
   ];
   const TASK: Record<string, TaskPlace> = {
+    // where each card sits follows where its project really is: no cut yet, changes asked for, waiting, approved
     prj_hub_launch: { boardId: 'brd_gl_prod', col: 'col_brief', order: 0, assigneeId: 'marco', due: day(2) },
-    prj_safekids: { boardId: 'brd_gl_prod', col: 'col_brief', order: 1, assigneeId: 'ana', due: day(4) },
+    prj_holiday: { boardId: 'brd_gl_prod', col: 'col_brief', order: 1, assigneeId: 'ana', due: day(4) },
     prj_money_lesson: { boardId: 'brd_gl_prod', col: 'col_prod', order: 0, assigneeId: 'eduardo', due: day(1) },
-    prj_holiday: { boardId: 'brd_gl_prod', col: 'col_prod', order: 1, assigneeId: 'ana', due: day(3) },
+    prj_hub_ugc: { boardId: 'brd_gl_prod', col: 'col_prod', order: 1, assigneeId: 'marco', due: day(-1) },
     prj_spend: { boardId: 'brd_gl_prod', col: 'col_review', order: 0, assigneeId: 'sofia', due: day(0) },
-    prj_hub_ugc: { boardId: 'brd_gl_prod', col: 'col_review', order: 1, assigneeId: 'marco' },
-    prj_effects: { boardId: 'brd_gl_prod', col: 'col_done', order: 0, assigneeId: 'eduardo' },
+    prj_safekids: { boardId: 'brd_gl_prod', col: 'col_done', order: 0, assigneeId: 'ana' },
     prj_spring_teaser: { boardId: 'brd_gl_spring', col: 'col_doing', order: 0, assigneeId: 'marco', due: day(3) },
     prj_spring_parent: { boardId: 'brd_gl_spring', col: 'col_todo', order: 0, assigneeId: 'sofia', due: day(6) },
     prj_spring_goal: { boardId: 'brd_gl_spring', col: 'col_todo', order: 1, assigneeId: 'ana', due: day(8) },

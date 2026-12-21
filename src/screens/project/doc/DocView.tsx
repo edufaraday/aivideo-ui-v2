@@ -892,7 +892,7 @@ export function DocView({ project: p, readOnly = false, share = false }: {
                 <Line
                   key="ed" b={b} ro={ro}
                   label={b.type === 'task' ? 'Task' : b.type === 'h' ? 'Heading' : 'Text'}
-                  placeholder={ro ? undefined : PLACEHOLDER[b.type] ?? (only ? 'Write the brief, or press / for more' : 'Press / for more')}
+                  placeholder={ro ? undefined : PLACEHOLDER[b.type] ?? (only || i === 0 ? 'Write the brief, or press / for more' : 'Press / for more')}
                   onKeyDown={onKeyDown(b, i)} onInput={onInput(b)} onPaste={onPaste(b)}
                   onBlur={(el) => { commit(b.id, el); if (picker?.blockId === b.id) window.setTimeout(() => setPicker((cur) => (cur?.blockId === b.id ? null : cur)), 120); }}
                 />

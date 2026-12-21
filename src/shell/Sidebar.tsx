@@ -13,6 +13,7 @@ import { NavIcon } from '@/ui/NavIcon';
 import { Avatar, Menu } from '@/ui/parts';
 import { openCommandK } from './events';
 import { side, useSide } from './side';
+import { NameBoard } from '@/screens/tasks/Tasks';
 import './nav.css';
 
 /* ---------- over the work: look (hover) or keep (click) ---------- */
@@ -159,6 +160,7 @@ export function Sidebar() {
               <NavIcon name="library" active={at('/library')} size={17} /><span className="sb-l">Library</span>
             </Link>
           ) : null}
+          {studio ? <TasksNav path={path} /> : null}
         </div>
 
         <div className="sb-scroll">
@@ -212,6 +214,51 @@ function ProjectList({ title, items, path }: { title: string; items: Project[]; 
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+/* ---------- Tasks: the place, and under it the boards, which fold away ---------- */
+function TasksNav({ path }: { path: string }) {
+  const s = useAppState();
+  const boards = sel.boards(s);
+  const [closed, setClosed] = useLocalFlag('aivideo.nav.tasks.closed');
+  const [naming, setNaming] = useState(false);
+  const on = path === '/tasks';
+  const inside = path.startsWith('/tasks/');
+  const open = !closed;
+  return (
+    <div className="sb-tasks">
+      <div className="sb-row">
+        <Link to="/tasks" className="sb-i" aria-current={on || (inside && !open) ? 'page' : undefined}>
+          <NavIcon name="tasks" active={on || inside} size={17} /><span className="sb-l">Tasks</span>
+        </Link>
+        <button type="button" className="sb-fold" aria-expanded={open} aria-controls="sb-boards" aria-label={open ? 'Hide the boards' : 'Show the boards'} title={open ? 'Hide the boards' : 'Show the boards'} onClick={() => setClosed(open)}>
+          <Icon name="chevronDown" size={14} />
+        </button>
+      </div>
+      {open ? (
+        <ul id="sb-boards" className="sb-sub">
+          {boards.map((b) => {
+            const done = new Set(b.columns.filter((c) => c.done).map((c) => c.id));
+            const n = sel.cards(s, b.id).filter((p) => !done.has(p.task!.col)).length;
+            return (
+              <li key={b.id}>
+                <Link to={routes.tasks(b.id)} className="sb-i sb-p sb-b" aria-current={path === `/tasks/${b.id}` ? 'page' : undefined} title={b.name} data-id={b.id}>
+                  <span className="sb-l ellipsis">{b.name}</span>
+                  {n ? <span className="sb-n" aria-label={`${n} open`}>{n}</span> : null}
+                </Link>
+              </li>
+            );
+          })}
+          <li>
+            <button type="button" className="sb-i sb-p sb-b sb-newb" onClick={() => setNaming(true)}>
+              <span className="sb-l">New board</span>
+            </button>
+          </li>
+        </ul>
+      ) : null}
+      <NameBoard open={naming} onClose={() => setNaming(false)} />
     </div>
   );
 }
