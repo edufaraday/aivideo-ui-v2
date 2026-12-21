@@ -19,6 +19,48 @@ become the next cut. AIVideo owns that loop and makes every part of it readable 
 
 Everything in the product serves one of three verbs: **look**, **say**, **hand off**.
 
+## One thing, three ways in (December, seventh pass)
+
+The brief: talk to AVA without first making a project; let a task be the project where the work happens; let each
+person arrange their own Home; and remove steps wherever one was in the way (panels from the side, a popover before
+drawing, folders that were tabs).
+
+**The model, in four sentences.** There is one object, the project. A conversation is a project that has not grown a
+workspace yet: say something to AVA anywhere, and if it turns into work, one press gives the same messages a Doc, a
+Canvas and an Editor. A task is a project placed on a board: opening the card opens the brief in Doc view, and the
+work happens right there. Nothing is copied between a chat, a task and a project, because they are the same thing
+seen from three places.
+
+- **Conversations** (`screens/talk/`, `ava/engine.ts`, `shell/SidePanel.tsx`). Chats are listed in the left navigation
+  and open at `/c/:id`; each one continues where it stopped. Home's field starts a chat unless the sentence plainly
+  asks for a video. Beside Projects, the Library and Tasks, "Ask AVA" opens the same conversation with the place it
+  was asked from, so "organize this folder" needs no explaining. "Make it a project" keeps the conversation and puts
+  the brief AVA drafted in the Doc.
+- **Tasks** (`screens/tasks/`). Under Library in the navigation, with its boards. A board is columns of cards; a
+  card is a project (`Project.task`: board, column, order, who, when). A new task starts as a small brief with three
+  to-dos. Inside a project, a chip in the bar says which column it is in and moves it.
+- **Home** (`screens/home/`). Each person's own: the parts (widgets, recent projects, notifications, templates,
+  tutorials) can be reordered and hidden in "Customize Home". Templates are one row of playing videos at their own
+  shape. Tutorials are seven short lessons with a moving picture each; "Try it" goes to the real place. Widgets are
+  small and few: a number per day (alone, or beside a second one on the same days, never on one chart with two
+  scales), a board, what is next, the ad account. One is added by choosing words in a sentence, or by asking AVA.
+- **Library** (`screens/library/dnd.tsx`, `drops.tsx`). It moves like a file manager. Files from the computer land
+  on a section, a folder, a step of the path, the page, or the word "Library" in the navigation from anywhere.
+  Things and folders are carried to sections, folders and the path. Several are picked with ⌘, Shift, the round
+  mark, or a box drawn over empty space. One line at the foot of the window says what letting go will do, the place
+  itself lights up, and every move can be undone. All of it runs through one registry of landing places, so a new
+  place is one line.
+- **Media Panel** (`project/media/MediaTab.tsx`, `folders.ts`). Folders are places, not filters. A click goes
+  inside: the folders it holds first, then its own media, with a path above that leads back out. A folder is its
+  path ("Scenes/Alternates"), so folders hold folders to any depth, and moving or renaming one is rewriting the start
+  of those paths. Search and the kind filter look through everything inside the place you are in.
+- **Comments** (`video/Drawing.tsx`, `NotesPanel.tsx`). "Notes" are called Comments everywhere. The pencil in the
+  Editor draws on the player at once; the words are asked for after the stroke, beside it. A comment on a cut that
+  is not rendered yet waits on the timeline and joins the next render.
+- **Pop-ups**. What used to slide in from the right (project context, a Library thing, the comments of a board) is
+  a centered pop-up. Context lives in the project's three-dot menu; the project's name sits top left, beside the
+  button that opens the navigation. One dark appearance; one interface for everyone on the team.
+
 ## The connections (December, sixth pass)
 
 The brief: make the relationship between projects, timelines, renders and Library things obvious in the interface,
