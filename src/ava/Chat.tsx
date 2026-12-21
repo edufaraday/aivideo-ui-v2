@@ -1,13 +1,15 @@
-/* The project's chat: one conversation for the people on the project and AVA. The conversation is all there is to
-   see: no frame, no outlines, one quiet field at the foot. Everyone on the project is in it, @ speaks to one of
-   them, and anything else is for AVA, who answers in the same thread with what it did.
-   On a computer it is a face of the project's side panel (shell/SidePanel.tsx); on a phone, a sheet (AvaPanel.tsx).
-   One thread per project, one for everything else. */
+/* The chat: one conversation, and nothing around it. No frame, no outlines, one quiet field at the foot.
+   In a project it is the conversation of the people on the project and AVA: everyone on the project is in it,
+   @ speaks to one of them, and anything else is for AVA, who answers in the same thread with what it did.
+   Outside a project it is a conversation with AVA that needs no project (a Talk): it is made when the first words
+   are sent, it is kept, and it can become a project later (screens/talk).
+   On a computer it is a face of the side panel (shell/SidePanel.tsx) or a page of its own; on a phone, a sheet. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type WheelEvent } from 'react';
 import { actions, getState, sel, useAppState } from '@/data/store';
-import type { Person, State } from '@/data/types';
+import type { Person, Place, State } from '@/data/types';
 import { navigate, useLocation } from '@/app/router';
-import { avaSend, avaStop, readModel, settleOrphans, starters, threadKeyFor, useRunning, type AvaModel } from './engine';
+import { titleFrom } from '@/screens/home/intents';
+import { avaSend, avaStop, NEW_TALK, readModel, settleOrphans, starters, threadKeyFor, useRunning, type AvaModel } from './engine';
 import { Thread } from './Thread';
 import { Composer } from './Composer';
 import { ArrowDownGlyph } from './glyphs';
@@ -36,20 +38,27 @@ function namedIn(text: string, people: Person[]): { people: Person[]; ava: boole
   return { people: people.filter((x) => has(x.short)), ava: has('AVA') };
 }
 
-export function Chat({ projectId, autoFocus = false, go = navigate }: {
+export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go = navigate }: {
   projectId?: string;
+  /** a conversation without a project: its id, or null while nobody has said anything in it yet */
+  talkId?: string | null;
+  /** where a new conversation is started from (a Library folder, a board): AVA acts there */
+  place?: Place;
+  /** a new conversation got its first words: this is its id */
+  onTalk?: (id: string) => void;
   autoFocus?: boolean;
   /** how the chat leaves for another place (a phone closes its sheet first) */
   go?: (to: string) => void;
 }) {
   const s = useAppState();
   const { query } = useLocation();
-  const project = projectId ? sel.project(s, projectId) : undefined;
-  const thread = threadKeyFor(s, projectId);
+  const free = talkId !== undefined;
+  const project = !free && projectId ? sel.project(s, projectId) : undefined;
+  const thread = free ? talkId ?? NEW_TALK : threadKeyFor(s, projectId);
   const msgs = sel.avaThread(s, thread);
   const busy = useRunning(thread);
   const studio = s.viewer.role === 'studio';
-  const people = chatPeople(s, projectId);
+  const people = free ? [] : chatPeople(s, projectId);
 
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -128,6 +137,13 @@ export function Chat({ projectId, autoFocus = false, go = navigate }: {
     stick.current = true;
     setFresh(false);
     const st = getState();
+    if (free) {
+      // the first words make the conversation: it is named after them and kept from here on
+      let id = talkId ?? null;
+      if (!id) { id = actions.createTalk({ title: titleFrom(text, 'New chat'), place }); onTalk?.(id); }
+      avaSend(id, text, { model });
+      return;
+    }
     const named = namedIn(text, chatPeople(st, projectId));
     // a message for a teammate is theirs to answer: AVA stays out of it unless it is named too
     if (named.people.length && !named.ava) {
@@ -135,7 +151,7 @@ export function Chat({ projectId, autoFocus = false, go = navigate }: {
       return;
     }
     avaSend(thread, text, { model, t });
-  }, [thread, t, projectId, setFresh]);
+  }, [thread, t, projectId, setFresh, free, talkId, place, onTalk]);
 
   return (
     <div className="chat">

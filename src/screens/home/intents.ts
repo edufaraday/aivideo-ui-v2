@@ -37,7 +37,7 @@ export const INTENTS: Intent[] = [
   {
     id: 'story', line: 'brainstorm a story?', label: 'Brainstorm a story',
     kind: 'concept', canvas: true, aspect: '16:9', shelf: 'style',
-    placeholder: () => 'Describe a video, an ad, a story…',
+    placeholder: () => 'Ask AVA anything, or describe a video…',
   },
   {
     id: 'ad', line: 'launch an ad?', label: 'Launch an ad',
@@ -92,4 +92,23 @@ export function titleFrom(text: string, fallback: string): string {
   if (out.length > 60) out = out.slice(0, 60).replace(/\s+\S*$/, '');
   if (out.replace(/[^\p{L}\p{N}]/gu, '').length < 3) return fallback;
   return out.charAt(0).toUpperCase() + out.slice(1);
+}
+
+/* ---------- a conversation, or a project? ----------
+   The field takes both, and the person does not have to say which. A question, or something for AVA to look into or
+   do somewhere in the product, starts a conversation: it needs no project. A sentence that clearly asks for
+   something to be made starts the project, and so does one that comes with files or hands work to someone.
+   When it is not clear, it is a conversation: that is the lighter thing, and it can become a project in one press. */
+const ASK = /^(?:how|what|why|which|who|whose|when|where|is|are|am|do|does|did|can|could|should|would|will|have|has|tell me|show me|give me|list|analy[sz]e|compare|check|look at|look into|organi[sz]e|tidy|sort|clean up|summari[sz]e|explain|find|remind|add|put|move)\b/i;
+const MAKE = /\b(?:make|build|create|produce|cut|edit|generate|render|shoot|draft|write|storyboard|brainstorm|pitch|launch|remix|animate|design|record|film|turn|start|kick off)\b/i;
+const THING = /\b(?:videos?|ads?|spots?|reels?|shorts?|explainers?|ugc|trailers?|teasers?|stor(?:y|ies)|concepts?|cuts?|scripts?|storyboards?|campaigns?|directions?|lessons?|tutorials?|clips?|films?|commercials?|statics?|key ?art|hooks?|voice-?overs?|b-?roll|footage|project)\b/i;
+export function wantsProject(text: string, has: { files?: boolean; assignee?: boolean } = {}): boolean {
+  if (has.files || has.assignee) return true;
+  const t = text.trim();
+  if (/\?\s*$/.test(t) || ASK.test(t)) return false;
+  if (/\b(?:dub|locali[sz]e|translate|subtitle)\b/i.test(t) || /^take what worked\b/i.test(t)) return true;
+  if (MAKE.test(t) && THING.test(t)) return true;
+  // "Three directions for the holiday push", "A 15-second ad for Family Hub"
+  if (/^(?:an?|the|one|two|three|four|five|six|\d+)\b/i.test(t) && THING.test(t)) return true;
+  return /\b\d+\s*-?\s*(?:s|sec|secs|seconds?)\b/i.test(t) && THING.test(t);
 }

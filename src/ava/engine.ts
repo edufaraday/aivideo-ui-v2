@@ -7,7 +7,9 @@
 import { useSyncExternalStore } from 'react';
 import { actions, docText, fmtAgoLong, fmtDue, fmtTime, getState, KIND_LABEL, sel } from '@/data/store';
 import { media, POOLS } from '@/data/seed';
-import type { AvaMessage, AvaStep, AvaStepKind, Aspect, GenKind, LibraryItem, Note, Project, ProjectKind, State, Version } from '@/data/types';
+import type { AvaMessage, AvaStep, AvaStepKind, Aspect, DocBlock, GenKind, Library, LibraryItem, Note, Place, Project, ProjectKind, State, Talk, Version } from '@/data/types';
+import { change, figure, fmtChange, fmtMetric, series, shareOut } from '@/data/metrics';
+import { applyGroup, finishOrganize, messyFolders, planOrganize, startUndo, undoOrganize } from './organize';
 import { getLocation, match, routes } from '@/app/router';
 import { notePlan } from './notes';
 import { draftBrief } from './draft';
@@ -36,7 +38,23 @@ export function threadKeyFor(s: State, projectId?: string): string {
 
 export function projectOfThread(thread: string): string | undefined {
   const base = thread.split('~')[0];
-  return base === 'home' ? undefined : base;
+  return base === 'home' || isTalk(base) ? undefined : base;
+}
+
+/** A conversation that is not a project (yet) has a thread of its own, keyed by its id (c_…). */
+export const isTalk = (thread: string) => thread.startsWith('c_');
+/** the thread of a conversation nobody has said anything in yet */
+export const NEW_TALK = 'c_new';
+
+/** The place a person is looking at when they speak to AVA outside a project: a Library folder, a board. "This
+    folder" and "this board" mean that one. */
+export function placeNow(s: State = getState()): Place | undefined {
+  const { path } = getLocation();
+  const lib = match('/library/:id', path) ?? match('/library/:id/item/:item', path);
+  if (lib && s.libraries.some((l) => l.id === lib.id)) return { kind: 'library', id: lib.id };
+  const board = match('/tasks/:id', path);
+  if (board && (s.boards ?? []).some((b) => b.id === board.id)) return { kind: 'board', id: board.id };
+  return undefined;
 }
 
 /* ====================================================================================================
@@ -375,6 +393,10 @@ interface Ctx {
   t?: number;
   /** the person attached the video's comments as context (the badge above the composer) */
   comments?: boolean;
+  /** this thread is a conversation without a project */
+  talk?: Talk;
+  /** the place it is about: what is on screen now, else where the conversation started */
+  place?: Place;
 }
 
 const REF_RE = /([@/])\[([^\]]+)\]/g;
@@ -409,7 +431,8 @@ function makeCtx(run: Run, raw: string, t?: number): Ctx {
   const pid = projectOfThread(run.thread);
   // v2 calls notes "comments": both words reach the same answers
   const lower = text.toLowerCase().replace(/[’']/g, "'").replace(/\bcomments\b/g, 'notes').replace(/\bcomment\b/g, 'note');
-  return { run, text, lower, refs, client: s.viewer.role !== 'studio', here: pid ? sel.project(s, pid) : undefined, tl: onScreen(s, pid), t, comments };
+  const talk = isTalk(run.thread) ? sel.talk(s, run.thread) : undefined;
+  return { run, text, lower, refs, client: s.viewer.role !== 'studio', here: pid ? sel.project(s, pid) : undefined, tl: onScreen(s, pid), t, comments, talk, place: placeNow(s) ?? talk?.place };
 }
 
 /** the comments block the composer puts in front of a message when the person adds them as context */
@@ -423,6 +446,16 @@ async function route(c: Ctx) {
   pending.delete(c.run.thread);
   if (c.refs.length) await readRefs(c);
   if (!L) return aboutRefs(c);
+  // things AVA does anywhere, project or not
+  if (/^(undo|put (it|them|that|everything) back)\b/.test(L) && undoers.has(c.run.thread)) return undoLast(c);
+  if (/\b(organi[sz]e|tidy|sort out|clean up|structure)\b/.test(L) && /\b(library|folders?|uploads?|uploaded|assets?|files?|footage|everything|this|here|there)\b/.test(L)) return organize(c);
+  if (AD_RE.test(L)) return adAccount(c);
+  if (TEAM_RE.test(L)) return teamPerformance(c);
+  // a conversation that is not a project yet: making something is an offer to become one
+  if (c.talk && !c.client) {
+    if (MAKE_RE.test(L)) return offerProject(c);
+    if (/\b(ideas?|brainstorm\w*|angles?|hooks?|concepts?|inspiration|what (should|could) we (make|post|do))\b/.test(L)) return ideas(c);
+  }
   if (/\bopen\b.*\b(doc|brief|page|canvas|editor|library|directions)\b/.test(L)) return openPlace(c);
   if (/\b(write|draft|outline|finish)\b.*\b(brief|doc|page|script|rest)\b/.test(L) && !/\b(reply|note|answer|response)\b/.test(L)) return writeBrief(c);
   // only the comments: say what they ask for
@@ -520,6 +553,9 @@ async function help(c: Ctx) {
   const s = getState();
   if (c.client) {
     return answer(c, `I can summarise the comments, explain what changed between versions and draft a comment for the studio${c.here ? '' : ', on any project you name'}. The studio makes the changes.`, { suggestions: clientSuggestions(c) });
+  }
+  if (c.talk) {
+    return answer(c, 'That one is beyond what I can do in this prototype. Here I can look at the ad account, tell you how the team is doing, put a Library folder in order, tell you what needs you, and draft a brief when this turns into a video. It stays a conversation until you want a workspace for it.', { suggestions: starters(s, c.run.thread).slice(0, 3) });
   }
   if (c.here) {
     return answer(c, `I work inside ${c.here.title}. Ask me to summarise the comments, make the next version from them, generate shots onto the Canvas, write the brief, draft a reply, or send the cut for review.`, { suggestions: starters(s, c.run.thread).slice(0, 3) });
@@ -1058,6 +1094,192 @@ function needsLink(s: State, p: Project, client: boolean): string {
 }
 
 /* ====================================================================================================
+   conversations: what AVA does with no project around it
+   ==================================================================================================== */
+
+const AD_RE = /\b(ad account|ads? (account|performance|spend|results|manager)|meta ads?|facebook ads?|roas|cpa|ctr|ad spend|campaigns?|which (ad|creative)s?|best.performing|(ad|creative)s? (is|are) (working|performing|tiring|fatigu\w*))\b/;
+const TEAM_RE = /\b(team|everyone|studio|we)\b.*\b(perform\w*|doing|output|deliver\w*|velocity|productiv\w*|workload|busy)\b|\b(perform\w*|workload|output)\b.*\bteam\b|\bhow many (videos|renders)\b|\bwho (delivered|made|is (busy|free))\b/;
+const MAKE_RE = /\b(start|new project|kick off)\b|\b(ad|explainer|video) for\b|\b(make|build|create|produce|cut|write|draft|outline|storyboard|pitch|shoot|launch)\b.*\b(videos?|ads?|spot|reel|explainer|ugc|script|storyboard|concept|campaign|directions?|brief|lesson|trailer|teaser)\b/;
+
+/** what the last thing AVA did in a thread takes back */
+const undoers = new Map<string, { what: string; run: () => void }>();
+
+async function undoLast(c: Ctx) {
+  const u = undoers.get(c.run.thread);
+  if (!u) return help(c);
+  undoers.delete(c.run.thread);
+  await step(c.run, 'library', 'Putting everything back', 'Put everything back', { ms: jitter(500, 800) });
+  ensureAlive(c.run);
+  u.run();
+  await answer(c, `Done. ${u.what} is the way it was before I touched it.`);
+}
+
+const folderLink = (l: Library) => link(l.name, routes.library(l.id));
+
+/** "Organize everything I just uploaded to this folder": sections and folders, nothing renamed, nothing deleted */
+async function organize(c: Ctx) {
+  if (c.client) return decline(c);
+  const s = getState();
+  const L = c.lower;
+  const mine = s.libraries.filter((l) => l.workspaceId === s.workspaceId && (!l.ownerId || l.ownerId === s.viewer.personId));
+  const named = [...mine].sort((a, b) => b.name.length - a.name.length).find((l) => L.includes(l.name.toLowerCase()));
+  const lib = named ?? (c.place?.kind === 'library' ? sel.libraryById(s, c.place.id) : undefined);
+  if (!lib) {
+    const messy = messyFolders(s);
+    return answer(c, messy.length ? 'Which folder? These have the most waiting to be filed.' : 'Which folder? Open it in the Library and ask me there, or name it.', { suggestions: messy.map((l) => `Organize ${l.name}`), link: messy.length ? undefined : { label: 'Open the Library', to: routes.library() } });
+  }
+  await step(c.run, 'read', `Looking through ${lib.name}`, `Looked through ${lib.name}`, { ms: jitter(600, 900) });
+  const plan = planOrganize(getState(), lib.id);
+  if (!plan || !plan.count) {
+    const secs = lib.sections.map((x) => x.title);
+    return answer(c, secs.length ? `${folderLink(lib)} is already in order: everything sits under ${list(secs.map((x) => `**${x}**`))}. Nothing is waiting to be filed.` : `${folderLink(lib)} is empty. Drop files into it and ask me again.`, { link: { label: `Open ${lib.name}`, to: routes.library(lib.id) } });
+  }
+  const undo = startUndo(lib.id);
+  c.run.undo.push(() => undoOrganize(lib.id, undo));
+  for (let i = 0; i < plan.groups.length; i++) {
+    const g = plan.groups[i];
+    const n = g.items.length + g.folders.reduce((a, f) => a + f.items.length, 0);
+    const what = `${n} ${plural(n, 'thing')}${g.folders.length ? `, ${num(g.folders.length)} ${plural(g.folders.length, 'folder')}` : ''}`;
+    await step(c.run, 'library', `Making a section: ${g.title}`, `${g.title}: ${what}`, { ms: jitter(520, 820) });
+    ensureAlive(c.run);
+    applyGroup(plan, i, undo);
+  }
+  ensureAlive(c.run);
+  finishOrganize(plan);
+  undoers.set(c.run.thread, { what: lib.name, run: () => undoOrganize(lib.id, undo) });
+  const folders = plan.groups.flatMap((g) => g.folders);
+  const lines = plan.groups.map((g) => {
+    const n = g.items.length + g.folders.reduce((a, f) => a + f.items.length, 0);
+    return `- **${g.title}** · ${n}${g.folders.length ? `, with ${list(g.folders.map((f) => `${f.name} (${f.items.length})`))} in ${plural(g.folders.length, 'a folder of its own', 'folders of their own')}` : ''}`;
+  });
+  await answer(c, `${folderLink(lib)} is in order: ${num(plan.count)} ${plural(plan.count, 'thing')} in ${num(plan.groups.length)} ${plural(plan.groups.length, 'section')}${folders.length ? ` and ${num(folders.length)} ${plural(folders.length, 'folder')}` : ''}.\n\n${lines.join('\n')}\n\nI only moved things. Nothing was renamed or deleted.`, {
+    link: placeNow()?.id === lib.id ? undefined : { label: `Open ${lib.name}`, to: routes.library(lib.id) },
+    suggestions: ['Undo that'],
+  });
+}
+
+const SAMPLE = 'These are sample numbers: the Meta Ads connection is not set up in this prototype.';
+
+async function adAccount(c: Ctx) {
+  const s = getState();
+  const ws = sel.workspace(s);
+  await step(c.run, 'search', 'Reading the ad account', `Read 7 days of ${ws.name}’s ad account`, { ms: jitter(700, 1000), detail: 'Sample numbers' });
+  const f = (id: Parameters<typeof series>[0]) => figure(id, series(id, 7, ws.id));
+  const up = (id: Parameters<typeof series>[0]) => { const x = change(id, 7, ws.id); return `${x >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(x * 100))}% on the week before`; };
+  const cuts = sel.projects(s).filter((p) => p.versionIds.length).slice(0, 2);
+  const best = cuts[0], tired = cuts[1];
+  const lines = [
+    `- **Spend** ${fmtMetric('spend', f('spend'))}, ${up('spend')}.`,
+    `- **ROAS** ${fmtMetric('roas', f('roas'))} (${fmtChange(change('roas', 7, ws.id))}). Cost per result ${fmtMetric('cpa', f('cpa'))}.`,
+    ...(best ? [`- **Carrying the account**: ${projectLink(best)}, ROAS ${fmtMetric('roas', f('roas') * 1.4)} after 12 days.`] : []),
+    ...(tired ? [`- **Tiring**: ${projectLink(tired)}. Its CTR is down 31% since Monday.`] : []),
+  ];
+  await answer(c, `${ws.name}’s ad account, last 7 days:\n\n${lines.join('\n')}\n\n${best ? `I would remix ${shortTitle(best)} into two new openers before the tired one drags the average down. ` : ''}${SAMPLE}`, {
+    suggestions: ['Add the ad account to my Home', best ? `Draft a brief to remix ${shortTitle(best)}` : 'How is the team doing this week?', 'How is the team doing this week?'].filter((x, i, a) => a.indexOf(x) === i),
+  });
+}
+
+async function teamPerformance(c: Ctx) {
+  const s = getState();
+  const team = s.people.filter((x) => x.org === 'studio' && x.role === 'studio' && x.id !== 'claude' && x.id !== 'ava').slice(0, 5);
+  await step(c.run, 'search', 'Counting what the team delivered', `Counted 7 days of work by ${num(team.length)} people`, { ms: jitter(700, 1000) });
+  const ws = s.workspaceId;
+  const delivered = figure('delivered', series('delivered', 7, ws));
+  const before = figure('delivered', series('delivered', 7, ws, 7));
+  const diff = delivered - before;
+  const per = shareOut(delivered, team.map((x) => x.id), `${ws}:delivered`);
+  const waiting = sel.projects(s).filter((p) => sel.status(s, p) === 'review');
+  const open = sel.projects(s).reduce((n, p) => n + sel.openNotes(s, p.id).length, 0);
+  const lines = [...team].sort((a, b) => per[b.id] - per[a.id]).map((x) => `- **${x.id === s.viewer.personId ? 'You' : x.short}** · ${per[x.id]} delivered`);
+  await answer(c, `The team delivered **${delivered} videos** in the last 7 days, ${diff === 0 ? 'the same as' : `${Math.abs(diff)} ${diff > 0 ? 'more' : 'fewer'} than`} the week before.\n\n${lines.join('\n')}\n\n${open ? `${Num(open)} ${plural(open, 'comment is', 'comments are')} still open across the projects` : 'No comment is open'}${waiting.length ? `, and ${num(waiting.length)} ${plural(waiting.length, 'project is', 'projects are')} waiting for a client: ${list(waiting.slice(0, 3).map(projectLink))}` : ''}. The delivery counts are sample numbers in this prototype.`, {
+    suggestions: ['Add videos delivered per day to my Home', 'What needs me today?'],
+  });
+}
+
+async function ideas(c: Ctx) {
+  const s = getState();
+  const product = c.refs.find((r) => r.kind === 'product') ?? sel.library(s, 'product').find((x) => c.lower.includes(x.name.toLowerCase())) ?? sel.library(s, 'product')[0];
+  const host = sel.library(s, 'character')[0];
+  if (product) await step(c.run, 'library', `Reading product: ${product.name}`, `Read product: ${product.name}`, { ms: jitter(450, 800) });
+  const about = product ? product.name : 'the next video';
+  await answer(c, `Three ways in for ${about}:\n\n- **Before and after.** The same week twice: once without it, once with it. One cut down the middle.\n- **One question, one answer.** A teen asks, a parent answers, fifteen seconds${host ? `. ${host.name.split(',')[0]} could carry it` : ''}.\n- **The number on screen.** One price, one saving, held for two seconds so nobody has to pause.\n\nSay which one and I will draft the brief. This stays a conversation until you want a workspace for it.`, {
+    suggestions: [`Draft a brief for the first one${product ? `, for ${product.name}` : ''}`, 'How is the ad account doing?'],
+  });
+}
+
+/** what a line asks to be made: the same reading startProject uses */
+function specFrom(c: Ctx) {
+  const s = getState();
+  const L = c.lower;
+  const product = c.refs.find((r) => r.kind === 'product') ?? sel.library(s, 'product').find((x) => L.includes(x.name.toLowerCase()));
+  const secs = /(\d{1,3})\s*-?\s*(?:s|sec|secs|second|seconds)\b/.exec(L)?.[1];
+  const kind: ProjectKind = /\b(ugc|creator)\b/.test(L) ? 'ugc' : /\b(explainer|lesson)\b/.test(L) ? 'explainer' : /\b(concept|key ?art|directions?)\b/.test(L) ? 'concept' : 'ad';
+  const kindWord: Partial<Record<ProjectKind, string>> = { ugc: 'creator UGC', explainer: 'explainer', concept: 'concept', ad: 'ad', podcast: 'podcast' };
+  const aspect: Aspect = /16:9|landscape|youtube|\bwide\b/.test(L) ? '16:9' : /1:1|square/.test(L) ? '1:1' : /4:5/.test(L) ? '4:5' : '9:16';
+  const shape: Record<Aspect, string> = { '9:16': 'vertical', '16:9': 'landscape', '1:1': 'square', '4:5': 'portrait' };
+  const length = secs ? `${secs}-second ` : '';
+  const word = kindWord[kind] ?? 'video';
+  const title = product ? `${product.name}: ${length}${word}` : cap(`${length}${word}`);
+  const brand = brandSkill(s, s.workspaceId);
+  const brief = [`${cap(`${length}${word}`)}${product ? ` for ${product.name}` : ''}, ${shape[aspect]}.`, product ? firstSentences(product.description, 3) : '', brand ? `Follow ${brand.name}.` : ''].filter(Boolean).join(' ');
+  return { product, brand, secs, kind, aspect, title, brief, detail: `${secs ? `${secs} s · ` : ''}${shape[aspect]} · ${word}` };
+}
+
+/** In a conversation, making something is an offer: AVA drafts the brief and the conversation can become the project. */
+async function offerProject(c: Ctx) {
+  const talk = c.talk;
+  if (!talk) return startProject(c);
+  const x = specFrom(c);
+  if (x.product && !c.refs.includes(x.product)) await step(c.run, 'library', `Reading product: ${x.product.name}`, `Read product: ${x.product.name}`, { ms: jitter(450, 800) });
+  if (x.brand) await step(c.run, 'library', `Reading skill: ${x.brand.name}`, `Read skill: ${x.brand.name}`, { ms: jitter(450, 800) });
+  await step(c.run, 'think', 'Drafting the brief', 'Drafted the brief', { detail: x.detail });
+  ensureAlive(c.run);
+  actions.setTalkDraft(talk.id, { title: x.title, kind: x.kind, aspect: x.aspect, brief: x.brief });
+  await answer(c, `A first brief for **${x.title}**:\n\n> ${x.brief}\n\nThis is ready for a workspace. Make it a project and this conversation comes along, with the brief on its page.`, {
+    link: { label: 'Make it a project', to: `${routes.talk(talk.id)}?make=project` },
+  });
+}
+
+const escHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** A conversation becomes a project: its page is written from what was said (the brief AVA drafted, if there is
+    one, then the person's own lines), and the same conversation goes on in the project's chat. Returns the project. */
+export function promoteTalk(id: string): string | null {
+  const s = getState();
+  const t = sel.talk(s, id);
+  if (!t) return null;
+  if (t.projectId && sel.project(s, t.projectId)) return t.projectId;
+  avaStop(id);
+  const said = (s.ava[id] ?? []).filter((m) => m.role === 'user').map((m) => m.text.replace(REF_RE, '$2').replace(/\s+/g, ' ').trim())
+    .filter((x, i, a) => x.length > 12 && !/^(undo|yes|ok|okay|make it a project)\b/i.test(x) && a.indexOf(x) === i);
+  const d = t.draft;
+  const blocks: Omit<DocBlock, 'id'>[] = [];
+  const lead = d?.brief ?? said[0] ?? '';
+  if (lead) blocks.push({ type: 'p', html: escHtml(lead) });
+  const rest = (d ? said : said.slice(1)).slice(0, 6);
+  if (rest.length) blocks.push({ type: 'h', html: 'From the conversation' }, ...rest.map((x) => ({ type: 'li' as const, html: escHtml(x) })));
+  blocks.push(
+    { type: 'h', html: 'To do' },
+    { type: 'task', html: 'Agree on the brief', by: s.viewer.personId },
+    { type: 'task', html: 'Find the look on the Canvas', by: s.viewer.personId, target: { view: 'canvas' } },
+    { type: 'task', html: 'Make the first cut in the Editor', by: s.viewer.personId, target: { view: 'editor' } },
+  );
+  const pid = actions.talkToProject(id, { title: d?.title, kind: d?.kind, aspect: d?.aspect, blocks, brief: lead });
+  if (pid) actions.avaPush(pid, { role: 'ava', text: `This conversation is now a project. ${d ? 'The brief I drafted is' : 'What you asked for is'} on its page, and the Canvas and the Editor are ready when you are.`, link: { label: 'Open the Doc', to: routes.doc(pid) } });
+  return pid;
+}
+
+/** what a conversation offers before anything is said, by where it is asked */
+export function freeStarters(s: State, place?: Place): string[] {
+  if (place?.kind === 'library') {
+    const lib = sel.libraryById(s, place.id);
+    const waiting = lib ? planOrganize(s, lib.id)?.count ?? 0 : 0;
+    return [waiting ? 'Organize everything in this folder' : 'Is this folder in order?', 'How is the ad account doing this week?', 'What needs me today?'];
+  }
+  return ['How is the ad account doing this week?', 'How is the team doing this week?', 'What needs me today?', 'Organize what I just uploaded'];
+}
+
+/* ====================================================================================================
    starters: what the empty dock offers, by context
    ==================================================================================================== */
 
@@ -1084,6 +1306,7 @@ export function starters(s: State, thread: string): string[] {
     const sendable = (video ? video.reviewVersionId : p.reviewVersionId) !== v.id && (video?.approvedVersionId ?? p.approvedVersionId) !== v.id;
     return ['Generate 4 b-roll shots', 'Generate 4 images', v.n > 1 ? `What changed since v${v.n - 1}?` : 'What needs me today?', sendable ? `Send v${v.n} for review` : 'Find a voice for a calm explainer'];
   }
+  if (!client && (isTalk(thread) || thread === 'home')) return freeStarters(s, placeNow(s) ?? sel.talk(s, thread)?.place);
   if (client) {
     const recent = sel.projects(s).find((x) => sel.visibleVersions(s, x.id).length > 1) ?? sel.projects(s).find((x) => sel.visibleVersions(s, x.id).length);
     return ['What needs me today?', 'Which directions are waiting on me?', ...(recent ? [`What changed in ${shortTitle(recent)}?`, `Summarise the comments on ${shortTitle(recent)}`] : [])];

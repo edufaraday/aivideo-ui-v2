@@ -5,7 +5,9 @@ import type { LibraryKind } from '@/data/types';
 import { FrozenLocation, match, navigate, routes, useLocation } from './router';
 import { TopBar } from '@/shell/TopBar';
 import { Sidebar } from '@/shell/Sidebar';
-import { isPhone, side } from '@/shell/side';
+import { isPhone, side, useSide } from '@/shell/side';
+import { AvaFloat, AvaSide } from '@/shell/SidePanel';
+import { TalkScreen } from '@/screens/talk/Talk';
 import { CommandK } from '@/shell/CommandK';
 import { RenderViewer } from '@/screens/project/renders';
 import { TabBar } from '@/shell/TabBar';
@@ -32,6 +34,7 @@ export function App() {
   const s = useAppState();
   const { path } = useLocation();
   const flow = useFlow();
+  const st = useSide();
 
   // one appearance for now: dark
   useEffect(() => { document.documentElement.dataset.theme = 'dark'; }, []);
@@ -46,8 +49,13 @@ export function App() {
       if (!mod || (e.key !== 'j' && e.key !== 'J')) return;
       e.preventDefault();
       if (getState().viewer.role === 'guest') return;
+      const at = window.location.pathname;
+      if (/\/share\//.test(at)) return;
       if (isPhone()) actions.avaToggle();
-      else if (/\/p\/[^/]+/.test(window.location.pathname) && !/\/share\//.test(window.location.pathname)) side.toggle();
+      else if (/\/p\/[^/]+/.test(at)) side.toggle();
+      // Home's field and a conversation's own page are AVA already: the caret goes there
+      else if (document.querySelector('.hm-page, .talk')) document.querySelector<HTMLTextAreaElement>('.hm-page textarea, .talk textarea')?.focus();
+      else side.toggleFree();
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
@@ -75,6 +83,7 @@ export function App() {
   if (share) screen = <Share shareId={share.sid} timelineId={share.tl} draft={share.ver} />;
   else if (path === '/' || RETIRED(path)) screen = <Home />;
   else if (path === '/projects') screen = <Projects />;
+  else if ((m = match('/c/:id', path))) screen = <TalkScreen key={m.id === 'new' ? 'new' : 'talk'} id={m.id} />;
   else if (path === '/library' || path === '/library/canvas') screen = <LibraryFront />;
   else if (path === '/library/files') screen = <LibraryBrowser />;
   else if ((m = match('/library/item/:id', path))) screen = <LibraryItemLink id={m.id} />;
@@ -96,6 +105,9 @@ export function App() {
   // phones: the tab bar is for moving between places, and the chat is a sheet
   const tabbar = !bare;
   const sheet = !guest && !share && s.avaOpen;
+  // AVA beside the pages that are not a project. Home's field and a conversation's own page are AVA already.
+  const freeHost = nav && !isProject && path !== '/' && !path.startsWith('/c/');
+  const avaDocked = freeHost && st.free;
 
   /* The Flow (src/flow, MOTION.md): from Enter on the dashboard until the project has settled, the dashboard stays
      mounted (the same Sidebar and Home instances, frozen on the address and state they had) as the outgoing layer,
@@ -110,7 +122,7 @@ export function App() {
   return (
     <>
       <div
-        className={`app${bare ? ' bare' : ''}${inProject ? ' in-prj' : ''}${docked ? ' nav-docked' : ''}${tabbar ? ' has-tabbar' : ''}${flowOn ? ' flow-on' : ''}${layered ? ' flow-layered' : ''}`}
+        className={`app${bare ? ' bare' : ''}${inProject ? ' in-prj' : ''}${docked ? ' nav-docked' : ''}${avaDocked ? ' ava-docked' : ''}${tabbar ? ' has-tabbar' : ''}${flowOn ? ' flow-on' : ''}${layered ? ' flow-layered' : ''}`}
         style={flowVars}
       >
         <FrozenLocation.Provider value={out ? out.loc : null}>
@@ -125,6 +137,7 @@ export function App() {
           </FrozenState.Provider>
         </FrozenLocation.Provider>
         {inProject ? <main key="prj" className="main" id="main"><Suspense fallback={null}>{screen}</Suspense></main> : null}
+        {freeHost && !flowOn ? <><AvaSide key="ava-side" /><AvaFloat key="ava-float" /></> : null}
         {sheet ? <AvaPanel key="ava" /> : null}
       </div>
       {tabbar || layered ? <TabBar /> : null}

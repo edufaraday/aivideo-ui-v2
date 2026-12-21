@@ -1,6 +1,6 @@
 /* Demo data. Greenlight is the client in focus; its media comes from the AIVideo Brain. Times are relative to
    the moment the seed is built, so "2m ago" stays true. */
-import type { Activity, AvaMessage, ClaudeSession, Direction, Doc, DocBlock, DocMedia, Folder, Format, Generation, Library, LibraryItem, Note, Person, Project, State, Timeline, Version, Workspace } from './types';
+import type { Activity, AvaMessage, Board, ClaudeSession, Direction, Doc, DocBlock, DocMedia, Folder, Format, Generation, HomeSetup, Library, LibraryItem, Note, Person, Project, State, Talk, TaskPlace, Timeline, Version, Widget, Workspace } from './types';
 
 const M = '/media';
 /** The shape of the saved demo. The seed and the store read the same number, so a saved demo is either
@@ -29,6 +29,7 @@ export const POOLS = {
 /** who started each seeded project (the Projects page filters a team folder by this) */
 const OWNER: Record<string, string> = {
   prj_money_lesson: 'eduardo', prj_spend: 'sofia', prj_holiday: 'ana', prj_hub_ugc: 'marco', prj_safekids: 'marco', prj_effects: 'eduardo', prj_hub_launch: 'eduardo',
+  prj_spring_teaser: 'eduardo', prj_spring_parent: 'eduardo', prj_spring_goal: 'eduardo',
 };
 
 export function seedFolders(now = Date.now()): { folders: Folder[]; assign: Record<string, string> } {
@@ -126,6 +127,28 @@ export function seed(now = Date.now()): State {
       brief: 'Laura sent the raw footage from the launch shoot. We need a 30-second teaser for paid social: one parent, one problem, Family Hub as the answer.',
       createdAt: ago(3 * H), updatedAt: ago(2 * H + 20), members: ['sofia', 'marco', 'eduardo'],
       versionIds: [], shareId: 'gl-hub-launch', hasCanvas: true,
+    },
+    // the spring campaign: three videos that are tasks on its board (a task is a project)
+    {
+      id: 'prj_spring_teaser', workspaceId: 'greenlight', title: 'Spring savings: 15-second teaser', kind: 'ad', aspect: '9:16',
+      poster: media.img('invest_2.jpg'),
+      brief: 'A 15-second teaser for the spring savings push: one goal, one number, the card. Vertical, for paid social.',
+      createdAt: ago(2 * D), updatedAt: ago(5 * H), members: ['eduardo', 'marco'],
+      versionIds: [], shareId: 'gl-spring-teaser', hasCanvas: true,
+    },
+    {
+      id: 'prj_spring_parent', workspaceId: 'greenlight', title: 'Spring savings: a parent’s story', kind: 'ugc', aspect: '9:16',
+      poster: media.img('parkers_1.jpg'),
+      brief: 'One parent, to camera: how the family set a savings goal for the summer and what changed. 30 seconds.',
+      createdAt: ago(2 * D), updatedAt: ago(1 * D), members: ['eduardo', 'sofia'],
+      versionIds: [], shareId: 'gl-spring-parent', hasCanvas: true,
+    },
+    {
+      id: 'prj_spring_goal', workspaceId: 'greenlight', title: 'Spring savings: the goal jar', kind: 'explainer', aspect: '9:16',
+      poster: media.img('levelup_2.jpg'),
+      brief: 'A 45-second explainer in the lesson style: how a savings goal works, from the first deposit to the day it is reached.',
+      createdAt: ago(3 * D), updatedAt: ago(2 * D), members: ['eduardo', 'ana'],
+      versionIds: [], shareId: 'gl-spring-goal', hasCanvas: true,
     },
     // other clients
     {
@@ -527,6 +550,23 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
       frame('Cut-paper calendar', { img: media.img('gl_11.jpg'), ext: 'jpg' }), frame('Family at the Hub', { img: media.img('ai_hub1.jpg'), ext: 'jpg' }), frame('Chores, done state', { img: media.img('chores_3.jpg'), ext: 'jpg' }),
     );
   }
+  /* Spring shoot: seventeen files as they came off the cards, all in one pile. It is what "organize everything I just
+     uploaded to this folder" is asked about: AVA sorts it into sections and folders, and one word puts it back. */
+  libraries.push({
+    id: 'lbr_gl_spring', workspaceId: 'greenlight', name: 'Spring shoot', description: 'Everything from the spring savings shoot, as it came off the cards.',
+    createdAt: ago(40), updatedAt: ago(12), by: 'eduardo', sectionId: 'ssc_gl_work', sections: [grp('sec_sp_up', 'Uploads', 0, 0)],
+  });
+  {
+    const up = (name: string, o: Parameters<ReturnType<typeof fileIn>>[1], i: number): LibraryItem => ({ ...fileIn('lbr_gl_spring', 'sec_sp_up', 'eduardo', 0)(name, o), createdAt: ago(38 - i), updatedAt: ago(38 - i) });
+    const still = (f: string) => ({ img: media.img(f), ext: 'jpg' });
+    library.push(...[
+      up('IMG_4021', still('invest_1.jpg'), 0), up('Interview take 1', scene('creator'), 1), up('B-roll kitchen 01', scene('clip_misc'), 2), up('VO scratch read', sound('voice_host', 7.1), 3),
+      up('IMG_4022', still('invest_3.jpg'), 4), up('Interview take 2', scene('host'), 5), up('Spring brief v3', { ext: 'pdf', text: 'Spring savings push\nThree videos for parents: a teaser, a parent’s story, the goal jar.\nOne goal, one number, the card.' }, 6),
+      up('B-roll kitchen 02', scene('clip_canvas'), 7), up('IMG_4023', still('levelup_1.jpg'), 8), up('Interview take 3', scene('teen'), 9), up('Music bed, option A', sound('music', 30), 10),
+      up('IMG_4024', still('levelup_3.jpg'), 11), up('B-roll kitchen 03', scene('clip_flow'), 12), up('Interview take 4', scene('creator'), 13), up('Shot list', { ext: 'pdf', text: 'Day 1\nKitchen interview, four takes.\nB-roll: the counter, the jar, the phone.\nStills for the statics.' }, 14),
+      up('IMG_4025', still('chores_2.jpg'), 15), up('IMG_4026', still('safekids_2.jpg'), 16),
+    ]);
+  }
   // more of the team's resources, by several people, and what Eduardo keeps to himself
   library.push(
     { ...lib({ id: 'lib_ch_family', kind: 'character', name: 'The Parkers', images: [media.img('parkers_1.jpg'), media.img('parkers_2.jpg')], tags: ['family'], by: 'sofia', usedIn: ['prj_holiday'], description: 'A family of four for everyday scenes: the car, the kitchen, the weekend. Use them when nobody speaks to camera.' }), libraryId: 'lbr_gl_brand', sectionId: 'sec_gl_character', createdAt: ago(6 * D), updatedAt: ago(9 * 60) },
@@ -690,6 +730,30 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
       b('blk_hu_t1', 'task', 'Watch Dana’s and Mia’s versions before they go to Laura', { assigneeId: 'sofia', due: day(0), by: 'marco', target: { view: 'editor', tl: 'tl_hub_dana' } }),
     ]),
   ];
+  docs.push(
+    docOf('prj_spring_teaser', 'eduardo', 5 * H, [
+      b('blk_st_ask', 'p', 'A 15-second teaser for the spring savings push: one goal, one number, the card. Vertical, for paid social.'),
+      b('blk_st_h1', 'h', 'What it needs'),
+      b('blk_st_l1', 'li', 'Open on the goal: a bike, with its price on screen.'),
+      b('blk_st_l2', 'li', 'The card and the app in the last five seconds.'),
+      b('blk_st_l3', 'li', 'Captions in brand teal. Music from the Sound folder.'),
+      b('blk_st_h2', 'h', 'To do'),
+      b('blk_st_t1', 'task', 'Write the three lines of the script', { assigneeId: 'eduardo', done: true, by: 'eduardo' }),
+      b('blk_st_t2', 'task', 'Find the look on the Canvas', { assigneeId: 'marco', due: day(1), by: 'eduardo', target: { view: 'canvas' } }),
+      b('blk_st_t3', 'task', 'First cut in the Editor', { assigneeId: 'marco', due: day(3), by: 'eduardo', target: { view: 'editor' } }),
+    ]),
+    docOf('prj_spring_parent', 'eduardo', 1 * D, [
+      b('blk_sp_ask', 'p', 'One parent, to camera: how the family set a savings goal for the summer and what changed. 30 seconds.'),
+      b('blk_sp_h2', 'h', 'To do'),
+      b('blk_sp_t1', 'task', 'Choose the parent with Laura', { assigneeId: 'sofia', due: day(2), by: 'eduardo' }),
+      b('blk_sp_t2', 'task', 'Write the questions for the interview', { assigneeId: 'sofia', due: day(4), by: 'eduardo' }),
+    ]),
+    docOf('prj_spring_goal', 'ana', 2 * D, [
+      b('blk_sg_ask', 'p', 'A 45-second explainer in the lesson style: how a savings goal works, from the first deposit to the day it is reached.'),
+      b('blk_sg_h2', 'h', 'To do'),
+      b('blk_sg_t1', 'task', 'Storyboard: five frames', { assigneeId: 'ana', due: day(5), by: 'eduardo', target: { view: 'canvas' } }),
+    ]),
+  );
   // every other project has its page too: the brief it started from
   projects.forEach((p) => { if (!docs.some((d) => d.projectId === p.id)) docs.push(docOf(p.id, p.members[0] ?? 'eduardo', 60, [b(`blk_${p.id.slice(4)}_ask`, 'p', p.brief)])); });
 
@@ -700,6 +764,66 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
   ];
 
   const folderSeed = seedFolders(now);
+
+  /* Tasks. A board is columns of cards, and a card is a project: the board says where the work stands, the project
+     is where it is done. Two boards: the studio's pipeline, and one campaign's own. */
+  const boards: Board[] = [
+    { id: 'brd_gl_prod', workspaceId: 'greenlight', name: 'Video production', by: 'sofia', createdAt: ago(20 * D),
+      columns: [{ id: 'col_brief', name: 'Brief' }, { id: 'col_prod', name: 'In production' }, { id: 'col_review', name: 'In review' }, { id: 'col_done', name: 'Done', done: true }] },
+    { id: 'brd_gl_spring', workspaceId: 'greenlight', name: 'Spring campaign', by: 'eduardo', createdAt: ago(3 * D),
+      columns: [{ id: 'col_todo', name: 'To do' }, { id: 'col_doing', name: 'Doing' }, { id: 'col_sdone', name: 'Done', done: true }] },
+  ];
+  const TASK: Record<string, TaskPlace> = {
+    prj_hub_launch: { boardId: 'brd_gl_prod', col: 'col_brief', order: 0, assigneeId: 'marco', due: day(2) },
+    prj_safekids: { boardId: 'brd_gl_prod', col: 'col_brief', order: 1, assigneeId: 'ana', due: day(4) },
+    prj_money_lesson: { boardId: 'brd_gl_prod', col: 'col_prod', order: 0, assigneeId: 'eduardo', due: day(1) },
+    prj_holiday: { boardId: 'brd_gl_prod', col: 'col_prod', order: 1, assigneeId: 'ana', due: day(3) },
+    prj_spend: { boardId: 'brd_gl_prod', col: 'col_review', order: 0, assigneeId: 'sofia', due: day(0) },
+    prj_hub_ugc: { boardId: 'brd_gl_prod', col: 'col_review', order: 1, assigneeId: 'marco' },
+    prj_effects: { boardId: 'brd_gl_prod', col: 'col_done', order: 0, assigneeId: 'eduardo' },
+    prj_spring_teaser: { boardId: 'brd_gl_spring', col: 'col_doing', order: 0, assigneeId: 'marco', due: day(3) },
+    prj_spring_parent: { boardId: 'brd_gl_spring', col: 'col_todo', order: 0, assigneeId: 'sofia', due: day(6) },
+    prj_spring_goal: { boardId: 'brd_gl_spring', col: 'col_todo', order: 1, assigneeId: 'ana', due: day(8) },
+  };
+
+  /* Conversations with AVA that are not projects: Eduardo's last three, so the list in the navigation has something
+     to return to. The third already has a brief AVA drafted: one click makes it a project. */
+  const talks: Talk[] = [
+    { id: 'c_ads_week', workspaceId: 'greenlight', by: 'eduardo', title: 'Ad account, this week', createdAt: ago(3 * H + 6), updatedAt: ago(3 * H) },
+    { id: 'c_spring_ideas', workspaceId: 'greenlight', by: 'eduardo', title: 'Ideas for the spring savings push', createdAt: ago(1 * D + 2 * H), updatedAt: ago(1 * D + 2 * H - 9),
+      draft: { title: 'Spring savings: before and after', kind: 'ad', aspect: '9:16', brief: '15-second ad for the spring savings push, vertical. The same week twice: once without a goal, once with one. One cut down the middle, the number on screen for two seconds. Follow Greenlight brand rules.' } },
+    { id: 'c_team_nov', workspaceId: 'greenlight', by: 'eduardo', title: 'How the team did in November', createdAt: ago(6 * D), updatedAt: ago(6 * D - 4) },
+  ];
+  const said = (id: string, min: number, text: string): AvaMessage => ({ id, role: 'user', authorId: 'eduardo', text, createdAt: ago(min) });
+  const heard = (id: string, min: number, text: string, x: Partial<AvaMessage> = {}): AvaMessage => ({ id, role: 'ava', text, createdAt: ago(min), ...x });
+  const avaTalks: Record<string, AvaMessage[]> = {
+    c_ads_week: [
+      said('am_c1', 3 * H + 6, 'How is the ad account doing this week?'),
+      heard('am_c2', 3 * H + 5, 'Greenlight’s ad account, last 7 days:\n\n- **Spend** $4,820, up 8% on the week before.\n- **ROAS** 2.9 (+6%). Cost per result $18.40.\n- **Carrying the account**: [Family Hub: creator UGC](/p/prj_hub_ugc), ROAS 4.1 after 12 days.\n- **Tiring**: [Spend smarter: host explainer](/p/prj_spend). Its CTR is down 31% since Monday.\n\nI would remix Family Hub into two new openers before the tired one drags the average down. These are sample numbers: the Meta Ads connection is not set up in this prototype.', { suggestions: ['Add the ad account to my Home', 'Draft a brief to remix Family Hub', 'How is the team doing this week?'] }),
+    ],
+    c_spring_ideas: [
+      said('am_c3', 1 * D + 2 * H, 'Give me ideas for the spring savings push'),
+      heard('am_c4', 1 * D + 2 * H - 1, 'Three ways in for the spring savings push:\n\n- **Before and after.** The same week twice: once without a goal, once with one. One cut down the middle.\n- **One question, one answer.** A teen asks, a parent answers, fifteen seconds. Dana could carry it.\n- **The number on screen.** One price, one saving, held for two seconds so nobody has to pause.\n\nSay which one and I will draft the brief. This stays a conversation until you want a workspace for it.'),
+      said('am_c5', 1 * D + 2 * H - 9, 'Draft a brief for the first one, 15 seconds'),
+      heard('am_c6', 1 * D + 2 * H - 9, 'A first brief for **Spring savings: before and after**:\n\n> 15-second ad for the spring savings push, vertical. The same week twice: once without a goal, once with one. One cut down the middle, the number on screen for two seconds. Follow Greenlight brand rules.\n\nThis is ready for a workspace. Make it a project and this conversation comes along, with the brief on its page.', { link: { label: 'Make it a project', to: '/c/c_spring_ideas?make=project' } }),
+    ],
+    c_team_nov: [
+      said('am_c7', 6 * D, 'How did the team do in November?'),
+      heard('am_c8', 6 * D - 1, 'The team delivered **96 videos** in November, 11 more than in October.\n\n- **Sofia** · 29 delivered\n- **Marco** · 27 delivered\n- **Ana** · 22 delivered\n- **You** · 18 delivered\n\nComments were answered in about five hours on average. The delivery counts are sample numbers in this prototype.', { suggestions: ['Add videos delivered per day to my Home', 'What needs me today?'] }),
+    ],
+  };
+
+  /* Home, each person's own: the widgets they chose. Everyone starts with what the studio delivered next to what
+     came back as comments, and the production board. */
+  const homeOf = (extra: Widget[] = []): HomeSetup => ({
+    widgets: [
+      { id: 'wdg_delivered', kind: 'metric', size: 'm', metric: 'delivered', compare: 'comments', days: 7 },
+      { id: 'wdg_board', kind: 'board', size: 'm', boardId: 'brd_gl_prod' },
+      ...extra,
+    ],
+    order: [], hidden: [], learned: [],
+  });
+
   return {
     v: STATE_VERSION,
     viewer: { personId: 'eduardo', role: 'studio' },
@@ -709,7 +833,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     timelineOpen: false,
     people, workspaces, versions, notes, library, directions, activity, sessions,
     // whose each project is: the person who started it
-    projects: projects.map((p) => ({ ...p, ...(OWNER[p.id] ? { by: OWNER[p.id] } : null), ...(folderSeed.assign[p.id] ? { folderId: folderSeed.assign[p.id] } : null) })),
+    projects: projects.map((p) => ({ ...p, ...(OWNER[p.id] ? { by: OWNER[p.id] } : null), ...(folderSeed.assign[p.id] ? { folderId: folderSeed.assign[p.id] } : null), ...(TASK[p.id] ? { task: TASK[p.id] } : null) })),
     folders: folderSeed.folders,
     // every person has their own pins, also inside a folder the team shares
     pins: { eduardo: ['prj_money_lesson', 'prj_hub_ugc'], sofia: ['prj_spend', 'prj_safekids'], marco: ['prj_spend'], ana: ['prj_holiday'] },
@@ -745,6 +869,9 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
       },
     },
     avaOpen: false,
-    ava: { prj_money_lesson: avaMoney },
+    ava: { prj_money_lesson: avaMoney, ...avaTalks },
+    talks,
+    boards,
+    home: { eduardo: homeOf(), sofia: homeOf(), marco: homeOf(), ana: homeOf() },
   };
 }

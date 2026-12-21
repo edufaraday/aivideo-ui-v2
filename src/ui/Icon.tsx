@@ -119,6 +119,12 @@ const P: Record<string, string> = {
   italic: 'M10.5 5.5h6M7.5 18.5h6M14 5.5l-4 13',
   calendar: 'M5 6.5h14v13H5zM5 10.5h14M9 4v4M15 4v4',
   edit: 'M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM14 7l3 3',
+  expand: 'M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6',
+  board: 'M5 5.5h4v13H5zM10 5.5h4v8h-4zM15 5.5h4v10.5h-4z',
+  task: 'M5.5 5.5h13v13h-13zM8.8 12.2l2.2 2.3 4.2-4.6',
+  widget: 'M5 5h6v6H5zM13 5h6v6h-6zM5 13h14v6H5z',
+  grip: 'M9 6.5h.01M15 6.5h.01M9 12h.01M15 12h.01M9 17.5h.01M15 17.5h.01',
+  learn: 'M4 8.5 12 5l8 3.5-8 3.5zM7.5 10.5v4.5c1.2 1.2 2.7 1.8 4.5 1.8s3.3-.6 4.5-1.8v-4.5',
 };
 
 export type IconName = keyof typeof P | string;

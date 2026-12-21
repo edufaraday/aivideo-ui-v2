@@ -128,5 +128,7 @@ export const routes = {
     const s = sp.toString();
     return `/share/${shareId}/${timelineId}/v${n}${s ? '?' + s : ''}`;
   },
+  /** a conversation with AVA that is not a project (yet) */
+  talk: (id: string) => `/c/${id}`,
   claude: () => '/claude',
 };

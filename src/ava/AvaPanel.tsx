@@ -6,7 +6,8 @@ import { actions, sel, useAppState } from '@/data/store';
 import { navigate, useLocation } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { toast } from '@/ui/toast';
-import { avaNewChat, avaRestore, projectIdFromPath, threadKeyFor } from './engine';
+import { side, useSide } from '@/shell/side';
+import { avaNewChat, avaRestore, placeNow, projectIdFromPath, threadKeyFor } from './engine';
 import { Chat } from './Chat';
 import { ComposeGlyph } from './glyphs';
 import './ava.css';
@@ -35,7 +36,11 @@ export function AvaPanel() {
 
   const pid = projectIdFromPath(path);
   const project = pid ? sel.project(s, pid) : undefined;
-  const thread = threadKeyFor(s, pid);
+  // outside a project the sheet holds a conversation that needs none (the same one the navigation lists)
+  const st = useSide();
+  const found = project ? undefined : sel.talk(s, st.talk);
+  const talk = found && !found.projectId ? found : undefined;
+  const thread = project ? threadKeyFor(s, pid) : talk?.id ?? '';
   const msgs = sel.avaThread(s, thread);
 
   const dock = useRef<HTMLElement>(null);
@@ -149,6 +154,7 @@ export function AvaPanel() {
   const go = useCallback((to: string) => { closeDock(() => navigate(to)); }, [closeDock]);
 
   const newChat = () => {
+    if (!project) { side.setTalk(null); return; }
     if (!msgs.length) return;
     const old = avaNewChat(thread);
     toast('Started a new chat', { action: { label: 'Undo', run: () => { avaRestore(thread, old); } } });
@@ -169,7 +175,7 @@ export function AvaPanel() {
         >
           <span className="av-grab" aria-hidden="true" />
           <h2 className="side-word is-on">Chat</h2>
-          <p className="av-ctx ellipsis">{project?.title ?? 'All projects'}</p>
+          <p className="av-ctx ellipsis">{project?.title ?? talk?.title ?? 'New chat'}</p>
           <span className="spacer" />
           <button type="button" className="ib sm" onClick={newChat} disabled={!msgs.length} aria-label="New chat" title="New chat">
             <ComposeGlyph />
@@ -178,7 +184,7 @@ export function AvaPanel() {
             <Icon name="close" />
           </button>
         </header>
-        <Chat projectId={project?.id} go={go} />
+        {project ? <Chat projectId={project.id} go={go} /> : <Chat talkId={talk?.id ?? null} place={placeNow(s)} onTalk={side.setTalk} go={go} />}
       </div>
     </aside>
   );

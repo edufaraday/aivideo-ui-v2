@@ -1,0 +1,26 @@
+/* A conversation with AVA as a page (prefix talk-). A bar with its name on the left, the one way on (make it a
+   project) on the right, and the conversation in a column down the middle. */
+.talk { display: flex; flex-direction: column; overflow: hidden; }
+.talk-bar { flex: none; display: flex; align-items: center; gap: 10px; height: var(--topbar-h); padding: 0 16px 0 22px; min-width: 0; }
+/* the navigation's button rests in this corner when the navigation is put away */
+.app:not(.nav-docked) .talk-bar { padding-left: 58px; }
+.talk-mark { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: color-mix(in srgb, var(--ava) 16%, transparent); color: var(--ava); }
+.talk-title { margin: 0; min-width: 0; color: var(--ink); font: 600 15px/1.3 var(--font-ui); letter-spacing: -.01em; }
+.talk-title-in { flex: 0 1 420px; min-width: 120px; height: 32px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--surface-2); color: var(--ink); font: 600 15px/1 var(--font-ui); letter-spacing: -.01em; outline: 2px solid var(--pink); outline-offset: -2px; }
+.talk-place { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 0; border-radius: 13px; background: var(--surface); color: var(--mute); font: 500 12px/1 var(--font-ui); cursor: pointer; transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.talk-place:hover { background: var(--surface-2); color: var(--ink); }
+.talk-make { flex: none; gap: 8px; }
+.talk-make .navic { margin-left: -2px; }
+
+.talk-body { flex: 1; min-height: 0; }
+/* the conversation keeps a reading width, and the field under it the same */
+.talk-body .av-thread, .talk-body .chat-empty, .talk-body .av-foot { width: 100%; max-width: 780px; margin-left: auto; margin-right: auto; }
+.talk-body .av-thread { padding-top: 28px; padding-bottom: 36px; font-size: 15px; }
+.talk-body .chat .av-foot { padding-bottom: 26px; }
+.talk-body .chat-empty { align-content: center; justify-items: center; text-align: center; gap: 6px; }
+.talk-body .chat-empty .av-sug { font-size: 15px; }
+
+@media (max-width: 760px) {
+  .talk-bar { height: 52px; padding: 0 8px 0 16px; margin-top: var(--topbar-h); }
+  .talk-make span { display: none; }
+}

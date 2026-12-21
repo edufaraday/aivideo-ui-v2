@@ -1,6 +1,8 @@
 /* The whole product is six nouns: Workspace, Project, Version, Note, LibraryItem, Direction.
    Each has a stable id that matches what Claude sees through the AIVideo MCP. */
 
+import type { MetricId } from './metrics';
+
 export type Role = 'studio' | 'client' | 'guest';
 
 export interface Person {
@@ -56,6 +58,8 @@ export interface Project {
   folderId?: string;
   /** who may open its links: anyone who has one (the default), or only the people on the project */
   linkAccess?: 'anyone' | 'members';
+  /** it is a task on a board: the card and the project are the same thing */
+  task?: TaskPlace;
 }
 
 /** A way to group a client's projects on the Projects page. Deleting one never deletes its projects. */
@@ -476,6 +480,58 @@ export interface Permissions {
   deliverVersions: boolean;
 }
 
+/** A conversation with AVA that has no workspace of its own (yet). It is a project at heart: what was said is kept,
+    it can be picked up again, and one click gives it a Doc, a Canvas and an Editor (it becomes a project, and the
+    same conversation goes on in that project's chat). Its messages are in `State.ava[talk.id]`. */
+export interface Talk {
+  id: string; // c_…
+  workspaceId: string;
+  by: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  /** where it was started: AVA acts there when asked about "this folder" or "this board" */
+  place?: Place;
+  /** a brief AVA drafted while talking: it becomes the page when the conversation becomes a project */
+  draft?: { title: string; kind: ProjectKind; aspect: Aspect; brief: string };
+  /** it became this project: the conversation lives on in that project's chat */
+  projectId?: string;
+}
+/** A board: columns of cards. A card is a project placed on the board (Project.task), so a task and the project
+    where the work happens are one thing: opening a card opens the project's Doc, where the brief is. */
+export interface BoardColumn { id: string; name: string; /** cards here count as finished */ done?: boolean }
+export interface Board {
+  id: string; // brd_…
+  workspaceId: string;
+  name: string;
+  columns: BoardColumn[];
+  createdAt: string;
+  by: string;
+}
+/** where a project stands as a task: the board, the column, its place in the column, who has it and for when */
+export interface TaskPlace { boardId: string; col: string; order: number; assigneeId?: string; due?: string }
+
+/** A widget on a person's Home: one small picture of something they chose to watch. */
+export type WidgetKind = 'metric' | 'board' | 'next' | 'ads';
+export type WidgetSize = 's' | 'm' | 'l';
+export interface Widget {
+  id: string; // wdg_…
+  kind: WidgetKind;
+  size: WidgetSize;
+  /** metric: what is counted each day, what it stands next to, and over how many days */
+  metric?: MetricId;
+  compare?: MetricId;
+  days?: 7 | 14 | 30;
+  /** board: which one */
+  boardId?: string;
+}
+/** how one person has arranged their Home: their widgets, the order of its parts, the parts put away, and the
+    lessons they have been through */
+export interface HomeSetup { widgets: Widget[]; order: string[]; hidden: string[]; learned: string[] }
+
+/** a place in the product a conversation can be about */
+export type Place = { kind: 'library'; id: string } | { kind: 'board'; id: string };
+
 export interface State {
   v: number;
   viewer: Viewer;
@@ -516,7 +572,13 @@ export interface State {
   context: Record<string, ProjectContext>;
   /** the sections at the top of each space of the Library: key is `<workspace>:team` or `<workspace>:<person>` */
   spaceSections: Record<string, SpaceSection[]>;
-  /** AVA dock open/closed, and one thread per project (key = project id) or 'home' */
+  /** AVA dock open/closed, and one thread per project (key = project id) or conversation (key = talk id) */
   avaOpen: boolean;
   ava: Record<string, AvaMessage[]>;
+  /** conversations with AVA that are not (yet) projects, each person's own */
+  talks: Talk[];
+  /** boards of tasks; a card on one is a project (Project.task) */
+  boards: Board[];
+  /** each person's Home (person id → their widgets and arrangement) */
+  home: Record<string, HomeSetup>;
 }

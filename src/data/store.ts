@@ -5,7 +5,7 @@ import { POOLS, STATE_VERSION, media, seed, seedFolders } from './seed';
 import type {
   AvaMessage, AvaStep, GenKind, Generation, Timeline, Folder, Format, Library, LibrarySection,
   Activity, ClaudeTarget, Direction, Doc, DocBlock, LibraryItem, LibraryKind, Note, NoteStatus, Permissions, Person, Project,
-  ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect, Composition, ContextEntry, ContextSource, ProjectContext, SpaceSection,
+  ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect, Composition, ContextEntry, ContextSource, ProjectContext, SpaceSection, Talk, Place,
 } from './types';
 import { isTextBlock } from './types';
 
@@ -29,7 +29,7 @@ function load(): State {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as State;
-      if (s && s.v === VERSION) return withoutClientNames(withFolders(withMoneyCuts(withFirstTimelines({ ...s, avaOpen: false })))); // panels open when asked, not because they were open last time
+      if (s && s.v === VERSION) return withoutClientNames(withFolders(withMoneyCuts(withFirstTimelines({ ...s, talks: s.talks ?? [], boards: s.boards ?? [], home: s.home ?? {}, avaOpen: false })))); // panels open when asked, not because they were open last time
     }
   } catch { /* private mode or bad JSON: start fresh */ }
   return fresh();
@@ -381,6 +381,10 @@ export const sel = {
     s.generations.filter((g) => g.projectId === projectId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
   /** AVA keeps one conversation per project, and one for everything else */
   avaThread: (s: State, key: string): AvaMessage[] => s.ava[key] ?? [],
+  /** this person's conversations with AVA, the one touched last first */
+  talks: (s: State, workspaceId = s.workspaceId): Talk[] =>
+    (s.talks ?? []).filter((t) => t.workspaceId === workspaceId && t.by === s.viewer.personId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+  talk: (s: State, id?: string | null): Talk | undefined => (id ? (s.talks ?? []).find((t) => t.id === id) : undefined),
   /** this person's pinned projects: a pin is personal, also in a folder the whole team shares */
   pins: (s: State): string[] => s.pins?.[s.viewer.personId] ?? [],
   isPinned: (s: State, id: string) => sel.pins(s).includes(id),
@@ -1381,10 +1385,54 @@ export const actions = {
   },
 
   /* --- AVA, the in-app copilot --- */
+  /* --- conversations with AVA that are not projects (yet) --- */
+  createTalk(input: { title: string; place?: Place }): string {
+    const id = uid('c');
+    update((s) => {
+      (s.talks ??= []).unshift({ id, workspaceId: s.workspaceId, by: s.viewer.personId, title: input.title.trim() || 'New chat', createdAt: nowIso(), updatedAt: nowIso(), ...(input.place ? { place: input.place } : null) });
+    });
+    return id;
+  },
+  renameTalk(id: string, title: string) { update((s) => { const t = s.talks.find((x) => x.id === id); if (t && title.trim()) t.title = title.trim(); }); },
+  setTalkDraft(id: string, draft: Talk['draft']) { update((s) => { const t = s.talks.find((x) => x.id === id); if (t) t.draft = draft; }); },
+  deleteTalk(id: string): { talk: Talk; index: number; msgs: AvaMessage[] } | null {
+    const index = state.talks.findIndex((x) => x.id === id);
+    if (index < 0) return null;
+    const out = { talk: structuredClone(state.talks[index]), index, msgs: structuredClone(state.ava[id] ?? []) };
+    update((s) => { s.talks.splice(index, 1); delete s.ava[id]; });
+    return out;
+  },
+  restoreTalk(d: { talk: Talk; index: number; msgs: AvaMessage[] }) {
+    update((s) => {
+      if (s.talks.some((x) => x.id === d.talk.id)) return;
+      s.talks.splice(Math.min(d.index, s.talks.length), 0, d.talk);
+      if (d.msgs.length) s.ava[d.talk.id] = d.msgs;
+    });
+  },
+  /** A conversation grows a workspace: it becomes a project. What was said moves into the project's chat, and the
+      page is written from it. Nothing is copied: the conversation IS the project from here on. */
+  talkToProject(id: string, input: { title?: string; kind?: ProjectKind; aspect?: Aspect; blocks: Omit<DocBlock, 'id'>[]; brief: string }): string | null {
+    const t = state.talks.find((x) => x.id === id);
+    if (!t) return null;
+    if (t.projectId && state.projects.some((p) => p.id === t.projectId)) return t.projectId;
+    const pid = actions.createProject({ title: input.title?.trim() || t.title, kind: input.kind ?? 'ad', aspect: input.aspect, brief: input.brief, blocks: input.blocks, canvas: true });
+    update((s) => {
+      const talk = s.talks.find((x) => x.id === id);
+      const msgs = s.ava[id];
+      if (msgs?.length) { s.ava[pid] = [...msgs, ...(s.ava[pid] ?? [])]; delete s.ava[id]; }
+      if (talk) { talk.projectId = pid; talk.updatedAt = nowIso(); }
+    });
+    return pid;
+  },
+
   avaToggle(open?: boolean) { update((s) => { s.avaOpen = open ?? !s.avaOpen; }); },
   avaPush(thread: string, msg: Omit<AvaMessage, 'id' | 'createdAt'> & { id?: string }): string {
     const id = msg.id ?? uid('am');
-    update((s) => { (s.ava[thread] ??= []).push({ ...msg, id, createdAt: nowIso() }); });
+    update((s) => {
+      (s.ava[thread] ??= []).push({ ...msg, id, createdAt: nowIso() });
+      // a conversation that was spoken in comes to the top of the list
+      if (msg.role === 'user') { const t = s.talks?.find((x) => x.id === thread); if (t) t.updatedAt = nowIso(); }
+    });
     return id;
   },
   avaPatch(thread: string, id: string, patch: Partial<AvaMessage>) {

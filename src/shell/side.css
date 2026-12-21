@@ -38,3 +38,32 @@ h2.side-word { cursor: default; }
   .side { position: absolute; z-index: 40; right: 0; top: var(--topbar-h); bottom: 0; width: min(var(--side-w), calc(100vw - 56px)); box-shadow: -24px 0 60px rgb(0 0 0 / .35); }
 }
 @media (max-width: 760px) { .side, .side-toggle { display: none; } }
+
+/* ---------- AVA beside a page that is not a project ---------- */
+.app.ava-docked { grid-template-columns: minmax(0, 1fr) var(--side-w); }
+.app.nav-docked.ava-docked { grid-template-columns: var(--nav-w) minmax(0, 1fr) var(--side-w); }
+.side-free { height: 100dvh; box-shadow: -1px 0 0 var(--line); animation: side-in 260ms var(--ease-out) backwards; }
+.side-free .side-h { gap: 2px; padding: 0 10px 0 22px; }
+.side-free .side-word { flex: 0 1 auto; min-width: 0; display: block; cursor: default; }
+.side-where { flex: none; display: flex; align-items: center; gap: 7px; margin: 0; padding: 0 22px 6px; color: var(--faint); font-size: 12px; }
+@keyframes side-in { from { opacity: 0; transform: translateX(18px); } }
+
+.ava-float {
+  position: fixed; z-index: 34; right: 22px; bottom: 22px; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 13px;
+  border: 0; border-radius: 22px; background: var(--menu-bg); color: var(--ink); font: 550 13.5px/1 var(--font-ui); letter-spacing: -.005em; cursor: pointer;
+  -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: var(--shadow-float), inset 0 0 0 1px var(--line-2);
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); animation: av-float-in 320ms var(--ease-out) backwards;
+}
+.ava-float .navic { color: var(--ava); }
+.ava-float:hover { transform: translateY(-1px); box-shadow: var(--shadow-float), inset 0 0 0 1px var(--ink); }
+.ava-float:active { transform: scale(.97); }
+.ava-float:focus-visible { outline: 2px solid var(--pink); outline-offset: 3px; }
+@keyframes av-float-in { from { opacity: 0; transform: translateY(8px); } }
+
+@media (max-width: 1099px) {
+  .app.ava-docked, .app.nav-docked.ava-docked { grid-template-columns: minmax(0, 1fr); }
+  .app.nav-docked.ava-docked { grid-template-columns: var(--nav-w) minmax(0, 1fr); }
+  .side-free { position: fixed; top: 0; height: 100dvh; }
+}
+@media (max-width: 760px) { .ava-float, .side-free { display: none; } }
+@media (prefers-reduced-motion: reduce) { .side-free, .ava-float { animation: none; } }

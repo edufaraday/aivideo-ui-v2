@@ -22,6 +22,10 @@ type Side = {
   host: HTMLElement | null;
   /** the left navigation is over the work */
   nav: boolean;
+  /** outside a project: AVA's panel is open beside the page */
+  free: boolean;
+  /** the conversation in that panel (null: a new one, made when the first words are sent) */
+  talk: string | null;
 };
 
 const KEY = 'aivideo.side';
@@ -33,11 +37,11 @@ export const isPhone = () => { try { return window.matchMedia(PHONE).matches; } 
 const ROOMY = '(min-width: 1100px)';
 const roomy = () => { try { return window.matchMedia(ROOMY).matches; } catch { return true; } };
 
-function saved(): Pick<Side, 'open' | 'tab'> {
+function saved(): Pick<Side, 'open' | 'tab' | 'free' | 'talk'> {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Side> | null;
-    return { open: typeof v?.open === 'boolean' ? v.open : roomy(), tab: v?.tab === 'notes' ? 'notes' : 'chat' };
-  } catch { return { open: roomy(), tab: 'chat' }; }
+    return { open: typeof v?.open === 'boolean' ? v.open : roomy(), tab: v?.tab === 'notes' ? 'notes' : 'chat', free: v?.free === true, talk: typeof v?.talk === 'string' ? v.talk : null };
+  } catch { return { open: roomy(), tab: 'chat', free: false, talk: null }; }
 }
 
 let state: Side = { ...saved(), notes: false, count: 0, host: null, nav: false };
@@ -48,8 +52,8 @@ function set(patch: Partial<Side>) {
   (Object.keys(patch) as (keyof Side)[]).forEach((k) => { if (state[k] !== patch[k]) changed = true; });
   if (!changed) return;
   state = { ...state, ...patch };
-  if ('open' in patch || 'tab' in patch) {
-    try { localStorage.setItem(KEY, JSON.stringify({ open: state.open, tab: state.tab })); } catch { /* private mode */ }
+  if ('open' in patch || 'tab' in patch || 'free' in patch || 'talk' in patch) {
+    try { localStorage.setItem(KEY, JSON.stringify({ open: state.open, tab: state.tab, free: state.free, talk: state.talk })); } catch { /* private mode */ }
   }
   subs.forEach((f) => f());
 }
@@ -66,8 +70,13 @@ export const side = {
   setNotes: (notes: boolean, count = 0) => set({ notes, count }),
   setHost: (host: HTMLElement | null) => set({ host }),
   setNav: (nav: boolean) => set({ nav }),
+  /** AVA beside a page that is not a project */
+  setFree: (free: boolean) => set({ free }),
+  toggleFree: () => set({ free: !state.free }),
+  /** which conversation that panel holds; null starts a new one */
+  setTalk: (talk: string | null) => set({ talk }),
   /** after a reset of the demo: back to how a first visit finds it */
-  reset: () => { set({ open: roomy(), tab: 'chat', nav: false }); try { localStorage.removeItem(KEY); } catch { /* private mode */ } },
+  reset: () => { set({ open: roomy(), tab: 'chat', nav: false, free: false, talk: null }); try { localStorage.removeItem(KEY); } catch { /* private mode */ } },
 };
 
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
@@ -80,5 +89,6 @@ export function useSide() {
 /** Bring the conversation up, wherever it lives on this screen: the side panel on a computer, the sheet on a phone. */
 export function openChat() {
   if (isPhone()) actions.avaToggle(true);
-  else side.show('chat');
+  else if (/^\/p\//.test(window.location.pathname.replace(/^.*?(?=\/p\/)/, ''))) side.show('chat');
+  else side.setFree(true);
 }

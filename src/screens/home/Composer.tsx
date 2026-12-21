@@ -18,7 +18,8 @@ import { toast } from '@/ui/toast';
 import { AtMenu, atKey, atMatch, atQuery, type AtOption, type AtState } from '@/ui/AtMenu';
 import { buildPrompt, openInClaude, TARGETS } from '@/claude/handoff';
 import { flowBusy, registerDashboard, startFlow, useFlow, type StartOpts } from '@/flow/flow';
-import { titleFrom, type Intent } from './intents';
+import { avaSend } from '@/ava/engine';
+import { titleFrom, wantsProject, type Intent } from './intents';
 import { pageFrom, withLibrary } from './assign';
 import { LibraryPicker, type PickerClose } from './LibraryPicker';
 import { libraryAt } from '@/screens/library/at';
@@ -243,6 +244,17 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     if (files.length) extra.push(`Files ${me.short} has for this: ${files.map((f) => f.name).join(', ')}.`);
     const poster = lib.find((i) => i.images[0])?.images[0] ?? '';
     const brief = [body, ...extra].join('\n\n');
+
+    // A question, or something for AVA to do somewhere in the product, needs no project: it is a conversation, kept
+    // under Chats, and it can become a project later. Only a sentence that clearly asks for something to be made
+    // (or brings files, or hands work to someone) starts the project.
+    if (!client && dest === 'aivideo' && !lab && !wantsProject(body, { files: files.length > 0, assignee: !!page.assignee })) {
+      const id = actions.createTalk({ title: titleFrom(body, 'New chat') });
+      reset();
+      navigate(routes.talk(id));
+      avaSend(id, [body, ...lib.map((i) => `${i.kind === 'skill' ? '/' : '@'}[${i.name}]`)].join(' '));
+      return;
+    }
 
     // The studio's way in is the Flow (MOTION.md): AVA reads the prompt, picks the view that suits it (Editor, Canvas
     // or Playground), and the dashboard becomes that view around the words just typed. The flow creates the project

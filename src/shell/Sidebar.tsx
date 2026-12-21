@@ -3,9 +3,9 @@
    Beside Home, Projects and the Library it is docked. Inside a project the work has the whole width, and the same
    navigation comes over it when asked for: the button at the left of the project's bar (hover to look, click to
    keep), the window's left edge, or ⌘\. Choosing a place puts it away again. */
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { actions, sel, useAppState, VIEWERS } from '@/data/store';
-import type { Project } from '@/data/types';
+import type { Project, Talk } from '@/data/types';
 import { Link, navigate, routes, useLocation } from '@/app/router';
 import { openPath } from '@/app/open';
 import { Icon, Logo } from '@/ui/Icon';
@@ -162,6 +162,7 @@ export function Sidebar() {
         </div>
 
         <div className="sb-scroll">
+          {studio ? <ChatList path={path} /> : null}
           {pinned.length ? <ProjectList title="Pinned" items={pinned} path={path} /> : null}
           {recent.length ? <ProjectList title="Recent" items={recent} path={path} /> : null}
         </div>
@@ -213,4 +214,48 @@ function ProjectList({ title, items, path }: { title: string; items: Project[]; 
       </ul>
     </div>
   );
+}
+
+/* ---------- Chats: the conversations with AVA that are not projects, the last one spoken in first ----------
+   One that became a project stays in the list, with the project's picture, and leads to the project. */
+const CHATS_SHOWN = 5;
+function ChatList({ path }: { path: string }) {
+  const s = useAppState();
+  const all = sel.talks(s);
+  const [more, setMore] = useLocalFlag('aivideo.nav.chats.more');
+  const shown = more ? all : all.slice(0, CHATS_SHOWN);
+  const to = (t: Talk) => { const p = t.projectId ? sel.project(s, t.projectId) : undefined; return p ? routes.doc(p.id) : routes.talk(t.id); };
+  return (
+    <div className="sb-sec">
+      <div className="sb-h">
+        <span>Chats</span>
+        <Link to="/c/new" className="sb-h-b" aria-label="New chat" title="New chat"><Icon name="plus" size={14} /></Link>
+      </div>
+      {all.length ? (
+        <ul>
+          {shown.map((t) => {
+            const p = t.projectId ? sel.project(s, t.projectId) : undefined;
+            const active = path === `/c/${t.id}`;
+            return (
+              <li key={t.id}>
+                <Link to={to(t)} className="sb-i sb-p sb-c" aria-current={active ? 'page' : undefined} title={p ? `${t.title} (now the project ${p.title})` : t.title} data-id={t.id}>
+                  {p?.poster ? <span className="sb-thumb" style={{ backgroundImage: `url(${p.poster})` } as CSSProperties} aria-hidden="true" /> : <NavIcon name={p ? 'projects' : 'chat'} active={active} size={16} />}
+                  <span className="sb-l ellipsis">{t.title}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="sb-none">Ask AVA anything from Home. What you say is kept here.</p>}
+      {all.length > CHATS_SHOWN ? (
+        <button type="button" className="sb-i sb-p sb-more" onClick={() => setMore(!more)}>{more ? 'Show fewer' : `${all.length - CHATS_SHOWN} more`}</button>
+      ) : null}
+    </div>
+  );
+}
+
+/** a small choice of this browser's (a list unfolded, a group put away) */
+function useLocalFlag(key: string): [boolean, (v: boolean) => void] {
+  const [v, setV] = useState(() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } });
+  return [v, (x) => { setV(x); try { if (x) localStorage.setItem(key, '1'); else localStorage.removeItem(key); } catch { /* private mode */ } }];
 }

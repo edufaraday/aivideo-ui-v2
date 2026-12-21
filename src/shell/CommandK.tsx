@@ -114,6 +114,19 @@ function buildActions(s: State, path: string): Action[] {
       A.push({ id: 'ava', label: 'Chat with the team and AVA', ava: true, hint: '⌘J', keys: 'ava copilot assistant chat ask help generate edit message team panel', run: () => openChat() });
     }
   }
+  if (studio) {
+    // a conversation with AVA needs no project; the ones already had are a few letters away
+    A.push({ id: 'chat-new', label: 'New chat with AVA', ava: true, keys: 'new chat conversation ask ava talk question', run: () => navigate('/c/new') });
+    sel.talks(s).slice(0, 8).forEach((t) => {
+      const to = t.projectId && sel.project(s, t.projectId) ? routes.doc(t.projectId) : routes.talk(t.id);
+      A.push({ id: `chat-${t.id}`, label: t.title, icon: 'chat', keys: `chat conversation ava ${t.title.toLowerCase()}`, run: () => navigate(to) });
+    });
+    // tasks: every board is a place
+    A.push({ id: 'tasks', label: 'Go to Tasks', icon: 'board', keys: 'go open tasks kanban board my tasks todo', run: () => navigate('/tasks') });
+    (s.boards ?? []).filter((b) => b.workspaceId === s.workspaceId).forEach((b) => {
+      A.push({ id: `board-${b.id}`, label: b.name, icon: 'board', keys: `board tasks kanban ${b.name.toLowerCase()}`, run: () => navigate(`/tasks/${b.id}`) });
+    });
+  }
   // inside a project: its other views
   const inP = guest ? null : projectInPath(path);
   const p = inP ? sel.project(s, inP.id) : undefined;
