@@ -10,7 +10,7 @@
    - List: one line a thing, with what it is, where it sits, who made it and when. The way to find one.
    - Board: the same sections as frames on a canvas, to arrange, compare, draw on and talk over (Library.tsx).
    What is chosen is remembered for that folder. A thing opens in the panel on the right in all three. */
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Library as Lib, LibraryItem, LibraryKind } from '@/data/types';
 import { actions, fmtAgo, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
 import { Link, navigate, routes } from '@/app/router';
@@ -20,6 +20,7 @@ import { toast } from '@/ui/toast';
 import { InlineTitle, matches, PHONE, things, useMedia } from './bits';
 import { SearchBox } from './Chrome';
 import { DeleteLibraryDialog, RenameLibraryDialog } from './Dialogs';
+import { carryFolder, carryThings, isInside, moveThings, nestFolder, pickClick, PickBar, sectionFolder, useCarry, useFresh, useOver, usePicked, usePicking, zone } from './dnd';
 import { belowAll, storedRects } from './layout';
 import { Library } from './Library';
 import { fileUnplaced, forgetLibrary, itemsOf } from './model';
@@ -61,11 +62,25 @@ export function FolderCrumb({ lib, glass, onRename, onDelete }: { lib: Lib; glas
     rememberScope(mine ? 'team' : 'mine');
     toast(mine ? `${lib.name} is now the team’s` : `${lib.name} is now personal: only you see it`, { action: { label: 'Undo', run: () => { actions.setLibraryOwner(lib.id, mine ? s.viewer.personId : undefined); rememberScope(scope); } } });
   };
+  const overKey = useOver()?.key;
+  /* the path is a row of places: a thing or a folder dropped on one of its names goes there */
+  const top = studio ? zone(`crumb:top:${scope}`, {
+    label: `the top of ${SPACE[scope].name}`,
+    folder: (id) => nestFolder(id, undefined, { ownerId: mine ? s.viewer.personId : null }),
+    refuse: (c) => c.what !== 'folder' || !sel.libraryById(getState(), c.id)?.parentId,
+  }) : null;
+  const upZone = (up: Lib) => (studio ? zone(`crumb:${up.id}`, {
+    label: up.name,
+    files: (files) => void bringFiles(files, up.id),
+    things: (ids) => moveThings(ids, up.id),
+    folder: (id) => nestFolder(id, up.id),
+    refuse: (c) => (c.what === 'folder' ? isInside(up.id, c.id) || sel.libraryById(getState(), c.id)?.parentId === up.id : false),
+  }) : null);
   return (
     <nav className={`lf-crumb${glass ? ' glass' : ''}`} aria-label="Where this is">
-      <Link to={studio ? `${routes.library()}?in=${scope}` : routes.library()} title="Back to the Library"><Icon name="chevronLeft" size={15} />{studio ? SPACE[scope].name : 'Library'}</Link>
+      <Link to={studio ? `${routes.library()}?in=${scope}` : routes.library()} title="Back to the Library" className={overKey === `crumb:top:${scope}` ? 'is-over' : undefined} {...top}><Icon name="chevronLeft" size={15} />{studio ? SPACE[scope].name : 'Library'}</Link>
       <i aria-hidden="true">/</i>
-      {pathOf(s, lib).map((up) => <span key={up.id} className="lf-crumb-up"><Link to={routes.library(up.id)} title={up.name}><span className="ellipsis">{up.name}</span></Link><i aria-hidden="true">/</i></span>)}
+      {pathOf(s, lib).map((up) => <span key={up.id} className="lf-crumb-up"><Link to={routes.library(up.id)} title={up.name} className={overKey === `crumb:${up.id}` ? 'is-over' : undefined} {...upZone(up)}><span className="ellipsis">{up.name}</span></Link><i aria-hidden="true">/</i></span>)}
       {studio ? (
         <Menu
           width={232}
@@ -136,7 +151,12 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
   const hits = useMemo(() => (term ? new Set(items.filter((i) => matches(i, term)).map((i) => i.id)) : null), [items, term]);
   const [making, setMaking] = useState<Making | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [over, setOver] = useState<string | null>(null);
+  const over = useOver()?.key;
+  const carry = useCarry();
+  const picked = usePicked();
+  const fresh = useFresh();
+  const pageEl = useRef<HTMLDivElement>(null);
+  usePicking(pageEl, studio && !phone);
   /** Add render and New folder each say where: the folder, or one section of it */
   const [adding, setAdding] = useState<{ section?: string } | null>(null);
   const [naming, setNaming] = useState<{ section?: string } | null>(null);
@@ -212,19 +232,32 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
       action: { label: 'Undo', run: () => { if (res.section) actions.restoreSection(lib.id, res.section, res.items, res.index); } },
     });
   };
-  const hasFiles = (e: DragEvent) => studio && [...e.dataTransfer.types].includes('Files');
-  const drop = (secId?: string) => ({
-    onDragOver: (e: DragEvent) => { if (hasFiles(e)) { e.preventDefault(); e.stopPropagation(); setOver(secId ?? '*'); } },
-    onDragLeave: (e: DragEvent) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) setOver(null); },
-    onDrop: (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); e.stopPropagation(); setOver(null); void bringFiles([...e.dataTransfer.files], lib.id, secId); },
-  });
+  /* where things land. The page takes files anywhere; a section takes files, things and folders; "Folders" takes a
+     folder back out of its section. Folders themselves and the path at the top are places too (FolderCard, FolderCrumb). */
+  const pageKey = `page:${lib.id}`;
+  const pageZone = studio ? zone(pageKey, { label: lib.name, files: (files) => void bringFiles(files, lib.id) }) : null;
+  const secZone = (g: { id: string; title: string }) => (studio ? zone(`sec:${g.id}`, {
+    label: g.title,
+    files: (files) => void bringFiles(files, lib.id, g.id),
+    things: (ids) => moveThings(ids, lib.id, g.id),
+    folder: (id) => (sel.libraryById(getState(), id)?.parentId === lib.id ? sectionFolder(id, g.id, g.title) : nestFolder(id, lib.id, { sectionId: g.id })),
+    refuse: (c) => (c.what === 'folder'
+      ? isInside(lib.id, c.id) || (sel.libraryById(getState(), c.id)?.parentId === lib.id && sel.libraryById(getState(), c.id)?.sectionId === g.id)
+      : c.ids.every((id) => { const it = sel.libraryItem(getState(), id); return it?.libraryId === lib.id && it.sectionId === g.id; })),
+  }) : null);
+  const looseZone = studio ? zone(`loose:${lib.id}`, {
+    label: 'Folders',
+    folder: (id) => sectionFolder(id, undefined),
+    refuse: (c) => c.what !== 'folder' || sel.libraryById(getState(), c.id)?.parentId !== lib.id || !sel.libraryById(getState(), c.id)?.sectionId,
+    hint: () => 'Take it out of its section',
+  }) : null;
 
   const shownItems = hits ? items.filter((i) => hits.has(i.id)) : items;
   const empty = !groups.length && !inside.length;
 
   return (
     <div className={`lf-wrap${itemId ? ' has-insp' : ''}`}>
-      <div className="page lf lf-fpage" tabIndex={-1} {...drop()}>
+      <div className={`page lf lf-fpage${picked.size ? ' has-picked' : ''}`} tabIndex={-1} ref={pageEl} {...pageZone}>
         <header className="lf-top">
           {crumb}
           <span className="spacer" />
@@ -256,7 +289,20 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
             <div className="lf-list" role="list">
               <div className="lf-row is-head" aria-hidden="true"><span /><span>Name</span><span>Kind</span><span>Section</span><span>Made by</span><span>Updated</span></div>
               {!hits ? inside.map((f) => (
-                <Link key={f.id} role="listitem" className="lf-row" to={routes.library(f.id)}>
+                <Link
+                  key={f.id} role="listitem" className={`lf-row${over === `fold:${f.id}` ? ' is-over' : ''}`} to={routes.library(f.id)}
+                  {...(studio ? {
+                    ...zone(`fold:${f.id}`, {
+                      label: f.name,
+                      files: (files) => void bringFiles(files, f.id),
+                      things: (ids) => moveThings(ids, f.id),
+                      folder: (id) => nestFolder(id, f.id),
+                      refuse: (c) => c.what === 'folder' && (isInside(f.id, c.id) || sel.libraryById(getState(), c.id)?.parentId === f.id),
+                    }),
+                    draggable: true,
+                    onDragStart: (e) => carryFolder(e, f.id),
+                  } : null)}
+                >
                   <span className="lf-row-th"><Icon name="folder" size={18} /></span>
                   <b className="ellipsis">{f.name}</b>
                   <span className="ellipsis">Folder</span>
@@ -265,13 +311,18 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
                   <span className="lf-row-when">{fmtAgo(f.updatedAt)}</span>
                 </Link>
               )) : null}
-              {shownItems.map((it) => <Row key={it.id} it={it} group={lib.sections.find((x) => x.id === it.sectionId)?.title ?? ''} current={itemId === it.id} onOpen={open} />)}
+              {shownItems.map((it) => (
+                <Row
+                  key={it.id} it={it} group={lib.sections.find((x) => x.id === it.sectionId)?.title ?? ''} current={itemId === it.id} onOpen={open} hands={studio}
+                  state={`${picked.has(it.id) ? ' is-picked' : ''}${carry?.what === 'things' && carry.ids.includes(it.id) ? ' is-carried' : ''}${fresh.has(it.id) ? ' is-new' : ''}`}
+                />
+              ))}
               {!shownItems.length && (hits || !inside.length) ? <p className="lf-none">{hits ? 'Nothing in this folder matches.' : 'Nothing here yet.'}</p> : null}
             </div>
           ) : (
             <>
               {loose.length && !hits ? (
-                <section className="lf-group" aria-label="Folders">
+                <section className={`lf-group lf-land${over === `loose:${lib.id}` ? ' is-over' : ''}`} aria-label="Folders" {...looseZone}>
                   <h2 className="lf-group-h"><span>Folders</span><span className="n">{loose.length}</span></h2>
                   <div className="lf-folders">{loose.map(card)}</div>
                 </section>
@@ -281,7 +332,7 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
                 if (hits && !list.length) return null;
                 const subs = hits ? [] : inside.filter((f) => f.sectionId === g.id);
                 return (
-                  <section key={g.id} data-sec={g.id} className={`lf-group${over === g.id ? ' is-over' : ''}`} aria-label={g.title} {...drop(g.id)}>
+                  <section key={g.id} data-sec={g.id} className={`lf-group lf-land${over === `sec:${g.id}` ? ' is-over' : ''}`} aria-label={g.title} {...secZone(g)}>
                     <h2 className="lf-group-h">
                       {renaming === g.id ? (
                         <InlineTitle value={g.title} label="Section name" className="lb-sh-tin" onDone={(v) => { setRenaming(null); const t = v?.trim(); if (t && t !== g.title) actions.updateSection(lib.id, g.id, { title: t }); }} />
@@ -315,7 +366,7 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
                     </h2>
                     {subs.length ? <div className="lf-folders">{subs.map(card)}</div> : null}
                     {list.length ? <ThingGrid items={list} selectedId={itemId} showBy={team} onOpen={open} />
-                      : subs.length ? null : <p className="lf-group-empty">{studio ? 'Nothing under this section yet. Drop files here, or press + to add to it.' : 'Nothing here yet.'}</p>}
+                      : subs.length ? null : <p className="lf-group-empty">{studio ? 'Nothing under this section yet. Drag things or drop files here, or press + to add to it.' : 'Nothing here yet.'}</p>}
                   </section>
                 );
               })}
@@ -325,6 +376,8 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
           )}
         </div>
       </div>
+      {over === pageKey ? <div className="lf-dropframe" aria-hidden="true" /> : null}
+      {studio ? <PickBar /> : null}
       {itemId ? <ItemPanel itemId={itemId} onClose={close} /> : null}
       {making ? <MakeSheet making={making} onChange={setMaking} onDone={made} /> : null}
       {dialogs}
@@ -335,12 +388,16 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
   );
 }
 
-function Row({ it, group, current, onOpen }: { it: LibraryItem; group: string; current: boolean; onOpen: (id: string) => void }) {
+function Row({ it, group, current, onOpen, hands, state = '' }: { it: LibraryItem; group: string; current: boolean; onOpen: (id: string) => void; /** it can be picked and picked up */ hands?: boolean; state?: string }) {
   const s = useAppState();
   const who = sel.person(s, it.by);
   const src = faceOf(it);
   return (
-    <button type="button" role="listitem" className="lf-row" data-id={it.id} aria-current={current ? 'true' : undefined} onClick={() => onOpen(it.id)}>
+    <button
+      type="button" role="listitem" className={`lf-row${state}`} data-id={it.id} data-thing={it.id} aria-current={current ? 'true' : undefined}
+      draggable={hands || undefined} onDragStart={hands ? (e) => carryThings(e, it.id) : undefined}
+      onClick={(e) => { if (!hands || !pickClick(e, it.id)) onOpen(it.id); }}
+    >
       <span className="lf-row-th">{src ? <img src={src} alt="" loading="lazy" /> : it.audio ? <Bars seed={it.id} n={9} /> : <Icon name={KIND_LABEL[it.kind].icon} size={18} />}</span>
       <b className="ellipsis">{it.name}</b>
       <span className="ellipsis">{it.renderId ? 'Render' : it.kind === 'file' ? fileMeta(it) : KIND_LABEL[it.kind].one}</span>

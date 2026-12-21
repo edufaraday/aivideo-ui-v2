@@ -14,6 +14,7 @@ import { Avatar, Menu } from '@/ui/parts';
 import { openCommandK } from './events';
 import { side, useSide } from './side';
 import { NameBoard } from '@/screens/tasks/Tasks';
+import { DropHint, useOver, zone } from '@/screens/library/drops';
 import './nav.css';
 
 /* ---------- over the work: look (hover) or keep (click) ---------- */
@@ -72,6 +73,13 @@ export function Sidebar() {
   const pinned = sel.pins(s).map((id) => sel.project(s, id)).filter(mine);
   const recent = s.recent.map((id) => sel.project(s, id)).filter(mine).filter((p) => !sel.pins(s).includes(p.id)).slice(0, 6);
   const at = (to: string) => (to === '/' ? path === '/' : path.startsWith(to));
+  const dropKey = useOver()?.key;
+  /** files let go on "Library": kept in the space looked at last (the team's "Unsorted", or one's own sketchbook) */
+  const keepInLibrary = (files: File[]) => {
+    let scope: 'mine' | 'team' = 'team';
+    try { if (window.localStorage.getItem('aivideo.library.scope') === 'mine') scope = 'mine'; } catch { /* private mode */ }
+    void import('@/screens/library/parts').then((m) => { navigate(routes.library(m.keepFiles(files, scope))); });
+  };
 
   // a place was chosen: the navigation steps back
   useEffect(() => { nav.close(); }, [path]);
@@ -155,8 +163,9 @@ export function Sidebar() {
           <Link to="/projects" className="sb-i" aria-current={at('/projects') ? 'page' : undefined}>
             <NavIcon name="projects" active={at('/projects')} size={17} /><span className="sb-l">Projects</span>
           </Link>
+          {/* files dropped on the word "Library", from any page, are kept there */}
           {studio ? (
-            <Link to="/library" className="sb-i" aria-current={at('/library') ? 'page' : undefined}>
+            <Link to="/library" className={`sb-i${dropKey === 'nav:library' ? ' is-over' : ''}`} aria-current={at('/library') ? 'page' : undefined} {...zone('nav:library', { label: 'the Library', files: keepInLibrary })}>
               <NavIcon name="library" active={at('/library')} size={17} /><span className="sb-l">Library</span>
             </Link>
           ) : null}
@@ -192,6 +201,7 @@ export function Sidebar() {
           />
         </div>
       </nav>
+      <DropHint />
     </>
   );
 }

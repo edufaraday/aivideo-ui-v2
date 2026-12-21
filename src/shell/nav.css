@@ -127,3 +127,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) { .sb.over, .sb.over.is-open { transition: none; transform: none; } }
+
+/* ---------- something is carried over the window (the Library's landing places, drops.tsx) ---------- */
+.sb-i.is-over { background: var(--ink); color: var(--bg); }
+.sb-i.is-over svg { color: var(--bg); }
+/* one line at the foot of the window: what letting go here will do */
+.lf-drophint {
+  position: fixed; z-index: 310; left: 50%; bottom: 26px; translate: -50% 0; display: inline-flex; align-items: center; gap: 9px;
+  max-width: min(560px, calc(100vw - 32px)); height: 40px; padding: 0 16px 0 13px; border-radius: var(--r-pill); pointer-events: none;
+  background: var(--ink); color: var(--bg); font: 500 14px/1 var(--font-ui); white-space: nowrap; box-shadow: var(--shadow-float);
+  animation: lf-hint var(--t-fast) var(--ease-out) both;
+}
+.lf-drophint span { overflow: hidden; text-overflow: ellipsis; }
+@keyframes lf-hint { from { opacity: 0; translate: -50% 6px; } to { opacity: 1; translate: -50% 0; } }

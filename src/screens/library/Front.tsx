@@ -23,9 +23,10 @@ import { find, useAssets } from './assets';
 import { matches, things } from './bits';
 import { Face } from './Browser';
 import { oneWord } from './Create';
+import { carryFolder, isInside, moveThings, nestFolder, PickBar, sectionFolder, useCarry, useOver, usePicked, usePicking, zone } from './dnd';
 import { fileUnplaced, unplaced } from './model';
 import { AddRenderDialog } from './AddRender';
-import { Bars, bringFiles, FolderActions, ItemPanel, MakeSheet, NewMenu, NewTile, PeekSheet, SPACE, startMaking, ThingGrid, type Making } from './parts';
+import { Bars, bringFiles, FolderActions, ItemPanel, keepFiles, MakeSheet, NewMenu, NewTile, PeekSheet, SPACE, startMaking, ThingGrid, type Making } from './parts';
 import { deepItems, everyFolderIn, faceOf, foldersIn, holds, peekOf, rememberScope, SHELVES, spaceKey, thingsIn, useScope, type Scope } from './space';
 import { InlineTitle } from './bits';
 import './library.css';
@@ -69,6 +70,9 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
   const sections = s.spaceSections?.[key] ?? [];
   const field = useRef<HTMLInputElement>(null);
   const page = useRef<HTMLDivElement>(null);
+  const overKey = useOver()?.key;
+  const anyPicked = usePicked().size > 0;
+  usePicking(page, studio);
 
   /* "/" or a letter typed on the page is a word for the field */
   useEffect(() => {
@@ -111,10 +115,7 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
     if (SHELVES.includes(it.kind)) navigate(`${routes.library(it.kind)}?in=${there}`);
     else navigate(routes.libraryItem(id, libId));
   };
-  const upload = (files: File[], to?: string) => {
-    const dest = to ?? (scope === 'mine' ? actions.myLibrary() : folders.find((l) => l.name === 'Unsorted')?.id ?? actions.createLibrary('Unsorted', 'Files nobody has put away yet.'));
-    void bringFiles(files, dest);
-  };
+  const upload = (files: File[], to?: string) => { if (to) void bringFiles(files, to); else keepFiles(files, scope); };
   const newFolder = (name: string) => {
     const id = actions.createLibrary(name, undefined, { sectionId: naming?.section });
     if (scope === 'mine') { actions.setLibraryOwner(id, me); if (naming?.section) actions.moveLibrary(id, naming.section); }
@@ -242,7 +243,15 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
           return (
             <>
               {loose.length || !sections.length ? (
-                <section className="lf-sec">
+                <section
+                  className={`lf-sec lf-land${overKey === `floose:${key}` ? ' is-over' : ''}`}
+                  {...(studio ? zone(`floose:${key}`, {
+                    label: 'Folders',
+                    folder: (id) => sectionFolder(id, undefined),
+                    refuse: (c) => c.what !== 'folder' || !sel.libraryById(getState(), c.id)?.sectionId,
+                    hint: () => 'Take it out of its section',
+                  }) : null)}
+                >
                   <h2 className="lf-h">Folders{loose.length ? <span className="n">{loose.length}</span> : null}</h2>
                   {loose.length ? <div className="lf-folders">{loose.map(card)}</div> : <p className="lf-group-empty">{studio ? 'No folders yet. Start with New folder, or drop files anywhere on the page.' : 'No folders yet.'}</p>}
                 </section>
@@ -250,7 +259,14 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
               {sections.map((sec) => {
                 const list = folders.filter((l) => l.sectionId === sec.id);
                 return (
-                  <section key={sec.id} data-sec={sec.id} className="lf-sec lf-group">
+                  <section
+                    key={sec.id} data-sec={sec.id} className={`lf-sec lf-group lf-land${overKey === `ssec:${sec.id}` ? ' is-over' : ''}`}
+                    {...(studio ? zone(`ssec:${sec.id}`, {
+                      label: sec.title,
+                      folder: (id) => sectionFolder(id, sec.id, sec.title),
+                      refuse: (c) => c.what !== 'folder' || sel.libraryById(getState(), c.id)?.sectionId === sec.id,
+                    }) : null)}
+                  >
                     <h2 className="lf-group-h">
                       {renaming === sec.id ? (
                         <InlineTitle value={sec.title} label="Section name" className="lb-sh-tin" onDone={(v) => { setRenaming(null); const x = v?.trim(); if (x && x !== sec.title) actions.renameSpaceSection(key, sec.id, x); }} />
@@ -271,7 +287,7 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
                         </>
                       ) : null}
                     </h2>
-                    {list.length ? <div className="lf-folders">{list.map(card)}</div> : <p className="lf-group-empty">{studio ? 'No folders under this section yet. Press + for a new one, or put one here from its menu.' : 'Nothing here yet.'}</p>}
+                    {list.length ? <div className="lf-folders">{list.map(card)}</div> : <p className="lf-group-empty">{studio ? 'No folders under this section yet. Drag one here, or press + for a new one.' : 'Nothing here yet.'}</p>}
                   </section>
                 );
               })}
@@ -290,13 +306,19 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
 
   return (
     <div className={`lf-wrap${itemId ? ' has-insp' : ''}`}>
-      <div className="page lf" ref={page} tabIndex={-1}>
+      <div
+        className={`page lf${anyPicked ? ' has-picked' : ''}`} ref={page} tabIndex={-1}
+        // files dropped anywhere on the Library are kept: in Unsorted for the team, in one's own sketchbook otherwise
+        {...(studio && !kind ? zone(`front:${key}`, { label: scope === 'mine' ? 'your Personal library' : 'the Library, in Unsorted', files: (f) => upload(f) }) : null)}
+      >
         <div className="lf-in">
           {head}
           {sub}
           {body}
         </div>
       </div>
+      {overKey === `front:${key}` ? <div className="lf-dropframe" aria-hidden="true" /> : null}
+      {studio ? <PickBar /> : null}
       {itemId ? <ItemPanel itemId={itemId} onClose={close} /> : null}
       {making ? <MakeSheet making={making} onChange={setMaking} onDone={made} /> : null}
       <NameFolder open={!!naming} scope={scope} inside={naming?.section ? sections.find((x) => x.id === naming.section)?.title : undefined} onClose={() => setNaming(null)} onCreate={newFolder} />
@@ -342,18 +364,31 @@ function KindCard({ kind, items, scope, studio, onNew }: { kind: LibraryKind; it
 
 export function FolderCard({ lib, items, team, onFiles, menu }: { lib: Library; items: LibraryItem[]; team: boolean; onFiles?: (files: File[]) => void; menu?: Parameters<typeof Menu>[0]['items'] }) {
   const peek = useMemo(() => peekOf(lib, items, 3), [lib, items]);
-  const [over, setOver] = useState(false);
-  const hasFiles = (e: DragEvent) => !!onFiles && [...e.dataTransfer.types].includes('Files');
+  const key = `fold:${lib.id}`;
+  const over = useOver()?.key === key;
+  const carry = useCarry();
   const follows = (lib.syncProjectIds ?? []).length > 0;
+  // a folder takes files, things and other folders dropped on it, and is itself picked up and put somewhere else
+  const hands = onFiles ? {
+    ...zone(key, {
+      label: lib.name,
+      files: onFiles,
+      things: (ids) => moveThings(ids, lib.id),
+      folder: (id) => nestFolder(id, lib.id),
+      refuse: (c) => (c.what === 'folder'
+        ? isInside(lib.id, c.id) || sel.libraryById(getState(), c.id)?.parentId === lib.id
+        : c.ids.every((id) => sel.libraryItem(getState(), id)?.libraryId === lib.id)),
+    }),
+    draggable: true,
+    onDragStart: (e: DragEvent) => carryFolder(e, lib.id),
+  } : null;
   const cover = (
     <Link
       to={routes.library(lib.id)}
-      className={`lf-folder n${peek.length}${over ? ' is-over' : ''}`}
+      className={`lf-folder n${peek.length}${over ? ' is-over' : ''}${carry?.what === 'folder' && carry.id === lib.id ? ' is-carried' : ''}`}
       data-id={lib.id}
       aria-label={`${lib.name}, ${things(items.length)}`}
-      onDragOver={(e: DragEvent) => { if (hasFiles(e)) { e.preventDefault(); setOver(true); } }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); setOver(false); onFiles?.([...e.dataTransfer.files]); }}
+      {...hands}
     >
       <span className="lf-folder-back" aria-hidden="true" />
       <span className="lf-sheets" aria-hidden="true">
@@ -361,7 +396,7 @@ export function FolderCard({ lib, items, team, onFiles, menu }: { lib: Library; 
       </span>
       <span className="lf-folder-front">
         <b className="ellipsis">{lib.name}</b>
-        <span className="lf-folder-m ellipsis">{over ? 'Drop to add here' : items.length ? holds(items, 2) : 'Empty'}</span>
+        <span className="lf-folder-m ellipsis">{over ? 'Drop to put it here' : items.length ? holds(items, 2) : 'Empty'}</span>
         {follows ? <span className="lf-folder-by" title="New renders of a project arrive here by themselves"><Icon name="link" size={13} /></span>
           : team ? null : <span className="lf-folder-by"><Icon name="lock" size={13} /></span>}
       </span>

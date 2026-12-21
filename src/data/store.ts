@@ -1235,6 +1235,25 @@ export const actions = {
   moveLibrary(id: string, sectionId: string | undefined) {
     update((s) => { const l = s.libraries.find((x) => x.id === id); if (!l) return; if (sectionId) l.sectionId = sectionId; else delete l.sectionId; l.updatedAt = nowIso(); });
   },
+  /** A folder goes into another folder, or back to the top of a space, with everything inside it. It becomes its
+      parent's: the team's or one person's. `ownerId` says whose at the top of a space (null: the team's; left out:
+      whose it was). False when it cannot be done: a folder does not go into itself or into a folder inside it. */
+  nestLibrary(id: string, parentId: string | undefined, at: { sectionId?: string; ownerId?: string | null } = {}): boolean {
+    if (parentId && withChildren(state, id).includes(parentId)) return false;
+    if (!state.libraries.some((l) => l.id === id) || (parentId && !state.libraries.some((l) => l.id === parentId))) return false;
+    update((s) => {
+      const l = s.libraries.find((x) => x.id === id)!;
+      const parent = parentId ? s.libraries.find((x) => x.id === parentId) : undefined;
+      if (parent) l.parentId = parent.id; else delete l.parentId;
+      if (at.sectionId) l.sectionId = at.sectionId; else delete l.sectionId;
+      const owner = parent ? parent.ownerId : at.ownerId === undefined ? l.ownerId : at.ownerId ?? undefined;
+      const all = new Set(withChildren(s, id));
+      s.libraries.forEach((x) => { if (!all.has(x.id)) return; if (owner) x.ownerId = owner; else delete x.ownerId; });
+      l.updatedAt = nowIso();
+      if (parent) parent.updatedAt = nowIso();
+    });
+    return true;
+  },
   /* --- the sections at the top of a space --- */
   addSpaceSection(key: string, title: string): string {
     const id = uid('ssc');

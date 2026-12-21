@@ -11,10 +11,11 @@ import { waveBars } from './audio';
 import { PHONE, useMedia } from './bits';
 import { CreateSheet, draftHasContent, newDraft, oneWord, type Draft, type DraftPatch } from './Create';
 import { InspectorBody } from './Inspector';
+import { arrived, carryThings, pick, pickClick, useCarry, useFresh, usePicked } from './dnd';
 import { fromFiles } from './intake';
 import { kindsFor } from './model';
 import { Tile } from './Tiles';
-import { castThing, commitDraft, deleteThing, everyFolderIn, folderLabel, groupFor, moveThing, scopeOf, shareThing, useMaking, type Peek, type Scope } from './space';
+import { castThing, commitDraft, deleteThing, everyFolderIn, folderLabel, foldersIn, groupFor, moveThing, scopeOf, shareThing, useMaking, type Peek, type Scope } from './space';
 import { navigate, routes } from '@/app/router';
 import { openRender } from '@/screens/project/renders';
 
@@ -78,6 +79,10 @@ export function ThingGrid({ items, selectedId, showBy, onOpen, lead, dim }: {
   const s = useAppState();
   const making = useMaking();
   const studio = s.viewer.role === 'studio';
+  const picked = usePicked();
+  const carry = useCarry();
+  const fresh = useFresh();
+  const carried = carry?.what === 'things' ? carry.ids : null;
   const live = useRef({ onOpen });
   live.current = { onOpen };
   /** a render opens as a render, with its notes: the same viewer the project uses */
@@ -86,8 +91,19 @@ export function ThingGrid({ items, selectedId, showBy, onOpen, lead, dim }: {
     <div className="lf-grid">
       {lead}
       {items.map((it) => (
-        <div key={it.id} className={`lf-thing${making.has(it.id) ? ' is-making' : ''}${dim && !dim.has(it.id) ? ' is-dim' : ''}${it.renderId ? ' is-render' : ''}`}>
+        <div
+          key={it.id} data-thing={it.id}
+          className={`lf-thing${making.has(it.id) ? ' is-making' : ''}${dim && !dim.has(it.id) ? ' is-dim' : ''}${it.renderId ? ' is-render' : ''}${picked.has(it.id) ? ' is-picked' : ''}${carried?.includes(it.id) ? ' is-carried' : ''}${fresh.has(it.id) ? ' is-new' : ''}`}
+          // a thing is picked up to be put somewhere else; with ⌘, Shift, or once something is picked, a click picks
+          draggable={studio || undefined}
+          onDragStart={studio ? (e) => carryThings(e, it.id) : undefined}
+          onClickCapture={studio ? (e) => {
+            if (!(e.target as HTMLElement).closest('.lb-it')) return;
+            if (pickClick(e, it.id)) { e.preventDefault(); e.stopPropagation(); }
+          } : undefined}
+        >
           <Tile item={it} onOpen={open} selected={selectedId === it.id} />
+          {studio ? <button type="button" className="lf-pick" role="checkbox" aria-checked={picked.has(it.id)} aria-label={`Select ${it.name}`} title="Select" onClick={() => pick.toggle(it.id)}><Icon name="check" size={12} /></button> : null}
           {it.renderId ? <RenderMark item={it} /> : null}
           {making.has(it.id) ? <span className="lf-making" aria-live="polite">AVA is drawing it</span> : null}
           {showBy ? <span className="lf-by"><Avatar person={sel.person(s, it.by)} size="xs" title={`Made by ${sel.person(s, it.by).name}`} /></span> : null}
@@ -303,6 +319,15 @@ export function NewMenu({ onKind, onFolder, onFiles, label = 'New', quiet }: {
   );
 }
 
+/** Files nobody said where to put are kept all the same: the team's in "Unsorted", one's own in the sketchbook.
+    Returns the folder they went to. */
+export function keepFiles(files: File[], scope: Scope): string {
+  const dest = scope === 'mine' ? actions.myLibrary()
+    : foldersIn(getState(), 'team').find((l) => l.name === 'Unsorted')?.id ?? actions.createLibrary('Unsorted', 'Files nobody has put away yet.');
+  void bringFiles(files, dest);
+  return dest;
+}
+
 /** Files from the computer become plain files in a folder (pictures, clips and sound; the rest is skipped). */
 export async function bringFiles(files: File[], libId: string, secId?: string): Promise<string[]> {
   const { list, skipped } = await fromFiles(files);
@@ -319,6 +344,10 @@ export async function bringFiles(files: File[], libId: string, secId?: string): 
     audio: i.media === 'audio' ? i.src : undefined,
     file: { type: i.media as 'image' | 'video' | 'audio', ext: i.media === 'image' ? 'png' : i.media === 'video' ? 'mp4' : 'mp3' },
   })).reverse();
-  toast(ids.length === 1 ? `${media[0].name} is in ${lib.name}` : `${ids.length} files are in ${lib.name}`, { action: { label: 'Undo', run: () => ids.forEach((id) => actions.deleteLibraryItem(id)) } });
+  const sec = sel.libraryById(getState(), libId)?.sections.find((x) => x.id === sectionId);
+  const where = secId && sec ? `${sec.title}, in ${lib.name}` : lib.name;
+  toast(ids.length === 1 ? `${media[0].name} is in ${where}` : `${ids.length} files are in ${where}`, { action: { label: 'Undo', run: () => ids.forEach((id) => actions.deleteLibraryItem(id)) } });
+  // on the page that shows them, they are seen to land
+  arrived(ids);
   return ids;
 }

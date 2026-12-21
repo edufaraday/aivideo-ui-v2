@@ -264,7 +264,6 @@
 .lf-group:hover .lf-group-h .ib, .lf-group-h .ib:focus-visible, .lf-group-h .ib[aria-expanded="true"] { opacity: 1; }
 .lf-group-h .lb-sh-tin { font: inherit; }
 .lf-group-empty { margin: 0; padding: 18px 16px; border-radius: var(--r-media); border: 1px dashed var(--line-2); font-size: 13.5px; color: var(--mute); }
-.lf-group.is-over .lf-group-empty, .lf-group.is-over .lf-grid { outline: 2px solid var(--ink-2); outline-offset: 6px; border-radius: var(--r-media); }
 .lf-addgroup { justify-self: start; }
 
 /* the list: one line a thing */
@@ -428,3 +427,65 @@
   .lf-act { height: 38px; }
   .lf-fw .lf-more { opacity: 1; }
 }
+
+/* ============ round 7: the Library moves like a file manager (dnd.tsx, drops.tsx) ============ */
+/* the mark that picks a thing: there under the pointer, and on every thing once one is picked */
+.lf-pick {
+  position: absolute; z-index: 3; top: 8px; left: 8px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  border-radius: 50%; border: 1.5px solid rgb(255 255 255 / .9); background: rgb(0 0 0 / .38); color: transparent; cursor: pointer;
+  opacity: 0; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  transition: opacity var(--t-fast) var(--ease), background var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+.lf-thing:hover .lf-pick, .lf-pick:focus-visible, .lf.has-picked .lf-pick { opacity: 1; }
+.lf-pick:hover { transform: scale(1.1); }
+.lf-pick:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+.lf-thing.is-picked .lf-pick { opacity: 1; border-color: var(--pink); background: var(--pink); color: #fff; }
+.lf-thing.is-picked .lb-tv, .lf-thing.is-picked .lb-it:hover > .lb-tv { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--pink); }
+.lf-thing.is-carried, .lf-row.is-carried { opacity: .32; }
+.lf-thing[draggable="true"] { -webkit-user-drag: element; }
+@media (hover: none) { .lf-pick { display: none; } }
+
+/* what was just put somewhere says so for a moment */
+@keyframes lf-arrive { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes lf-arrive-ring { 0%, 55% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); } 100% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px transparent; } }
+@keyframes lf-arrive-row { 0%, 55% { background: var(--surface-3); } 100% { background: transparent; } }
+.lf-thing.is-new .lb-tv { animation: lf-arrive-ring 1.6s var(--ease) both; }
+.lf-row.is-new { animation: lf-arrive-row 1.6s var(--ease) both; }
+@media (prefers-reduced-motion: no-preference) { .lf-thing.is-new { animation: lf-arrive 320ms var(--ease-out) both; } }
+
+/* a place that takes what is carried: the whole section answers, not a line somewhere in it */
+.lf-land { position: relative; isolation: isolate; }
+.lf-land::before {
+  content: ""; position: absolute; z-index: -1; inset: -10px -14px -14px; border-radius: 22px; pointer-events: none; opacity: 0;
+  background: color-mix(in srgb, var(--ink) 6%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 60%, transparent);
+  transition: opacity var(--t-fast) var(--ease);
+}
+.lf-land.is-over::before { opacity: 1; }
+.lf-land.is-over .lf-group-empty { border-color: transparent; color: var(--ink); }
+.lf-folder.is-carried { opacity: .32; }
+.lf-folder[draggable="true"] { -webkit-user-drag: element; }
+.lf-crumb a.is-over, .lf-crumb-up > a.is-over { background: var(--ink); color: var(--bg); }
+.lf-row.is-over { background: var(--ink); color: var(--bg); }
+.lf-row.is-over b, .lf-row.is-over .lf-row-when { color: var(--bg); }
+.lf-row.is-picked, .lf-row.is-picked:hover { background: color-mix(in srgb, var(--pink) 18%, var(--surface)); box-shadow: inset 2px 0 0 var(--pink); }
+
+/* files from the computer, held over the page itself: the page says it will take them */
+.lf-dropframe {
+  position: absolute; z-index: 5; inset: 10px; border-radius: 24px; pointer-events: none;
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 55%, transparent); background: color-mix(in srgb, var(--ink) 3%, transparent);
+  animation: fade var(--t-fast) var(--ease);
+}
+
+/* what is picked, and what to do with it: one bar at the foot of the window */
+.lf-pickbar {
+  position: fixed; z-index: 140; left: 50%; bottom: 22px; translate: -50% 0; display: inline-flex; align-items: center; gap: 4px;
+  height: 48px; padding: 0 8px 0 6px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink);
+  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--line-2); animation: lf-bar var(--t-med) var(--ease-out) both; white-space: nowrap;
+}
+.lf-pickbar b { padding: 0 10px 0 4px; font: 600 14px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.lf-pickbar-sep { width: 1px; height: 20px; margin: 0 4px; background: var(--line-2); }
+@keyframes lf-bar { from { opacity: 0; translate: -50% 10px; } to { opacity: 1; translate: -50% 0; } }
+
+/* the box drawn over empty space */
+.lf-marquee { position: fixed; z-index: 130; border-radius: 6px; pointer-events: none; background: color-mix(in srgb, var(--pink) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pink) 70%, transparent); }
+.lf.is-marquee { user-select: none; -webkit-user-select: none; cursor: crosshair; }
