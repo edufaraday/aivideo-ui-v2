@@ -6,6 +6,7 @@ import type { Aspect, Project } from '@/data/types';
 import { routes } from '@/app/router';
 import type { TimelineAdd } from '@/shell/events';
 import { isRetiredSound, shortName } from '../playground/model';
+import { pathLabel } from './folders';
 import { UPLOADS, type Upload } from './local';
 
 export const ASSET_MIME = 'text/aivideo-asset';
@@ -53,7 +54,7 @@ export function useProjectAssets(project: Project): DrawerAsset[] {
       const made = g.upload ? 'Uploaded' : 'Generated';
       out.push({
         id: g.id, kind: g.kind, src: g.src, poster: g.poster ?? (g.kind === 'image' ? g.src : undefined), name: g.upload ? g.prompt : shortName(g.prompt),
-        from: g.folder ? `${made} · ${g.folder}` : made, group: g.upload ? 'uploads' : 'playground', href: g.upload ? '' : `${playground(project.id)}?g=${g.id}`,
+        from: g.folder ? `${made} · ${pathLabel(g.folder)}` : made, group: g.upload ? 'uploads' : 'playground', href: g.upload ? '' : `${playground(project.id)}?g=${g.id}`,
         duration: g.duration, sound: g.kind === 'audio' ? (g.upload ? 'sound' : 'voice') : undefined, aspect: g.kind === 'image' ? '1:1' : g.aspect,
         folder: g.folder, prompt: g.prompt, createdAt: g.createdAt, kept: true,
       });
@@ -87,7 +88,7 @@ export function useProjectAssets(project: Project): DrawerAsset[] {
 export function uploadAsset(u: Upload): DrawerAsset {
   return {
     id: u.id, kind: u.kind, src: u.src, poster: u.poster ?? (u.kind === 'image' ? u.src : undefined), name: u.name,
-    from: u.folder === UPLOADS ? 'Uploaded' : `Uploaded · ${u.folder}`, group: 'uploads', href: '', duration: u.duration,
+    from: u.folder === UPLOADS ? 'Uploaded' : `Uploaded · ${pathLabel(u.folder)}`, group: 'uploads', href: '', duration: u.duration,
     sound: u.kind === 'audio' ? 'sound' : undefined, aspect: u.kind === 'image' ? '1:1' : u.aspect ?? '16:9', folder: u.folder, createdAt: u.createdAt,
   };
 }

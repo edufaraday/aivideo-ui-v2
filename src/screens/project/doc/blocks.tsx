@@ -9,6 +9,7 @@ import { navigate, routes } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { Menu } from '@/ui/parts';
 import { toast } from '@/ui/toast';
+import { pathLabel } from '../media/folders';
 import { ingest, useLocal, UPLOADS } from '../media/local';
 
 type Item = { id: string; kind: 'video' | 'image' | 'audio'; src: string; poster?: string; name: string; duration?: number; aspect?: string };
@@ -55,7 +56,7 @@ export function MediaBlock({ project, block, ro }: { project: Project; block: Do
 
   const take = (files: File[]) => {
     const { added, skipped } = ingest(project.id, files, folder);
-    if (added.length) toast(`${added.length} ${added.length === 1 ? 'file' : 'files'} added to ${folder}`);
+    if (added.length) toast(`${added.length} ${added.length === 1 ? 'file' : 'files'} added to ${pathLabel(folder)}`);
     else if (skipped) toast('Only video, pictures and sound go here');
   };
   const drop = {
@@ -83,15 +84,15 @@ export function MediaBlock({ project, block, ro }: { project: Project; block: Do
         </label>
       ) : null}
       <div className="dv-cap">
-        {ro ? <span>{folder}</span> : (
+        {ro ? <span>{pathLabel(folder)}</span> : (
           <Menu
             items={[
               { header: 'Show the folder' },
-              ...folders.map((f) => ({ label: f, checked: f === folder, onSelect: () => actions.docPatch(project.id, block.id, { folder: f }) })),
+              ...folders.map((f) => ({ label: pathLabel(f), checked: f === folder, onSelect: () => actions.docPatch(project.id, block.id, { folder: f }) })),
               'sep',
               { label: 'Remove from the page', icon: 'trash', onSelect: () => actions.docRemove(project.id, block.id) },
             ]}
-            trigger={(t) => <button type="button" className="dv-cap-b" {...t}>{folder}<Icon name="chevronDown" size={12} /></button>}
+            trigger={(t) => <button type="button" className="dv-cap-b" {...t}>{pathLabel(folder)}<Icon name="chevronDown" size={12} /></button>}
           />
         )}
         {items.length ? <span>{items.length} {items.length === 1 ? 'file' : 'files'}</span> : null}

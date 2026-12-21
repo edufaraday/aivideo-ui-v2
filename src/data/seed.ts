@@ -645,9 +645,16 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     ['canvas', 'Price card slides in on a diagonal'], ['charts', 'Bar chart grows, Lesson blue'], ['numbers', 'Numbers tick up to $61,850'], ['flow', 'Money flows from salary to bills'],
     ['speed', 'Calendar pages flip fast'], ['to3d', 'Flat card folds into 3D'], ['ui', 'App screen with subscriptions'], ['misc', 'Props settle on the desk'],
   ];
+  /* Folders hold folders (a folder is its path, see media/folders.ts): the props are sorted by what they stand for,
+     and the scenes that did not make the cut are kept apart, one level down. */
+  const PROP_FOLDER: Record<string, string> = {
+    'prop_coins_1.webp': 'Props/Money', 'prop_envelope.webp': 'Props/Money', 'prop_receipts.webp': 'Props/Money', 'prop_banknotes.webp': 'Props/Money',
+    'prop_calendar.webp': 'Props/Time', 'prop_hourglass_1.webp': 'Props/Time', 'prop_stopwatch.webp': 'Props/Time',
+  };
+  const ALTERNATES = ['speed', 'to3d', 'misc'];
   const generations: Generation[] = [
-    ...PROPS.map(([f, p], i) => gen({ projectId: 'prj_money_lesson', kind: 'image', prompt: `${p}. Pastel, Outline ink stroke, on Lesson blue.`, model: 'Nano Banana Pro', src: media.img(f), poster: media.img(f), aspect: '1:1', by: i % 3 ? 'claude' : 'ava', folder: 'Props', ago: 6 * 60 + i * 3 })),
-    ...SCENES.map(([c, p], i) => gen({ projectId: 'prj_money_lesson', kind: 'video', prompt: `${p}. Isometric lesson style, 5 s.`, model: i % 2 ? 'Kling 4.0' : 'H3 Max', src: media.video('clip_' + c), poster: media.poster('clip_' + c), duration: 5.17, by: 'claude', folder: 'Scenes', ago: 5 * 60 + 40 - i * 2 })),
+    ...PROPS.map(([f, p], i) => gen({ projectId: 'prj_money_lesson', kind: 'image', prompt: `${p}. Pastel, Outline ink stroke, on Lesson blue.`, model: 'Nano Banana Pro', src: media.img(f), poster: media.img(f), aspect: '1:1', by: i % 3 ? 'claude' : 'ava', folder: PROP_FOLDER[f] ?? 'Props', ago: 6 * 60 + i * 3 })),
+    ...SCENES.map(([c, p], i) => gen({ projectId: 'prj_money_lesson', kind: 'video', prompt: `${p}. Isometric lesson style, 5 s.`, model: i % 2 ? 'Kling 4.0' : 'H3 Max', src: media.video('clip_' + c), poster: media.poster('clip_' + c), duration: 5.17, by: 'claude', folder: ALTERNATES.includes(c) ? 'Scenes/Alternates' : 'Scenes', ago: 5 * 60 + 40 - i * 2 })),
     gen({ projectId: 'prj_money_lesson', kind: 'audio', prompt: 'Fixed costs are the bills that stay the same every month.', model: 'AIVideo Voice · Narrator', src: media.audio('narrator'), duration: 3.4, by: 'marco', folder: 'Voice', ago: 5 * 60 }),
     // the last two frames of the storyboard in the Doc are still stills: Animate turns each into its clip
     ...([['charts', 'The rule of thumb: one chart, three colours.'], ['ui', 'Where Family Hub helps. No hard sell.']] as const).map(([c, p], i) => gen({ projectId: 'prj_money_lesson', kind: 'image', prompt: p, model: 'Nano Banana Pro', src: media.poster('clip_' + c), poster: media.poster('clip_' + c), aspect: '9:16', by: 'sofia', folder: 'Storyboard', ago: 45 - i })),
