@@ -22,16 +22,18 @@ export interface Metric {
   weekend: number;
   /** lower is better (a cost) */
   lowGood?: boolean;
+  /** more or fewer is neither good nor bad by itself (comments, spend): the change is shown without a verdict */
+  plain?: boolean;
 }
 
 export const METRICS: Record<MetricId, Metric> = {
   delivered: { id: 'delivered', label: 'Videos delivered', noun: 'videos delivered', group: 'Production', unit: 'count', sum: true, base: 4.6, swing: 2.6, weekend: 0.2 },
   renders: { id: 'renders', label: 'Renders made', noun: 'renders made', group: 'Production', unit: 'count', sum: true, base: 9, swing: 4.5, weekend: 0.25 },
   tasks: { id: 'tasks', label: 'Tasks done', noun: 'tasks done', group: 'Production', unit: 'count', sum: true, base: 6.5, swing: 3, weekend: 0.15 },
-  comments: { id: 'comments', label: 'Comments received', noun: 'comments received', group: 'Review', unit: 'count', sum: true, base: 11, swing: 6, weekend: 0.3 },
+  comments: { id: 'comments', label: 'Comments received', noun: 'comments received', group: 'Review', unit: 'count', sum: true, base: 11, swing: 6, weekend: 0.3, plain: true },
   resolved: { id: 'resolved', label: 'Comments resolved', noun: 'comments resolved', group: 'Review', unit: 'count', sum: true, base: 9.5, swing: 5, weekend: 0.2 },
   approved: { id: 'approved', label: 'Videos approved', noun: 'videos approved', group: 'Review', unit: 'count', sum: true, base: 2.2, swing: 1.6, weekend: 0.1 },
-  spend: { id: 'spend', label: 'Ad spend', noun: 'spent on ads', group: 'Ad account', unit: 'usd', sum: true, base: 690, swing: 170, weekend: 1.15 },
+  spend: { id: 'spend', label: 'Ad spend', noun: 'spent on ads', group: 'Ad account', unit: 'usd', sum: true, base: 690, swing: 170, weekend: 1.15, plain: true },
   roas: { id: 'roas', label: 'ROAS', noun: 'return on ad spend', group: 'Ad account', unit: 'x', sum: false, base: 2.9, swing: 0.55, weekend: 1.05 },
   ctr: { id: 'ctr', label: 'CTR', noun: 'click-through rate', group: 'Ad account', unit: 'pct', sum: false, base: 1.62, swing: 0.28, weekend: 1.04 },
   cpa: { id: 'cpa', label: 'Cost per result', noun: 'cost per result', group: 'Ad account', unit: 'usd', sum: false, base: 18.4, swing: 3.2, weekend: 0.97, lowGood: true },

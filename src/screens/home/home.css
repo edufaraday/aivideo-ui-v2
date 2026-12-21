@@ -1,7 +1,6 @@
-/* Home (prefix hm-). Six parts, top to bottom, each lighter than the one above it: the field and the three views;
-   recent projects as pictures; notifications as words; templates as small tiles; tutorials as smaller ones; the
-   desktop app as one line. Section names are quiet so the content sets the weight, not the headings. Colours are
-   tokens, so dark and light both hold. */
+/* Home (prefix hm-). The field, then the parts a person keeps under it, in their own order: widgets (widgets.css),
+   recent projects as pictures, notifications as words, templates as one row of playing videos (tpl-), tutorials
+   (learn.css), and the desktop app as one line. Section names are quiet so the content sets the weight. */
 
 /* the page is the query container the sections read (container name: hm) */
 .hm-page { container: hm / inline-size; position: relative; isolation: isolate; }
@@ -240,43 +239,84 @@
 :root[data-theme="light"] .hm-n-t.soon { color: var(--ink); font-weight: 600; }
 
 /* ====================================================================================================
-   4 and 5. templates and tutorials: small tiles, four across. A picture, a name, one line.
+   4. templates (prefix tpl-): one row of the videos themselves, playing. Every one keeps its own shape, a tall one
+   beside a wide one, all the same height; the row runs past the edge of the page and scrolls sideways.
    ==================================================================================================== */
-.hm-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 12px; margin: 0 -8px; padding: 0; list-style: none; }
-@container hm (max-width: 1040px) { .hm-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container hm (max-width: 760px) { .hm-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container hm (max-width: 480px) { .hm-tiles { grid-template-columns: minmax(0, 1fr); } }
-.hm-tile { position: relative; min-width: 0; border-radius: 12px; transition: background var(--t-fast) var(--ease); }
-.hm-tile:hover, .hm-tile:focus-within { background: var(--surface); }
-.hm-tile[data-lit] { box-shadow: 0 0 0 1.5px var(--pink); }
-.hm-tile-a {
-  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; padding: 8px;
-  border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+.hm-tpl { gap: 14px; }
+.tpl-nav { display: inline-flex; gap: 4px; }
+.tpl-nav .ib:disabled { opacity: .35; pointer-events: none; }
+.tpl-row {
+  --tpl-h: clamp(200px, 24cqw, 288px); --fl: 0px; --fr: 72px;
+  display: flex; align-items: flex-start; gap: 14px; margin: 0 calc(-1 * var(--gut)); padding: 2px var(--gut) 6px; list-style: none;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--gut); scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
 }
-.hm-tile-a:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
-.hm-tile-th { position: relative; display: grid; place-items: center; width: 40px; height: 52px; flex: none; overflow: hidden; border-radius: 7px; background: var(--surface-2); color: var(--faint); }
-.hm-tile-th.wide { width: 64px; height: 40px; }
-.hm-tile-th img { width: 100%; height: 100%; object-fit: cover; }
-.hm-tile-play { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 20px; height: 20px; translate: -50% -50%; border-radius: 50%; background: rgb(0 0 0 / .55); color: #fff; }
-.hm-tile-play .ic { margin-left: 1px; }
-.hm-tile-b { display: grid; min-width: 0; }
-.hm-tile-t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 14px/20px var(--font-ui); letter-spacing: -.003em; color: var(--ink); }
-.hm-tile-s { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 12.5px/18px var(--font-ui); color: var(--mute); }
-/* "Use" waits at the end of a template until the pointer or the keyboard is on it */
-.hm-tile-use {
-  position: absolute; right: 8px; top: 50%; translate: 0 -50%; height: 28px; padding: 0 12px; border: 0; border-radius: 999px;
+.tpl-row::-webkit-scrollbar { display: none; }
+.tpl-row:not([data-start]) { --fl: 56px; }
+.tpl-row[data-end] { --fr: 0px; }
+.tpl { position: relative; flex: none; width: calc(var(--tpl-h) * var(--tpl-r)); min-width: 0; scroll-snap-align: start; }
+.tpl-a { display: grid; gap: 10px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tpl-a:focus-visible { outline: none; }
+.tpl-a:focus-visible .tpl-m { outline: 2px solid var(--pink); outline-offset: 2px; }
+.tpl-m { position: relative; display: grid; place-items: center; height: var(--tpl-h); overflow: hidden; border-radius: 14px; background: var(--surface-2); color: var(--faint); }
+.tpl-m video, .tpl-m img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale 700ms var(--ease-out); }
+.tpl:hover .tpl-m video, .tpl:hover .tpl-m img { scale: 1.035; }
+.tpl[data-lit] .tpl-m { box-shadow: 0 0 0 2px var(--pink); }
+.tpl-len {
+  position: absolute; left: 8px; bottom: 8px; height: 20px; padding: 0 7px; border-radius: 999px;
+  background: rgb(0 0 0 / .5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  color: #fff; font: 500 11px/20px var(--font-ui); letter-spacing: .01em;
+}
+.tpl-b { display: grid; gap: 1px; min-width: 0; padding: 0 2px; }
+.tpl-t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 14px/20px var(--font-ui); letter-spacing: -.003em; color: var(--ink); }
+.tpl-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 400 12.5px/17px var(--font-ui); color: var(--mute); }
+/* "Use" waits on the picture until the pointer or the keyboard is on the tile */
+.tpl-use {
+  position: absolute; right: 8px; top: calc(var(--tpl-h) - 34px); height: 28px; padding: 0 13px; border: 0; border-radius: 999px;
   background: var(--ink); color: var(--bg); font: 600 12.5px/1 var(--font-ui); cursor: pointer;
-  opacity: 0; transition: opacity var(--t-fast) var(--ease);
+  opacity: 0; translate: 0 4px; transition: opacity var(--t-fast) var(--ease), translate var(--t-fast) var(--ease);
 }
-.hm-tile:hover .hm-tile-use, .hm-tile-use:focus-visible { opacity: 1; }
-.hm-tile:hover .hm-tile-b, .hm-tile:has(.hm-tile-use:focus-visible) .hm-tile-b { padding-right: 52px; }
-@media (hover: none) { .hm-tile-use { display: none; } }
+.tpl:hover .tpl-use, .tpl-use:focus-visible { opacity: 1; translate: 0 0; }
+.tpl-use:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+@media (hover: none) { .tpl-use { display: none; } }
+@container hm (max-width: 760px) {
+  .tpl-row { --tpl-h: 200px; --fr: 40px; gap: 10px; }
+  .tpl-m { border-radius: 12px; }
+  .tpl-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 13px; line-height: 17px; }
+  .tpl-s { display: none; }
+}
 
-/* the lesson player */
-.hm-learn-v { display: block; width: 100%; max-height: 68vh; border-radius: 12px; background: #000; }
-.hm-learn-f { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; }
-.hm-learn-n { font-size: 13px; color: var(--mute); }
-.hm-learn-nav { display: flex; gap: 8px; }
+/* ====================================================================================================
+   making Home yours: the quiet button under the page, and the pop-up that orders and hides its parts (hmc-)
+   ==================================================================================================== */
+.hm-edit { display: flex; justify-content: center; }
+.hm-edit .btn { color: var(--ink-2); }
+.hm-sec-acts { display: inline-flex; align-items: center; gap: 16px; flex: none; }
+.hmc-list { display: grid; gap: 2px; margin: 0 -8px; padding: 0; list-style: none; }
+.hmc-row {
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 8px 8px; border-radius: 12px;
+  cursor: grab; user-select: none; -webkit-user-select: none; transition: background var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+}
+.hmc-row:hover { background: var(--surface-2); }
+.hmc-row.is-drag { opacity: .35; }
+.hmc-row.is-off .hmc-b { opacity: .5; }
+.hmc-grip { display: grid; place-items: center; color: var(--faint); }
+.hmc-b { display: grid; min-width: 0; transition: opacity var(--t-fast) var(--ease); }
+.hmc-t { font: 500 14.5px/20px var(--font-ui); color: var(--ink); }
+.hmc-s { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 12.5px/18px var(--font-ui); color: var(--mute); }
+.hmc-mv { display: inline-flex; gap: 2px; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.hmc-row:hover .hmc-mv, .hmc-row:focus-within .hmc-mv { opacity: 1; }
+.hmc-mv .ib:disabled { opacity: .3; pointer-events: none; }
+.hmc-mv .down .ic { rotate: 180deg; }
+@media (hover: none) { .hmc-mv { opacity: 1; } }
+/* the switch: shown or not */
+.hmc-sw { position: relative; width: 38px; height: 22px; flex: none; padding: 0; border: 0; border-radius: 999px; background: var(--surface-3); cursor: pointer; transition: background var(--t-fast) var(--ease); }
+.hmc-sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--mute); transition: translate var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.hmc-sw[aria-checked="true"] { background: var(--ink); }
+.hmc-sw[aria-checked="true"]::after { translate: 16px 0; background: var(--bg); }
+.hmc-sw:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+.hmc-foot { display: flex; align-items: center; gap: 8px; width: 100%; }
 
 /* ====================================================================================================
    6. the desktop app: one line
@@ -318,12 +358,12 @@
   .hm-desk-t span { display: none; }
 }
 
-/* arriving: the greeting, the field and the first rows come up one after the other, once */
+/* arriving: the greeting, the field and the first two parts come up one after the other, once */
 @keyframes hm-rise { from { opacity: 0; transform: translateY(10px); } }
 @media (prefers-reduced-motion: no-preference) {
-  .hm-ask, .hm-comp, .hm-start, .hm-projects, .hm-notes { animation: hm-rise 560ms var(--ease-out) backwards; }
+  .hm-ask, .hm-comp, .hm-start, .hm-below.is-arriving > .hm-sec:nth-child(-n + 2) { animation: hm-rise 560ms var(--ease-out) backwards; }
   .hm-comp { animation-delay: 60ms; }
   .hm-start { animation-delay: 120ms; }
-  .hm-projects { animation-delay: 200ms; }
-  .hm-notes { animation-delay: 280ms; }
+  .hm-below.is-arriving > .hm-sec:nth-child(1) { animation-delay: 200ms; }
+  .hm-below.is-arriving > .hm-sec:nth-child(2) { animation-delay: 280ms; }
 }

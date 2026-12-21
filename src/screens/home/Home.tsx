@@ -1,30 +1,37 @@
-/* Home, in the order the person asked for, each part lighter than the one before it:
-   1. the field, with the three views of a project under it (Stage.tsx): start something;
-   2. recent projects, as pictures: pick up where you left off;
-   3. notifications: comments, tasks handed to you, new cuts. Words, not cards. A row opens the exact place;
-   4. templates: small tiles, one click to look, one to start;
-   5. tutorials: smaller still;
-   6. the desktop app: one line.
+/* Home. The field first (Stage.tsx): start something, or just ask. Under it, the parts a person keeps, in their own
+   order, each one able to be hidden (Customize.tsx):
+   - widgets: the few numbers and lists they look at every day (widgets/);
+   - recent projects, as pictures: pick up where you left off;
+   - notifications: comments, tasks handed to you, new cuts. Words, not cards. A row opens the exact place;
+   - templates: one row of the videos themselves, playing (Templates.tsx);
+   - tutorials: seven short lessons, each a moving picture of the thing (Learn.tsx).
+   The desktop app stays one line at the foot.
    A video is never ticked off here. A task is a line of a brief or an answer to a comment, and it is done where it
    was written, so a row about a task leads to that line. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { actions, docText, fmtAgo, fmtDue, fmtTime, sel, useAppState } from '@/data/store';
-import type { Format, Person, Project, State } from '@/data/types';
+import type { Person, Project, State } from '@/data/types';
 import { Link, routes } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { Avatar } from '@/ui/parts';
 import { toast } from '@/ui/toast';
 import { ProjectCard } from '@/ui/ProjectCard';
-import { FormatPreview } from '@/formats/FormatPreview';
-import { startFromFormat } from '@/formats/model';
 import { Stage } from './Stage';
-import { Tutorials } from './Tutorials';
+import { Templates } from './Templates';
+import { Learn } from './Learn';
+import { Widgets } from './widgets/Widgets';
+import { Customize, partsOf, type PartId } from './Customize';
 import { DesktopLine } from './DesktopLine';
 import './home.css';
 
 export function Home() {
+  const s = useAppState();
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
+  const [customizing, setCustomizing] = useState(false);
+  // the first two parts rise in with the field, once; putting the parts in another order later moves nothing
+  const [arriving, setArriving] = useState(true);
+  useEffect(() => { const id = window.setTimeout(() => setArriving(false), 1200); return () => window.clearTimeout(id); }, []);
 
   const startProject = useCallback(() => {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -47,16 +54,27 @@ export function Home() {
     return () => window.removeEventListener('keydown', key);
   }, []);
 
+  const customize = useCallback(() => setCustomizing(true), []);
+  const part: Record<PartId, () => ReactNode> = {
+    widgets: () => <Widgets onCustomize={customize} />,
+    projects: () => <RecentProjects onStart={startProject} />,
+    notifications: () => <Notifications />,
+    templates: () => <Templates />,
+    learn: () => <Learn />,
+  };
+  const shown = partsOf(sel.home(s)).filter((p) => p.on);
+
   return (
     <div className="page hm-page" ref={pageRef}>
       <Stage composerRef={composerRef} />
-      <div className="hm-below">
-        <RecentProjects onStart={startProject} />
-        <Notifications />
-        <Templates />
-        <Tutorials />
+      <div className={`hm-below${arriving ? ' is-arriving' : ''}`}>
+        {shown.map((p) => <Fragment key={p.id}>{part[p.id]()}</Fragment>)}
+        <div className="hm-edit">
+          <button type="button" className="btn line sm" onClick={customize} aria-haspopup="dialog"><Icon name="widget" size={15} />Customize Home</button>
+        </div>
         <DesktopLine />
       </div>
+      <Customize open={customizing} onClose={() => setCustomizing(false)} />
     </div>
   );
 }
@@ -235,54 +253,3 @@ function Notifications() {
 
 /** "Tomorrow" and "Today" read as words inside a sentence; a weekday or a date keeps its capital */
 const lowerDay = (label: string) => (/^(Today|Tomorrow|Yesterday)$/.test(label) ? label.toLowerCase() : label);
-
-/* ---------- 4. templates: a small tile each. A click looks at it; "Use" starts from it. ---------- */
-
-const TILES = 8;
-
-function Templates() {
-  const s = useAppState();
-  const formats = sel.formats(s);
-  const [preview, setPreview] = useState<Format | undefined>();
-  const [all, setAll] = useState(false);
-  const [lit, setLit] = useState<string | null>(null);
-  const ref = useRef<HTMLElement>(null);
-
-  // "See it" after saving a template lands here (/#formats/<id>): bring the section into view and mark the new one
-  useEffect(() => {
-    const m = /^#formats(?:\/(.+))?$/.exec(window.location.hash);
-    if (!m) return;
-    ref.current?.scrollIntoView({ block: 'center' });
-    if (m[1]) { setLit(m[1]); setAll(true); }
-    const id = window.setTimeout(() => setLit(null), 2600);
-    return () => window.clearTimeout(id);
-  }, []);
-
-  if (!formats.length) return null;
-  const shown = all ? formats : formats.slice(0, TILES);
-  return (
-    <section className="hm-sec quiet hm-tpl" id="formats" ref={ref} aria-labelledby="hm-tpl-h">
-      <div className="hm-sec-h">
-        <h2 id="hm-tpl-h" className="hm-h">Templates</h2>
-        {formats.length > TILES ? (
-          <button type="button" className="hm-more" aria-expanded={all} onClick={() => setAll((v) => !v)}>{all ? 'Show fewer' : `Show all ${formats.length}`}</button>
-        ) : null}
-      </div>
-      <ul className="hm-tiles">
-        {shown.map((f) => (
-          <li key={f.id} className="hm-tile" data-lit={lit === f.id ? '' : undefined}>
-            <button type="button" className="hm-tile-a" onClick={() => setPreview(f)} aria-haspopup="dialog" aria-label={`Preview the template ${f.name}`}>
-              <span className="hm-tile-th">{f.poster ? <img src={f.poster} alt="" loading="lazy" decoding="async" /> : <Icon name="film" size={16} />}</span>
-              <span className="hm-tile-b">
-                <span className="hm-tile-t">{f.name}</span>
-                <span className="hm-tile-s">{f.summary}</span>
-              </span>
-            </button>
-            <button type="button" className="hm-tile-use" onClick={() => startFromFormat(f.id)} aria-label={`Use the template ${f.name}`}>Use</button>
-          </li>
-        ))}
-      </ul>
-      <FormatPreview format={preview} onClose={() => setPreview(undefined)} />
-    </section>
-  );
-}

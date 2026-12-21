@@ -12,6 +12,8 @@ export const media = {
   poster: (n: string) => `${M}/poster/${n}.jpg`,
   img: (n: string) => `${M}/img/${n}`,
   fx: (n: string) => `${M}/fx/${n}`,
+  /** widescreen pieces (16:9) */
+  wide: (n: string) => `${M}/wide/${n}`,
   audio: (n: string) => `${M}/audio/${n}.mp3`,
 };
 
@@ -584,6 +586,10 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     { id: 'fmt_papercut', workspaceId: 'greenlight', name: 'Paper cut reveal', category: 'Hooks', summary: 'Effect hook, 2 scenes, 4 s', description: 'The speaker tears through a paper wall on the first word.', poster: media.fx('paper_cut.jpg'), video: media.fx('paper_cut.mp4'), aspect: '9:16', scenes: 2, duration: 4, by: 'ana', createdAt: ago(6 * D), uses: 5 },
     { id: 'fmt_collage', workspaceId: 'greenlight', name: 'Photo collage story', category: 'Product launch', summary: 'Product story, 5 scenes, 6 s', description: 'Family photos stack into the product on the last beat.', poster: media.fx('photo_collage.jpg'), video: media.fx('photo_collage.mp4'), aspect: '9:16', scenes: 5, duration: 6, by: 'marco', createdAt: ago(8 * D), uses: 2 },
     { id: 'fmt_before', workspaceId: 'greenlight', name: 'Before and after', category: 'UGC', summary: 'Split screen, 2 scenes, 3 s', description: 'Life before Greenlight on the left, after on the right.', poster: media.fx('before_after.jpg'), video: media.fx('before_after.mp4'), aspect: '9:16', scenes: 2, duration: 3, by: 'ana', createdAt: ago(9 * D), uses: 6 },
+    // widescreen ones, so Home's row holds both shapes side by side
+    { id: 'fmt_duet', workspaceId: 'greenlight', name: 'Parent and kid, side by side', category: 'UGC', summary: 'Split screen, 2 speakers, 15 s', description: 'Two people answer the same question at once: the parent on the left, the kid on the right. Made for YouTube and connected TV.', poster: media.wide('duet.jpg'), video: media.wide('duet.mp4'), aspect: '16:9', scenes: 2, duration: 15, by: 'marco', createdAt: ago(2.5 * D), uses: 3 },
+    { id: 'fmt_three', workspaceId: 'greenlight', name: 'Three beats', category: 'Lessons', summary: 'Explainer, 3 panels, 5 s', description: 'One idea told in three drawn panels that move together: the number, the proof, the payoff.', poster: media.wide('triptych.jpg'), video: media.wide('triptych.mp4'), aspect: '16:9', scenes: 3, duration: 5, by: 'ana', createdAt: ago(5.5 * D), uses: 4 },
+    { id: 'fmt_before_wide', workspaceId: 'greenlight', name: 'Before and after, widescreen', category: 'UGC', summary: 'Split screen, 2 scenes, 3 s', description: 'The same face, before on the left and after on the right, cut for a wide screen.', poster: media.wide('before_after_wide.jpg'), video: media.wide('before_after_wide.mp4'), aspect: '16:9', scenes: 2, duration: 3, by: 'ana', createdAt: ago(8.5 * D), uses: 2 },
     { id: 'fmt_glossy', workspaceId: 'greenlight', name: 'Glossy frame static', category: 'Statics', summary: 'Static, 1 frame, 4:5', description: 'A real photo in the teal frame, headline below, price badge.', poster: media.img('gl_7.jpg'), aspect: '4:5', scenes: 1, by: 'ana', createdAt: ago(10 * D), uses: 11 },
     { id: 'fmt_asp', workspaceId: 'aspire', name: 'Stage talk cut-down', category: 'Shorts', summary: 'Talk clip, 4 scenes, 30 s', description: 'A line from the stage, a graphic, the payoff.', poster: media.poster('clip_ui'), video: media.video('clip_ui'), aspect: '9:16', scenes: 4, duration: 30, by: 'eduardo', createdAt: ago(9 * D), uses: 8 },
   ];

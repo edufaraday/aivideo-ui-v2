@@ -393,6 +393,18 @@ export const sel = {
     return { done: t.filter((b) => b.done).length, all: t.length };
   },
   /** a person's Home: their widgets and how they arranged the page */
+  /** What is this person's to do, in one list: the tasks they hold on any board that are not done, then the to-do
+      lines given to them on pages that are not already one of those tasks. Soonest day first. */
+  mine: (s: State): { cards: Project[]; lines: { project: Project; block: DocBlock }[] } => {
+    const me = s.viewer.personId;
+    const boards = sel.boards(s);
+    const done = new Set(boards.flatMap((b) => b.columns.filter((c) => c.done).map((c) => c.id)));
+    const cards = s.projects
+      .filter((p) => p.task && p.task.assigneeId === me && !done.has(p.task.col) && boards.some((b) => b.id === p.task!.boardId) && sel.canSee(s, p))
+      .sort((a, b) => (a.task!.due ?? '9999').localeCompare(b.task!.due ?? '9999'));
+    const lines = sel.needs(s).flatMap((n) => (n.kind === 'task' && !cards.some((p) => p.id === n.project.id) ? [{ project: n.project, block: n.block }] : []));
+    return { cards, lines };
+  },
   home: (s: State, personId = s.viewer.personId): HomeSetup => s.home?.[personId] ?? { widgets: [], order: [], hidden: [], learned: [] },
   /** this person's conversations with AVA, the one touched last first */
   talks: (s: State, workspaceId = s.workspaceId): Talk[] =>
@@ -1508,6 +1520,8 @@ export const actions = {
     update((s) => {
       const h = (s.home[s.viewer.personId] ??= { widgets: [], order: [], hidden: [], learned: [] });
       h.widgets.splice(at ?? h.widgets.length, 0, { ...w, id });
+      // a widget added from anywhere (AVA, the pop-up) is seen: the part comes back if it was hidden
+      h.hidden = h.hidden.filter((x) => x !== 'widgets');
     });
     return id;
   },

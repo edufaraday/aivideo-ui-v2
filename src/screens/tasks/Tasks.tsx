@@ -32,12 +32,7 @@ export function TasksHome() {
   const me = s.viewer.personId;
   const boards = sel.boards(s);
   const [naming, setNaming] = useState(false);
-  const doneCols = new Set(boards.flatMap((b) => b.columns.filter((c) => c.done).map((c) => c.id)));
-  const mine = s.projects
-    .filter((p) => p.task && p.task.assigneeId === me && !doneCols.has(p.task.col) && boards.some((b) => b.id === p.task!.boardId) && sel.canSee(s, p))
-    .sort((a, b) => (a.task!.due ?? '9999').localeCompare(b.task!.due ?? '9999'));
-  // a to-do line on a page that is already your card is a step of that task, not another thing of yours
-  const lines = sel.needs(s).flatMap((n) => (n.kind === 'task' && !mine.some((p) => p.id === n.project.id) ? [n] : []));
+  const { cards: mine, lines } = sel.mine(s);
 
   return (
     <div className="page bd-page">
