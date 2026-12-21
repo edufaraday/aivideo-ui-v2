@@ -18,7 +18,7 @@ type Tab = 'open' | 'all';
 
 export const NotesPanel = memo(function NotesPanel({
   project: p, version: v, versions, mode, full, allNotes, listNotes, tab, onTab, fixed, compareWith,
-  selectedId, nowId, onSelect, onSeek, onGoNote, onGoVersion, compact, onNeedName, shareTl, reviewId, cut,
+  selectedId, nowId, onSelect, onSeek, onGoNote, onGoVersion, compact, onNeedName, shareTl, reviewId, cut, onClose,
 }: {
   project: Project;
   version: Version;
@@ -48,6 +48,8 @@ export const NotesPanel = memo(function NotesPanel({
   /** in the Editor the list is about the cut on screen: its latest render, when there is one, and what was said
       on the cut since */
   cut?: { rendered: boolean };
+  /** the list can be put away from its own head (the Editor's comments) */
+  onClose?: () => void;
 }) {
   const s = useAppState();
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -98,6 +100,7 @@ export const NotesPanel = memo(function NotesPanel({
               { value: 'all', label: <>All <span className="vv-segn">{allNotes.length}</span></> },
             ]}
           />
+          {onClose ? <button type="button" className="ib sm vv-ph-x" onClick={onClose} aria-label="Close the comments" title="Close  Esc"><Icon name="close" /></button> : null}
         </div>
         {newer && older ? (
           <VersionCard s={s} v={newer} versions={versions} mode={mode} full={full} open={cardOpen} onToggle={() => setCardOpen((o) => !o)} onGoNote={onGoNote} since={older.n} />
@@ -113,7 +116,8 @@ export const NotesPanel = memo(function NotesPanel({
         onWheel={() => { touched.current = performance.now(); }}
         onTouchMove={() => { touched.current = performance.now(); }}
       >
-        {!compareWith && (!cut || cut.rendered) ? (
+        {/* a link tells its reader what this version changed; in the studio the render's own history says it */}
+        {!compareWith && !cut && mode === 'share' && sel.versionChanges(s, v, full ? 'studio' : 'client').length ? (
           <VersionCard s={s} v={v} versions={versions} mode={mode} full={full} open={cardOpen} onToggle={() => setCardOpen((o) => !o)} onGoNote={onGoNote} />
         ) : null}
 
@@ -199,13 +203,6 @@ export const NotesPanel = memo(function NotesPanel({
             ) : (
               <>
                 <p>{cut ? 'No comments on this cut yet.' : `No comments on v${v.n} yet.`}</p>
-                {cut ? (
-                  <p className="faint">Press the pencil and draw on the picture, or write one below.</p>
-                ) : compact ? (
-                  <p className="faint">Pause on a moment and write one below. Tap the pen to draw on the frame.</p>
-                ) : (
-                  <p className="faint">Pause on a moment and write one below. <kbd>N</kbd></p>
-                )}
               </>
             )}
           </div>
@@ -227,19 +224,12 @@ function VersionCard({ s, v, versions, mode, full, open, onToggle, onGoNote, sin
   onGoNote: (n: Note) => void;
   since?: number;
 }) {
-  const by = sel.person(s, v.by);
-  const isClaude = v.by === 'claude';
   return (
     <section className={`vv-vc${since ? ' cmp' : ''}`} data-id={v.id} aria-label={since ? `What changed in v${v.n}` : `About v${v.n}`}>
       <button type="button" className="vv-vc-h" aria-expanded={open} onClick={onToggle}>
         <span className="vv-vc-n mono">v{v.n}</span>
         <span className="vv-vc-by ellipsis">
-          {since ? <>What changed since v{since}</> : (
-            <>
-              by {isClaude ? <span className="claude-mark">Claude</span> : by.name}
-              {mode === 'app' && v.via ? ` via ${v.via}` : ''} · {fmtAgoLong(v.createdAt)}
-            </>
-          )}
+          {since ? <>What changed since v{since}</> : <>What changed</>}
         </span>
         <Icon name={open ? 'chevronUp' : 'chevronDown'} size={14} className="vv-vc-chev" />
       </button>

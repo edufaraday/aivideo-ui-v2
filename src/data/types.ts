@@ -60,7 +60,12 @@ export interface Project {
   linkAccess?: 'anyone' | 'members';
   /** it is a task on a board: the card and the project are the same thing */
   task?: TaskPlace;
+  /** conversations with AVA beyond the project's first one, oldest first (ava/chats.ts) */
+  chats?: ProjectChat[];
 }
+/** One more conversation in a project. Its messages are in `State.ava[`${projectId}/${id}`]`; the project's first
+    conversation is keyed by the project's id alone. A conversation is named by its first line. */
+export interface ProjectChat { id: string; createdAt: string }
 
 /** A way to group a client's projects on the Projects page. Deleting one never deletes its projects. */
 export interface Folder {
@@ -115,8 +120,6 @@ export interface Timeline {
   aspect: Aspect;
   order: number;
   createdAt: string;
-  /** the folder this video sits in inside its project ("Hooks", "Cut-downs"); none = loose */
-  folder?: string;
   /** the version of this video that the link to all videos shows; none = the video is not in that link */
   reviewVersionId?: string;
   approvedVersionId?: string;
@@ -618,9 +621,12 @@ export interface State {
   context: Record<string, ProjectContext>;
   /** the sections at the top of each space of the Library: key is `<workspace>:team` or `<workspace>:<person>` */
   spaceSections: Record<string, SpaceSection[]>;
-  /** AVA dock open/closed, and one thread per project (key = project id) or conversation (key = talk id) */
+  /** AVA dock open/closed, and the threads: a project's first conversation (key = project id), its other
+      conversations (key = `<project id>/<chat id>`), and conversations that need no project (key = talk id) */
   avaOpen: boolean;
   ava: Record<string, AvaMessage[]>;
+  /** the conversation that is open in each project (project id → chat id; none = the first) */
+  chatAt?: Record<string, string>;
   /** conversations with AVA that are not (yet) projects, each person's own */
   talks: Talk[];
   /** boards of tasks; a card on one is a project (Project.task) */

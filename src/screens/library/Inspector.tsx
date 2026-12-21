@@ -347,7 +347,7 @@ function TitleBlock({ item, studio, where }: { item: LibraryItem; studio: boolea
 function Reads({ item, studio }: { item: LibraryItem; studio: boolean }) {
   const id = useId();
   const d = useDraft(item.description, (v) => actions.updateLibraryItem(item.id, { description: v }), { normalize: (v) => v.trim() });
-  const ph = item.kind === 'skill' ? 'One line: what this skill is for.' : 'When and how to use this. AVA and Claude read it every time they use it.';
+  const ph = item.kind === 'skill' ? 'One line: what this skill is for.' : 'When and how to use this';
   return (
     <section className="lb-insp-sec" aria-labelledby={id}>
       <div className="lb-insp-sec-h">
@@ -559,7 +559,7 @@ function VoiceStudio({ item, studio }: { item: LibraryItem; studio: boolean }) {
             {takes.map((tk) => <TakeRow key={tk.id} itemId={item.id} take={tk} who={sel.person(s, tk.by).short} />)}
           </ul>
         ) : (
-          <p className="lb-meta">{studio ? 'No takes yet. Type a line above and generate one.' : 'No takes yet.'}</p>
+          <p className="lb-meta">{studio ? 'No takes yet.' : 'No takes yet.'}</p>
         )}
       </section>
     </div>

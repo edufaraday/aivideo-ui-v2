@@ -10,7 +10,7 @@
 .cv-node { position: absolute; }
 
 /* title block at the world origin */
-.cv-title { position: absolute; left: 0; top: 0; width: 980px; display: grid; gap: 14px; pointer-events: none; }
+.cv-title { position: absolute; left: 0; top: 0; width: 784px; display: grid; gap: 14px; pointer-events: none; }
 .cv-title-k { font: 600 13px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
 .cv-title h2 {
   font: 300 48px/1.05 var(--font-display); letter-spacing: -.03em; font-variation-settings: 'opsz' 72; color: var(--ink);
@@ -112,7 +112,7 @@
 .cv-sq-ic .ic { width: 30px; height: 30px; }
 
 /* storyboard */
-.cv-story { display: flex; gap: 16px; align-items: start; }
+.cv-story { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; }
 .cv-story li { display: grid; gap: 8px; flex: none; }
 .cv-cap { display: grid; gap: 2px; min-width: 0; font-size: 13px; line-height: 1.35; }
 .cv-cap a { font-weight: 600; color: var(--ink); justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -123,36 +123,17 @@
 .cv-refs { display: grid; gap: 16px; align-content: start; }
 .cv-refs li { display: grid; gap: 8px; min-width: 0; }
 
-.cv-empty { position: absolute; isolation: isolate; display: grid; gap: 28px; width: 680px; animation: cv-empty-in var(--t-med) var(--ease); }
+.cv-empty { position: absolute; isolation: isolate; display: grid; gap: 28px; width: 784px; animation: cv-empty-in var(--t-med) var(--ease); }
 @keyframes cv-empty-in { from { opacity: 0; transform: translateY(6px); } }
-.cv-empty.is-ro { width: 560px; }
 .cv-empty-h { position: relative; display: grid; gap: 10px; }
-.cv-empty-k { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
 .cv-empty-h b { font: 300 44px/1.04 var(--font-display); letter-spacing: -.03em; font-variation-settings: 'opsz' 72; color: var(--ink); }
-.cv-empty-h span { max-width: 440px; font-size: 16px; line-height: 1.5; color: var(--mute); }
-
-/* the scenery: a frame, a card, a sticky and AVA's cursor, drawn in flat hairline */
-.cv-empty-art { position: absolute; z-index: -1; right: -96px; top: -168px; width: 420px; height: 300px; pointer-events: none; }
-.cv-art-l { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.cv-art-line { stroke: var(--line-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.cv-art-mark { stroke: var(--faint); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.cv-art-face { fill: var(--surface); }
-.cv-art-fill { fill: var(--line-2); }
-.cv-art-well { fill: var(--surface-2); }
-.cv-art-link { stroke: var(--faint); stroke-width: 1.25; stroke-dasharray: 3 4; }
-.cv-art-dot { fill: var(--bg); stroke: var(--faint); stroke-width: 1.25; }
-.cv-art-sticky { fill: var(--yellow-soft); }
-.cv-art-ink { stroke: var(--faint); stroke-width: 1.5; stroke-linecap: round; }
-.cv-art-ptr { fill: var(--ava); stroke: var(--bg); stroke-width: 1.25; stroke-linejoin: round; }
-.cv-art-tag { fill: var(--ava); }
-.cv-art-tagt { font: 700 9px/1 var(--font-ui); letter-spacing: .06em; fill: #fff; }
 
 /* the ways in: flat cards, the same family as the Editor's blank stage */
-.cv-starts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cv-starts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .cv-start {
   position: relative;
-  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; gap: 4px 16px; align-items: center;
-  min-height: 96px; padding: 18px 44px 18px 18px; border: 0; border-radius: var(--r-card);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center;
+  min-height: 80px; padding: 18px 44px 18px 18px; border: 0; border-radius: var(--r-card);
   background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
   color: var(--ink); text-align: left; cursor: pointer;
   transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
@@ -161,7 +142,7 @@
 .cv-start:active { transform: none; }
 .cv-start:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .cv-start-ic {
-  grid-row: 1 / 3; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-media);
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-media);
   color: var(--ink-2); background: var(--surface-2); transition: background var(--t-fast) var(--ease);
 }
 .cv-start:hover .cv-start-ic { background: var(--surface-3); }
@@ -169,8 +150,7 @@
 .cv-start.note .cv-start-ic { color: var(--yellow); background: var(--yellow-soft); }
 :root[data-theme="light"] .cv-start.note .cv-start-ic { color: color-mix(in srgb, var(--yellow) 55%, #000); }
 .cv-start-ic .ic { width: 20px; height: 20px; }
-.cv-start-t { align-self: end; font: 600 15.5px/1.25 var(--font-ui); letter-spacing: -.01em; }
-.cv-start-l { align-self: start; font-size: 13px; line-height: 1.4; color: var(--mute); }
+.cv-start-t { font: 600 15.5px/1.25 var(--font-ui); letter-spacing: -.01em; }
 .cv-start-go { position: absolute; right: 18px; top: 50%; margin-top: -7px; color: var(--mute); opacity: 0; transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .cv-start:hover .cv-start-go, .cv-start:focus-visible .cv-start-go { opacity: 1; color: var(--ink); }
 

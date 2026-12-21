@@ -59,19 +59,19 @@ function withMoneyCuts(s: State): State {
     one('ver_money_three_1', 'tl_money_three', media.video('clip_numbers'), media.poster('clip_numbers'), 5.17, 4 * 60, 'A 5-second cut-down: the three fixed costs.'),
     one('ver_money_subs_1', 'tl_money_subs', media.video('clip_ui'), media.poster('clip_ui'), 5.17, 50, 'A 5-second cut-down: subscriptions.'),
   ];
-  const video = (id: string, name: string, folder: string, n: number, days: number, shared?: string): Timeline =>
-    ({ id, projectId: pid, name, aspect: '9:16', order: order + n, createdAt: ago(days * 24 * 60), folder, reviewVersionId: shared });
+  const video = (id: string, name: string, n: number, days: number, shared?: string): Timeline =>
+    ({ id, projectId: pid, name, aspect: '9:16', order: order + n, createdAt: ago(days * 24 * 60), reviewVersionId: shared });
   return {
     ...s,
     projects: s.projects.map((x) => (x.id === pid ? { ...x, versionIds: [...x.versionIds, ...versions.map((v) => v.id)] } : x)),
     timelines: [
-      ...s.timelines.map((t) => (t.projectId === pid && t.order === 0 && t.name === 'Main' ? { ...t, name: 'Main lesson', folder: 'Lesson' } : t)),
-      video('tl_money_illustrated', 'Illustrated cut', 'Lesson', 0, 3, 'ver_money_ill_1'),
-      video('tl_money_hook', 'Hook · Checklist', 'Hooks', 1, 2, 'ver_money_hook_2'),
-      video('tl_money_rule', 'Hook · One rule', 'Hooks', 2, 2, 'ver_money_rule_1'),
-      video('tl_money_where', 'Hook · Where money goes', 'Hooks', 3, 2, 'ver_money_where_1'),
-      video('tl_money_three', 'Three fixed costs · 5 s', 'Cut-downs', 4, 1, 'ver_money_three_1'),
-      video('tl_money_subs', 'Subscriptions · 5 s', 'Cut-downs', 5, 1),
+      ...s.timelines.map((t) => (t.projectId === pid && t.order === 0 && t.name === 'Main' ? { ...t, name: 'Main lesson' } : t)),
+      video('tl_money_illustrated', 'Illustrated cut', 0, 3, 'ver_money_ill_1'),
+      video('tl_money_hook', 'Hook · Checklist', 1, 2, 'ver_money_hook_2'),
+      video('tl_money_rule', 'Hook · One rule', 2, 2, 'ver_money_rule_1'),
+      video('tl_money_where', 'Hook · Where money goes', 3, 2, 'ver_money_where_1'),
+      video('tl_money_three', 'Three fixed costs · 5 s', 4, 1, 'ver_money_three_1'),
+      video('tl_money_subs', 'Subscriptions · 5 s', 5, 1),
     ],
     versions: [...s.versions, ...versions],
     notes: [...s.notes, {
@@ -246,7 +246,7 @@ export const sel = {
     if (s.viewer.role !== 'studio') return 'editor';
     if (p.versionIds.length) return 'editor';
     if (sel.directions(s, p.id).length) return 'canvas';
-    return 'doc';
+    return 'editor';
   },
   /** who answers for a project in the studio: the first studio person on it */
   lead: (s: State, p: Project): string | undefined => p.members.find((id) => { const x = s.people.find((q) => q.id === id); return !!x && x.org === 'studio'; }),
@@ -765,12 +765,12 @@ export const actions = {
     return made;
   },
   /** a new timeline in the project: blank, a copy of a composition, or starting from another timeline's latest render */
-  createTimeline(projectId: string, input: { name: string; aspect?: Aspect; from?: string; comp?: Composition; folder?: string }): string {
+  createTimeline(projectId: string, input: { name: string; aspect?: Aspect; from?: string; comp?: Composition }): string {
     const id = uid('tl');
     update((s) => {
       const p = s.projects.find((x) => x.id === projectId); if (!p) return;
       const tls = s.timelines.filter((t) => t.projectId === projectId);
-      s.timelines.push({ id, projectId, name: input.name.trim() || `Timeline ${tls.length + 1}`, aspect: input.aspect ?? p.aspect, order: tls.length, createdAt: nowIso(), folder: input.folder });
+      s.timelines.push({ id, projectId, name: input.name.trim() || `Timeline ${tls.length + 1}`, aspect: input.aspect ?? p.aspect, order: tls.length, createdAt: nowIso() });
       if (input.comp) (s.comps ??= {})[id] = structuredClone(input.comp);
       const src = input.from ? s.versions.filter((v) => v.timelineId === input.from).sort((a, b) => b.n - a.n)[0] : undefined;
       if (src) {
@@ -941,14 +941,6 @@ export const actions = {
       const c = ctxOf(s, projectId);
       if (!c.entries.some((x) => x.id === d.entry.id)) c.entries.splice(Math.min(d.index, c.entries.length), 0, d.entry);
     });
-  },
-  /** file a video in one of its project's folders; no name takes it out of its folder */
-  setTimelineFolder(id: string, folder?: string) { update((s) => { const t = s.timelines.find((x) => x.id === id); if (t) t.folder = folder?.trim() || undefined; }); },
-  /** a folder is the name its videos carry: renaming it renames it on each of them */
-  renameTimelineFolder(projectId: string, from: string, to: string) {
-    const name = to.trim();
-    if (!name || name === from) return;
-    update((s) => { s.timelines.forEach((t) => { if (t.projectId === projectId && t.folder === from) t.folder = name; }); });
   },
   /** take a video out of the link to all videos (the links to its drafts keep working) */
   unshare(projectId: string, timelineId: string) {
@@ -1673,6 +1665,31 @@ export const actions = {
     });
   },
   avaClear(thread: string) { update((s) => { delete s.ava[thread]; }); },
+  /** In a project: go to one of its conversations ('' is the first). One that nobody spoke in is not kept. */
+  openChat(projectId: string, chatId: string) {
+    update((s) => {
+      const p = s.projects.find((x) => x.id === projectId); if (!p) return;
+      const at = (s.chatAt ??= {});
+      const was = at[projectId];
+      if (was && was !== chatId && !(s.ava[`${projectId}/${was}`]?.length)) p.chats = (p.chats ?? []).filter((c) => c.id !== was);
+      if (chatId && p.chats?.some((c) => c.id === chatId)) at[projectId] = chatId; else delete at[projectId];
+    });
+  },
+  /** In a project: a new conversation, open at once. Asked for twice, it is still one. */
+  newChat(projectId: string): string {
+    const s0 = state;
+    const p0 = s0.projects.find((x) => x.id === projectId);
+    const cur = s0.chatAt?.[projectId];
+    if (!p0) return '';
+    if (cur && p0.chats?.some((c) => c.id === cur) && !(s0.ava[`${projectId}/${cur}`]?.length)) return cur;
+    const id = uid('ch');
+    update((s) => {
+      const p = s.projects.find((x) => x.id === projectId); if (!p) return;
+      (p.chats ??= []).push({ id, createdAt: nowIso() });
+      (s.chatAt ??= {})[projectId] = id;
+    });
+    return id;
+  },
 
   /* --- directions (concepts on the canvas) --- */
   chooseDirection(id: string) {

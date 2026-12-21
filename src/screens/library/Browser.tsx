@@ -247,12 +247,10 @@ export function LibraryBrowser() {
             {all.length ? (
               <>
                 <b>Nothing matches{q.trim() ? ` “${q.trim()}”` : ''}</b>
-                <span>Search looks at names, projects, people, months and what a file was made from. Try fewer words{type !== 'all' || project || when !== 'any' ? ', or take a filter off' : ''}.</span>
               </>
             ) : (
               <>
                 <b>The Library is empty</b>
-                <span>Drop files here. Everything made or uploaded in a project shows up by itself.</span>
               </>
             )}
           </div>

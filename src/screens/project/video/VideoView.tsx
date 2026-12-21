@@ -136,7 +136,6 @@ function EmptyStage({ project: p, tl, mode, tabs }: { project: Project; tl?: Tim
         {tabs}
         <div className="empty vv-empty">
           <b>{share ? 'Nothing to review yet' : tl ? `Nothing rendered on ${tl.name} yet` : 'No video yet'}</b>
-          <span>{studio ? 'A render plays here once the timeline has one. The timeline itself is edited on a computer.' : 'When the studio sends a version, it plays here.'}</span>
           {!share && !studio && dirs ? (
             <div className="vv-empty-row">
               {/* same choice as the project top bar: clients with directions see them presented, not the canvas */}
@@ -146,7 +145,7 @@ function EmptyStage({ project: p, tl, mode, tabs }: { project: Project; tl?: Tim
         </div>
       </section>
       <aside className="vv-panel" aria-label="Comments">
-        <p className="vv-panel-none">Comments appear here once there’s a version to watch.</p>
+        <p className="vv-panel-none">No comments yet.</p>
       </aside>
     </>
   );

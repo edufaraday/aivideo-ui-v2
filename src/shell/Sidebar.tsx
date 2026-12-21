@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { actions, sel, useAppState, VIEWERS } from '@/data/store';
 import type { Project, Talk } from '@/data/types';
 import { Link, navigate, routes, useLocation } from '@/app/router';
-import { openPath } from '@/app/open';
+import { openPath, startProject } from '@/app/open';
 import { Icon, Logo } from '@/ui/Icon';
 import { NavIcon } from '@/ui/NavIcon';
 import { Avatar, Menu } from '@/ui/parts';
@@ -152,6 +152,13 @@ export function Sidebar() {
         </div>
 
         <div className="sb-group">
+          {/* a project is started the way a conversation is: one press, and it is open */}
+          {studio ? (
+            <button type="button" className="sb-i sb-new" onClick={() => { nav.close(); startProject(); }}>
+              <span className="sb-new-ic" aria-hidden="true"><Icon name="plus" size={12} /></span>
+              <span className="sb-l">New project</span>
+            </button>
+          ) : null}
           <button type="button" className="sb-i" onClick={() => { nav.close(); openCommandK(); }}>
             <NavIcon name="search" size={17} />
             <span className="sb-l">Search</span>
@@ -281,7 +288,7 @@ function ChatList({ path }: { path: string }) {
   const all = sel.talks(s);
   const [more, setMore] = useLocalFlag('aivideo.nav.chats.more');
   const shown = more ? all : all.slice(0, CHATS_SHOWN);
-  const to = (t: Talk) => { const p = t.projectId ? sel.project(s, t.projectId) : undefined; return p ? routes.doc(p.id) : routes.talk(t.id); };
+  const to = (t: Talk) => { const p = t.projectId ? sel.project(s, t.projectId) : undefined; return p ? openPath(s, p) : routes.talk(t.id); };
   return (
     <div className="sb-sec">
       <div className="sb-h">
@@ -303,7 +310,7 @@ function ChatList({ path }: { path: string }) {
             );
           })}
         </ul>
-      ) : <p className="sb-none">Ask AVA anything from Home. What you say is kept here.</p>}
+      ) : null}
       {all.length > CHATS_SHOWN ? (
         <button type="button" className="sb-i sb-p sb-more" onClick={() => setMore(!more)}>{more ? 'Show fewer' : `${all.length - CHATS_SHOWN} more`}</button>
       ) : null}

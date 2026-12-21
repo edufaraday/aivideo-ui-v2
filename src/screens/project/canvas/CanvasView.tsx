@@ -34,7 +34,7 @@ import type { TimelineAdd } from '@/shell/events';
 import { flowSeed } from '@/flow/flow';
 import { keepInLibrary } from '@/screens/library/Keep';
 import { CanvasList } from './CanvasList';
-import { BOARD_Y, onBoardLaid, openBoard } from './boardPort';
+import { BOARD_Y, GUTTER, HALF, onBoardLaid, openBoard } from './boardPort';
 import { BOARD_KEY, boardObjects, legacyObjects, loadDoc, savePos, type Doc } from './canvasDoc';
 import { CAPTION, findRow, lastRowOf, readingOrder, release, reserve, setLastRow, takeSize, useSpots } from './landing';
 import { usePhone } from './usePhone';
@@ -50,8 +50,14 @@ type Box = { x: number; y: number; w: number; h: number };
    The title block is capped (2-line title, 3-line brief) so it always ends above that line. */
 const ASSETS_KEY = 'aivideo.canvas.assets';
 const AR: Record<string, number> = { '9:16': 9 / 16, '16:9': 16 / 9, '1:1': 1, '4:5': 4 / 5 };
-/** every thumbnail on the board is a square frame: the media sits whole inside it, whatever its shape */
-const TILE = 220;
+/** a frame's own padding, and the space between the tiles inside it */
+const FRAME_PAD = 20;
+const TILE_GAP = 24;
+/** tiles in a row of a frame */
+const PER_ROW = 3;
+/** every thumbnail on the board is a square frame: the media sits whole inside it, whatever its shape.
+    Three fill a frame's row exactly. */
+const TILE = (HALF - FRAME_PAD * 2 - TILE_GAP * (PER_ROW - 1)) / PER_ROW;
 const REF_TILE = 168;
 const TILE_PAD = 12;
 
@@ -98,8 +104,10 @@ function frameLayout(w: number, h: number, ar: number) {
   return { gridW: Math.round(gridW), gridH: Math.round(cellH * 2 + cell), textW: Math.round(innerW - gridW - colGap) };
 }
 
+/** the storyboard is a half wide like every frame; versions fill it three to a row */
 function storySize(n: number) {
-  return { w: 40 + n * TILE + (n - 1) * 16, h: 20 + 36 + 16 + TILE + 8 + 40 + 20 };
+  const rows = Math.max(1, Math.ceil(n / PER_ROW));
+  return { w: HALF, h: FRAME_PAD + 36 + 16 + rows * (TILE + 8 + 40) + (rows - 1) * TILE_GAP + FRAME_PAD };
 }
 function refsSize(n: number) {
   const cols = Math.min(4, Math.max(1, n));
@@ -176,7 +184,7 @@ function Canvas({ project }: { project: Project }) {
       const sz = storySize(versions.length);
       const p = pos['sys:story'];
       out.story = { x: p?.x ?? 0, y: p?.y ?? BOARD_Y, ...sz };
-      nextX = sz.w + 80;
+      nextX = sz.w + GUTTER;
     }
     if (refs.length) {
       const sz = refsSize(refs.length);
@@ -633,20 +641,15 @@ function Canvas({ project }: { project: Project }) {
           ) : null}
           {empty ? (
             <div className={`cv-empty${studio ? '' : ' is-ro'}`} style={{ left: 0, top: BOARD_Y }} data-ck-bounds="">
-              <EmptyArt />
               <div className="cv-empty-h">
-                <span className="cv-empty-k mono">{studio ? 'Empty board' : 'Board'}</span>
                 <b>{studio ? 'Start this board' : 'Nothing here yet'}</b>
-                <span>{studio
-                  ? 'Pick a way in. Everything stays movable, and you can drag media straight from the panel.'
-                  : 'The studio hasn’t added anything yet. You can still leave a comment or a stamp.'}</span>
               </div>
               {studio ? (
                 <div className="cv-starts">
-                  <StartCard tone="ava" icon="sparkle" title="Generate an image" line="Describe it and AVA makes it" onClick={startPrompt} />
-                  <StartCard icon="assets" title="Bring in media" line="Drag clips and pictures onto the board" onClick={() => setAssetsOpen(true)} />
-                  <StartCard icon="frame" title="Frame out a scene" line="Draw frames to group your ideas" onClick={() => stage.current?.setTool('frame')} />
-                  <StartCard tone="note" icon="note" title="Jot a note" line="Sticky notes for thoughts and feedback" onClick={() => stage.current?.setTool('sticky')} />
+                  <StartCard tone="ava" icon="sparkle" title="Generate an image" onClick={startPrompt} />
+                  <StartCard icon="assets" title="Bring in media" onClick={() => setAssetsOpen(true)} />
+                  <StartCard icon="frame" title="Frame out a scene" onClick={() => stage.current?.setTool('frame')} />
+                  <StartCard tone="note" icon="note" title="Jot a note" onClick={() => stage.current?.setTool('sticky')} />
                 </div>
               ) : null}
             </div>
@@ -784,49 +787,13 @@ function CanvasSearch({ q, onQ, inputRef, found, terms, onGo }: {
    ==================================================================================================== */
 
 /** one way into an empty board: an icon, a short title, one quiet line */
-function StartCard({ icon, title, line, tone, onClick }: { icon: string; title: string; line: string; tone?: 'ava' | 'note'; onClick: () => void }) {
+function StartCard({ icon, title, tone, onClick }: { icon: string; title: string; tone?: 'ava' | 'note'; onClick: () => void }) {
   return (
     <button type="button" className={`cv-start${tone ? ` ${tone}` : ''}`} onClick={onClick}>
       <span className="cv-start-ic"><Icon name={icon} /></span>
       <span className="cv-start-t">{title}</span>
-      <span className="cv-start-l">{line}</span>
       <svg className="cv-start-go" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5" /></svg>
     </button>
-  );
-}
-
-/** the empty board's quiet scenery: a frame, a card, a sticky, a connector and AVA's cursor, drawn in flat hairline */
-function EmptyArt() {
-  return (
-    <div className="cv-empty-art" aria-hidden="true">
-      <svg className="cv-art-l" viewBox="0 0 420 300" fill="none">
-        <rect x="150" y="20" width="230" height="140" rx="12" className="cv-art-face" />
-        <rect x="150" y="20" width="230" height="140" rx="12" className="cv-art-line" />
-        <path d="M150 44h230" className="cv-art-line" />
-        <circle cx="164" cy="32" r="2.5" className="cv-art-fill" />
-        <rect x="172" y="29" width="54" height="6" rx="3" className="cv-art-fill" />
-        <path d="M168 136l40-34 30 22 40-40 52 52" className="cv-art-mark" />
-        <circle cx="330" cy="70" r="9" className="cv-art-mark" />
-        <path d="M118 176C150 176 160 120 196 104" className="cv-art-link" />
-        <circle cx="118" cy="176" r="3.5" className="cv-art-dot" />
-        <circle cx="196" cy="104" r="3.5" className="cv-art-dot" />
-        <rect x="18" y="150" width="120" height="120" rx="10" className="cv-art-face" />
-        <rect x="18" y="150" width="120" height="120" rx="10" className="cv-art-line" strokeDasharray="4 5" />
-        <rect x="30" y="162" width="96" height="66" rx="6" className="cv-art-well" />
-        <rect x="30" y="238" width="62" height="5" rx="2.5" className="cv-art-fill" />
-        <rect x="30" y="250" width="40" height="5" rx="2.5" className="cv-art-fill" />
-        <g transform="rotate(-6 300 222)">
-          <rect x="250" y="176" width="104" height="96" rx="6" className="cv-art-face" />
-          <rect x="250" y="176" width="104" height="96" rx="6" className="cv-art-sticky" />
-          <path d="M264 202h66M264 216h52M264 230h60" className="cv-art-ink" />
-        </g>
-        <g transform="translate(-22 -14)">
-          <path d="M214 196l0 30 8-8 6 14 6-2.6-6-13.6 11.4-.4z" className="cv-art-ptr" />
-          <rect x="236" y="226" width="34" height="16" rx="8" className="cv-art-tag" />
-          <text x="253" y="237.5" textAnchor="middle" className="cv-art-tagt">AVA</text>
-        </g>
-      </svg>
-    </div>
   );
 }
 
@@ -927,7 +894,7 @@ function StoryFrame({ project, s, versions, box, onOpen }: { project: Project; s
               <SquareFrame src={v.poster} alt={`v${v.n} of ${project.title}`} size={TILE} ratio={ratio} />
               <p className="cv-cap">
                 <Link to={routes.project(project.id, { v: v.n })} className="mono">v{v.n}</Link>
-                <span className="mute">{by} · {fmtAgo(v.createdAt)}{state ? ` · ${state}` : ''}</span>
+                <span className="mute">{state || fmtAgo(v.createdAt)}</span>
               </p>
             </li>
           );

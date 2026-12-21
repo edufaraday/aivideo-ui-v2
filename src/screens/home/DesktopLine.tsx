@@ -34,7 +34,7 @@ export function DesktopLine() {
   return (
     <aside className="hm-desk" aria-label="Desktop app">
       <span className="hm-desk-i" aria-hidden="true"><GemMark size={18} /></span>
-      <p className="hm-desk-t"><b>AIVideo for desktop</b><span>Faster renders, footage straight from your disk, and a ping when a video is ready.</span></p>
+      <p className="hm-desk-t"><b>AIVideo for desktop</b></p>
       <span className="hm-desk-a">
         <a className="hm-desk-l" href={SITE} target="_blank" rel="noopener noreferrer"><Icon name="download" size={15} />Mac<span className="vh"> download (opens aivideo.com in a new tab)</span></a>
         <a className="hm-desk-l" href={SITE} target="_blank" rel="noopener noreferrer">Windows<span className="vh"> download (opens aivideo.com in a new tab)</span></a>

@@ -22,7 +22,7 @@ import { MiniFrame } from '@/ui/MiniFrame';
 import { slideTo } from '@/app/slide';
 import { VideoView } from './video/VideoView';
 import { Editor } from './video/Editor';
-import { RenderHistory, openRender } from './renders';
+import { RendersDialog, openRender, openRenders } from './renders';
 import { ContextSheet, FolderContextHost, OPEN_CONTEXT, contextCount } from './Context';
 import { DocView } from './doc/DocView';
 import { CanvasView } from './canvas/CanvasView';
@@ -80,21 +80,6 @@ function RenderLinks({ project: p }: { project: Project }) {
   return null;
 }
 
-/** The comments of the cut on screen, one click away: the word opens the side panel on them. */
-function CommentsButton({ project: p, timelineId }: { project: Project; timelineId?: string }) {
-  const s = useAppState();
-  const st = useSide();
-  const latest = timelineId ? sel.latest(s, p.id, timelineId) : undefined;
-  const open = (n: { status: string }) => n.status === 'open' || n.status === 'claude';
-  const n = (timelineId ? sel.cutNotes(s, timelineId).filter(open).length : 0) + (latest ? sel.notes(s, p.id, latest.id).filter(open).length : 0);
-  const on = st.open && st.tab === 'notes';
-  return (
-    <button type="button" className="ptb-ver cm-btn" aria-pressed={on} onClick={() => (on ? side.setOpen(false) : side.show('notes'))} title="What was said about this cut">
-      <Icon name="note" size={15} />Comments{n ? <span>{n}</span> : null}
-    </button>
-  );
-}
-
 export function ProjectTopBar({ project: p, view }: { project: Project; view: ProjectViewName }) {
   const phone = usePhone();
   const s = useAppState();
@@ -115,6 +100,7 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
   const newestTl = newest ? sel.timeline(s, newest.timelineId) : undefined;
   /** what this project knows, with what its folder knows for it */
   const ctxCount = contextCount(s, p.id) + contextCount(s, sel.folder(s, p.folderId)?.id);
+  const renderCount = s.versions.filter((x) => x.projectId === p.id).length;
   const titleRef = useRef<HTMLInputElement>(null);
   const dirs = sel.directions(s, p.id);
   const doc = sel.doc(s, p.id);
@@ -155,11 +141,9 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
         ) : (
           <h1 className="ptb-title ellipsis" onDoubleClick={() => studio && setEditing(true)} title={studio ? 'Double-click to rename' : p.title}>{p.title.trim() || 'Untitled'}</h1>
         )}
-        {/* a project that is a task says where it stands, and moves from here */}
+        {/* a project that is a task says where it stands, and moves from here. Nothing else stands beside the name:
+            the comments come with the pencil, the renders live at the timeline's foot and in the menu. */}
         {desk ? <TaskChip project={p} /> : null}
-        {/* the project, what it has made, what it knows */}
-        {desk ? <RenderHistory project={p} /> : null}
-        {desk && view === 'video' ? <CommentsButton project={p} timelineId={tl?.id} /> : null}
         {!desk && view === 'video' && versions.length ? (
           <Menu
             width={340}
@@ -216,7 +200,11 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
               'sep' as const,
             ] : []),
             // what the project knows (instructions, what was said on renders, what worked): asked for now and then
-            ...(studio ? [{ label: 'Project context', icon: 'context', hint: ctxCount ? String(ctxCount) : undefined, onSelect: () => setContext(true) }, 'sep' as const] : []),
+            ...(studio ? [
+              ...(renderCount ? [{ label: 'Renders', icon: 'render', hint: String(renderCount), onSelect: openRenders }] : []),
+              { label: 'Project context', icon: 'context', hint: ctxCount ? String(ctxCount) : undefined, onSelect: () => setContext(true) },
+              'sep' as const,
+            ] : []),
             // a project becomes a task by being put on a board; nothing else changes
             ...(studio && !(p.task && sel.board(s, p.task.boardId)) && sel.boards(s).length ? [
               { header: 'Make it a task on' } as const,
@@ -259,6 +247,7 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
       <ShareDialog project={p} open={sharing} onClose={() => setSharing(false)} view={view} timelineId={tl?.id} versionN={view === 'video' && !desk ? v?.n : undefined} />
       {studio ? <ContextSheet project={p} open={context} onClose={() => setContext(false)} onOpenRender={openRender} /> : null}
       {studio ? <FolderContextHost /> : null}
+      {studio ? <RendersDialog project={p} /> : null}
     </header>
   );
 }

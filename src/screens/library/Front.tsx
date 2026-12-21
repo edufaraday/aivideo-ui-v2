@@ -178,15 +178,6 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
     </header>
   );
 
-  const sub = (
-    <div className="lf-sub">
-      <p>
-        <Icon name={SPACE[scope].icon} size={14} />
-        {!studio ? `What the studio keeps for ${ws.name}.` : scope === 'team' ? `Shared with everyone who works on ${ws.name}.` : 'Only you see what is here. Share a thing when the team should have it.'}
-      </p>
-    </div>
-  );
-
   let body;
   if (kind) {
     body = (
@@ -223,7 +214,7 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
             <FileStrip files={files.slice(0, 16)} />
           </section>
         ) : null}
-        {!groups.length && !hitFolders.length && !(term && files.length) ? <p className="lf-none">Nothing matches. Search looks at names, descriptions and tags.</p> : null}
+        {!groups.length && !hitFolders.length && !(term && files.length) ? <p className="lf-none">Nothing matches.</p> : null}
       </>
     );
   } else {
@@ -254,7 +245,7 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
                   }) : null)}
                 >
                   <h2 className="lf-h">Folders{loose.length ? <span className="n">{loose.length}</span> : null}</h2>
-                  {loose.length ? <div className="lf-folders">{loose.map(card)}</div> : <p className="lf-group-empty">{studio ? 'No folders yet. Start with New folder, or drop files anywhere on the page.' : 'No folders yet.'}</p>}
+                  {loose.length ? <div className="lf-folders">{loose.map(card)}</div> : <p className="lf-group-empty">No folders yet.</p>}
                 </section>
               ) : null}
               {sections.map((sec) => {
@@ -288,7 +279,7 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
                         </>
                       ) : null}
                     </h2>
-                    {list.length ? <div className="lf-folders">{list.map(card)}</div> : <p className="lf-group-empty">{studio ? 'No folders under this section yet. Drag one here, or press + for a new one.' : 'Nothing here yet.'}</p>}
+                    {list.length ? <div className="lf-folders">{list.map(card)}</div> : <p className="lf-group-empty">Nothing here yet.</p>}
                   </section>
                 );
               })}
@@ -314,7 +305,6 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
       >
         <div className="lf-in">
           {head}
-          {sub}
           {body}
         </div>
       </div>
@@ -440,7 +430,7 @@ export function NameFolder({ open, scope, inside, onClose, onCreate }: { open: b
     <Dialog open={open} onClose={onClose} title="New folder" width={420} footer={<button type="submit" form="lf-newfolder" className="btn ink" disabled={!name.trim()}>Create</button>}>
       <form id="lf-newfolder" className="lf-nf" onSubmit={submit}>
         <input ref={ref} className="input" value={name} maxLength={60} autoComplete="off" placeholder="Name" aria-label="Folder name" onChange={(e) => setName(e.target.value)} />
-        <p><Icon name={SPACE[scope].icon} size={14} />{inside ? `In ${inside}. ` : ''}{scope === 'team' ? 'The team sees it and what goes in it.' : 'Only you see it, until you share it.'}</p>
+        <p><Icon name={SPACE[scope].icon} size={14} />{scope === 'team' ? 'Team' : 'Personal'}{inside ? ` · ${inside}` : ''}</p>
       </form>
     </Dialog>
   );

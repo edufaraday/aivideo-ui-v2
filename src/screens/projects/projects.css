@@ -4,7 +4,8 @@
 
 /* ---------- head ---------- */
 .pj-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
-.pj-head .page-head { min-width: 0; }
+.pj-head .page-head { min-width: 0; margin-right: auto; }
+.pj-head { gap: 8px; }
 
 /* ---------- toolbar: sticks to the top of the scroll area ---------- */
 .pj-bar {

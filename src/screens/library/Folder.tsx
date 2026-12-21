@@ -367,11 +367,11 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
                     </h2>
                     {subs.length ? <div className="lf-folders">{subs.map(card)}</div> : null}
                     {list.length ? <ThingGrid items={list} selectedId={itemId} showBy={team} onOpen={open} />
-                      : subs.length ? null : <p className="lf-group-empty">{studio ? 'Nothing under this section yet. Drag things or drop files here, or press + to add to it.' : 'Nothing here yet.'}</p>}
+                      : subs.length ? null : <p className="lf-group-empty">Nothing here yet.</p>}
                   </section>
                 );
               })}
-              {empty ? <p className="lf-group-empty">{studio ? 'This folder is empty. Start with a section, a folder, files from your computer, or renders from a project.' : 'This folder is empty.'}</p> : null}
+              {empty ? <p className="lf-group-empty">This folder is empty.</p> : null}
               {hits && !hits.size ? <p className="lf-none">Nothing in this folder matches.</p> : null}
             </>
           )}

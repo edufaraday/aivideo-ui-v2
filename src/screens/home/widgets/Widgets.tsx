@@ -56,7 +56,6 @@ export function Widgets({ onCustomize }: { onCustomize?: () => void }) {
           <span className="wg-empty-i" aria-hidden="true"><Icon name="plus" /></span>
           <span className="wg-empty-b">
             <b>Put what matters to you here</b>
-            <span>A number day by day, a board, what is next for you. Add one, or ask AVA for it in a sentence.</span>
           </span>
         </button>
       )}
@@ -189,12 +188,12 @@ function WidgetDialog({ open, editId, onClose }: { open: boolean; editId?: strin
               <p className="wgd-s">
                 Show where{' '}
                 <Menu width={240} items={boards.map((b) => ({ label: b.name, checked: b.id === board?.id, onSelect: () => set({ boardId: b.id }) }))} trigger={word(board?.name ?? 'a board')} />
-                {' '}stands: what is open, column by column.
+                {' '}stands.
               </p>
             ) : draft.kind === 'next' ? (
-              <p className="wgd-s">What is yours, soonest first: the tasks you hold on any board and the to-dos given to you in a brief.</p>
+              <p className="wgd-s">What is yours, soonest first.</p>
             ) : (
-              <p className="wgd-s">The ad account over the last 7 days: spend, return on ad spend and cost per result. Sample numbers until the account is connected.</p>
+              <p className="wgd-s">The ad account over the last 7 days.</p>
             )}
             {draft.kind === 'metric' && draft.compare && draft.size === 's' ? <p className="wgd-note">A small widget shows one number. Choose Medium to see both.</p> : null}
             <div className="wgd-size">

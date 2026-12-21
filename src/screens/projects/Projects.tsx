@@ -11,7 +11,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type C
 import { actions, fmtAgoLong, sel, useAppState } from '@/data/store';
 import type { Folder, Project, ProjectKind, State, Version } from '@/data/types';
 import { Link, navigate, routes, setQuery, useLocation, siteRoot } from '@/app/router';
-import { openPath } from '@/app/open';
+import { openPath, startProject } from '@/app/open';
 import { Icon } from '@/ui/Icon';
 import { Avatar, AvatarStack, Dialog, Menu } from '@/ui/parts';
 import { ProjectCard } from '@/ui/ProjectCard';
@@ -281,6 +281,14 @@ export function Projects() {
               {naming && !naming.projectId ? <NewFolder onClose={() => setNaming(null)} onCreate={makeFolder} /> : null}
             </span>
           ) : null}
+          {studio && hasAny ? (
+            <button
+              type="button" className="btn sm ink pj-new"
+              onClick={() => { const id = startProject(); if (folder) actions.moveToFolder(id, folder.id); }}
+            >
+              <Icon name="plus" />New project
+            </button>
+          ) : null}
         </header>
 
         {hasAny ? (
@@ -416,7 +424,6 @@ export function Projects() {
               {data.shown.length === 0 && (data.folders.length || data.pinned.length) ? null : data.shown.length === 0 && folder && !data.filtering ? (
                 <div className="empty pj-empty">
                   <b>Nothing in this folder yet.</b>
-                  {studio ? <span>Drag a project onto the folder, or use ⋯ on a project to move it here.</span> : null}
                   <button type="button" className="btn sm" onClick={() => openFolder(null)}>Back to Projects</button>
                 </div>
               ) : data.shown.length === 0 ? (
@@ -452,13 +459,8 @@ export function Projects() {
         ) : (
           <div className="empty pj-empty">
             <b>Nothing here yet.</b>
-            <span>
-              {studio
-                ? 'Start a project with New. Projects Claude creates over the AIVideo MCP show up here too.'
-                : 'When AIVideo Studio shares a draft or a set of directions with you, it shows up here.'}
-            </span>
             {studio ? (
-              <button type="button" className="btn pri" onClick={() => navigate(routes.doc(actions.createProject({ title: 'Untitled', kind: 'ad', brief: '' })))}>
+              <button type="button" className="btn pri" onClick={() => startProject()}>
                 <Icon name="plus" />New project
               </button>
             ) : null}

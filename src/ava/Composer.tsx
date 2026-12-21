@@ -1,14 +1,15 @@
 /* The composer: one quiet field that grows with what you type, and nothing else until it is needed.
 
    A line about video usually points at something, so the field can hold what you point at as small frames above
-   the words: the moment under the playhead (the mark at its left edge reads where the playhead is; one press pins
-   it), a shot marked up in the thread, footage dragged in from the Media Panel or the desktop, a video named with
-   "@". "@" also names someone on the project (or AVA), so the message is for them. "/" picks a skill (or anything
-   else in the Library) and it becomes a chip; the same list ends with the model and the way into the Library. The
-   arrow that sends appears with the first letter. Enter sends, Shift+Enter is a new line. */
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+   the words. The plus at its left edge is the one way to attach, the same wherever the chat is shown (a project's
+   panel, a page of its own, beside another page, a phone's sheet): files from the computer, the moment on screen
+   when a video is in the Editor, a video, footage and pictures, anything in the Library. Files can also be dropped
+   or pasted, a video named with "@" (which also names someone on the project, or AVA), and "/" picks a skill or
+   anything else in the Library; the same list ends with the model and the way into the Library. The arrow that
+   sends appears with the first letter. Enter sends, Shift+Enter is a new line. */
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { KIND_LABEL, fmtTime, sel, useAppState } from '@/data/store';
-import type { AvaRef, LibraryItem, LibraryKind, Person } from '@/data/types';
+import type { AvaRef, GenKind, LibraryItem, LibraryKind, Person } from '@/data/types';
 import { navigate, routes, useLocation } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
@@ -22,12 +23,17 @@ import { pointing, refKey, usePointing } from './picks';
 import { editorFor, momentText, playheadNow } from './stills';
 
 type Ref = { id: string; name: string; kind: LibraryKind };
-type Picking = { mode: '/' | '@'; q: string; start: number; i: number };
+type Picking = { mode: '/' | '@' | '+'; q: string; start: number; i: number };
 /** a row in the "/" menu (something to use, or the way into the Library) or in the "@" menu (someone to speak to,
     or something to point at: a video, a piece of footage, a picture) */
 type Opt =
-  | { t: 'item'; it: LibraryItem } | { t: 'model' } | { t: 'lib' } | { t: 'person'; p: Person } | { t: 'ava' }
-  | { t: 'point'; ref: AvaRef; name: string; sub: string; pic?: string; head?: string };
+  | { t: 'item'; it: LibraryItem; head?: string } | { t: 'model' } | { t: 'lib' } | { t: 'person'; p: Person } | { t: 'ava' }
+  | { t: 'point'; ref: AvaRef; name: string; sub: string; pic?: string; head?: string }
+  /** the plus: files from the computer, and the moment on screen */
+  | { t: 'upload' } | { t: 'moment'; time: number };
+
+/** what a file is, for the field: a picture, a clip or a sound (anything else is not something to point at) */
+const kindOf = (f: File): GenKind | null => (f.type.startsWith('image/') ? 'image' : f.type.startsWith('video/') ? 'video' : f.type.startsWith('audio/') ? 'audio' : null);
 
 /** unsent text per thread, so closing the panel or switching projects doesn't lose it */
 const drafts = new Map<string, { text: string; refs: Ref[] }>();
@@ -53,6 +59,9 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
   const [model, setModel] = useState<AvaModel>(readModel);
   const [over, setOver] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null);
+  const fileIn = useRef<HTMLInputElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const { path } = useLocation();
   const listId = useId();
   const focusTimer = useRef(0);
   const held = usePointing(thread);
@@ -91,13 +100,20 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pick, lib, refs]);
 
-  /** "@": who is here, then what can be pointed at: videos first, then this project's footage and pictures */
+  /** "@": who is here, then what can be pointed at: videos first, then this project's footage and pictures.
+      The plus: files from the computer and the moment on screen first, then the same things, then the Library. */
   const who: Opt[] = useMemo(() => {
-    if (!pick || pick.mode !== '@') return [];
+    if (!pick || pick.mode === '/') return [];
     const q = pick.q.toLowerCase();
+    const plus = pick.mode === '+';
     const hit = (x: Person) => !q || x.short.toLowerCase().startsWith(q) || x.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q));
-    const out: Opt[] = [...(people ?? []).filter(hit).map((p) => ({ t: 'person' as const, p })), ...(people && (!q || 'ava'.startsWith(q)) ? [{ t: 'ava' as const }] : [])];
+    const out: Opt[] = plus ? [] : [...(people ?? []).filter(hit).map((p) => ({ t: 'person' as const, p })), ...(people && (!q || 'ava'.startsWith(q)) ? [{ t: 'ava' as const }] : [])];
     if (!studio) return out;
+    if (plus && !q) {
+      out.push({ t: 'upload' });
+      const c = projectId && path === `/p/${projectId}` && !held.some((r) => r.k === 'moment') ? editorFor({ projectId }) : null;
+      if (c && c.len > 0) out.push({ t: 'moment', time: Math.floor(c.t) });
+    }
     const taken = new Set(held.map(refKey));
     const add = (o: Extract<Opt, { t: 'point' }>, head: string) => { if (!taken.has(refKey(o.ref))) out.push({ ...o, head: out.some((x) => x.t === 'point' && x.head === head) ? undefined : head }); };
     const here = projectId ? sel.project(s, projectId) : undefined;
@@ -116,10 +132,16 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
         add({ t: 'point', ref: { k: 'video', projectId: p.id }, name: p.title, sub: v ? `v${v.n} · ${fmtTime(v.duration)}` : 'No render yet', pic: v?.poster ?? p.poster }, 'Videos');
       });
     }
+    if (plus) {
+      // creative assets: what the Library keeps (a character, a product, a style, a voice) goes with the words as a chip
+      lib.filter((i) => i.kind !== 'skill' && !has(i.id) && words(q, i.name)).slice(0, q ? 8 : 5)
+        .forEach((it, n) => out.push({ t: 'item', it, head: n === 0 ? 'Library' : undefined }));
+    }
     return out;
-  }, [pick, people, studio, held, projectId, s]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pick, people, studio, held, projectId, s, path, refs]);
   const options: Opt[] = useMemo(
-    () => (!pick ? [] : pick.mode === '@' ? who : [...found.skills.map((it) => ({ t: 'item' as const, it })), ...found.items.map((it) => ({ t: 'item' as const, it })), ...(pick.q ? [] : [{ t: 'model' as const }]), { t: 'lib' as const }]),
+    () => (!pick ? [] : pick.mode !== '/' ? who : [...found.skills.map((it) => ({ t: 'item' as const, it })), ...found.items.map((it) => ({ t: 'item' as const, it })), ...(pick.q ? [] : [{ t: 'model' as const }]), { t: 'lib' as const }]),
     [pick, found, who],
   );
 
@@ -145,8 +167,44 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
     setPick((p) => ({ mode, q, start, i: p && p.mode === mode && p.q === q ? p.i : 0 }));
   };
 
+  /** files become what the next line points at: pictures, clips and sounds */
+  const addFiles = (files: Iterable<File>) => {
+    let n = 0;
+    for (const f of files) {
+      const kind = kindOf(f);
+      if (!kind || n >= 6) continue;
+      n += 1;
+      pointing.add(thread, { k: 'media', name: f.name.replace(/\.[^.]+$/, '') || f.name, kind, src: URL.createObjectURL(f) });
+    }
+    return n;
+  };
+  const openPlus = () => { setPick((p) => (p?.mode === '+' ? null : { mode: '+', q: '', start: 0, i: 0 })); };
+  // the plus's list goes when something outside the field is pressed
+  useEffect(() => {
+    if (pick?.mode !== '+') return;
+    const out = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setPick(null); };
+    document.addEventListener('pointerdown', out, true);
+    return () => document.removeEventListener('pointerdown', out, true);
+  }, [pick?.mode]);
+
   const choose = (o: Opt) => {
     const el = ta.current;
+    if (o.t === 'upload') { setPick(null); fileIn.current?.click(); return; }
+    if (o.t === 'moment') {
+      setPick(null);
+      editor.clock?.pause();
+      const at = projectId ? playheadNow(projectId) : null;
+      if (at) pointing.add(thread, { k: 'moment', ...at });
+      focusAt();
+      return;
+    }
+    if (pick?.mode === '+') {
+      // nothing was typed to find it: the words stay as they are
+      setPick(null);
+      if (o.t === 'point') pointing.add(thread, o.ref); else if (o.t === 'item') addRef(o.it);
+      focusAt();
+      return;
+    }
     if (o.t === 'person' || o.t === 'ava') {
       // a name stays in the words, as it would in any chat
       const ins = `@${o.t === 'ava' ? 'AVA' : o.p.short} `;
@@ -221,41 +279,77 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
     const a = readDrag(e);
     if (a) {
       if (a.kind !== 'audio') pointing.add(thread, { k: 'media', id: a.id, name: a.name, kind: a.kind, src: a.src, poster: a.poster });
-    } else {
-      Array.from(e.dataTransfer.files ?? []).slice(0, 6).forEach((f) => {
-        const kind = f.type.startsWith('image/') ? 'image' : f.type.startsWith('video/') ? 'video' : null;
-        if (kind) pointing.add(thread, { k: 'media', name: f.name.replace(/\.[^.]+$/, '') || f.name, kind, src: URL.createObjectURL(f) });
-      });
-    }
+    } else addFiles(Array.from(e.dataTransfer.files ?? []));
     focusAt();
+  };
+  /** a picture or a clip pasted into the words is attached, not typed */
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (!studio) return;
+    const files = Array.from(e.clipboardData?.files ?? []).filter((f) => kindOf(f));
+    if (!files.length) return;
+    e.preventDefault();
+    addFiles(files);
+  };
+  /** the keys of the plus's own search: the same list, the same keys */
+  const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (!pick) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setPick(null); focusAt(); return; }
+    if (!options.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setPick({ ...pick, i: (pick.i + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length }); return; }
+    if (e.key === 'Enter') { e.preventDefault(); choose(options[Math.min(pick.i, options.length - 1)]); }
   };
 
   const active = pick && options.length ? `${listId}-${Math.min(pick.i, options.length - 1)}` : undefined;
 
   const ready = !!text.trim() || refs.length > 0 || held.length > 0;
   const modelHint = MODELS.find((m) => m.value === model)?.hint;
-  const moment = held.find((r) => r.k === 'moment');
 
   return (
-    <div className="av-comp-wrap">
-      {pick && pick.mode === '@' ? (
-        options.length ? (
-          <div className="av-pick" role="listbox" id={listId} aria-label="People, videos and footage">
+    <div className="av-comp-wrap" ref={wrap}>
+      <input ref={fileIn} type="file" hidden multiple accept="image/*,video/*,audio/*" aria-hidden="true" tabIndex={-1} onChange={(e) => { addFiles(Array.from(e.currentTarget.files ?? [])); e.currentTarget.value = ''; focusAt(); }} />
+      {pick && pick.mode !== '/' ? (
+        options.length || pick.mode === '+' ? (
+          <div className={`av-pick${pick.mode === '+' ? ' av-pick-plus' : ''}`} role="listbox" id={listId} aria-label={pick.mode === '+' ? 'Attach' : 'People, videos and footage'}>
+            {pick.mode === '+' ? (
+              <input
+                className="av-pick-q" autoFocus placeholder="Search" aria-label="Search what to attach" value={pick.q}
+                onChange={(e) => setPick({ ...pick, q: e.target.value, i: 0 })} onKeyDown={onSearchKey}
+              />
+            ) : null}
             {options.map((o, i) => {
-              if (o.t !== 'person' && o.t !== 'ava' && o.t !== 'point') return null;
+              if (o.t === 'model' || o.t === 'lib') return null;
+              const head = o.t === 'point' || o.t === 'item' ? o.head : undefined;
               return (
-                <div key={o.t === 'person' ? o.p.id : o.t === 'ava' ? 'ava' : refKey(o.ref)} style={{ display: 'contents' }}>
-                  {o.t === 'point' && o.head ? <div className="av-pick-h">{o.head}</div> : null}
+                <div key={o.t === 'person' ? o.p.id : o.t === 'ava' ? 'ava' : o.t === 'point' ? refKey(o.ref) : o.t === 'item' ? o.it.id : o.t} style={{ display: 'contents' }}>
+                  {head ? <div className="av-pick-h">{head}</div> : null}
                   <div
                     id={`${listId}-${i}`}
                     role="option"
                     aria-selected={i === pick.i}
                     className={`av-opt av-opt-who${o.t === 'point' ? ' av-opt-point' : ''}`}
+                    data-opt={o.t}
                     onPointerDown={(e) => e.preventDefault()}
                     onPointerEnter={() => setPick({ ...pick, i })}
                     onClick={() => choose(o)}
                   >
-                    {o.t === 'person' ? (
+                    {o.t === 'upload' ? (
+                      <>
+                        <span className="av-opt-ic" aria-hidden="true"><Icon name="upload" size={14} /></span>
+                        <span className="ellipsis">Upload a file</span>
+                      </>
+                    ) : o.t === 'moment' ? (
+                      <>
+                        <span className="av-opt-ic" aria-hidden="true"><Icon name="frame" size={14} /></span>
+                        <span className="ellipsis">The moment on screen</span>
+                        <small className="tc">{fmtTime(o.time)}</small>
+                      </>
+                    ) : o.t === 'item' ? (
+                      <>
+                        {o.it.images[0] ? <span className="av-opt-th" style={{ backgroundImage: `url(${o.it.images[0]})` }} aria-hidden="true" /> : <span className="av-opt-ic" aria-hidden="true"><Icon name={KIND_LABEL[o.it.kind].icon} size={14} /></span>}
+                        <span className="ellipsis">{o.it.name}</span>
+                        <small className="ellipsis">{KIND_LABEL[o.it.kind].one}</small>
+                      </>
+                    ) : o.t === 'person' ? (
                       <>
                         <Avatar person={o.p} size="sm" />
                         <span className="ellipsis">{o.p.name}</span>
@@ -331,24 +425,32 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
         {held.length || refs.length ? (
           <div className="av-refs">
             {held.map((r) => <Token key={refKey(r)} r={r} onRemove={() => { pointing.remove(thread, r); focusAt(); }} />)}
-            {refs.map((r) => (
-              <span key={r.id} className="av-ref" data-id={r.id}>
-                <Icon name={KIND_LABEL[r.kind].icon} />
-                <span className="ellipsis">{r.name}</span>
-                <button type="button" aria-label={`Remove ${r.name}`} onClick={() => { setRefs((x) => x.filter((y) => y.id !== r.id)); focusAt(); }}>
-                  <Icon name="close" size={11} />
-                </button>
-              </span>
-            ))}
+            {refs.map((r) => {
+              // the same chip as anything else the line holds: its picture (or its kind), its name, a way to let go
+              const pic = lib.find((x) => x.id === r.id)?.images[0];
+              return (
+                <span key={r.id} className="av-tok" data-kind="library" data-id={r.id}>
+                  <span className={`fr av-tok-f${pic ? '' : ' av-tok-k'}`}>{pic ? <img src={pic} alt="" draggable={false} /> : <Icon name={KIND_LABEL[r.kind].icon} size={14} />}</span>
+                  <span className="ellipsis">{r.name}</span>
+                  <button type="button" aria-label={`Remove ${r.name}`} onClick={() => { setRefs((x) => x.filter((y) => y.id !== r.id)); focusAt(); }}>
+                    <Icon name="close" size={11} />
+                  </button>
+                </span>
+              );
+            })}
           </div>
         ) : null}
-        {projectId && studio ? <Aim projectId={projectId} pinned={!!moment} onPin={(at) => { pointing.add(thread, { k: 'moment', ...at }); focusAt(); }} /> : null}
+        {studio ? (
+          <button type="button" className="av-plus" onClick={openPlus} aria-haspopup="listbox" aria-expanded={pick?.mode === '+'} aria-label="Attach" title="Attach">
+            <Icon name="plus" size={17} />
+          </button>
+        ) : null}
         <textarea
           ref={ta}
           className="av-ta"
           rows={1}
           value={text}
-          placeholder={over ? 'Drop it here to point at it' : people?.length ? 'Message the team, or ask AVA' : projectId || !studio ? 'Ask AVA' : 'Ask AVA, or @ a video to talk about it'}
+          placeholder={people?.length ? 'Message the team, or ask AVA' : 'Ask AVA'}
           aria-label={people?.length ? 'Message the team or AVA' : 'Message AVA'}
           role="combobox"
           aria-expanded={!!pick}
@@ -358,8 +460,9 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
           enterKeyHint="send"
           onChange={(e) => { setText(e.target.value); detect(e.target.value, e.target.selectionStart); }}
           onSelect={(e) => { if (pick) detect(e.currentTarget.value, e.currentTarget.selectionStart); }}
-          onBlur={() => setPick(null)}
+          onBlur={() => { if (pick?.mode !== '+') setPick(null); }}
           onKeyDown={onKey}
+          onPaste={onPaste}
         />
         {busy ? (
           <button type="button" className="ib av-stop" onClick={onStop} aria-label="Stop AVA" title="Stop">
@@ -401,29 +504,5 @@ function Token({ r, onRemove }: { r: AvaRef; onRemove: () => void }) {
       <span className={r.k === 'moment' ? 'av-tok-tc' : 'ellipsis'}>{name}</span>
       <button type="button" aria-label={`Stop pointing at ${name}`} onClick={onRemove}><Icon name="close" size={11} /></button>
     </span>
-  );
-}
-
-/** The mark at the field's left edge while a video is in the Editor: it reads where the playhead is, and one press
-    pins that moment (with its picture) to what you are about to say. */
-function Aim({ projectId, pinned, onPin }: { projectId: string; pinned: boolean; onPin: (at: NonNullable<ReturnType<typeof playheadNow>>) => void }) {
-  const { path } = useLocation();
-  const on = path === `/p/${projectId}`;
-  const [t, setT] = useState<number | null>(null);
-  useEffect(() => {
-    if (!on) { setT(null); return; }
-    const read = () => { const c = editorFor({ projectId }); setT(c && c.len > 0 ? Math.floor(c.t) : null); };
-    read();
-    // each timeline has a clock of its own, so there is no one clock to listen to: look a few times a second
-    const id = window.setInterval(read, 300);
-    return () => window.clearInterval(id);
-  }, [on, projectId]);
-  if (!on || t === null || pinned) return null;
-  const pin = () => { editor.clock?.pause(); const at = playheadNow(projectId); if (at) onPin(at); };
-  return (
-    <button type="button" className="av-aim" onClick={pin} aria-label={`Point at ${fmtTime(t)}, the moment on screen`} title="Point at the moment on screen">
-      <Icon name="frame" size={14} />
-      <span>{fmtTime(t)}</span>
-    </button>
   );
 }

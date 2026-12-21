@@ -39,7 +39,7 @@ export function NewLibraryDialog({ open, onClose, onCreate }: { open: boolean; o
           <input id={nameId} className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Spring campaign references" maxLength={60} autoFocus autoComplete="off" />
         </div>
         <div className="field">
-          <label htmlFor={descId}>Description <small>Optional. AVA and Claude read it.</small></label>
+          <label htmlFor={descId}>Description <small>Optional</small></label>
           <textarea id={descId} className="textarea" value={desc} onChange={(e) => setDesc(e.target.value)} rows={2} maxLength={200} placeholder="What it’s for" />
         </div>
         <fieldset className="lb-dlg-set">

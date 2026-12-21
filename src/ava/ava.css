@@ -29,6 +29,8 @@
 }
 .av-ctx-th { width: 18px; height: 18px; flex: none; border-radius: 5px; object-fit: cover; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 .av-ctx-ph { display: grid; place-items: center; color: var(--faint); }
+.av-head h2.side-word { flex: 0 1 auto; min-width: 0; display: block; color: var(--ink); }
+.av-head .side-pick { margin-left: -8px; color: var(--ink); }
 .av-head .ib { color: var(--mute); }
 .av-head .ib:hover { color: var(--ink); }
 .av-head .ib:disabled { opacity: .35; pointer-events: none; }
@@ -230,20 +232,20 @@
 }
 .av-tok-f { --h: 30px; border-radius: 6px; }
 .av-tok > .ellipsis { max-width: 150px; }
+.av-tok-k { display: grid; place-items: center; color: var(--mute); }
 .av-tok-tc { color: var(--yellow); font: 500 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 :root[data-theme="light"] .av-tok-tc { color: #7a5b00; }
 .av-tok button { display: grid; place-items: center; flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); }
 .av-tok button:hover { background: var(--surface-2); color: var(--ink); }
-/* the mark at the field's left edge while a video is in the Editor: where the playhead is; one press points at it */
-.av-aim {
-  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 32px; margin-left: -9px; padding: 0 8px;
-  border: 0; border-radius: 10px; background: none; color: var(--mute);
-  font: 500 12px/1 var(--font-mono); font-variant-numeric: tabular-nums;
+/* the plus at the field's left edge: the one way to attach, wherever the chat is shown */
+.av-plus {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin-left: -10px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--mute);
   transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
 }
-.av-aim .ic { opacity: .8; }
-.av-aim:hover, .av-aim:focus-visible { background: var(--yellow-soft); color: var(--yellow); }
-:root[data-theme="light"] .av-aim:hover { color: #7a5b00; }
+.av-plus .ic { transition: transform var(--t-med) var(--spring); }
+.av-plus:hover, .av-plus:focus-visible, .av-plus[aria-expanded="true"] { background: var(--surface-3); color: var(--ink); }
+.av-plus[aria-expanded="true"] .ic { transform: rotate(45deg); }
 .av-ta {
   flex: 1 1 0; display: block; min-width: 0; min-height: 32px; max-height: 168px; padding: 5px 0;
   border: 0; outline: none; background: none; color: var(--ink); font-size: 14px; line-height: 22px;
@@ -299,7 +301,7 @@
   .av-sug, .av-link, .av-work-h { min-height: 40px; }
   .av-tok { height: 40px; }
   .av-tok button { width: 28px; height: 28px; margin-right: -4px; }
-  .av-aim { height: 40px; }
+  .av-plus { width: 40px; height: 40px; }
   .av-opt { min-height: 44px; }
   .av-ref button { position: relative; width: 28px; height: 28px; margin-right: -8px; }
   /* a 40px finger target around the small remove mark */
@@ -335,3 +337,8 @@
 .av-pick-sep { height: 1px; margin: 4px 8px; background: var(--line); }
 .av-opt-lib { color: var(--ink-2); }
 .av-opt-lib small { display: grid; place-items: center; color: var(--faint); }
+
+/* the plus's list: a line to search it, then what can go with the words */
+.av-pick-q { display: block; width: 100%; height: 34px; margin-bottom: 4px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--surface-2); color: var(--ink); font: 400 14px/1 var(--font-ui); outline: none; }
+.av-pick-q::placeholder { color: var(--faint); }
+.av-opt small.tc { flex: none; max-width: none; }

@@ -1,10 +1,10 @@
-/* The first page of the link to all videos: what was shared, by whom, and the videos in their folders.
-   Folders are the row of names under the title (one press shows that folder alone); below it the videos stand folder
-   by folder, each as a card: its poster (a muted preview plays under a mouse), name, version, length, and how many
-   notes it has. A card opens that video with its notes beside it.
+/* The first page of the link to all videos: what was shared, by whom, and the videos, each as a card: its poster
+   (a muted preview plays under a mouse), name, version, length, and how many notes it has. A card opens that video
+   with its notes beside it.
    The count of notes turns the same page into every note left across the set, video by video; one opens its video
    at that moment, with its drawing on the frame. Two columns of cards on a phone. */
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { ExitPreview } from './Share';
 import { actions, fmtAgo, fmtTime, sel, useAppState } from '@/data/store';
 import type { Note, Project, Timeline, Version } from '@/data/types';
 import { Link, navigate, routes } from '@/app/router';
@@ -14,13 +14,10 @@ import { copyText } from '@/ui/toast';
 import { prefersReducedMotion, versionsFor } from '@/screens/project/video/model';
 import { usePhone } from '@/screens/project/video/hooks';
 import { BriefLink, hasBrief } from './brief';
-import { notesOn, folderCount, inFolders, tally } from './model';
+import { notesOn, tally } from './model';
 import { arOf, arStyle, useTrueShape } from '@/screens/project/media/frame';
 
 type Item = { t: Timeline; v?: Version; notes: Note[]; href: string };
-
-/** the folder a person was looking at, kept while they go into a video and come back */
-const lastFolder = new Map<string, string>();
 
 export function ShareList({ project: p, timelines, staleLink }: { project: Project; timelines: Timeline[]; staleLink: boolean }) {
   const s = useAppState();
@@ -31,7 +28,6 @@ export function ShareList({ project: p, timelines, staleLink }: { project: Proje
   const me = sel.me(s);
   const name = guest ? s.guestName || 'Guest' : me.name;
   const sid = p.shareId ?? '';
-  const [folder, setFolder] = useState(() => lastFolder.get(sid) ?? '');
   const [talk, setTalk] = useState(false);
 
   const item = (t: Timeline): Item => {
@@ -39,17 +35,10 @@ export function ShareList({ project: p, timelines, staleLink }: { project: Proje
     const v = vs.find((x) => x.id === t.reviewVersionId) ?? vs[vs.length - 1];
     return { t, v, notes: notesOn(s, p, v), href: routes.share(sid, { tl: t.id }) };
   };
-  // a folder is known by its name; the videos in no folder go by '·'
-  const groups = inFolders(timelines).map((g) => ({ key: g.name || '·', name: g.name, items: g.items.map(item) }));
-  const folders = folderCount(groups);
-  const pickable = groups.length > 1;
-  const here = pickable && groups.some((g) => g.key === folder) ? folder : '';
-  const shown = here ? groups.filter((g) => g.key === here) : groups;
-  const all = groups.flatMap((g) => g.items);
+  const all = timelines.map(item);
   const total = all.reduce((n, i) => n + i.notes.length, 0);
   const by = sel.lead(s, p);
   const sharer = by ? sel.person(s, by) : undefined;
-  const pick = (f: string) => { setFolder(f); lastFolder.set(sid, f); };
 
   const back = routes.project(p.id);
   const more = [
@@ -61,7 +50,7 @@ export function ShareList({ project: p, timelines, staleLink }: { project: Proje
   ];
 
   return (
-    <div className={`sh${studio ? ' has-banner' : ''}${phone ? ' m' : ''}`} data-id={p.id} data-link="all">
+    <div className={`sh${phone ? ' m' : ''}`} data-id={p.id} data-link="all">
       <header className="sh-bar glass">
         <div className="sh-l">
           {guest ? (
@@ -72,7 +61,7 @@ export function ShareList({ project: p, timelines, staleLink }: { project: Proje
         </div>
         <div className="sh-r">
           {hasBrief(s, p.id) ? <BriefLink project={p} phone={phone} /> : null}
-          {!phone ? <span className="sh-who">Reviewing as <b>{name}</b></span> : null}
+          {studio ? <ExitPreview to={back} phone={phone} /> : !phone ? <span className="sh-who">Reviewing as <b>{name}</b></span> : null}
           {guest && !phone ? (
             <button type="button" className="btn xs ghost" onClick={() => { actions.viewAs('studio'); navigate(routes.project(p.id)); }}>Leave guest preview</button>
           ) : null}
@@ -80,36 +69,19 @@ export function ShareList({ project: p, timelines, staleLink }: { project: Proje
         </div>
       </header>
 
-      {studio ? (
-        <div className="sh-banner" role="note">
-          <Icon name="eye" size={16} />
-          <span>{phone ? 'This is what the link opens.' : 'This is what the link to all videos opens: the videos you ticked, in their folders, each with its comments.'}</span>
-          <button type="button" className="btn xs line" onClick={() => navigate(back)}>{phone ? 'Back' : 'Back to the project'}</button>
-        </div>
-      ) : null}
-
       {/* the app's <main> already holds this page */}
       <div className="sh-page">
         <section className="sh-page-in" aria-labelledby="sh-lh-t">
           <header className="sh-lh">
             <h1 className="t-title sh-lh-t" id="sh-lh-t">{p.title}</h1>
             <p className="sh-lh-by">
-              {sharer ? <><Avatar person={sharer} size="xs" /><span><b>{sharer.name}</b> shared {tally(all.length, folders)} with you</span></> : <span>{tally(all.length, folders)}</span>}
+              {sharer ? <><Avatar person={sharer} size="xs" /><span><b>{sharer.name}</b> shared {tally(all.length)} with you</span></> : <span>{tally(all.length)}</span>}
             </p>
             {staleLink ? <p className="sh-lh-note" role="status"><Icon name="clock" size={14} />The video in that link isn’t shared here any more. These are.</p> : null}
           </header>
 
           <div className="sh-nav">
-            {pickable ? (
-              <div className="sh-fs" role="group" aria-label="Folders">
-                <button type="button" aria-pressed={!here} onClick={() => pick('')}>All<span className="n">{all.length}</span></button>
-                {groups.map((g) => (
-                  <button key={g.key} type="button" data-folder={g.name} aria-pressed={here === g.key} onClick={() => pick(g.key)}>
-                    {g.name || 'Other'}<span className="n">{g.items.length}</span>
-                  </button>
-                ))}
-              </div>
-            ) : <span />}
+            <span />
             {total ? (
               <button type="button" className="sh-talk" aria-pressed={talk} onClick={() => setTalk((x) => !x)} title={talk ? 'Back to the videos' : 'Every comment, video by video'}>
                 <Icon name="note" size={15} />{total} {total === 1 ? 'comment' : 'comments'}
@@ -117,27 +89,22 @@ export function ShareList({ project: p, timelines, staleLink }: { project: Proje
             ) : null}
           </div>
 
-          {talk ? (
-            <Talk groups={shown} />
-          ) : shown.map((g) => (
-            <section key={g.key} className="sh-sec" aria-label={g.name || 'Videos'}>
-              {pickable && !here ? <h2 className="sh-sec-h">{g.name ? <><Icon name="folder" size={16} />{g.name}</> : 'Other'}</h2> : null}
-              <ul className="sh-grid">
-                {g.items.map((it) => <li key={it.t.id}><Card it={it} /></li>)}
-              </ul>
-            </section>
-          ))}
+          {talk ? <Talk items={all} /> : (
+            <ul className="sh-grid">
+              {all.map((it) => <li key={it.t.id}><Card it={it} /></li>)}
+            </ul>
+          )}
         </section>
       </div>
     </div>
   );
 }
 
-/** Every note in the folders on show, video by video. One opens its video at that moment. */
-function Talk({ groups }: { groups: { name: string; items: Item[] }[] }) {
+/** Every note, video by video. One opens its video at that moment. */
+function Talk({ items: every }: { items: Item[] }) {
   const s = useAppState();
-  const items = groups.flatMap((g) => g.items).filter((it) => it.notes.length);
-  if (!items.length) return <p className="sh-talk-none">No comments in this folder yet.</p>;
+  const items = every.filter((it) => it.notes.length);
+  if (!items.length) return null;
   return (
     <div className="sh-talks">
       {items.map((it) => (

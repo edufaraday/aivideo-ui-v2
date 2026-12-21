@@ -36,13 +36,17 @@ export function projectIdFromPath(path: string): string | undefined {
 
 /** One thread per project (or 'home'). Client teams get their own thread on the same project, so the studio's
     conversation (which can quote studio-only notes) never reaches them. */
+/** The thread in front of the person: in a project, the conversation that is open there (the project's first one
+    is keyed by the project's id, any other by `<project id>/<chat id>`). */
 export function threadKeyFor(s: State, projectId?: string): string {
-  const base = projectId && sel.project(s, projectId) ? projectId : 'home';
+  const p = projectId ? sel.project(s, projectId) : undefined;
+  const at = p ? s.chatAt?.[p.id] : undefined;
+  const base = p ? (at && p.chats?.some((c) => c.id === at) ? `${p.id}/${at}` : p.id) : 'home';
   return s.viewer.role === 'studio' ? base : `${base}~${sel.me(s).org}`;
 }
 
 export function projectOfThread(thread: string): string | undefined {
-  const base = thread.split('~')[0];
+  const base = thread.split('~')[0].split('/')[0];
   return base === 'home' || isTalk(base) ? undefined : base;
 }
 

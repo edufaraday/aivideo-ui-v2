@@ -24,7 +24,7 @@ export function makeProject(talkId: string) {
   const pid = promoteTalk(talkId);
   if (!pid) return;
   if (!isPhone()) side.show('chat');
-  navigate(routes.doc(pid), { replace: true });
+  navigate(routes.project(pid), { replace: true });
   const p = sel.project(getState(), pid);
   toast(`“${p?.title ?? 'This'}” is a project now. The conversation came along.`);
 }
@@ -41,7 +41,7 @@ export function TalkScreen({ id }: { id: string }) {
 
   // a conversation that became a project is that project: its link leads there
   useEffect(() => {
-    if (became) { if (!isPhone()) side.show('chat'); navigate(routes.doc(became), { replace: true }); }
+    if (became) { if (!isPhone()) side.show('chat'); navigate(routes.project(became), { replace: true }); }
     else if (talk && make) makeProject(talk.id);
   }, [became, make, talk?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 

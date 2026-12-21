@@ -252,9 +252,7 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, pickable }:
                 </li>
               ))}
             </ul>
-          ) : (
-            <span className="md-pb-hint">Add pictures or clips to follow, or drop them here</span>
-          )}
+          ) : null}
         </div>
       ) : null}
 

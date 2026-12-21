@@ -1,13 +1,14 @@
 /* The chat on a phone: a full-screen sheet that slides up from the tab bar and drags down to close.
    On a computer the same chat is a face of the project's side panel (shell/SidePanel.tsx); this file is not used there.
-   One thread per project, one for everything else. */
+   A project's conversations are the same ones as on a computer: the head names the one on screen and leads to the others. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { actions, sel, useAppState } from '@/data/store';
+import { actions, fmtAgo, sel, useAppState } from '@/data/store';
 import { navigate, useLocation } from '@/app/router';
 import { Icon } from '@/ui/Icon';
-import { toast } from '@/ui/toast';
+import { Menu } from '@/ui/parts';
 import { side, useSide } from '@/shell/side';
-import { avaNewChat, avaRestore, placeNow, projectIdFromPath, threadKeyFor } from './engine';
+import { placeNow, projectIdFromPath } from './engine';
+import { projectChats } from './chats';
 import { Chat } from './Chat';
 import { ComposeGlyph } from './glyphs';
 import './ava.css';
@@ -40,8 +41,8 @@ export function AvaPanel() {
   const st = useSide();
   const found = project ? undefined : sel.talk(s, st.talk);
   const talk = found && !found.projectId ? found : undefined;
-  const thread = project ? threadKeyFor(s, pid) : talk?.id ?? '';
-  const msgs = sel.avaThread(s, thread);
+  const chats = project ? projectChats(s, project.id) : [];
+  const cur = chats.find((c) => c.on);
 
   const dock = useRef<HTMLElement>(null);
 
@@ -153,12 +154,8 @@ export function AvaPanel() {
   // the sheet covers the page, so it gets out of the way before the chat takes you somewhere
   const go = useCallback((to: string) => { closeDock(() => navigate(to)); }, [closeDock]);
 
-  const newChat = () => {
-    if (!project) { side.setTalk(null); return; }
-    if (!msgs.length) return;
-    const old = avaNewChat(thread);
-    toast('Started a new chat', { action: { label: 'Undo', run: () => { avaRestore(thread, old); } } });
-  };
+  const newChat = () => { if (project) actions.newChat(project.id); else side.setTalk(null); };
+  const fresh = project ? !cur || cur.empty : !talk;
 
   if (!open || !phone) return null;
 
@@ -174,10 +171,19 @@ export function AvaPanel() {
           onLostPointerCapture={onDragEnd}
         >
           <span className="av-grab" aria-hidden="true" />
-          <h2 className="side-word is-on">Chat</h2>
-          <p className="av-ctx ellipsis">{project?.title ?? talk?.title ?? 'New chat'}</p>
+          {project && chats.length > 1 ? (
+            <Menu
+              width={280}
+              items={chats.map((c) => ({ label: c.title, hint: c.on ? undefined : fmtAgo(c.at), checked: c.on, onSelect: () => actions.openChat(project.id, c.id) }))}
+              trigger={(t) => (
+                <button type="button" className="side-word is-on side-pick" {...t} aria-label={`${cur?.title ?? 'Chat'}. Choose another chat`}>
+                  <span className="ellipsis">{cur?.title}</span><Icon name="chevronDown" size={13} />
+                </button>
+              )}
+            />
+          ) : <h2 className="side-word is-on ellipsis">{project ? cur?.title ?? 'New chat' : talk?.title ?? 'New chat'}</h2>}
           <span className="spacer" />
-          <button type="button" className="ib sm" onClick={newChat} disabled={!msgs.length} aria-label="New chat" title="New chat">
+          <button type="button" className="ib sm" onClick={newChat} disabled={fresh} aria-label="New chat" title="New chat">
             <ComposeGlyph />
           </button>
           <button type="button" className="ib sm" onClick={() => closeDock()} aria-label="Close the chat" title="Close">

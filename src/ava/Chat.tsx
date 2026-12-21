@@ -152,6 +152,9 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
       avaSend(id, text, { model, refs });
       return;
     }
+    // a project nobody has named yet is named by the first thing said in it, as a conversation is
+    const mine = projectId ? sel.project(st, projectId) : undefined;
+    if (mine && mine.title === 'Untitled' && text.trim() && !sel.avaThread(st, mine.id).length) actions.renameProject(mine.id, titleFrom(text, 'Untitled'));
     const named = namedIn(text, chatPeople(st, projectId));
     // a message for a teammate is theirs to answer: AVA stays out of it unless it is named too
     if (named.people.length && !named.ava) {

@@ -131,7 +131,6 @@ function SaveForm({ req, onClose }: { req: Req; onClose: () => void }) {
       {!p ? (
         <div className="empty fm-save-empty">
           <b>Nothing to save yet</b>
-          <span>When a project has a cut, save it here so the team can make it again.</span>
         </div>
       ) : (
         <form id="fm-save-form" className="fm-save" onSubmit={submit} noValidate>
@@ -212,7 +211,6 @@ function SaveForm({ req, onClose }: { req: Req; onClose: () => void }) {
             <label className="fm-field">
               <span className="fm-field-l">What makes it work</span>
               <textarea className="textarea fm-desc" value={desc} onChange={(e) => setDesc(e.target.value)} rows={3} placeholder="The structure in a sentence or two: the hook, the turn, the close." />
-              <small className="fm-field-h">The team, AVA and Claude read this when they make one.</small>
             </label>
 
             <div className="fm-keep">

@@ -3,17 +3,19 @@
    A render is one version of one timeline, frozen. Every render belongs to its project, whichever timeline it came
    from, and keeps the notes and drawings people left on it: a newer render never takes them away.
 
-   - RenderHistory: the button in the project's bar. One list of every render of the project, newest first, each
-     with the timeline it came from (a colour and a name), its number, who made it and what was said about it.
+   - RenderMenu: the version at the foot of the Editor, beside Render, where a render is made. It opens the renders
+     of the timeline on screen, newest first, and with one word the renders of the whole project.
+   - RendersDialog: the same list for the whole project, from the project's menu (the Doc and the Canvas have no
+     timeline under them).
    - RenderViewer: opens one render over whatever is on screen, with its notes beside it. It is the same player and
-     the same notes everywhere: from the history, from the Editor, from a folder of the Library. The address
+     the same notes everywhere: from the list, from the Editor, from a folder of the Library. The address
      carries ?render=, so a render can be linked. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { actions, fmtAgoLong, fmtTime, sel, useAppState } from '@/data/store';
+import { actions, fmtAgo, fmtAgoLong, sel, useAppState } from '@/data/store';
 import type { Project, State, Timeline, Version } from '@/data/types';
 import { navigate, routes, setQuery, useLocation } from '@/app/router';
 import { Icon } from '@/ui/Icon';
-import { Menu } from '@/ui/parts';
+import { Dialog, Menu } from '@/ui/parts';
 import { toast } from '@/ui/toast';
 import { VideoView } from './video/VideoView';
 import './renders.css';
@@ -21,9 +23,9 @@ import './renders.css';
 export const openRender = (id: string, note?: string) => setQuery({ render: id, note: note ?? null, t: null, v: null, compare: null }, { push: true });
 export const closeRender = () => setQuery({ render: null, note: null, t: null, v: null, compare: null });
 
-/** one colour per timeline, in the order the project holds them: the same in the history and in the viewer */
-const HUES = ['var(--pink-2)', 'var(--claude)', 'var(--yellow)', '#7fd1b9', '#f2a66b', '#b9a3ff', '#9ec5ff', '#d7d7d7'];
-export const hueOf = (tls: Timeline[], id: string) => HUES[Math.max(0, tls.findIndex((t) => t.id === id)) % HUES.length];
+/** the project's menu asks for the list of every render */
+export const OPEN_RENDERS = 'aivideo:renders';
+export const openRenders = () => window.dispatchEvent(new Event(OPEN_RENDERS));
 
 const openNotes = (s: State, v: Version) => s.notes.filter((n) => n.versionId === v.id && (n.status === 'open' || n.status === 'claude')).length;
 const allNotes = (s: State, v: Version) => s.notes.filter((n) => n.versionId === v.id).length;
@@ -35,80 +37,103 @@ function standing(tl: Timeline | undefined, v: Version): string | null {
   if (tl.reviewVersionId === v.id) return 'In review';
   return null;
 }
+const rendersOf = (s: State, projectId: string) => s.versions.filter((v) => v.projectId === projectId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-/** The project's renders, in one place. */
-export function RenderHistory({ project: p }: { project: Project }) {
+/** Renders, newest first. A row is the render: its picture, its number, what it changed, when, and what was said
+    on it. A click opens it; the arrow takes the file. */
+function RenderList({ project: p, list, named, onPick }: { project: Project; list: Version[]; /** rows say which timeline they are of */ named: boolean; onPick: () => void }) {
   const s = useAppState();
-  const [open, setOpen] = useState(false);
-  const [only, setOnly] = useState<string | null>(null);
-  const root = useRef<HTMLDivElement | null>(null);
-  const tls = sel.timelines(s, p.id);
-  const all = useMemo(() => s.versions.filter((v) => v.projectId === p.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [s.versions, p.id]);
-  const list = only ? all.filter((v) => v.timelineId === only) : all;
-  const waiting = all.reduce((n, v) => n + openNotes(s, v), 0);
   const { query } = useLocation();
   const showing = query.get('render');
+  const tls = sel.timelines(s, p.id);
+  return (
+    <ol className="rh-list">
+      {list.map((v) => {
+        const tl = tls.find((t) => t.id === v.timelineId);
+        const o = openNotes(s, v), n = allNotes(s, v);
+        const st = standing(tl, v);
+        const what = sel.versionChanges(s, v)[0]?.text;
+        const name = `${named ? `${tl?.name ?? 'Timeline'} ` : ''}v${v.n}`;
+        return (
+          <li key={v.id} className={`rh-row${showing === v.id ? ' is-on' : ''}`} data-id={v.id}>
+            <button type="button" className="rh-open" onClick={() => { onPick(); openRender(v.id); }} aria-label={`Open ${name}`}>
+              <span className="rh-pic" style={{ aspectRatio: (tl?.aspect ?? p.aspect).replace(':', ' / ') }}>{v.poster ? <img src={v.poster} alt="" loading="lazy" /> : <Icon name="film" size={16} />}</span>
+              <span className="rh-b">
+                <span className="rh-t">{named ? <span className="ellipsis">{tl?.name ?? 'Timeline'}</span> : null}<b>v{v.n}</b>{st ? <em>{st}</em> : null}</span>
+                {what ? <span className="rh-c ellipsis">{what}</span> : null}
+              </span>
+              <span className="rh-m">
+                {n ? <span className={`rh-notes${o ? ' is-open' : ''}`} title={`${n} ${n === 1 ? 'comment' : 'comments'}${o ? `, ${o} open` : ''}`}><Icon name="draw" size={13} />{o || n}</span> : null}
+                <time dateTime={v.createdAt} title={fmtAgoLong(v.createdAt)}>{fmtAgo(v.createdAt)}</time>
+              </span>
+            </button>
+            {v.src ? (
+              <a className="ib sm rh-dl" href={v.src} download={`${p.title} ${tls.length > 1 ? `${tl?.name ?? ''} ` : ''}v${v.n}.mp4`.replace(/\s+/g, ' ')} aria-label={`Download ${name}`} title="Download"><Icon name="download" /></a>
+            ) : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** At the foot of the Editor: the version this timeline stands at. It opens the renders of this timeline, and of
+    the whole project when there is more than one timeline. */
+export function RenderMenu({ project: p, timeline: tl, clean }: { project: Project; timeline: Timeline; /** the timeline is as its latest render shows it */ clean: boolean }) {
+  const s = useAppState();
+  const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
+  const root = useRef<HTMLDivElement | null>(null);
+  const every = useMemo(() => rendersOf(s, p.id), [s.versions, p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mine = every.filter((v) => v.timelineId === tl.id);
+  const latest = mine[0];
   useEffect(() => {
     if (!open) return;
     const close = (e: Event) => { const t = e.target as HTMLElement; if (root.current?.contains(t) || t.closest?.('.menu')) return; setOpen(false); };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.menu')) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.menu')) { e.stopPropagation(); setOpen(false); } };
     document.addEventListener('pointerdown', close);
-    window.addEventListener('keydown', key);
-    return () => { document.removeEventListener('pointerdown', close); window.removeEventListener('keydown', key); };
+    window.addEventListener('keydown', key, true);
+    return () => { document.removeEventListener('pointerdown', close); window.removeEventListener('keydown', key, true); };
   }, [open]);
-  if (!all.length) return null;
-  const used = tls.filter((t) => all.some((v) => v.timelineId === t.id));
+  useEffect(() => { setAll(false); }, [tl.id]);
+  if (!latest) return null;
+  const others = every.length > mine.length;
   return (
     <div className="rh" ref={root}>
-      <button type="button" className="ptb-ver rh-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Every render of this project">
-        <Icon name="render" size={15} />Renders<span className="rh-n">{all.length}</span>
-        {waiting ? <i className="rh-dot" aria-label={`${waiting} open comments`} /> : null}
+      <button type="button" className="ed-render rh-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={`v${latest.n}${clean ? ', rendered' : ''}. Renders`} title="Renders">
+        {clean ? <Icon name="check" /> : null}v{latest.n}
+        <Icon name="chevronUp" className="ed-tl-c" />
       </button>
       {open ? (
-        <div className="rh-pop" role="dialog" aria-label="Render history">
-          <header className="rh-h">
-            <div>
-              <b>Render history</b>
-              <span>{all.length} {all.length === 1 ? 'render' : 'renders'}{used.length > 1 ? ` from ${used.length} timelines` : ''}. Each keeps its own comments.</span>
+        <div className="rh-pop" role="dialog" aria-label="Renders">
+          {others ? (
+            <div className="rh-scope" role="group" aria-label="Which renders">
+              <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>{tl.name}</button>
+              <button type="button" aria-pressed={all} onClick={() => setAll(true)}>All<span>{every.length}</span></button>
             </div>
-            {used.length > 1 ? (
-              <Menu
-                align="end" width={240}
-                trigger={(t) => <button type="button" className="rh-filter" {...t}>{only ? <i className="rh-hue" style={{ background: hueOf(tls, only) }} /> : null}<span className="ellipsis">{only ? sel.timeline(s, only)?.name : 'All timelines'}</span><Icon name="chevronDown" size={13} /></button>}
-                items={[
-                  { label: 'All timelines', checked: !only, onSelect: () => setOnly(null) },
-                  'sep',
-                  ...used.map((t) => ({ label: t.name, hint: String(all.filter((v) => v.timelineId === t.id).length), checked: only === t.id, onSelect: () => setOnly(t.id) })),
-                ]}
-              />
-            ) : null}
-          </header>
-          <ol className="rh-list">
-            {list.map((v) => {
-              const tl = tls.find((t) => t.id === v.timelineId);
-              const o = openNotes(s, v), n = allNotes(s, v);
-              const st = standing(tl, v);
-              const newest = sel.latest(s, p.id, v.timelineId)?.id === v.id;
-              return (
-                <li key={v.id}>
-                  <button type="button" className={`rh-row${showing === v.id ? ' is-on' : ''}`} onClick={() => { setOpen(false); openRender(v.id); }}>
-                    <span className="rh-pic" style={{ aspectRatio: (tl?.aspect ?? p.aspect).replace(':', ' / ') }}>{v.poster ? <img src={v.poster} alt="" /> : <Icon name="film" size={16} />}</span>
-                    <span className="rh-b">
-                      <span className="rh-t"><i className="rh-hue" style={{ background: hueOf(tls, v.timelineId) }} /><span className="ellipsis">{tl?.name ?? 'Timeline'}</span><b>v{v.n}</b>{newest ? <em>Latest</em> : null}{st ? <em className="is-st">{st}</em> : null}</span>
-                      <span className="rh-c ellipsis">{sel.versionChanges(s, v)[0]?.text ?? 'Rendered.'}</span>
-                      <span className="rh-m">{fmtAgoLong(v.createdAt)} · {v.by === 'claude' ? 'Claude' : v.by === 'ava' ? 'AVA' : sel.person(s, v.by).short} · {fmtTime(v.duration)}</span>
-                    </span>
-                    <span className={`rh-notes${o ? ' is-open' : ''}`} title={n ? `${n} ${n === 1 ? 'comment' : 'comments'}${o ? `, ${o} open` : ''}` : 'No comments'}>
-                      {n ? <><Icon name="note" size={14} />{o || n}</> : null}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+          ) : null}
+          <RenderList project={p} list={all ? every : mine} named={all} onPick={() => setOpen(false)} />
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** Every render of the project, in a window of its own: asked for from the project's menu. */
+export function RendersDialog({ project: p }: { project: Project }) {
+  const s = useAppState();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const on = () => setOpen(true);
+    window.addEventListener(OPEN_RENDERS, on);
+    return () => window.removeEventListener(OPEN_RENDERS, on);
+  }, []);
+  const every = rendersOf(s, p.id);
+  const named = new Set(every.map((v) => v.timelineId)).size > 1;
+  return (
+    <Dialog open={open} onClose={() => setOpen(false)} title="Renders" width={520}>
+      <div className="rh-dlg"><RenderList project={p} list={every} named={named} onPick={() => setOpen(false)} /></div>
+    </Dialog>
   );
 }
 
@@ -149,12 +174,11 @@ export function RenderViewer() {
       <div className="rv-sheet">
         <header className="rv-h">
           <div className="rv-id">
-            <i className="rh-hue" style={{ background: hueOf(tls, v.timelineId) }} />
             <div className="rv-names">
               <b className="ellipsis">{tl?.name ?? 'Timeline'} <span>v{v.n}</span>{sel.latest(s, p.id, v.timelineId)?.id === v.id ? null : <em>of {siblings.length}</em>}</b>
               <span className="ellipsis">
                 {inProject ? null : <><button type="button" className="rv-link" onClick={() => navigate(routes.project(p.id, { tl: tls[0]?.id === v.timelineId ? undefined : v.timelineId }))}>{p.title}</button> · </>}
-                Rendered {fmtAgoLong(v.createdAt)} by {v.by === 'claude' ? 'Claude' : v.by === 'ava' ? 'AVA' : sel.person(s, v.by).short}
+                {fmtAgoLong(v.createdAt)}
               </span>
             </div>
           </div>
@@ -165,7 +189,6 @@ export function RenderViewer() {
                 trigger={(t) => <button type="button" className="btn ghost sm" {...t}><Icon name="compare" />{cmp ? `With v${cmp}` : 'Compare'}</button>}
                 items={[
                   ...(cmp ? [{ label: 'Stop comparing', onSelect: () => setQuery({ compare: null }) }, 'sep' as const] : []),
-                  { header: `Other renders of ${tl?.name ?? 'this timeline'}` },
                   ...[...siblings].reverse().filter((x) => x.id !== v.id).map((x) => ({ label: `v${x.n}`, hint: fmtAgoLong(x.createdAt), checked: cmp === x.n, onSelect: () => setQuery({ compare: x.n }) })),
                 ]}
               />
@@ -175,7 +198,6 @@ export function RenderViewer() {
                 align="end" width={280}
                 trigger={(t) => <button type="button" className="btn ghost sm" {...t}><Icon name="library" />{kept.length ? `In the Library` : 'Add to Library'}</button>}
                 items={[
-                  { header: kept.length ? 'This render is kept in' : 'Keep this render in a folder' },
                   ...folders.map((l) => {
                     const has = kept.some((x) => x.libraryId === l.id);
                     return { label: l.name, hint: l.ownerId ? 'Personal' : 'Team', checked: has, onSelect: () => { if (has) return; actions.addRendersToLibrary(l.id, [v.id]); toast(`Added to ${l.name}`, { action: { label: 'Open', run: () => navigate(routes.library(l.id)) } }); } };

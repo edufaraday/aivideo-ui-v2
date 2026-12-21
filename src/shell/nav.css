@@ -144,3 +144,7 @@
 }
 .lf-drophint span { overflow: hidden; text-overflow: ellipsis; }
 @keyframes lf-hint { from { opacity: 0; translate: -50% 6px; } to { opacity: 1; translate: -50% 0; } }
+
+/* New project: the first thing in the navigation, as a new conversation is the first thing in a chat. */
+.sb-new { color: var(--ink); font-weight: 550; }
+.sb-new-ic { flex: none; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--pink); color: #fff; }

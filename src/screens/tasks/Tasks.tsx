@@ -88,7 +88,7 @@ export function TasksHome() {
                 );
               })}
             </ul>
-          ) : <p className="bd-none">Nothing is waiting on you. A task given to you on any board shows up here.</p>}
+          ) : <p className="bd-none">Nothing is waiting on you.</p>}
         </section>
       </div>
       <NameBoard open={naming} onClose={() => setNaming(false)} />
@@ -131,7 +131,6 @@ export function NameBoard({ open, onClose }: { open: boolean; onClose: () => voi
         <span className="label">Name</span>
         <input className="input" autoFocus value={name} placeholder="Spring campaign" maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') create(); }} />
       </label>
-      <p className="bd-dlg-p">It starts with three columns: To do, Doing and Done. Every task on it is a project, with its own Doc, Canvas and Editor.</p>
     </Dialog>
   );
 }
@@ -365,7 +364,6 @@ function NewTaskDialog({ board, people, open, onClose }: { board: Board; people:
             <Segmented size="sm" label="Shape of the video" value={aspect} onChange={setAspect} options={[{ value: '9:16', label: '9:16' }, { value: '16:9', label: '16:9' }, { value: '1:1', label: '1:1' }, { value: '4:5', label: '4:5' }]} />
           </div>
         </div>
-        <p className="bd-dlg-p">A task is a project. The brief goes on its page, and its Canvas and Editor are where the work happens.</p>
       </div>
     </Dialog>
   );
@@ -420,7 +418,6 @@ function Card({ project: p, board, people, dragging, onDrag }: { project: Projec
             </button>
           )}
         />
-        <span className="spacer" />
         {todo.all ? <span className={`bd-todo${todo.done === todo.all ? ' all' : ''}`} title={`${todo.done} of ${todo.all} to-dos on its page are done`}><Icon name="check" size={12} />{todo.done}/{todo.all}</span> : null}
         <Menu
           align="end"

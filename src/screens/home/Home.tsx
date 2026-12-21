@@ -119,7 +119,7 @@ function RecentProjects({ onStart }: { onStart: () => void }) {
           ) : null}
         </ul>
       ) : (
-        <p className="hm-none">{client ? 'Nothing from the studio yet. Write a brief above and they pick it up from there.' : 'No projects yet. Describe the first one above.'}</p>
+        <p className="hm-none">{client ? 'Nothing from the studio yet.' : 'No projects yet.'}</p>
       )}
     </section>
   );
@@ -245,7 +245,7 @@ function Notifications() {
           ))}
         </ul>
       ) : (
-        <p className="hm-none">Nothing new. Comments on your videos and tasks from a brief show up here.</p>
+        <p className="hm-none">Nothing new.</p>
       )}
     </section>
   );

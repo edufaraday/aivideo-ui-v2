@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Aspect, Generation } from '@/data/types';
 import { grow, intersects, type Rect } from '@/canvaskit';
+import { GUTTER, across } from './boardPort';
 
 /** where a take that is being made will land (id: the generation's) */
 export type Spot = Rect & { id: string };
@@ -40,14 +41,15 @@ export function release(projectId: string, ids: string[]) {
 /** height over width */
 const RATIO: Record<Aspect, number> = { '9:16': 16 / 9, '16:9': 9 / 16, '1:1': 1, '4:5': 5 / 4 };
 
-/** How big a take is on the board, in world units: about the same weight whatever its shape. */
+/** How big a take is on the board, in world units. Takes sit on the board's own measure (boardPort): tall ones come
+    four across a half, wide ones two, the rest three, so a row of them is as wide as a frame and lines up with it. */
 export function takeSize(g: Pick<Generation, 'kind' | 'aspect'>): { w: number; h: number } {
   const r = g.kind === 'image' ? 1 : RATIO[g.aspect] ?? 16 / 9;
-  const w = r > 1.5 ? 200 : r < 0.7 ? 340 : r > 1.1 ? 232 : 260;
+  const w = r > 1.5 ? across(4) : r < 0.7 ? across(2) : across(3);
   return { w, h: Math.round(w * r) };
 }
 
-const GAP = 16;
+const GAP = GUTTER;
 /** room under a picture for its name */
 export const CAPTION = 28;
 

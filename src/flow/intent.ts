@@ -119,8 +119,8 @@ export function analyze(prompt: string, o: { hasFootage?: boolean; heroIntent?: 
 
   const best = Math.max(scores.editor, scores.canvas, scores.doc);
   const leaders = ORDER.filter((v) => scores[v] === best);
-  // ties and no signal: the idea the hero was showing when they pressed Enter
-  const heroView: FlowView = o.heroIntent?.canvas ?? o.heroIntent?.id === 'story' ? 'canvas' : 'editor';
+  // ties and no signal: the Editor. A new project starts there unless the words (or the person) say otherwise.
+  const heroView: FlowView = 'editor';
   const view: FlowView = best > 0 && leaders.length === 1 ? leaders[0] : leaders.includes(heroView) && best > 0 ? heroView : best > 0 ? leaders[0] : heroView;
 
   const mine = hits[view];

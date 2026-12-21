@@ -73,7 +73,6 @@ function Metric({ w }: { w: Draft }) {
 
   return (
     <>
-      <span className="wg-tag">Sample</span>
       {w.size === 's' ? (
         <div className="wg-col1">
           <Stat id={a} values={va} active={active} dates={dates} days={days} ws={ws} short />
@@ -128,7 +127,7 @@ function stages(board: Board, cards: Project[]) {
 function BoardW({ w, demo }: { w: Draft; demo?: boolean }) {
   const s = useAppState();
   const board = sel.board(s, w.boardId);
-  if (!board) return <p className="wg-gone">This board is gone. Choose another one from the widget’s menu.</p>;
+  if (!board) return <p className="wg-gone">This board is gone.</p>;
   const cards = sel.cards(s, board.id);
   const done = new Set(board.columns.filter((c) => c.done).map((c) => c.id));
   const open = cards.filter((p) => !done.has(p.task!.col));
@@ -237,7 +236,6 @@ function AdsW({ w, demo }: { w: Draft; demo?: boolean }) {
   const best = sel.projects(s).find((p) => p.versionIds.length);
   return (
     <>
-      <span className="wg-tag">Sample</span>
       <div className="wg-col1">
         <span className="wg-label">Ad account · last 7 days</span>
         <div className={`wg-kpis n${ids.length}`}>

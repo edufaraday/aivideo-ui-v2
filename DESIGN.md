@@ -19,6 +19,49 @@ become the next cut. AIVideo owns that loop and makes every part of it readable 
 
 Everything in the product serves one of three verbs: **look**, **say**, **hand off**.
 
+## Less on the surface (December, ninth pass)
+
+The brief: the project's bar is crowded, timelines have a hierarchy nobody needs, starting a project takes a
+decision, the product explains itself in sentences, the boards do not share a layout, and the full-screen Chat cannot
+attach. One rule answers all of it: **a thing gets a permanent place only if it is used all the time; everything else
+lives where its work is done.**
+
+- **The project's bar** (`screens/project/ProjectScreen.tsx`) holds the name, where the project stands, the three
+  views, the menu, Download, Share and AVA's mark. Comments and renders left it.
+- **Comments and conversations each have one door, and share one panel** (`shell/side.ts`, `shell/SidePanel.tsx`,
+  `video/Editor.tsx`). The panel on the right holds one thing at a time and has no tabs. The pencil beside the
+  picture (C) brings the comments of the cut on screen, and with them the picture takes the pencil: a drag draws, a
+  click still plays, the words go in the field under the list. AVA's mark (⌘J) brings the conversation. Leaving the
+  comments (pencil, Esc, the cross, AVA's mark) puts back what was there. Yellow is what is said on the picture;
+  AVA's mark is the conversation. The pencil carries the number of open comments, so nothing in the bar has to.
+- **Several conversations per project** (`ava/chats.ts`, `State.chatAt`, `Project.chats`). The head of the panel
+  names the one on screen by its first line; that name is the way to the others, and the mark beside it starts a new
+  one. On a phone the sheet has the same head.
+- **Renders live beside Render** (`screens/project/renders.tsx`). At the foot of the Editor the mark of the last
+  render opens this timeline's versions, and one switch away every render of the project across timelines; a row shows
+  the picture, where it stands, what changed, its comments and its age, and a download on hover. The same list is in
+  the project's menu, so it can be reached from the Doc and the Canvas.
+- **Timelines are one list.** A project holds several timelines and nothing above them (`Timeline.folder` is gone);
+  the list, the tabs, the share link and the page a reviewer sees are flat.
+- **New project** is the first row of the navigation (`app/open.ts` `startProject`). One click makes an untitled
+  project and opens it in the Editor; its first line to AVA names it. Search (⌘K), the Projects page and a chat that
+  becomes a project all land in the Editor too. Home's field still offers Doc, Canvas and Editor under it, and without
+  a clear word for another view it starts in the Editor.
+- **No explaining copy.** About seventy sentences and second labels are gone: the strips over a link's preview (the
+  studio now sees one "Exit preview"), "v3 by Claude · 5 h ago", the paragraphs under dialog titles, the how-to lines
+  in empty places, "Sample" tags, menu headings that repeat their trigger. An empty place says what is missing in a
+  few words and offers the action. Tooltips, screen-reader text and warnings about losing work stay.
+- **One layout system.** Boards (`screens/tasks/tasks.css`): a column is always the same width and a card the same
+  size on every board, whatever the number of columns; a board with more columns than fit scrolls, it never squeezes
+  or stretches. Inside a card the same tracks hold who has it, the day and the to-dos, so they line up from card to
+  card. The Canvas (`canvas/boardPort.ts`): one measure of 1600, two halves of 784, one gutter of 32. The title
+  block, a direction, the storyboard and the empty board's ways in are each a half wide and stand a gutter apart;
+  pictures that land on the board come four, three or two across a half by their shape.
+- **Attach is part of the field** (`ava/Composer.tsx`). The plus at the start of the field is there in every display
+  of the Chat: the full page, the side panel, a project and a phone. It opens one list with a search line: a file from
+  the device, the moment on screen (in the Editor), videos, footage, things from the Library. Paste and drop do the
+  same. Whatever is held shows as one kind of chip.
+
 ## A conversation cut for video (December, eighth pass: the Chat)
 
 The brief: take the Chat much further; make it recognisably a conversation about video (a moment, footage, an edit,

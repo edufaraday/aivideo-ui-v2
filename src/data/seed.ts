@@ -5,7 +5,7 @@ import type { Activity, AvaMessage, AvaStepKind, Board, ClaudeSession, Direction
 const M = '/media';
 /** The shape of the saved demo. The seed and the store read the same number, so a saved demo is either
     current or replaced by a fresh one; bump it when the seed changes in a way saved demos should pick up. */
-export const STATE_VERSION = 17;
+export const STATE_VERSION = 18;
 
 export const media = {
   video: (n: string) => `${M}/video/${n}.mp4`,
@@ -86,6 +86,7 @@ export function seed(now = Date.now()): State {
       brief: 'A 90-second lesson for parents and teens on fixed costs: what they are, three everyday examples, and the rule of thumb. Isometric lesson style, narrator voice, ends on Family Hub.',
       createdAt: ago(9 * D), updatedAt: ago(18), members: ['eduardo', 'marco', 'sofia', 'laura', 'maya', 'mark', 'claude'],
       versionIds: ['ver_money_1', 'ver_money_2', 'ver_money_3'], reviewVersionId: 'ver_money_3', shareId: 'gl-money-lesson', hasCanvas: true,
+      chats: [{ id: 'ch_thumbs', createdAt: ago(3 * D) }, { id: 'ch_captions', createdAt: ago(26 * H) }],
     },
     {
       id: 'prj_holiday', workspaceId: 'greenlight', title: 'Holiday campaign: key art', kind: 'concept', aspect: '4:5',
@@ -599,22 +600,22 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
       rationale: 'Our real photography inside the soft teal frame of the app. It reads as Greenlight from across the room, and the frame gives the price a home.',
       images: [media.img('gl_7.jpg'), media.img('gl_2.jpg'), media.img('gl_3.jpg'), media.img('gl_8.jpg')], status: 'proposed', likes: ['laura'],
       comments: [{ id: 'dc_1', authorId: 'laura', body: 'This feels most like us. Could we see one with snow outside the window?', createdAt: ago(1 * D) }],
-      frame: { x: 0, y: 0, w: 760, h: 620 } },
+      frame: { x: 0, y: 0, w: 784, h: 620 } },
     { id: 'dir_h2', projectId: 'prj_holiday', code: 'V2', title: 'Paper collage',
       rationale: 'Cut-paper houses, trees and calendars around real families. Handmade and seasonal without a single snowflake cliché. Stands out in a feed full of glossy.',
       images: [media.img('ai_collage1.jpg'), media.img('ai_collage2.jpg'), media.img('gl_10.jpg'), media.img('gl_11.jpg')], status: 'proposed', likes: ['maya'],
-      comments: [], frame: { x: 840, y: 0, w: 760, h: 620 } },
+      comments: [], frame: { x: 816, y: 0, w: 784, h: 620 } },
     { id: 'dir_h3', projectId: 'prj_holiday', code: 'V3', title: 'Isometric lesson',
       rationale: 'The world of the Money lessons: pastel isometric gifts, envelopes and coins. Ties holiday spending to the lessons parents already watch.',
       images: [media.img('prop_giftboxes.webp'), media.img('prop_envelope.webp'), media.img('prop_coins_1.webp'), media.img('prop_calendar.webp')], status: 'proposed', likes: [],
-      comments: [], frame: { x: 0, y: 700, w: 760, h: 620 } },
+      comments: [], frame: { x: 0, y: 652, w: 784, h: 620 } },
     { id: 'dir_h4', projectId: 'prj_holiday', code: 'V4', title: 'Real life, no frame',
       rationale: 'Honest photography of families using Family Hub in their own kitchens. The cheapest to produce and the one people trust most in tests.',
       images: [media.img('ai_hub1.jpg'), media.img('hub_1.jpg'), media.img('ai_hub2.jpg'), media.img('hub_3.jpg')], status: 'proposed', likes: [],
-      comments: [], frame: { x: 840, y: 700, w: 760, h: 620 } },
+      comments: [], frame: { x: 816, y: 652, w: 784, h: 620 } },
     // Wealth Outside Wall Street
-    { id: 'dir_w1', projectId: 'prj_wows_keyart', code: 'V1', title: 'Money as material', rationale: 'Banknotes folded into the things you build a life with.', images: [media.img('prop_banknotes.webp'), media.img('prop_suitcase.webp'), media.img('prop_padlock_1.webp')], status: 'chosen', chosenBy: 'ben', chosenAt: ago(2 * D), likes: ['ben'], comments: [], frame: { x: 0, y: 0, w: 760, h: 620 } },
-    { id: 'dir_w2', projectId: 'prj_wows_keyart', code: 'V2', title: 'Time is the asset', rationale: 'Hourglasses and stopwatches: the cost of waiting.', images: [media.img('prop_hourglass_1.webp'), media.img('prop_stopwatch.webp'), media.img('prop_alarm.webp')], status: 'passed', likes: [], comments: [], frame: { x: 840, y: 0, w: 760, h: 620 } },
+    { id: 'dir_w1', projectId: 'prj_wows_keyart', code: 'V1', title: 'Money as material', rationale: 'Banknotes folded into the things you build a life with.', images: [media.img('prop_banknotes.webp'), media.img('prop_suitcase.webp'), media.img('prop_padlock_1.webp')], status: 'chosen', chosenBy: 'ben', chosenAt: ago(2 * D), likes: ['ben'], comments: [], frame: { x: 0, y: 0, w: 784, h: 620 } },
+    { id: 'dir_w2', projectId: 'prj_wows_keyart', code: 'V2', title: 'Time is the asset', rationale: 'Hourglasses and stopwatches: the cost of waiting.', images: [media.img('prop_hourglass_1.webp'), media.img('prop_stopwatch.webp'), media.img('prop_alarm.webp')], status: 'passed', likes: [], comments: [], frame: { x: 816, y: 0, w: 784, h: 620 } },
   ];
 
   const activity: Activity[] = [
@@ -695,6 +696,19 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
       { at: mlAt(58, 63), by: 'sofia', noteId: 'nte_m5', mark: 'Studio only', text: 'The narrator brought forward.' },
     ] }], suggestions: ['Make the next version from the comments', 'What changed since v2?', 'Trim the hook by half a second'] },
   ];
+  /* A project holds more than one conversation: each is about one thing, and is named by its first line. */
+  const avaMoneyMore: Record<string, AvaMessage[]> = {
+    'prj_money_lesson/ch_captions': [
+      { id: 'am_c1', role: 'user', authorId: 'eduardo', text: 'Captions for the two cut-downs', createdAt: ago(26 * 60) },
+      { id: 'am_c2', role: 'ava', text: 'Two lines each, in the lesson voice. Three fixed costs: “Three bills that never change. Know them, and the month is half planned.” Subscriptions: “$17.99 a month is $216 a year. Count the ones you forgot.”', createdAt: ago(26 * 60 - 1) },
+      { id: 'am_c3', role: 'user', authorId: 'eduardo', text: 'Shorter for Subscriptions', createdAt: ago(26 * 60 - 3) },
+      { id: 'am_c4', role: 'ava', text: '“$17.99 a month. $216 a year.”', createdAt: ago(26 * 60 - 4) },
+    ],
+    'prj_money_lesson/ch_thumbs': [
+      { id: 'am_t1', role: 'user', authorId: 'sofia', text: 'Thumbnail ideas for the hooks', createdAt: ago(3 * 24 * 60) },
+      { id: 'am_t2', role: 'ava', text: 'Three, from the props already in the project. The checklist with its last tick missing, the price tag alone on Lesson blue, and the pie with one slice pulled out.', createdAt: ago(3 * 24 * 60 - 1), parts: [{ k: 'frames', gens: mlProps.slice(0, 3) }] },
+    ],
+  };
 
 
   /* The Doc: one page per project. Tasks are lines of it, with a name and a date. */
@@ -945,7 +959,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
       },
     },
     avaOpen: false,
-    ava: { prj_money_lesson: avaMoney, ...avaTalks },
+    ava: { prj_money_lesson: avaMoney, ...avaMoneyMore, ...avaTalks },
     talks,
     boards,
     home: { eduardo: homeOf(), sofia: homeOf(), marco: homeOf(), ana: homeOf() },

@@ -31,26 +31,6 @@ export function shareTimelines(s: State, p: Project): Timeline[] {
   return sent.length ? sent : all.filter((t) => sel.versions(s, p.id, t.id).length > 0);
 }
 
-/* --- a project's videos in their folders --- */
-export interface Group { name: string; items: Timeline[] }
-
-/** Videos in their folders, in the order the project keeps them: a folder stands where its first video does, and
-    videos in no folder come last, together (name ''). A project that uses no folders is that one nameless group. */
-export function inFolders(tls: Timeline[]): Group[] {
-  const groups: Group[] = [];
-  const loose: Timeline[] = [];
-  tls.forEach((t) => {
-    if (!t.folder) { loose.push(t); return; }
-    const g = groups.find((x) => x.name === t.folder);
-    if (g) g.items.push(t); else groups.push({ name: t.folder, items: [t] });
-  });
-  if (loose.length) groups.push({ name: '', items: loose });
-  return groups;
-}
-
-/** how many folders these videos really use */
-export const folderCount = (groups: { name: string }[]) => groups.filter((g) => g.name).length;
-
 /** The timeline the Editor shows: ?tl= when it belongs to the project (and the viewer may see it), otherwise the one a
     ?note= link points into, otherwise the first. Clients only ever land on timelines sent to them. */
 export function pickTimeline(s: State, p: Project, tlParam: string | null, noteParam: string | null): Timeline | undefined {

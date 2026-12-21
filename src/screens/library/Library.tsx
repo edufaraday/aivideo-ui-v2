@@ -939,9 +939,6 @@ function NoLibrary({ wsName, studio, foreign, onNew }: { wsName: string; studio:
         ) : (
           <>
             <h1 className="lb-none-h">No folders yet</h1>
-            <p>{studio
-              ? 'A folder holds characters, voices, products, styles, brand, skills and plain files, in sections. AVA and Claude use what’s in it.'
-              : 'The studio sets one up as they make things for you.'}</p>
             {studio ? <div className="lb-none-a"><button type="button" className="btn ink" onClick={onNew}><Icon name="plus" />New folder</button></div> : null}
           </>
         )}
@@ -957,11 +954,11 @@ function NoLibrary({ wsName, studio, foreign, onNew }: { wsName: string; studio:
 function DropVeil({ veil, studio, lib }: { veil: Veil; studio: boolean; lib: { name: string; sections: { id: string; title: string; kind: SectionKind }[] } }) {
   const s = useAppState();
   let title = `Drop to add to ${lib.name}`;
-  let sub = 'On a section to file it there. Anywhere else, AVA suggests where it goes.';
+  let sub = '';
   const sec = veil.sec ? lib.sections.find((x) => x.id === veil.sec) : undefined;
   if (!studio) { title = 'Only the studio adds to this folder'; sub = ''; }
   else if (veil.item) { const it = sel.libraryItem(s, veil.item); title = `Drop to add images to ${it?.name ?? 'this item'}`; sub = ''; }
-  else if (sec && sec.kind === 'custom') { title = `Drop into ${sec.title}`; sub = 'AVA suggests what kind each thing is.'; }
+  else if (sec && sec.kind === 'custom') { title = `Drop into ${sec.title}`; sub = ''; }
   else if (sec) {
     const k = sec.kind as LibraryKind;
     const ok = !veil.media || veil.media === 'mixed' || fits(veil.media, k);

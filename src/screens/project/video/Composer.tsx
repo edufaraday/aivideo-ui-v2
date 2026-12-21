@@ -283,7 +283,6 @@ function GuestName({ focusRef, compact, open, onOpen }: { focusRef: MutableRefOb
           <label className="vv-guest-t" htmlFor="vv-guest-name">What’s your name?</label>
           <button type="button" className="btn ghost sm vv-guest-later" onClick={() => onOpen(false)}>Not now</button>
         </div>
-        <p className="vv-guest-sub" id="vv-guest-sub">It goes next to your comments, so the studio knows who said what.</p>
         <div className="vv-guest-row">
           <input
             id="vv-guest-name"
@@ -296,7 +295,6 @@ function GuestName({ focusRef, compact, open, onOpen }: { focusRef: MutableRefOb
             autoComplete="name"
             enterKeyHint="done"
             maxLength={60}
-            aria-describedby="vv-guest-sub"
           />
           <button type="submit" className="btn ink" disabled={!name.trim()}>Continue</button>
         </div>

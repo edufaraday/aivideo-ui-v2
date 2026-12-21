@@ -167,7 +167,7 @@ function AdsTable({ rows, first, openAt, onRemember }: { rows: AdRow[]; first: s
         </tbody>
       </table>
       <div className="ctx-ads-f">
-        <span>Sample numbers. The real connection comes later.</span>
+        <span />
         {best ? <button type="button" className="btn xs" onClick={() => onRemember(best)}>Remember the best</button> : null}
       </div>
     </div>
@@ -208,7 +208,6 @@ export function ContextSheet({ project: p, open, onClose, onOpenRender }: { proj
       <header className="ctx-h">
         <div>
           <b>Project context</b>
-          <span>What AVA and Claude keep in mind in {p.title.trim() || 'this project'}. It grows with the project.</span>
         </div>
         <button type="button" className="ib" onClick={onClose} aria-label="Close" title="Close  Esc"><Icon name="close" /></button>
       </header>
@@ -233,27 +232,27 @@ export function ContextSheet({ project: p, open, onClose, onOpenRender }: { proj
               ))}
             </ul>
           ) : (
-            <p className="ctx-none">Nothing yet. What you add here, and what you keep from clients’ comments, is used in everything AVA makes for this project.</p>
+            <p className="ctx-none">Nothing yet.</p>
           )}
-          <Offers notes={offers} title="From clients’ comments, not remembered yet" openAt={openAt} onRemember={(n) => actions.addContext(p.id, { text: n.body, source: 'notes', versionId: n.versionId, noteId: n.id, by: n.authorId })} />
+          <Offers notes={offers} title="From clients’ comments" openAt={openAt} onRemember={(n) => actions.addContext(p.id, { text: n.body, source: 'notes', versionId: n.versionId, noteId: n.id, by: n.authorId })} />
         </section>
 
         <section className="ctx-s">
           <h3 className="label">Sources</h3>
           <div className="ctx-src">
             <Icon name="note" size={18} />
-            <div><b>Clients’ comments and drawings</b><span>What clients say on a render is offered here to remember, with the render it was said on.</span></div>
+            <div><b>Clients’ comments and drawings</b></div>
             <Switch checked={c.fromNotes} onChange={(on) => actions.setContextSource(p.id, 'fromNotes', on)} label="Offer clients’ comments" />
           </div>
           <div className="ctx-src">
             <Icon name="filter" size={18} />
-            <div><b>Meta Ads results</b><span>How each render does as an ad, so the next one starts from what worked.</span></div>
+            <div><b>Meta Ads results</b></div>
             <Switch checked={c.ads} onChange={(on) => actions.setContextSource(p.id, 'ads', on)} label="Use Meta Ads results" />
           </div>
           {c.ads ? (
             ads.length ? (
               <AdsTable rows={ads} first="Render" openAt={(id) => openAt(id)} onRemember={(best) => actions.addContext(p.id, { text: `${best.name} keeps ${best.hook}% of viewers past three seconds, the best of ${ads.length} renders (sample numbers).`, source: 'ads', versionId: best.v.id })} />
-            ) : <p className="ctx-none">Results appear here once this project has a render running as an ad.</p>
+            ) : <p className="ctx-none">No results yet.</p>
           ) : null}
         </section>
       </div>
@@ -274,7 +273,6 @@ function FromFolder({ folder, onOpen }: { folder: Folder; onOpen: () => void }) 
         <Icon name="folder" size={18} />
         <span>
           <b className="ellipsis">From the folder {folder.name}</b>
-          <small>{has ? `Used here too, and in ${n === 1 ? 'no other project yet' : n === 2 ? 'the other project in it' : `the other ${n - 1} projects in it`}.` : 'The folder keeps no context yet. What you add there is used in every project in it.'}</small>
         </span>
         <Icon name="chevronRight" size={14} />
       </button>
@@ -328,7 +326,6 @@ export function FolderContextSheet({ folder: f, open, onClose }: { folder: Folde
       <header className="ctx-h">
         <div>
           <b>Folder context</b>
-          <span>What AVA and Claude keep in mind in every project in {f.name}.{projects.length > 1 ? ` ${projects.length} projects share it.` : ''}</span>
         </div>
         <button type="button" className="ib" onClick={onClose} aria-label="Close" title="Close  Esc"><Icon name="close" /></button>
       </header>
@@ -347,15 +344,14 @@ export function FolderContextSheet({ folder: f, open, onClose }: { folder: Folde
               {c.entries.map((e) => <Entry key={e.id} holder={f.id} e={e} openAt={openAt} where={title(e.projectId)} />)}
             </ul>
           ) : (
-            <p className="ctx-none">Nothing yet. What you add here is used in every project in this folder, on top of what each project knows by itself.</p>
+            <p className="ctx-none">Nothing yet.</p>
           )}
-          <Offers notes={offers} title="From clients’ comments in this folder, not remembered yet" openAt={openAt} where={(n) => title(n.projectId)} onRemember={(n) => actions.addContext(f.id, { text: n.body, source: 'notes', versionId: n.versionId, noteId: n.id, by: n.authorId, projectId: n.projectId })} />
+          <Offers notes={offers} title="From clients’ comments" openAt={openAt} where={(n) => title(n.projectId)} onRemember={(n) => actions.addContext(f.id, { text: n.body, source: 'notes', versionId: n.versionId, noteId: n.id, by: n.authorId, projectId: n.projectId })} />
         </section>
 
         {learned.length ? (
           <section className="ctx-s">
             <h3 className="label">In its projects</h3>
-            <p className="ctx-none">What each project knows by itself. Share any of it, and every project in the folder uses it.</p>
             {learned.map(({ p, pc }) => (
               <div key={p.id} className="ctx-p">
                 <button type="button" className="ctx-p-h" onClick={() => { onClose(); navigate(routes.doc(p.id)); }} title="Open this project">
@@ -383,18 +379,18 @@ export function FolderContextSheet({ folder: f, open, onClose }: { folder: Folde
           <h3 className="label">Sources</h3>
           <div className="ctx-src">
             <Icon name="note" size={18} />
-            <div><b>Clients’ comments and drawings</b><span>What clients say on any render in this folder is offered here, to remember for all of it.</span></div>
+            <div><b>Clients’ comments and drawings</b></div>
             <Switch checked={c.fromNotes} onChange={(on) => actions.setContextSource(f.id, 'fromNotes', on)} label="Offer clients’ comments" />
           </div>
           <div className="ctx-src">
             <Icon name="filter" size={18} />
-            <div><b>Meta Ads results</b><span>How the folder’s renders do as ads, side by side, so every project starts from what worked.</span></div>
+            <div><b>Meta Ads results</b></div>
             <Switch checked={c.ads} onChange={(on) => actions.setContextSource(f.id, 'ads', on)} label="Use Meta Ads results" />
           </div>
           {c.ads ? (
             ads.length ? (
               <AdsTable rows={ads} first="Render" openAt={(id) => openAt(id)} onRemember={(best) => actions.addContext(f.id, { text: `${best.name} keeps ${best.hook}% of viewers past three seconds, the best in this folder (sample numbers).`, source: 'ads', versionId: best.v.id, projectId: best.v.projectId })} />
-            ) : <p className="ctx-none">Results appear here once a project in this folder has a render running as an ad.</p>
+            ) : <p className="ctx-none">No results yet.</p>
           ) : null}
         </section>
       </div>

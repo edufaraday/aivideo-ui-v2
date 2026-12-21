@@ -234,3 +234,7 @@
 .sh-banner .btn { min-height: 26px; height: 26px; padding: 0 10px; font-size: 12.5px; background: rgb(255 255 255 / .06); box-shadow: none; color: var(--ink-2); }
 .sh-banner .btn:hover { background: rgb(255 255 255 / .1); color: var(--ink); }
 :root[data-theme="light"] .sh-banner .btn { background: rgb(0 0 0 / .05); }
+
+/* The studio looking at a link: one way back in the bar, and what the video is not, when it is not in the link. */
+.sh-exit { gap: 6px; }
+.sh-flag { flex: none; padding: 4px 10px; border-radius: 999px; background: rgb(255 255 255 / .06); color: var(--ink-2); font-size: 12px; font-weight: 550; white-space: nowrap; }

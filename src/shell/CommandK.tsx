@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { actions, fmtTime, getState, sel, useAppState, VIEWERS } from '@/data/store';
 import type { Note, Person, Project, State, Version } from '@/data/types';
 import { match, navigate, routes, useLocation } from '@/app/router';
-import { openPath, viewPath } from '@/app/open';
+import { openPath, startProject } from '@/app/open';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
 import { Timecode } from '@/ui/parts';
@@ -94,16 +94,8 @@ function buildActions(s: State, path: string): Action[] {
   const here = (to: string) => (to === '/' ? path === '/' : path.startsWith(to));
   const A: Action[] = [];
 
-  // a project starts by being written in, drawn on or cut: each of the three opens blank, at once
-  if (studio) {
-    const blank = (view: 'doc' | 'canvas' | 'editor') => () => {
-      const id = actions.createProject({ title: 'Untitled', kind: 'ad', brief: '', canvas: view === 'canvas' });
-      navigate(viewPath(id, view));
-    };
-    A.push({ id: 'new', label: 'New Doc', icon: 'doc', keys: 'create start add make new project brief page write blank', run: blank('doc') });
-    A.push({ id: 'new-canvas', label: 'New Canvas', icon: 'frame', keys: 'create start add make new project board moodboard storyboard blank', run: blank('canvas') });
-    A.push({ id: 'new-editor', label: 'New edit', icon: 'film', keys: 'create start add make new project video editor timeline cut blank', run: blank('editor') });
-  }
+  // a new project, at once, in the Editor
+  if (studio) A.push({ id: 'new', label: 'New project', icon: 'plus', keys: 'create start add make new project video editor timeline doc canvas blank', run: () => { startProject(); } });
   if (!guest) {
     // the chat: the project's panel on a computer, a sheet on a phone
     if (isPhone()) {
@@ -373,7 +365,6 @@ function Palette({ onClose }: { onClose: () => void }) {
         ) : (
           <div className="ck-empty" id="ck-list">
             <b>No matches for “{q.trim()}”</b>
-            <span>{guest ? 'Try “view as”.' : 'Try a project name, words from a comment, a timecode like 1:06, or an ID.'}</span>
           </div>
         )}
 

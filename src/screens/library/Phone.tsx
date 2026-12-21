@@ -136,7 +136,6 @@ export function PhoneLibrary({
       {!ordered.length ? (
         <div className="lb-m-start">
           <b>{studio ? 'Start with a section' : 'Nothing in this folder yet'}</b>
-          <span>{studio ? 'A section holds one kind of thing, or anything if it’s custom.' : 'The studio adds to it as they make things for you.'}</span>
           {studio ? (
             <div className="lb-m-kinds">
               {SECTION_KINDS.map((k) => (
@@ -181,7 +180,7 @@ export function PhoneLibrary({
               <span>{elsewhere.n} in {elsewhere.name}.</span>
               <button type="button" className="btn" onClick={elsewhere.open}>Open {elsewhere.name}</button>
             </>
-          ) : <span>Search looks at names, what AVA and Claude read, and tags.</span>}
+          ) : null}
         </div>
       )}
 
@@ -233,7 +232,6 @@ export function PhoneLibrary({
               </button>
             ))}
           </div>
-          <p className="lb-meta lb-m-add-n">To make a character, a voice or anything else, use Add in its section.</p>
         </div>
         <span aria-hidden="true" />
       </Sheet>

@@ -642,13 +642,11 @@ export function MediaTab({ project: p, where, cols, apiRef, uploadRef }: {
         {nothingAtAll ? (
           <div className="md-empty">
             <b>No media in this project yet</b>
-            <span>Describe a shot below, or bring in your own pictures, clips and sound.</span>
             <button type="button" className="btn sm" onClick={() => fileRef.current?.click()}><Icon name="upload" />Upload files</button>
           </div>
         ) : folderEmpty ? (
           <div className="md-empty">
             <b>{nameOf(folder!)} is empty</b>
-            <span>Drop files here, or generate with it open.</span>
             <button type="button" className="btn sm" onClick={() => removeFolder(folder!)}><Icon name="trash" />Remove folder</button>
           </div>
         ) : deep && !shown.length && !pend.length && !subs.length ? (

@@ -1,7 +1,7 @@
 /* What a link opens. A link is one of two things (see model.ts), and the page says which:
    /share/:shareId/:timelineId/vN is one draft: that version of that video with its notes, under a bar that names
    it. No other version, no other video, no way into the rest of the project.
-   /share/:shareId is all videos: with more than one it opens on the page of folders and videos (ShareList); a video
+   /share/:shareId is all videos: with more than one it opens on the page of videos (ShareList); a video
    opened from there is /share/:shareId/:timelineId, with the way back, its place in the set and the next one.
    The page is the studio's player with less on it: no navigation, media panel, timeline or chat. The notes are
    the panel on the right; a drawing shows on the frame when its note is opened.
@@ -21,7 +21,6 @@ import { approvedIdOf, chooseVersion, isOpen, notesFor, reviewIdOf, shareTimelin
 import { usePhone } from '@/screens/project/video/hooks';
 import { ShareList } from './ShareList';
 import { BRIEF, BriefLink, hasBrief } from './brief';
-import { inFolders } from './model';
 import './share.css';
 
 export function Share({ shareId, timelineId, draft }: { shareId: string; timelineId?: string; /** "v3": the link is to that one draft */ draft?: string }) {
@@ -41,8 +40,8 @@ export function Share({ shareId, timelineId, draft }: { shareId: string; timelin
     return <SharePreview key={dv.id} project={p} tl={t} set={[]} pin={dv.n} />;
   }
 
-  // the videos in the link, in the order its page shows them (folder by folder)
-  const visible = inFolders(shareTimelines(s, p)).flatMap((g) => g.items);
+  // the videos in the link, in the order its page shows them
+  const visible = shareTimelines(s, p);
   const written = hasBrief(s, p.id);
   // the brief: asked for by name, or all there is to see so far
   if (timelineId === BRIEF || (!timelineId && !visible.length && written && s.viewer.role !== 'studio')) return <ShareBrief project={p} videos={visible.length} />;
@@ -72,7 +71,7 @@ function ShareBrief({ project: p, videos }: { project: Project; videos: number }
     ...(guest ? ['sep' as const, { label: 'Leave guest preview', icon: 'logout', onSelect: () => { actions.viewAs('studio'); navigate(routes.doc(p.id)); } }] : []),
   ];
   return (
-    <div className={`sh sh-doc${studio ? ' has-banner' : ''}${phone ? ' m' : ''}`} data-id={p.id}>
+    <div className={`sh sh-doc${phone ? ' m' : ''}`} data-id={p.id}>
       <header className="sh-bar glass">
         <div className="sh-l">
           {phone && videos ? (
@@ -88,23 +87,15 @@ function ShareBrief({ project: p, videos }: { project: Project; videos: number }
           <h1 className="sh-title ellipsis" title={p.title}>{p.title}</h1>
         </div>
         <div className="sh-r">
-          {!phone ? <span className="sh-who">Reviewing as <b>{name}</b></span> : null}
+          {studio ? <ExitPreview to={routes.doc(p.id)} phone={phone} /> : !phone ? <span className="sh-who">Reviewing as <b>{name}</b></span> : null}
           {guest && !phone ? (
-            <button type="button" className="btn xs ghost" title="This prototype lets you step into a guest’s shoes; this takes you back" onClick={() => { actions.viewAs('studio'); navigate(routes.doc(p.id)); }}>
+            <button type="button" className="btn xs ghost" onClick={() => { actions.viewAs('studio'); navigate(routes.doc(p.id)); }}>
               Leave guest preview
             </button>
           ) : null}
           <Menu align="end" width={260} items={more} trigger={(t) => <button type="button" className="ib sh-more" {...t} aria-label="More"><Icon name="more" /></button>} />
         </div>
       </header>
-
-      {studio ? (
-        <div className="sh-banner" role="note">
-          <Icon name="eye" size={16} />
-          <span>{phone ? 'This is what the link opens.' : 'This is what the link to the brief opens: the page to read, with a comment on any line.'}</span>
-          <button type="button" className="btn xs line" onClick={() => navigate(routes.doc(p.id))}>{phone ? 'Back' : 'Back to the project'}</button>
-        </div>
-      ) : null}
 
       <div className="sh-body">
         <DocView project={p} readOnly share />
@@ -153,8 +144,7 @@ function SharePreview({ project: p, tl, set, pin }: {
   const prev = at > 0 ? set[at - 1] : undefined;
   const next = at >= 0 && at < set.length - 1 ? set[at + 1] : undefined;
   const to = (t: Timeline) => routes.share(p.shareId ?? '', { tl: t.id });
-  // where it stands: its folder inside the set; the project when it is shared alone
-  const place = several && tl?.folder ? tl.folder : p.title;
+  const place = p.title;
 
   const approve = () => {
     if (!v) return;
@@ -197,7 +187,7 @@ function SharePreview({ project: p, tl, set, pin }: {
     : <Link to="/" className="sh-logo" aria-label="aivideo.com, Home"><Logo height={phone ? 11 : 14} /></Link>;
 
   return (
-    <div className={`sh${studio ? ' has-banner' : ''}${phone ? ' m' : ''}`} data-id={p.id} data-link={one ? 'draft' : 'all'}>
+    <div className={`sh${phone ? ' m' : ''}`} data-id={p.id} data-link={one ? 'draft' : 'all'}>
       <header className="sh-bar glass">
         <div className="sh-l">
           {phone && several ? (
@@ -263,9 +253,10 @@ function SharePreview({ project: p, tl, set, pin }: {
             </nav>
           ) : null}
           {!one && hasBrief(s, p.id) ? <BriefLink project={p} phone={phone} /> : null}
-          {!phone ? <span className="sh-who">Reviewing as <b>{name}</b></span> : null}
+          {unsent ? <span className="sh-flag">Not in the link</span> : null}
+          {studio ? <ExitPreview to={backToProject} phone={phone} /> : !phone ? <span className="sh-who">Reviewing as <b>{name}</b></span> : null}
           {guest && !phone ? (
-            <button type="button" className="btn xs ghost" title="This prototype lets you step into a guest’s shoes; this takes you back" onClick={() => { actions.viewAs('studio'); navigate(routes.project(p.id)); }}>
+            <button type="button" className="btn xs ghost" onClick={() => { actions.viewAs('studio'); navigate(routes.project(p.id)); }}>
               Leave guest preview
             </button>
           ) : null}
@@ -282,20 +273,6 @@ function SharePreview({ project: p, tl, set, pin }: {
           ) : null}
         </div>
       </header>
-
-      {studio ? (
-        <div className="sh-banner" role="note">
-          <Icon name="eye" size={16} />
-          <span>
-            {one
-              ? (phone ? 'This is what the link opens.' : `This is what the link to this draft opens: ${named && tl ? `${tl.name} ` : ''}v${v?.n ?? pin}, with its comments.`)
-              : unsent && tl
-                ? (phone ? `${named ? tl.name : 'This video'} isn’t in the link.` : `${named ? tl.name : 'This video'} isn’t in the link to all videos yet. Once you tick it in Share, it opens like this.`)
-                : phone ? 'This is what the link opens.' : `This is what the link to all videos opens${several ? ' when this video is picked' : ''}. Comments kept to the studio are hidden.`}
-          </span>
-          <button type="button" className="btn xs line" onClick={() => navigate(backToProject)}>{phone ? 'Back' : 'Back to the project'}</button>
-        </div>
-      ) : null}
 
       <div className="sh-body">
         <VideoView project={p} mode="share" timelineId={tl?.id} pin={pin} />
@@ -319,5 +296,14 @@ function ShareNotFound({ guest, locked }: { guest: boolean; locked?: boolean }) 
         </div>
       </div>
     </div>
+  );
+}
+
+/** The studio looking at what a link opens: one way back, in the bar. */
+export function ExitPreview({ to, phone }: { to: string; phone: boolean }) {
+  return (
+    <button type="button" className="btn xs line sh-exit" onClick={() => navigate(to)} title="Back to the project">
+      <Icon name="eye" size={14} />{phone ? 'Exit' : 'Exit preview'}
+    </button>
   );
 }

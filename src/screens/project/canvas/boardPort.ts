@@ -10,6 +10,17 @@ import type { CanvasStageHandle } from '@/canvaskit';
 /** content sits below the title block from this line down (the title block is capped so it always ends above it) */
 export const BOARD_Y = 248;
 
+/* The board's layout system. Everything the product lays out by itself sits on it, so a board reads as one page
+   whatever is on it: one measure, two halves, one gutter.
+   - A frame (a direction, the storyboard, the empty board's ways in) is a half wide; the title block too.
+   - Frames stand one gutter apart, across and down.
+   - Pictures that land on the board come four, three or two across a half, by their shape. */
+export const GUTTER = 32;
+export const MEASURE = 1600;
+export const HALF = (MEASURE - GUTTER) / 2;
+/** the width of one of n equal things across a half, a gutter apart */
+export const across = (n: number) => Math.floor((HALF - GUTTER * (n - 1)) / n);
+
 /* ---------- the stage of the canvas that is open for a project ---------- */
 
 const stages = new Map<string, () => CanvasStageHandle | null>();

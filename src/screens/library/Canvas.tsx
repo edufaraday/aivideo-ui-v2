@@ -587,9 +587,6 @@ function EmptyBoard({ studio, onAdd }: { studio: boolean; onAdd: (k: SectionKind
   return (
     <div className="lb-emptyb" data-ck-bounds="" style={{ left: EMPTY_CARD.x, top: EMPTY_CARD.y, width: EMPTY_CARD.w }}>
       <b>{studio ? 'Start with a section' : 'Nothing in this folder yet'}</b>
-      <span>{studio
-        ? 'A section holds one kind of thing, or anything if it’s custom. Pick one here or with Library Section on the left, or drop files anywhere.'
-        : 'The studio adds to it as they make things for you. You can still leave a comment or a stamp.'}</span>
       {studio ? (
         <div className="lb-emptyb-k">
           {SECTION_KINDS.map((k) => (
