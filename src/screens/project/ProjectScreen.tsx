@@ -14,6 +14,7 @@ import { copyText, toast } from '@/ui/toast';
 import { NavIcon } from '@/ui/NavIcon';
 import { NavToggle } from '@/shell/Sidebar';
 import { SidePanel, SideToggle } from '@/shell/SidePanel';
+import { side, useSide } from '@/shell/side';
 import { openSaveFormat } from '@/shell/events';
 import { usePhone } from '@/ava/AvaPanel';
 import { MiniFrame } from '@/ui/MiniFrame';
@@ -78,6 +79,21 @@ function RenderLinks({ project: p }: { project: Project }) {
   return null;
 }
 
+/** The comments of the cut on screen, one click away: the word opens the side panel on them. */
+function CommentsButton({ project: p, timelineId }: { project: Project; timelineId?: string }) {
+  const s = useAppState();
+  const st = useSide();
+  const latest = timelineId ? sel.latest(s, p.id, timelineId) : undefined;
+  const open = (n: { status: string }) => n.status === 'open' || n.status === 'claude';
+  const n = (timelineId ? sel.cutNotes(s, timelineId).filter(open).length : 0) + (latest ? sel.notes(s, p.id, latest.id).filter(open).length : 0);
+  const on = st.open && st.tab === 'notes';
+  return (
+    <button type="button" className="ptb-ver cm-btn" aria-pressed={on} onClick={() => (on ? side.setOpen(false) : side.show('notes'))} title="What was said about this cut">
+      <Icon name="note" size={15} />Comments{n ? <span>{n}</span> : null}
+    </button>
+  );
+}
+
 export function ProjectTopBar({ project: p, view }: { project: Project; view: ProjectViewName }) {
   const phone = usePhone();
   const s = useAppState();
@@ -139,11 +155,8 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
         )}
         {/* the project, what it has made, what it knows */}
         {desk ? <RenderHistory project={p} /> : null}
-        {desk ? (
-          <button type="button" className="ptb-ver ctx-btn" onClick={() => setContext(true)} aria-haspopup="dialog" title="What this project knows: instructions, what clients said, what worked">
-            <Icon name="context" size={15} />Context{ctxCount ? <span>{ctxCount}</span> : null}
-          </button>
-        ) : view === 'video' && versions.length ? (
+        {desk && view === 'video' ? <CommentsButton project={p} timelineId={tl?.id} /> : null}
+        {!desk && view === 'video' && versions.length ? (
           <Menu
             width={340}
             items={[
@@ -198,6 +211,8 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
               ...[...doc.history].reverse().map((h) => ({ label: `As ${sel.person(s, h.by).short} left it`, hint: fmtAgoLong(h.at), checked: h.id === snap?.id, onSelect: () => setQuery({ h: h.id }) })),
               'sep' as const,
             ] : []),
+            // what the project knows (instructions, what was said on renders, what worked): asked for now and then
+            ...(studio ? [{ label: 'Project context', icon: 'context', hint: ctxCount ? String(ctxCount) : undefined, onSelect: () => setContext(true) }, 'sep' as const] : []),
             { label: sel.isPinned(s, p.id) ? 'Unpin' : 'Pin for me', icon: 'pin', onSelect: () => actions.togglePin(p.id) },
             { label: sel.isFavorite(s, p.id) ? 'Remove from favourites' : 'Add to favourites', icon: 'star', onSelect: () => actions.toggleFavorite(p.id) },
             // what worked once is worth making again: the project becomes a template on Home

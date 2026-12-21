@@ -145,8 +145,8 @@ function EmptyStage({ project: p, tl, mode, tabs }: { project: Project; tl?: Tim
           ) : null}
         </div>
       </section>
-      <aside className="vv-panel" aria-label="Notes">
-        <p className="vv-panel-none">Notes appear here once there’s a version to watch.</p>
+      <aside className="vv-panel" aria-label="Comments">
+        <p className="vv-panel-none">Comments appear here once there’s a version to watch.</p>
       </aside>
     </>
   );
@@ -752,7 +752,7 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, inline, 
       </section>
 
       {inline ? (
-        <aside className={`vv-panel${typing ? ' typing' : ''}`} aria-label="Notes">
+        <aside className={`vv-panel${typing ? ' typing' : ''}`} aria-label="Comments">
           {notesEl}
           {composerEl}
         </aside>

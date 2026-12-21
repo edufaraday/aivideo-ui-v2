@@ -227,7 +227,7 @@ function LineNotes({ p, blockId, notes, anchor, onClose }: { p: Project; blockId
     setText('');
   };
   return createPortal(
-    <div ref={ref} className="dv-notes" role="dialog" aria-label="Notes on this line" style={{ left, top, width: w }}>
+    <div ref={ref} className="dv-notes" role="dialog" aria-label="Comments on this line" style={{ left, top, width: w }}>
       {open.map((n) => {
         const a = sel.person(s, n.authorId);
         return (
@@ -249,7 +249,7 @@ function LineNotes({ p, blockId, notes, anchor, onClose }: { p: Project; blockId
       ) : (
         <form className="dv-note-f" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <textarea
-            className="dv-note-in" rows={1} autoFocus value={text} placeholder={open.length ? 'Reply' : 'Note on this line'} aria-label={open.length ? 'Reply' : 'Note on this line'}
+            className="dv-note-in" rows={1} autoFocus value={text} placeholder={open.length ? 'Reply' : 'Comment on this line'} aria-label={open.length ? 'Reply' : 'Comment on this line'}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
           />
@@ -900,7 +900,7 @@ export function DocView({ project: p, readOnly = false, share = false }: {
                 {!snap ? (
                   <button
                     key="note" type="button" className={`dv-pin${mine.length ? ' has' : ''}`} contentEditable={false}
-                    aria-label={mine.length ? `${mine.length} ${mine.length === 1 ? 'note' : 'notes'} on this line` : 'Note on this line'} title={mine.length ? undefined : 'Note on this line'}
+                    aria-label={mine.length ? `${mine.length} ${mine.length === 1 ? 'comment' : 'comments'} on this line` : 'Comment on this line'} title={mine.length ? undefined : 'Comment on this line'}
                     onClick={() => addNote(b.id)}
                   >{mine.length > 1 ? mine.length : mine.length ? '' : <Icon name="note" size={15} />}</button>
                 ) : null}
@@ -985,7 +985,7 @@ export function DocView({ project: p, readOnly = false, share = false }: {
           <button type="button" className="ib sm dv-bar-fmt" aria-label="Heading" title="Heading" onClick={() => { const b = blocks.find((x) => x.id === bar.blockId); const el = lineEl(bar.blockId); if (b && el) actions.docPatch(p.id, b.id, { type: b.type === 'h' ? 'p' : 'h', html: clean(el.innerHTML) }); setBar(null); }}><Icon name="heading" size={16} /></button>
           <button type="button" className="ib sm dv-bar-fmt" aria-label="Task" title="Task" onClick={() => { const b = blocks.find((x) => x.id === bar.blockId); const el = lineEl(bar.blockId); if (b && el) actions.docPatch(p.id, b.id, { type: b.type === 'task' ? 'p' : 'task', html: clean(el.innerHTML) }); setBar(null); }}><Icon name="checkCircle" size={16} /></button>
           <span className="dv-bar-sep" />
-          <button type="button" className="ib sm" aria-label="Note on this line" title="Note" onClick={() => { const id = bar.blockId; setBar(null); window.getSelection()?.removeAllRanges(); addNote(id); }}><Icon name="note" size={16} /></button>
+          <button type="button" className="ib sm" aria-label="Comment on this line" title="Note" onClick={() => { const id = bar.blockId; setBar(null); window.getSelection()?.removeAllRanges(); addNote(id); }}><Icon name="note" size={16} /></button>
         </div>,
         document.body,
       ) : null}

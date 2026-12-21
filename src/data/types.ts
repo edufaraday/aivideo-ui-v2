@@ -191,6 +191,9 @@ export interface Note {
   replies: Reply[];
   /** a note on a line of the Doc instead of a moment of a video (versionId is '' and t is 0 then) */
   blockId?: string;
+  /** a comment drawn in the Editor on a cut that is not rendered yet: it waits on its timeline (versionId is '')
+      and joins the next render of it, so it stays with the picture it was made on */
+  tlId?: string;
 }
 
 /* ---------- the Doc: one page per project. The brief, the script, the plan: whatever needs writing down. ---------- */

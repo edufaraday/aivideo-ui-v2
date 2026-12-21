@@ -18,7 +18,7 @@ type Tab = 'open' | 'all';
 
 export const NotesPanel = memo(function NotesPanel({
   project: p, version: v, versions, mode, full, allNotes, listNotes, tab, onTab, fixed, compareWith,
-  selectedId, nowId, onSelect, onSeek, onGoNote, onGoVersion, compact, onNeedName, shareTl, reviewId,
+  selectedId, nowId, onSelect, onSeek, onGoNote, onGoVersion, compact, onNeedName, shareTl, reviewId, cut,
 }: {
   project: Project;
   version: Version;
@@ -45,6 +45,9 @@ export const NotesPanel = memo(function NotesPanel({
   shareTl?: string;
   /** the version this video sent for review: a review link needs no ?v= for it */
   reviewId?: string;
+  /** in the Editor the list is about the cut on screen: its latest render, when there is one, and what was said
+      on the cut since */
+  cut?: { rendered: boolean };
 }) {
   const s = useAppState();
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -84,10 +87,10 @@ export const NotesPanel = memo(function NotesPanel({
     <>
       <header className="vv-ph">
         <div className="vv-ph-row">
-          <h2 className="t-h3">Notes</h2>
+          <h2 className="t-h3">Comments</h2>
           <Segmented<Tab>
             size="sm"
-            label="Which notes"
+            label="Which comments"
             value={tab}
             onChange={onTab}
             options={[
@@ -110,7 +113,7 @@ export const NotesPanel = memo(function NotesPanel({
         onWheel={() => { touched.current = performance.now(); }}
         onTouchMove={() => { touched.current = performance.now(); }}
       >
-        {!compareWith ? (
+        {!compareWith && (!cut || cut.rendered) ? (
           <VersionCard s={s} v={v} versions={versions} mode={mode} full={full} open={cardOpen} onToggle={() => setCardOpen((o) => !o)} onGoNote={onGoNote} />
         ) : null}
 
@@ -159,7 +162,7 @@ export const NotesPanel = memo(function NotesPanel({
         ) : null}
 
         {listNotes.length ? (
-          <ul className="vv-notes" aria-label={`Notes on v${v.n}`}>
+          <ul className="vv-notes" aria-label={cut ? 'Comments on this cut' : `Comments on v${v.n}`}>
             {listNotes.map((n) => (
               <li key={n.id}>
                 <NoteItem
@@ -190,13 +193,15 @@ export const NotesPanel = memo(function NotesPanel({
           <div className="vv-none">
             {allNotes.length ? (
               <>
-                <p>Nothing open on v{v.n}.</p>
+                <p>{cut ? 'Nothing open on this cut.' : `Nothing open on v${v.n}.`}</p>
                 <button type="button" className="link" onClick={() => onTab('all')}>Show all {allNotes.length}</button>
               </>
             ) : (
               <>
-                <p>No notes on v{v.n} yet.</p>
-                {compact ? (
+                <p>{cut ? 'No comments on this cut yet.' : `No comments on v${v.n} yet.`}</p>
+                {cut ? (
+                  <p className="faint">Press the pencil and draw on the picture, or write one below.</p>
+                ) : compact ? (
                   <p className="faint">Pause on a moment and write one below. Tap the pen to draw on the frame.</p>
                 ) : (
                   <p className="faint">Pause on a moment and write one below. <kbd>N</kbd></p>
@@ -250,7 +255,7 @@ function VersionCard({ s, v, versions, mode, full, open, onToggle, onGoNote, sin
                   {showRef && ref ? (
                     <button type="button" className="vv-ref" onClick={() => onGoNote(ref)} data-id={ref.id}>
                       <Icon name="reply" size={13} />
-                      {sel.person(s, ref.authorId).short}’s note at <span className="mono">{fmtTime(ref.t)}</span>
+                      {sel.person(s, ref.authorId).short}’s comment at <span className="mono">{fmtTime(ref.t)}</span>
                     </button>
                   ) : null}
                 </li>
@@ -308,7 +313,7 @@ function NoteItem({ s, n, project: p, version: v, versions, mode, full, selected
   const resolve = () => {
     const prev = n.status;
     actions.setNoteStatus(n.id, 'resolved');
-    toast(`Resolved ${a.short}’s note at ${fmtTime(n.t)}`, { action: { label: 'Undo', run: () => actions.setNoteStatus(n.id, prev) } });
+    toast(`Resolved ${a.short}’s comment at ${fmtTime(n.t)}`, { action: { label: 'Undo', run: () => actions.setNoteStatus(n.id, prev) } });
   };
 
   // a guest names themselves once (in the composer) before their words go on the record
@@ -327,15 +332,15 @@ function NoteItem({ s, n, project: p, version: v, versions, mode, full, selected
     const base = mode === 'share' && p.shareId
       ? routes.share(p.shareId, { t: n.t, note: n.id, tl: shareTl }) + (reviewId !== v.id ? `&v=${v.n}` : '')
       : routes.project(p.id, { tl: shareTl, v: v.n, t: n.t, note: n.id });
-    void copyText(siteRoot() + base, 'Link to this note copied');
+    void copyText(siteRoot() + base, 'Link to this comment copied');
   };
 
   const menu = [
-    { label: 'Copy link to this note', icon: 'link', onSelect: link },
-    { label: 'Copy note ID', icon: 'copy', hint: n.id, onSelect: () => void copyText(n.id, 'Note ID copied') },
+    { label: 'Copy link to this comment', icon: 'link', onSelect: link },
+    { label: 'Copy comment ID', icon: 'copy', hint: n.id, onSelect: () => void copyText(n.id, 'Comment ID copied') },
     // what a client said can become something the project knows
     ...(s.viewer.role === 'studio' && mode !== 'share' ? ['sep' as const, { label: 'Remember for this project', icon: 'context', onSelect: () => rememberNote(n) }] : []),
-    ...(own ? ['sep' as const, { label: 'Edit note', icon: 'text', onSelect: () => onEdit(true) }] : []),
+    ...(own ? ['sep' as const, { label: 'Edit comment', icon: 'text', onSelect: () => onEdit(true) }] : []),
   ];
 
   return (
@@ -356,7 +361,7 @@ function NoteItem({ s, n, project: p, version: v, versions, mode, full, selected
           align="end"
           width={260}
           items={menu}
-          trigger={(t) => <button type="button" className="ib sm vv-n-more" {...t} aria-label={`More for ${a.short}’s note`}><Icon name="more" /></button>}
+          trigger={(t) => <button type="button" className="ib sm vv-n-more" {...t} aria-label={`More for ${a.short}’s comment`}><Icon name="more" /></button>}
         />
       </header>
 
@@ -369,8 +374,9 @@ function NoteItem({ s, n, project: p, version: v, versions, mode, full, selected
           </p>
         )}
 
-        {n.drawing?.length || n.visibility === 'studio' ? (
+        {n.drawing?.length || n.visibility === 'studio' || n.tlId ? (
           <div className="vv-n-meta">
+            {n.tlId ? <span className="vv-meta" title="This comment was made on the cut. It joins the next render of this timeline."><Icon name="render" size={14} />Joins the next render</span> : null}
             {n.drawing?.length ? (
               <button type="button" className="vv-meta" onClick={() => onSelect(n.id)} aria-label={`Show ${a.short}’s drawing on the frame`}>
                 <Icon name="draw" size={14} />Drawing
@@ -384,14 +390,14 @@ function NoteItem({ s, n, project: p, version: v, versions, mode, full, selected
           {n.status === 'open' ? (
             <>
               {full ? (
-                <button type="button" className="btn line xs vv-fix-ava" onClick={() => fixWithAva(n, { goToEditor: true })} title="Opens the Editor; AVA makes the next version from this note">
+                <button type="button" className="btn line xs vv-fix-ava" onClick={() => fixWithAva(n, { goToEditor: true })} title="Opens the Editor; AVA makes the next version from this comment">
                   <AvaGlyph size={13} />Fix with AVA
                 </button>
               ) : null}
               {canResolve ? <button type="button" className="btn ghost xs" onClick={resolve}><Icon name="check" />Resolve</button> : null}
             </>
           ) : n.status === 'claude' ? (
-            <span className="vv-with-claude" title="The next version is being made with this note">
+            <span className="vv-with-claude" title="The next version is being made with this comment">
               <span className="vv-spin" aria-hidden="true"><AvaGlyph size={13} /></span>Being fixed
             </span>
           ) : n.status === 'fixed' && fixedV ? (
@@ -510,7 +516,7 @@ export function EditBody({ n, onDone }: { n: Note; onDone: () => void }) {
           if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); }
           if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onDone(); }
         }}
-        aria-label="Edit note. Enter saves, Escape cancels"
+        aria-label="Edit comment. Enter saves, Escape cancels"
       />
       <div className="vv-edit-row">
         <button type="button" className="btn ghost xs" onClick={onDone}>Cancel</button>

@@ -123,7 +123,7 @@ function buildActions(s: State, path: string): Action[] {
       A.push({ id: 'go-doc', label: 'Go to Doc', icon: 'doc', keys: `go open doc page brief script tasks ${name}`, run: () => navigate(routes.doc(p.id)) });
     }
     if (inP.view !== 'video' && (studio || p.versionIds.length)) {
-      A.push({ id: 'go-editor', label: 'Go to Editor', icon: 'film', keys: `go open editor video player notes cut ${name}`, run: () => navigate(routes.project(p.id)) });
+      A.push({ id: 'go-editor', label: 'Go to Editor', icon: 'film', keys: `go open editor video player comments cut ${name}`, run: () => navigate(routes.project(p.id)) });
     }
     if (studio && inP.view !== 'canvas') {
       A.push({ id: 'go-canvas', label: 'Go to Canvas', icon: 'frame', keys: `go open canvas board directions ${name}`, run: () => navigate(routes.canvas(p.id)) });
@@ -139,17 +139,9 @@ function buildActions(s: State, path: string): Action[] {
     });
     A.push({ id: 'copy-mcp', label: 'Copy the AIVideo MCP address', icon: 'link', keys: 'connect mcp server url install setup', run: () => void copyText(MCP_URL, 'MCP address copied') });
   }
-  A.push({
-    id: 'theme', label: dark ? 'Switch to light appearance' : 'Switch to dark appearance', icon: dark ? 'sun' : 'moon',
-    keys: 'toggle appearance theme dark light mode', run: () => actions.setTheme(dark ? 'light' : 'dark'),
-  });
   VIEWERS.filter((id) => id !== s.viewer.personId).forEach((id) => {
-    if (id === 'guest') {
-      if (role !== 'guest') A.push({ id: 'as-guest', label: 'View as a guest with a review link', icon: 'link', hint: 'Demo', keys: 'view as role switch user share', run: () => { actions.viewAs('guest'); navigate(routes.share('gl-money-lesson')); } });
-      return;
-    }
     const x = sel.person(s, id);
-    A.push({ id: `as-${id}`, label: `View as ${x.short}, ${x.role === 'client' ? 'client' : x.title.toLowerCase()}`, icon: 'user', hint: 'Demo', keys: `view as role switch user person ${x.name} ${x.title}`, run: () => { actions.viewAs(id); navigate('/'); } });
+    A.push({ id: `as-${id}`, label: `View as ${x.short}, ${x.title.toLowerCase()}`, icon: 'user', hint: 'Demo', keys: `view as switch user person teammate ${x.name} ${x.title}`, run: () => { actions.viewAs(id); navigate('/'); } });
   });
   A.push({
     id: 'reset', label: 'Reset the demo', icon: 'history', hint: 'Demo', keys: 'restart start over clear seed',
@@ -158,7 +150,7 @@ function buildActions(s: State, path: string): Action[] {
   return A;
 }
 
-const SUGGESTED = ['new', 'go-doc', 'go-canvas', 'go-present', 'go-editor', 'ava', 'go-projects', 'go-home', 'theme'];
+const SUGGESTED = ['new', 'go-doc', 'go-canvas', 'go-present', 'go-editor', 'ava', 'go-projects', 'go-home'];
 
 /* ====================================================================================================
    results
@@ -203,7 +195,7 @@ function buildGroups(s: State, path: string, q: string): Group[] {
         const p = projects.find((x) => x.id === n.projectId);
         return p ? [{ kind: 'note', key: `n-${n.id}`, n, p, v: sel.version(s, n.versionId), author: sel.person(s, n.authorId) }] : [];
       });
-    if (ns.length) groups.push({ id: 'notes', title: 'Notes', rows: ns });
+    if (ns.length) groups.push({ id: 'notes', title: 'Comments', rows: ns });
   }
 
   // an action whose name says the word ("light appearance") beats things that only mention it somewhere
@@ -329,7 +321,7 @@ function Palette({ onClose }: { onClose: () => void }) {
             aria-autocomplete="list"
             aria-activedescendant={act >= 0 ? `ck-opt-${act}` : undefined}
             aria-label="Search and commands"
-            placeholder={guest ? 'Type a command' : phone ? 'Search or type a command' : 'Search projects and notes, or type a command'}
+            placeholder={guest ? 'Type a command' : phone ? 'Search or type a command' : 'Search projects and comments, or type a command'}
             value={q}
             onChange={(e) => { setQ(e.target.value); setActive(0); }}
             onKeyDown={onKey}
@@ -368,7 +360,7 @@ function Palette({ onClose }: { onClose: () => void }) {
         ) : (
           <div className="ck-empty" id="ck-list">
             <b>No matches for “{q.trim()}”</b>
-            <span>{guest ? 'Try “appearance” or “view as”.' : 'Try a project name, words from a note, a timecode like 1:06, or an ID.'}</span>
+            <span>{guest ? 'Try “view as”.' : 'Try a project name, words from a comment, a timecode like 1:06, or an ID.'}</span>
           </div>
         )}
 

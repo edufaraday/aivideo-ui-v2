@@ -171,15 +171,13 @@ export function Sidebar() {
             placement="top"
             width={248}
             items={[
-              { header: 'View as' },
-              // the demo's people: each one opens on their own Home, with what waits for them
+              { header: 'Team' },
+              // the demo's people: each one opens on their own Home, with what is theirs
               ...VIEWERS.map((id) => {
-                if (id === 'guest') return { label: 'Guest', hint: 'Review link', checked: false, onSelect: () => { actions.viewAs('guest'); navigate(routes.share('gl-money-lesson')); } };
                 const x = sel.person(s, id);
-                return { label: x.short, hint: x.role === 'client' ? 'Client' : x.title, checked: s.viewer.personId === id, onSelect: () => { actions.viewAs(id); navigate('/'); } };
+                return { label: x.short, hint: x.title, checked: s.viewer.personId === id, onSelect: () => { actions.viewAs(id); navigate('/'); } };
               }),
               'sep',
-              { label: s.theme === 'light' ? 'Dark appearance' : 'Light appearance', icon: s.theme === 'light' ? 'moon' : 'sun', onSelect: () => actions.setTheme(s.theme === 'light' ? 'dark' : 'light') },
               { label: 'Reset the demo', icon: 'history', onSelect: () => { actions.resetDemo(); side.reset(); navigate('/'); } },
             ]}
             trigger={(p) => (

@@ -86,5 +86,5 @@ export function notePlan(n: Note, who: string): NotePlan {
   const rule = RULES.find((r) => r.test.test(n.body));
   if (rule) return rule.plan(n);
   const at = fmtTime(n.t);
-  return { gist: `“${trim(n.body, 80)}”`, doing: `Working on ${who}’s note at ${at}`, did: `Addressed ${who}’s note at ${at}`, reply: 'take care of this in the next version' };
+  return { gist: `“${trim(n.body, 80)}”`, doing: `Working on ${who}’s comment at ${at}`, did: `Addressed ${who}’s comment at ${at}`, reply: 'take care of this in the next version' };
 }

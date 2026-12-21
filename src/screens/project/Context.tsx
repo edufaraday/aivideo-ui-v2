@@ -86,7 +86,7 @@ export function ContextSheet({ project: p, open, onClose, onOpenRender }: { proj
   const openAt = (versionId?: string, noteId?: string) => { if (!versionId || !sel.version(s, versionId)) return; onClose(); onOpenRender(versionId, noteId); };
 
   return (
-    <Sheet open={open} onClose={onClose} label="Project context" className="ctx" width={500}>
+    <Sheet open={open} onClose={onClose} label="Project context" className="ctx" width={620}>
       <header className="ctx-h">
         <div>
           <b>Project context</b>
@@ -127,7 +127,7 @@ export function ContextSheet({ project: p, open, onClose, onOpenRender }: { proj
                     <div className="ctx-e-h">
                       {e.source === 'notes' ? (
                         v ? <button type="button" className="ctx-from" onClick={() => openAt(e.versionId, e.noteId)} title="Open the render this was said on"><Icon name="note" size={14} />{who ? `${who}, on ` : 'On '}{renderName(s, v)}<Icon name="chevronRight" size={12} /></button>
-                          : <span className="ctx-from"><Icon name="note" size={14} />{who ? `${who}, in a note` : 'From a note'}</span>
+                          : <span className="ctx-from"><Icon name="note" size={14} />{who ? `${who}, in a comment` : 'From a comment'}</span>
                       ) : e.source === 'ads' ? (
                         <span className="ctx-from"><Icon name="filter" size={14} />Meta Ads</span>
                       ) : e.source === 'ava' ? (
@@ -148,12 +148,12 @@ export function ContextSheet({ project: p, open, onClose, onOpenRender }: { proj
               })}
             </ul>
           ) : (
-            <p className="ctx-none">Nothing yet. What you add here, and what you keep from clients’ notes, is used in everything AVA makes for this project.</p>
+            <p className="ctx-none">Nothing yet. What you add here, and what you keep from clients’ comments, is used in everything AVA makes for this project.</p>
           )}
 
           {offers.length ? (
             <div className="ctx-offers">
-              <h4>From clients’ notes, not remembered yet</h4>
+              <h4>From clients’ comments, not remembered yet</h4>
               {offers.map((n) => {
                 const v = sel.version(s, n.versionId);
                 return (
@@ -174,8 +174,8 @@ export function ContextSheet({ project: p, open, onClose, onOpenRender }: { proj
           <h3 className="label">Sources</h3>
           <div className="ctx-src">
             <Icon name="note" size={18} />
-            <div><b>Clients’ notes and drawings</b><span>What clients say on a render is offered here to remember, with the render it was said on.</span></div>
-            <Switch checked={c.fromNotes} onChange={(on) => actions.setContextSource(p.id, 'fromNotes', on)} label="Offer clients’ notes" />
+            <div><b>Clients’ comments and drawings</b><span>What clients say on a render is offered here to remember, with the render it was said on.</span></div>
+            <Switch checked={c.fromNotes} onChange={(on) => actions.setContextSource(p.id, 'fromNotes', on)} label="Offer clients’ comments" />
           </div>
           <div className="ctx-src">
             <Icon name="filter" size={18} />

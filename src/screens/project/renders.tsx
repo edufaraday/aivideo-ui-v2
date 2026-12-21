@@ -62,14 +62,14 @@ export function RenderHistory({ project: p }: { project: Project }) {
     <div className="rh" ref={root}>
       <button type="button" className="ptb-ver rh-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Every render of this project">
         <Icon name="render" size={15} />Renders<span className="rh-n">{all.length}</span>
-        {waiting ? <i className="rh-dot" aria-label={`${waiting} open notes`} /> : null}
+        {waiting ? <i className="rh-dot" aria-label={`${waiting} open comments`} /> : null}
       </button>
       {open ? (
         <div className="rh-pop" role="dialog" aria-label="Render history">
           <header className="rh-h">
             <div>
               <b>Render history</b>
-              <span>{all.length} {all.length === 1 ? 'render' : 'renders'}{used.length > 1 ? ` from ${used.length} timelines` : ''}. Each keeps its own notes.</span>
+              <span>{all.length} {all.length === 1 ? 'render' : 'renders'}{used.length > 1 ? ` from ${used.length} timelines` : ''}. Each keeps its own comments.</span>
             </div>
             {used.length > 1 ? (
               <Menu
@@ -98,7 +98,7 @@ export function RenderHistory({ project: p }: { project: Project }) {
                       <span className="rh-c ellipsis">{sel.versionChanges(s, v)[0]?.text ?? 'Rendered.'}</span>
                       <span className="rh-m">{fmtAgoLong(v.createdAt)} · {v.by === 'claude' ? 'Claude' : v.by === 'ava' ? 'AVA' : sel.person(s, v.by).short} · {fmtTime(v.duration)}</span>
                     </span>
-                    <span className={`rh-notes${o ? ' is-open' : ''}`} title={n ? `${n} ${n === 1 ? 'note' : 'notes'}${o ? `, ${o} open` : ''}` : 'No notes'}>
+                    <span className={`rh-notes${o ? ' is-open' : ''}`} title={n ? `${n} ${n === 1 ? 'comment' : 'comments'}${o ? `, ${o} open` : ''}` : 'No comments'}>
                       {n ? <><Icon name="note" size={14} />{o || n}</> : null}
                     </span>
                   </button>

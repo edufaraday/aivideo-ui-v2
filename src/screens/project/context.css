@@ -1,4 +1,5 @@
-/* Project context (prefix ctx-): a sheet beside the work. Three quiet parts: instructions, memory, sources. */
+/* Project context (prefix ctx-): a centered pop-up, opened from the project's three-dot menu. Three quiet parts:
+   instructions, memory, sources. */
 .sheet.ctx { grid-template-rows: auto minmax(0, 1fr); }
 .ctx-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 22px 16px 14px 26px; }
 .ctx-h > div { display: grid; gap: 5px; min-width: 0; }

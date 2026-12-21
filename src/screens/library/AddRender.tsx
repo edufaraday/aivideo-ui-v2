@@ -122,7 +122,7 @@ export function AddRenderDialog({ open, onClose, libraryId, sectionId, scope }: 
                             <span className="lar-pic" style={{ aspectRatio: g.tl.aspect.replace(':', ' / ') }}>{v.poster ? <img src={v.poster} alt="" /> : <Icon name="film" size={15} />}</span>
                             <span className="lar-rb">
                               <b>{groups.length > 1 ? '' : `${g.tl.name} `}v{v.n}{i === 0 ? <em>Latest</em> : null}</b>
-                              <span>{fmtAgo(v.createdAt)} · {fmtTime(v.duration)}{notes ? ` · ${notes} ${notes === 1 ? 'note' : 'notes'}` : ''}</span>
+                              <span>{fmtAgo(v.createdAt)} · {fmtTime(v.duration)}{notes ? ` · ${notes} ${notes === 1 ? 'comment' : 'comments'}` : ''}</span>
                             </span>
                             {has ? <span className="lar-has">Already here</span> : null}
                           </button>
@@ -138,7 +138,7 @@ export function AddRenderDialog({ open, onClose, libraryId, sectionId, scope }: 
         {project ? (
           <label className="lar-sync">
             <Switch checked={sync} onChange={setSync} label={`Keep in sync with ${project.title}`} />
-            <span><b>Keep this folder in sync</b><span>Every new render of {project.title} arrives here by itself, with its notes.</span></span>
+            <span><b>Keep this folder in sync</b><span>Every new render of {project.title} arrives here by itself, with its comments.</span></span>
           </label>
         ) : null}
       </div>

@@ -33,15 +33,8 @@ export function App() {
   const { path } = useLocation();
   const flow = useFlow();
 
-  // theme
-  useEffect(() => {
-    const root = document.documentElement;
-    const apply = () => {
-      const dark = s.theme === 'dark' || (s.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-      root.dataset.theme = dark ? 'dark' : 'light';
-    };
-    apply();
-  }, [s.theme]);
+  // one appearance for now: dark
+  useEffect(() => { document.documentElement.dataset.theme = 'dark'; }, []);
 
   // generations left running finish after a reload
   useEffect(() => { resumeGenerations(); }, []);

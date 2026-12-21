@@ -224,10 +224,12 @@ export const sel = {
     const reviewN = sel.version(s, tl?.reviewVersionId)?.n ?? 0;
     return all.filter((v) => v.n <= reviewN);
   },
+  /** comments made in the Editor on a cut that is not rendered yet: they wait on the timeline for its next render */
+  cutNotes: (s: State, timelineId: string): Note[] => s.notes.filter((n) => !n.versionId && n.tlId === timelineId).sort((a, b) => a.t - b.t),
   /** notes on a project the viewer may see; studio-only notes are hidden from clients and guests */
   notes: (s: State, projectId: string, versionId?: string): Note[] =>
     s.notes
-      .filter((n) => n.projectId === projectId && !n.blockId && (!versionId || n.versionId === versionId))
+      .filter((n) => n.projectId === projectId && !n.blockId && !n.tlId && (!versionId || n.versionId === versionId))
       .filter((n) => s.viewer.role === 'studio' || n.visibility === 'everyone')
       .sort((a, b) => a.t - b.t),
   /* --- the Doc: one page per project; a task is a line of it --- */
@@ -397,8 +399,9 @@ function unknownPerson(id: string): Person {
    ==================================================================================================== */
 
 const VIEW_AS: Record<Role, string> = { studio: 'eduardo', client: 'laura', guest: 'guest' };
-/** the people the demo can be seen as: the studio's four roles, a client, and a guest with a link */
-export const VIEWERS = ['eduardo', 'sofia', 'ana', 'marco', 'laura', 'guest'] as const;
+/** the people the demo can be seen as: the team. Everyone gets the same interface; what differs is what is theirs
+    (pins, private folders, tasks, chats). People outside the team meet the work through a review link. */
+export const VIEWERS = ['eduardo', 'sofia', 'ana', 'marco'] as const;
 
 /** one thing on Home that waits for the person looking */
 export type Need =
@@ -824,6 +827,8 @@ export const actions = {
       const v: Version = { id, projectId, timelineId, n: (last?.n ?? 0) + 1, src: media.find((c) => c.kind === 'video' && c.src)?.src ?? last?.src ?? '', poster, duration: length, createdAt: nowIso(), by: s.viewer.personId, changes: [{ text: what }], comp: structuredClone(comp) };
       s.versions.push(v);
       p.versionIds.push(id);
+      // comments made on this cut before it was rendered belong to this render from now on
+      s.notes.forEach((n) => { if (!n.versionId && n.tlId === timelineId) { n.versionId = id; delete n.tlId; } });
       if (!p.poster && poster) p.poster = poster;
       p.updatedAt = nowIso();
       const many = s.timelines.filter((t) => t.projectId === projectId).length > 1;
@@ -1034,11 +1039,12 @@ export const actions = {
   },
 
   /* --- notes --- */
-  addNote(input: { projectId: string; versionId: string; t: number; tEnd?: number; body: string; drawing?: Stroke[]; visibility?: 'everyone' | 'studio' }): string {
+  addNote(input: { projectId: string; versionId: string; tlId?: string; t: number; tEnd?: number; body: string; drawing?: Stroke[]; visibility?: 'everyone' | 'studio' }): string {
     const id = uid('nte');
     update((s) => {
       const author = s.viewer.personId;
       const n: Note = { id, projectId: input.projectId, versionId: input.versionId, t: input.t, tEnd: input.tEnd, authorId: author, body: input.body.trim(), createdAt: nowIso(), drawing: input.drawing?.length ? input.drawing : undefined, visibility: input.visibility ?? 'everyone', status: 'open', replies: [] };
+      if (!input.versionId && input.tlId) n.tlId = input.tlId;
       s.notes.push(n);
       const p = s.projects.find((x) => x.id === input.projectId);
       if (p) {
@@ -1109,7 +1115,7 @@ export const actions = {
       s.notes.forEach((n) => { if (noteIds.includes(n.id)) { n.status = 'claude'; projectIds.add(n.projectId); } });
       projectIds.forEach((pid) => {
         const p = s.projects.find((x) => x.id === pid);
-        if (p) p.working = { by: 'claude', via, what: `Working on ${noteIds.filter((id) => s.notes.find((n) => n.id === id)?.projectId === pid).length} notes for the next version`, since: nowIso() };
+        if (p) p.working = { by: 'claude', via, what: `Working on ${noteIds.filter((id) => s.notes.find((n) => n.id === id)?.projectId === pid).length} comments for the next version`, since: nowIso() };
       });
       s.tray = [];
     });

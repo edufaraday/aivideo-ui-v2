@@ -17,13 +17,13 @@ export function SidePanel({ projectId }: { projectId: string }) {
   if (!st.open) return null;
   const tab = st.notes ? st.tab : 'chat';
   return (
-    <aside className="side" aria-label={st.notes ? 'Chat and notes' : 'Chat'} data-tab={tab}>
+    <aside className="side" aria-label={st.notes ? 'Chat and comments' : 'Chat'} data-tab={tab}>
       {st.notes ? (
         <header className="side-h">
           <div className="side-tabs" role="tablist" aria-label="Panel">
             <button type="button" role="tab" id="side-t-chat" aria-selected={tab === 'chat'} aria-controls="side-chat" className={`side-word${tab === 'chat' ? ' is-on' : ''}`} onClick={() => side.setTab('chat')}>Chat</button>
             <button type="button" role="tab" id="side-t-notes" aria-selected={tab === 'notes'} aria-controls="side-notes" className={`side-word${tab === 'notes' ? ' is-on' : ''}`} onClick={() => side.setTab('notes')}>
-              Notes{st.count ? <span className="side-n" aria-label={`${st.count} open`}>{st.count}</span> : null}
+              Comments{st.count ? <span className="side-n" aria-label={`${st.count} open`}>{st.count}</span> : null}
             </button>
           </div>
         </header>

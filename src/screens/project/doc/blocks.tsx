@@ -164,10 +164,10 @@ export function CutBlock({ project, block, ro }: { project: Project; block: DocB
       <figcaption className="dv-cut-cap">
         <b>{name}</b>
         <span>{v ? <>v{v.n} · {fmtTime(v.duration)}</> : 'When there is a cut, it plays here.'}</span>
-        {v && open ? <span className="dv-cut-open"><i aria-hidden="true" />{open} open {open === 1 ? 'note' : 'notes'}</span> : null}
+        {v && open ? <span className="dv-cut-open"><i aria-hidden="true" />{open} open {open === 1 ? 'comment' : 'comments'}</span> : null}
         {s.viewer.role !== 'guest' ? (
           <button type="button" className="dv-cut-go" onClick={() => navigate(routes.project(project.id, { tl: many ? tl?.id : undefined }))}>
-            {studio ? 'Open in the Editor' : 'Watch and note'}<Icon name="arrowRight" size={13} />
+            {studio ? 'Open in the Editor' : 'Watch and comment'}<Icon name="arrowRight" size={13} />
           </button>
         ) : null}
         {ro ? null : (

@@ -11,21 +11,26 @@
    - Under the frame, Play and the time. At the foot, the timeline's bar: Timeline (open or close the tracks), the
      timeline this is and the project's others, and Render. Closed, that bar is all there is of it.
    - A project holds several timelines; they are switched and made in that one menu, inside the project.
-   - Render freezes the composition as the next version of this timeline. Renders, and the notes people leave on
-     them, live in the project's render history (ProjectScreen), not here.
+   - Render freezes the composition as the next version of this timeline. Renders live in the project's render
+     history (ProjectScreen).
+   - The pencil draws on the frame itself, at once: no window opens. The line under the frame becomes the comment.
+     A comment belongs to the render that shows this cut; when the cut has changed since (or was never rendered) it
+     waits on the timeline and joins the next render. The comments of the cut on screen are the side panel's second
+     face, and each one is a mark on the line under the frame.
 
    Clients, review links and phones never see this: they watch renders (VideoView). */
 import './video.css';
 import './editor.css';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as RDragEvent, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { actions, fmtTime, getState, sel, useAppState } from '@/data/store';
-import type { Aspect, Composition, Project, Timeline } from '@/data/types';
+import type { Aspect, Composition, Note, Project, Stroke, Timeline, Version } from '@/data/types';
 import { setQuery, useLocation } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { Menu } from '@/ui/parts';
 import { toast } from '@/ui/toast';
 import { IslandButton } from '@/canvaskit/Island';
-import { useSide } from '@/shell/side';
+import { side as panel, useSide } from '@/shell/side';
 import { TIMELINE_ADD, type TimelineAdd } from '@/shell/events';
 import { AssetsDrawer, mediaPanelId } from '../AssetsDrawer';
 import { ASSET_MIME, dragged, isAssetDrag, isFileDrag, stillOf, type AssetRef } from '../media/assets';
@@ -34,7 +39,9 @@ import { Clock, editor, useClock } from './clock';
 import { CompStage, type Ghost } from './CompStage';
 import { Tracks } from './Tracks';
 import { addAt, clipFromAdd, compFromRender, compOf, cutGaps, closeGaps, endOf, findClip, fitClip, isBlank, lenOf, mainTrack, mark, putClip, removeClip, splitClip, clipAt, trackKind, type Target } from './comp';
-import { aspectRatio, inFolders, pickTimeline } from './model';
+import { aspectRatio, inFolders, isOpen, pickTimeline } from './model';
+import { DrawingLayer } from './Drawing';
+import { NotesPanel } from './NotesPanel';
 import { selectTimeline } from './TimelineTabs';
 import { openRender } from '../renders';
 
@@ -130,6 +137,43 @@ export function Editor({ project: p }: { project: Project }) {
     [blank, latest, tlId, s, p, tl],
   );
   const side = useSide();
+
+  /* ---------- comments: drawn and written on the frame itself ---------- */
+  const [pen, setPen] = useState(false);
+  const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const [seen, setSeen] = useState<string | null>(null);
+  const [ntab, setNtab] = useState<'open' | 'all'>('open');
+  const comments = useMemo(
+    () => (tl ? [...sel.cutNotes(s, tl.id), ...(latest ? sel.notes(s, p.id, latest.id) : [])].sort((a, b) => a.t - b.t) : []),
+    [s.notes, tl?.id, latest?.id, p.id], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const openCount = comments.filter(isOpen).length;
+  const penRef = useRef(false);
+  penRef.current = pen;
+  const startPen = useCallback(() => { clock.pause(); setSeen(null); setStrokes([]); setPen(true); }, [clock]);
+  const stopPen = useCallback(() => { setPen(false); setStrokes([]); }, []);
+  useEffect(() => { setPen(false); setStrokes([]); setSeen(null); }, [tlId]);
+  // the side panel has a second face while the Editor is up: the comments of this cut
+  useEffect(() => { panel.setNotes(true, openCount); }, [openCount]);
+  useEffect(() => () => panel.setNotes(false, 0), []);
+  const selectNote = useCallback((id: string) => {
+    const n = getState().notes.find((x) => x.id === id);
+    if (!n) return;
+    setPen(false); setStrokes([]);
+    clock.pause(); clock.seek(n.t);
+    setSeen(id);
+  }, [clock]);
+  /** say it: on the render that shows this cut, or on the cut itself until it is rendered */
+  const post = (text: string, drawing: Stroke[] = strokes) => {
+    const body = text.trim();
+    if (!tl || (!body && !drawing.length)) return;
+    const onLatest = !!latest && !dirty;
+    const t = Math.round(clock.t * 10) / 10;
+    const id = actions.addNote({ projectId: p.id, versionId: onLatest ? latest.id : '', tlId: onLatest ? undefined : tl.id, t, body, drawing, visibility: 'everyone' });
+    setPen(false); setStrokes([]); setSeen(id);
+    if (side.open) panel.setTab('notes');
+    toast(`Comment added at ${fmtTime(t)}${onLatest ? `, on v${latest.n}` : ''}`, side.open ? undefined : { action: { label: 'Show', run: () => panel.show('notes') } });
+  };
 
   /* ---------- changes: every one is a step of Undo ---------- */
   const live = useRef({ comp, tlId, picked });
@@ -244,10 +288,13 @@ export function Editor({ project: p }: { project: Project }) {
       if (t?.closest?.(NOT_OURS) || document.querySelector('.scrim, .rv')) return;
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
+      // while the pencil is out, the keys are the comment's: only Esc is ours
+      if (penRef.current) { if (key === 'escape') { e.preventDefault(); stopPen(); } return; }
       if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
       if (mod || e.altKey) return;
       const { comp: c, picked: id } = live.current;
       switch (key) {
+        case 'c': if (!isBlank(c)) { e.preventDefault(); startPen(); } break;
         case ' ': if (t?.closest?.('button, a, [role="button"]')) return; e.preventDefault(); clock.toggle(); break;
         case 't': e.preventDefault(); actions.setTimelineOpen(!getState().timelineOpen); break;
         case 'a': e.preventDefault(); toggleMedia(); break;
@@ -259,13 +306,13 @@ export function Editor({ project: p }: { project: Project }) {
         case 'arrowright': e.preventDefault(); clock.pause(); clock.seek(clock.t + (e.shiftKey ? 5 : 1)); break;
         case 'home': e.preventDefault(); clock.seek(0); break;
         case 'end': e.preventDefault(); clock.seek(clock.len); break;
-        case 'escape': if (id) setPicked(null); break;
+        case 'escape': if (id) setPicked(null); else setSeen(null); break;
         default:
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [clock, commit, undo, redo, toggleMedia]);
+  }, [clock, commit, undo, redo, toggleMedia, startPen, stopPen]);
 
   /* ---------- Render: the composition, frozen as the next version of this timeline ---------- */
   const [rendering, setRendering] = useState(false);
@@ -285,7 +332,6 @@ export function Editor({ project: p }: { project: Project }) {
   };
 
   const ar = aspectRatio(tl?.aspect ?? p.aspect);
-  const open = sel.notes(s, p.id, latest?.id).filter((n) => n.status === 'open' || n.status === 'claude').length;
   const media = <AssetsDrawer project={p} open={mediaOpen} onToggle={toggleMedia} floating tabsHead />;
 
   return (
@@ -299,13 +345,18 @@ export function Editor({ project: p }: { project: Project }) {
                 <span className="vv-start-frame-l">Drag a clip here</span>
               </button>
             ) : (
-              <div className="ed-frame" onClick={() => clock.toggle()} role="button" tabIndex={-1} aria-label={`${tl?.name ?? 'Timeline'}: play or pause`}>
+              <div className={`ed-frame${pen ? ' is-pen' : ''}`} onClick={pen ? undefined : () => { setSeen(null); clock.toggle(); }} role="button" tabIndex={-1} aria-label={pen ? 'Draw on the picture' : `${tl?.name ?? 'Timeline'}: play or pause`}>
                 <CompStage comp={comp} clock={clock} ghost={ghost} />
-                <BigPlay clock={clock} />
+                {pen ? null : <BigPlay clock={clock} />}
+                <FrameDrawings clock={clock} comments={comments} seen={seen} draft={strokes} active={pen} onStroke={(st) => setStrokes((x) => [...x, st])} />
               </div>
             )}
           </div>
-          <Transport clock={clock} disabled={blank} />
+          {pen ? (
+            <CommentBar clock={clock} strokes={strokes.length} onUndo={() => setStrokes((x) => x.slice(0, -1))} onCancel={stopPen} onPost={(text) => post(text)} />
+          ) : (
+            <Transport clock={clock} disabled={blank} marks={comments} seen={seen} onMark={selectNote} />
+          )}
         </div>
         <div className="vv-tools">
           <div className="ck2-isl vv-isl" role="toolbar" aria-label="Editor tools" aria-orientation="vertical">
@@ -313,10 +364,10 @@ export function Editor({ project: p }: { project: Project }) {
               label={mediaOpen ? 'Close media' : 'Media'} hotkey="A" icon="plus" primary pressed={mediaOpen} expanded={mediaOpen}
               controls={mediaOpen ? mediaPanelId(p.id) : undefined} className="ck2-plus" onClick={toggleMedia}
             />
-            {latest ? (
+            {!blank ? (
               <IslandButton
-                label={open ? `${open} open ${open === 1 ? 'note' : 'notes'} on v${latest.n}` : `Annotate v${latest.n}`}
-                icon={<span className="ed-pen"><Icon name="draw" />{open ? <i aria-hidden="true">{open}</i> : null}</span>} onClick={() => openRender(latest.id)}
+                label={pen ? 'Put the pencil away' : 'Draw and comment on the picture'} hotkey="C" pressed={pen}
+                icon={<span className="ed-pen"><Icon name="draw" /></span>} onClick={() => (pen ? stopPen() : startPen())}
               />
             ) : null}
           </div>
@@ -333,8 +384,8 @@ export function Editor({ project: p }: { project: Project }) {
                 <Icon name="render" />Render{latest ? ` v${latest.n + 1}` : ''}
               </button>
             ) : (
-              <button type="button" className="ed-render" onClick={() => openRender(latest.id)} title={`v${latest.n} is this timeline as it stands. Open the render and its notes.`}>
-                <Icon name="check" />v{latest.n} rendered{open ? <span className="tk-n">{open}</span> : null}
+              <button type="button" className="ed-render" onClick={() => openRender(latest.id)} title={`v${latest.n} is this timeline as it stands. Open the render.`}>
+                <Icon name="check" />v{latest.n} rendered
               </button>
             )}
             comp={comp} clock={clock} picked={picked} onPick={setPicked} onCommit={commit} onUndo={undo} onRedo={redo}
@@ -344,7 +395,69 @@ export function Editor({ project: p }: { project: Project }) {
         {/* the arrival from Home opens the timeline and the media through this (flow/arrive/editor.ts) */}
         <button type="button" hidden className="vv-start-card" data-start="timeline" tabIndex={-1} onClick={() => { actions.setTimelineOpen(true); openMedia(); }} />
       </section>
+      {/* the side panel's second face: what was said about this cut */}
+      {tl && side.host && side.open && side.tab === 'notes' ? createPortal(
+        <>
+          <NotesPanel
+            project={p} version={latest ?? cutStub(p, tl, len)} versions={sel.versions(s, p.id, tl.id)} mode="app" full
+            allNotes={comments} listNotes={ntab === 'open' ? comments.filter(isOpen) : comments} tab={ntab} onTab={setNtab} fixed={[]}
+            selectedId={seen} nowId={null} onSelect={selectNote} onSeek={(t) => clock.seek(t)} onGoNote={(n: Note) => selectNote(n.id)}
+            onGoVersion={(n) => { const v = sel.versions(getState(), p.id, tl.id).find((x) => x.n === n); if (v) openRender(v.id); }}
+            compact={false} onNeedName={() => {}} shareTl={sel.timelines(s, p.id).length > 1 ? tl.id : undefined} cut={{ rendered: !!latest }}
+          />
+          <CommentField clock={clock} disabled={blank} onPost={(text) => post(text, [])} onDraw={startPen} />
+        </>,
+        side.host,
+      ) : null}
     </div>
+  );
+}
+
+/** the cut on screen stands in for a render until there is one (the panel asks for a version to speak about) */
+const cutStub = (p: Project, tl: Timeline, len: number): Version => ({ id: '', projectId: p.id, timelineId: tl.id, n: 1, src: '', poster: '', duration: len, createdAt: tl.createdAt, by: p.by ?? p.members[0] ?? 'ava', changes: [] });
+
+/** What is drawn over the frame: the drawing being made, or the drawings of the comments at this moment. */
+function FrameDrawings({ clock, comments, seen, draft, active, onStroke }: { clock: Clock; comments: Note[]; seen: string | null; draft: Stroke[]; active: boolean; onStroke: (s: Stroke) => void }) {
+  const t = useClock(clock, (c) => Math.round(c.t * 4) / 4);
+  const shown = useMemo(
+    () => (active ? [] : comments.filter((n) => n.drawing?.length && Math.abs(n.t - t) < (n.id === seen ? 1.5 : 0.6)).map((n) => ({ id: n.id, strokes: n.drawing! }))),
+    [comments, seen, t, active],
+  );
+  return <DrawingLayer shown={shown} draft={draft} active={active} onStroke={onStroke} />;
+}
+
+/** The pencil is out: the line under the frame is the comment. Draw, write, Enter. */
+function CommentBar({ clock, strokes, onUndo, onCancel, onPost }: { clock: Clock; strokes: number; onUndo: () => void; onCancel: () => void; onPost: (text: string) => void }) {
+  const t = useClock(clock, (c) => Math.floor(c.t * 10) / 10);
+  const [text, setText] = useState('');
+  const ref = useRef<HTMLInputElement | null>(null);
+  useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
+  return (
+    <form className="vv-transport ed-tr-c ed-cbar" aria-label="Comment on this moment" onSubmit={(e) => { e.preventDefault(); onPost(text); }}>
+      <span className="ed-cbar-ic" aria-hidden="true"><Icon name="draw" size={15} /></span>
+      <span className="tc ed-cbar-t">{fmtTime(t)}</span>
+      <input
+        ref={ref} className="ed-cbar-in" value={text} onChange={(e) => setText(e.target.value)} aria-label="Comment"
+        placeholder={strokes ? 'Say what you mean, then press Enter' : 'Draw on the picture, or just write'}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel(); } }}
+      />
+      {strokes ? <button type="button" className="ib sm" onClick={() => { onUndo(); ref.current?.focus(); }} aria-label="Undo the last line" title="Undo the last line"><Icon name="undo" /></button> : null}
+      <button type="button" className="btn ghost xs" onClick={onCancel}>Cancel</button>
+      <button type="submit" className="btn pri xs" disabled={!text.trim() && !strokes}>Comment</button>
+    </form>
+  );
+}
+
+/** The foot of the Comments face: a comment in words, at the moment on screen. The pencil is beside it. */
+function CommentField({ clock, disabled, onPost, onDraw }: { clock: Clock; disabled: boolean; onPost: (text: string) => void; onDraw: () => void }) {
+  const t = useClock(clock, (c) => Math.floor(c.t));
+  const [text, setText] = useState('');
+  return (
+    <form className="ed-cfield" onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; onPost(text); setText(''); }}>
+      <input className="ed-cfield-in" value={text} onChange={(e) => setText(e.target.value)} placeholder={`Comment at ${fmtTime(t)}`} aria-label={`Comment at ${fmtTime(t)}`} disabled={disabled} onFocus={() => clock.pause()} />
+      <button type="button" className="ib sm" onClick={onDraw} disabled={disabled} aria-label="Draw on the picture" title="Draw on the picture  C"><Icon name="draw" /></button>
+      <button type="submit" className="ib sm ed-cfield-go" disabled={disabled || !text.trim()} aria-label="Add the comment" title="Add the comment  Enter"><Icon name="arrowUp" /></button>
+    </form>
   );
 }
 
@@ -355,7 +468,7 @@ function BigPlay({ clock }: { clock: Clock }) {
 }
 
 /** Play, the time and a line to move along, under the frame and as centred as it is. */
-function Transport({ clock, disabled }: { clock: Clock; disabled: boolean }) {
+function Transport({ clock, disabled, marks = [], seen, onMark }: { clock: Clock; disabled: boolean; marks?: Note[]; seen?: string | null; onMark?: (id: string) => void }) {
   const playing = useClock(clock, (c) => c.playing);
   const muted = useClock(clock, (c) => c.muted);
   const t = useClock(clock, (c) => Math.floor(c.t * 10) / 10);
@@ -386,6 +499,13 @@ function Transport({ clock, disabled }: { clock: Clock; disabled: boolean }) {
       </span>
       <div className="ed-scrub" ref={bar} role="slider" tabIndex={disabled ? -1 : 0} aria-label="Position" aria-valuemin={0} aria-valuemax={Math.round(len)} aria-valuenow={Math.round(t)} aria-valuetext={fmtTime(t)} onPointerDown={disabled ? undefined : drag} onKeyDown={key}>
         <ScrubFill clock={clock} />
+        {len > 0 ? marks.map((n) => (
+          <button
+            key={n.id} type="button" className={`ed-mark${isOpen(n) ? ' is-open' : ''}${n.id === seen ? ' is-on' : ''}`} style={{ left: `${Math.min(100, (n.t / len) * 100)}%` }}
+            aria-label={`Comment at ${fmtTime(n.t)}${n.body ? `: ${n.body}` : ''}`} title={`${fmtTime(n.t)}${n.body ? `  ${n.body}` : ''}`}
+            onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onMark?.(n.id); }}
+          />
+        )) : null}
       </div>
       <button type="button" className="ib" onClick={() => clock.set({ muted: !muted })} aria-label={muted ? 'Turn sound on' : 'Mute'} title={muted ? 'Sound on  M' : 'Mute  M'}>
         <Icon name={muted ? 'mute' : 'volume'} />

@@ -48,9 +48,33 @@
 .ed-scrub:hover .ed-scrub-k, .ed-scrub:focus-visible .ed-scrub-k { opacity: 1; }
 .ed-scrub:focus-visible { outline: 2px solid var(--line-2); outline-offset: 2px; }
 
-/* the island's second button: the notes on this timeline's latest render */
+/* the island's second button: the pencil. It draws on the frame itself, at once. */
 .ed-pen { position: relative; display: grid; place-items: center; }
-.ed-pen i { position: absolute; top: -7px; right: -9px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--pink); color: #fff; font: 600 10px/15px var(--font-ui); font-style: normal; text-align: center; }
+/* the pencil is out: the frame takes lines, and the line under it takes the words */
+.ed-frame.is-pen { cursor: crosshair; box-shadow: 0 0 0 2px var(--pink), 0 0 0 8px color-mix(in srgb, var(--pink) 14%, transparent), 0 30px 90px rgb(0 0 0 / .55); }
+.ed-cbar { gap: 8px; padding: 0 6px 0 8px; border-radius: 14px; background: var(--surface); animation: vv-fade var(--t-fast) var(--ease); }
+.ed-cbar-ic { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--pink) 18%, transparent); color: var(--pink); }
+.ed-cbar-t { flex: none; }
+.ed-cbar-in { flex: 1; min-width: 0; height: 32px; padding: 0; border: 0; background: none; color: var(--ink); font: 400 14px/1 var(--font-ui); outline: none; }
+.ed-cbar-in::placeholder { color: var(--faint); }
+.ed-cbar .btn, .ed-cbar .ib { flex: none; }
+/* every comment on this cut is a mark on the line: yellow while it is open */
+.ed-mark { position: absolute; z-index: 1; top: 50%; width: 9px; height: 9px; margin: -6.5px 0 0 -6.5px; padding: 0; border: 2px solid var(--bg); border-radius: 50%; background: var(--mute); box-sizing: content-box; cursor: pointer; transition: transform var(--t-fast) var(--ease); }
+.ed-mark.is-open { background: var(--yellow); }
+.ed-mark:hover, .ed-mark.is-on { transform: scale(1.3); }
+.ed-mark.is-on { background: var(--pink); }
+/* the foot of the Comments face of the side panel: words, at the moment on screen */
+.ed-cfield { flex: none; display: flex; align-items: center; gap: 2px; height: 44px; margin: 8px 14px 14px; padding: 0 6px 0 16px; border-radius: 22px; background: var(--surface); }
+.ed-cfield:focus-within { background: var(--surface-2); }
+.ed-cfield-in { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: 400 14px/1 var(--font-ui); outline: none; }
+.ed-cfield-in::placeholder { color: var(--faint); }
+.ed-cfield-go:not(:disabled) { background: var(--ink); color: var(--bg); }
+/* the word in the project's bar that opens them */
+.cm-btn { gap: 6px; padding: 0 10px; font-weight: 500; }
+.cm-btn .ic { color: var(--mute); }
+.cm-btn span { color: var(--yellow); font-variant-numeric: tabular-nums; }
+.cm-btn[aria-pressed="true"] { background: var(--surface-2); }
+@media (max-width: 1240px) { .ptb-l .cm-btn { font-size: 0; gap: 4px; } .ptb-l .cm-btn span { font-size: 13px; } }
 
 /* the timeline's bar: Timeline, which timeline, and Render */
 .tk-toggle {

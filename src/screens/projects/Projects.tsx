@@ -363,8 +363,8 @@ export function Projects() {
                 />
               ) : null}
               {data.withNotes || notes ? (
-                <button type="button" className={`pj-chip${notes ? ' on' : ''}`} aria-pressed={notes} onClick={() => setQuery({ show: notes ? null : 'notes' })} title="Only projects with open notes">
-                  <i className="pj-chip-dot" aria-hidden="true" /><span>Open notes</span><span className="n">{data.withNotes}</span>
+                <button type="button" className={`pj-chip${notes ? ' on' : ''}`} aria-pressed={notes} onClick={() => setQuery({ show: notes ? null : 'notes' })} title="Only projects with open comments">
+                  <i className="pj-chip-dot" aria-hidden="true" /><span>Open comments</span><span className="n">{data.withNotes}</span>
                 </button>
               ) : null}
               <Menu
@@ -415,7 +415,7 @@ export function Projects() {
                 </div>
               ) : data.shown.length === 0 ? (
                 <div className="empty pj-empty">
-                  <b>{data.searching ? `No projects match “${q.trim()}”.` : who ? `${who.id === s.viewer.personId ? 'You have' : `${who.short} has`} no projects${notes ? ' with open notes' : ''} here.` : notes ? 'No project here has open notes.' : 'No projects here.'}</b>
+                  <b>{data.searching ? `No projects match “${q.trim()}”.` : who ? `${who.id === s.viewer.personId ? 'You have' : `${who.short} has`} no projects${notes ? ' with open notes' : ''} here.` : notes ? 'No project here has open comments.' : 'No projects here.'}</b>
                   <button type="button" className="btn sm" onClick={clearAll}>{data.searching ? 'Clear search' : 'Show all projects'}</button>
                 </div>
               ) : view === 'list' ? (
@@ -771,7 +771,7 @@ function ProjectTable({ groups, sort }: { groups: Group[]; sort: Sort }) {
           <tr>
             <th scope="col" className="label pj-c-proj" aria-sort={sort === 'name' ? 'ascending' : undefined}>Project</th>
             <th scope="col" className="label pj-c-ver">Version</th>
-            <th scope="col" className="label pj-c-notes">Open notes</th>
+            <th scope="col" className="label pj-c-notes">Open comments</th>
             <th scope="col" className="label pj-c-people">People</th>
             <th scope="col" className="label pj-c-upd" aria-sort={sort === 'updated' ? 'descending' : undefined}>Edited</th>
             <th scope="col" className="pj-c-act"><span className="vh">Actions</span></th>
@@ -853,9 +853,9 @@ function ProjectRow({ project: p }: { project: Project }) {
       </td>
       <td className="pj-c-notes">
         {open ? (
-          <span className="count yellow" aria-label={`${open} open ${open === 1 ? 'note' : 'notes'}`}>{open}</span>
+          <span className="count yellow" aria-label={`${open} open ${open === 1 ? 'comment' : 'comments'}`}>{open}</span>
         ) : (
-          <span className="faint" aria-label="No open notes">—</span>
+          <span className="faint" aria-label="No open comments">—</span>
         )}
       </td>
       <td className="pj-c-people">

@@ -127,12 +127,12 @@ export const Composer = memo(function Composer({
       placement="top"
       width={220}
       items={[
-        { header: 'Who sees this note' },
+        { header: 'Who sees this comment' },
         { label: 'Anyone can see it', icon: 'globe', checked: vis === 'everyone', onSelect: () => pickVis('everyone') },
         { label: 'Studio only', icon: 'lock', checked: vis === 'studio', onSelect: () => pickVis('studio') },
       ]}
       trigger={(t) => (
-        <button type="button" className={`btn ghost xs vv-vis${vis === 'studio' ? ' studio' : ''}`} {...t} onMouseDown={compact ? keepFocus : undefined} aria-label={`Who sees this note: ${label}`}>
+        <button type="button" className={`btn ghost xs vv-vis${vis === 'studio' ? ' studio' : ''}`} {...t} onMouseDown={compact ? keepFocus : undefined} aria-label={`Who sees this comment: ${label}`}>
           <Icon name={vis === 'studio' ? 'lock' : 'globe'} />
           <span className="vv-vis-l">{label}</span>
           <Icon name="chevronDown" size={12} />
@@ -143,7 +143,7 @@ export const Composer = memo(function Composer({
 
   const timeChip = (
     <span className={`vv-comp-tc${frozenT !== null ? ' held' : ''}`}>
-      <button type="button" className="tc" onMouseDown={compact ? keepFocus : undefined} onClick={() => onSeek(shownT)} title={compact ? undefined : frozenT !== null ? 'Held at this moment. Click to go there' : 'Follows the playhead'} aria-label={frozenT !== null ? `Held at ${fmtTime(shownT)}. Go there` : `Note time ${fmtTime(shownT)}, follows the playhead`}>
+      <button type="button" className="tc" onMouseDown={compact ? keepFocus : undefined} onClick={() => onSeek(shownT)} title={compact ? undefined : frozenT !== null ? 'Held at this moment. Click to go there' : 'Follows the playhead'} aria-label={frozenT !== null ? `Held at ${fmtTime(shownT)}. Go there` : `Comment time ${fmtTime(shownT)}, follows the playhead`}>
         {fmtTime(shownT)}
       </button>
       {frozenT !== null ? (
@@ -166,7 +166,7 @@ export const Composer = memo(function Composer({
   if (compact) {
     const open = composing || strokes.length > 0 || drawMode;
     return (
-      <form ref={formRef} className={`vv-comp m${open ? ' open' : ''}`} aria-label="Add a note" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <form ref={formRef} className={`vv-comp m${open ? ' open' : ''}`} aria-label="Add a comment" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         {approve && !open ? (
           <button type="button" className="btn pri lg vv-approve" onClick={approve.run}>
             <Icon name="check" />Approve v{approve.n}
@@ -182,8 +182,8 @@ export const Composer = memo(function Composer({
             onKeyDown={key}
             onFocus={onFocus}
             onBlur={onBlur}
-            placeholder={`Note at ${fmtTime(shownT)}…`}
-            aria-label={`Note at ${fmtTime(shownT)}`}
+            placeholder={`Comment at ${fmtTime(shownT)}…`}
+            aria-label={`Comment at ${fmtTime(shownT)}`}
           />
           <button
             type="button"
@@ -195,7 +195,7 @@ export const Composer = memo(function Composer({
           >
             <Icon name="draw" />
           </button>
-          <button type="submit" className="ib vv-send" disabled={!canPost} onMouseDown={keepFocus} aria-label="Add note">
+          <button type="submit" className="ib vv-send" disabled={!canPost} onMouseDown={keepFocus} aria-label="Add comment">
             <Icon name="arrowUp" />
           </button>
         </div>
@@ -213,7 +213,7 @@ export const Composer = memo(function Composer({
 
   /* ---------- desktop ---------- */
   return (
-    <form className="vv-comp" aria-label="Add a note" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+    <form className="vv-comp" aria-label="Add a comment" onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <div className="vv-comp-in">
         <Avatar person={me} size="sm" />
         <textarea
@@ -223,8 +223,8 @@ export const Composer = memo(function Composer({
           value={body}
           onChange={(e) => change(e.target.value)}
           onKeyDown={key}
-          placeholder={`Note at ${fmtTime(shownT)}…`}
-          aria-label="Note for this moment. Enter adds it"
+          placeholder={`Comment at ${fmtTime(shownT)}…`}
+          aria-label="Comment for this moment. Enter adds it"
         />
       </div>
       <div className="vv-comp-row">
@@ -244,7 +244,7 @@ export const Composer = memo(function Composer({
         </span>
         {visMenu}
         <span className="spacer" />
-        <button type="submit" className="btn pri sm vv-comp-add" disabled={!canPost} title="Add note  Enter" aria-label="Add note"><span>Add note</span><Icon name="arrowUp" /></button>
+        <button type="submit" className="btn pri sm vv-comp-add" disabled={!canPost} title="Add comment  Enter" aria-label="Add comment"><span>Add comment</span><Icon name="arrowUp" /></button>
       </div>
     </form>
   );
@@ -261,7 +261,7 @@ function GuestName({ focusRef, compact, open, onOpen }: { focusRef: MutableRefOb
     // typed is the note, never a shortcut of the player
     flushSync(() => actions.setGuestName(n));
     if (!compact) focusRef.current?.focus({ preventScroll: true });
-    toast(`Thanks, ${n.split(/\s+/)[0]}. Your notes will carry your name.`);
+    toast(`Thanks, ${n.split(/\s+/)[0]}. Your comments will carry your name.`);
   };
 
   if (compact && !open) {
@@ -269,7 +269,7 @@ function GuestName({ focusRef, compact, open, onOpen }: { focusRef: MutableRefOb
       <div className="vv-comp m">
         <button type="button" className="vv-guest-pill" onClick={() => onOpen(true)}>
           <Icon name="note" />
-          <span className="ellipsis">Add your name to leave notes</span>
+          <span className="ellipsis">Add your name to leave comments</span>
           <Icon name="chevronUp" size={16} />
         </button>
       </div>
@@ -283,7 +283,7 @@ function GuestName({ focusRef, compact, open, onOpen }: { focusRef: MutableRefOb
           <label className="vv-guest-t" htmlFor="vv-guest-name">What’s your name?</label>
           <button type="button" className="btn ghost sm vv-guest-later" onClick={() => onOpen(false)}>Not now</button>
         </div>
-        <p className="vv-guest-sub" id="vv-guest-sub">It goes next to your notes, so the studio knows who said what.</p>
+        <p className="vv-guest-sub" id="vv-guest-sub">It goes next to your comments, so the studio knows who said what.</p>
         <div className="vv-guest-row">
           <input
             id="vv-guest-name"

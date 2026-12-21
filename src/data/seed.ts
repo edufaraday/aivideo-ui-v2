@@ -617,18 +617,18 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
   ];
 
   const avaMoney: AvaMessage[] = [
-    { id: 'am_1', role: 'user', authorId: 'eduardo', text: 'Make v3 from Laura’s and Maya’s notes on v2. Keep the isometric style.', createdAt: ago(5 * 60 + 50) },
+    { id: 'am_1', role: 'user', authorId: 'eduardo', text: 'Make v3 from Laura’s and Maya’s comments on v2. Keep the isometric style.', createdAt: ago(5 * 60 + 50) },
     { id: 'am_2', role: 'ava', text: 'On it. I’ll follow the Greenlight brand rules and the Money lesson format.', createdAt: ago(5 * 60 + 49), steps: [
-      { id: 's1', kind: 'read', label: 'Read 2 notes on v2', detail: 'Laura at 0:01 · Maya at 0:22', status: 'done' },
+      { id: 's1', kind: 'read', label: 'Read 2 comments on v2', detail: 'Laura at 0:01 · Maya at 0:22', status: 'done' },
       { id: 's2', kind: 'library', label: 'Read skill: Greenlight brand rules', status: 'done' },
       { id: 's3', kind: 'generate', label: 'Generated 8 props', detail: 'Nano Banana Pro · Isometric lesson', media: PROPS.slice(0, 8).map(([f]) => media.img(f)), status: 'done' },
       { id: 's4', kind: 'edit', label: 'Trimmed the intro from 6.0 s to 3.2 s', status: 'done' },
       { id: 's5', kind: 'edit', label: 'Enlarged the price rows by 20%', status: 'done' },
       { id: 's6', kind: 'render', label: 'Rendered v3', detail: '1:32 · 9:16 · 1080p', status: 'done' },
     ] },
-    { id: 'am_3', role: 'ava', text: 'v3 is ready. The title lands at 0:03 and the prices read on a phone. I replied to both notes so Laura and Maya can resolve them.', link: { label: 'Open v3', to: '/p/prj_money_lesson?v=3' }, createdAt: ago(5 * 60) },
+    { id: 'am_3', role: 'ava', text: 'v3 is ready. The title lands at 0:03 and the prices read on a phone. I replied to both comments so Laura and Maya can resolve them.', link: { label: 'Open v3', to: '/p/prj_money_lesson?v=3' }, createdAt: ago(5 * 60) },
     { id: 'am_4', role: 'user', authorId: 'sofia', text: 'What’s still open on v3?', createdAt: ago(30) },
-    { id: 'am_5', role: 'ava', text: 'Five notes. Greenlight asked for the hook number on the first frame (0:02), prices that strike through one by one (0:22) and lesson colours on the pie (1:06). Mark needs “plus tax” under $17.99/mo (0:44). You flagged the VO level at 0:58, which only the studio sees.', suggestions: ['Make v4 from these notes', 'Hand them to Claude Code', 'Draft a reply to Laura'], createdAt: ago(29) },
+    { id: 'am_5', role: 'ava', text: 'Five comments. Greenlight asked for the hook number on the first frame (0:02), prices that strike through one by one (0:22) and lesson colours on the pie (1:06). Mark needs “plus tax” under $17.99/mo (0:44). You flagged the VO level at 0:58, which only the studio sees.', suggestions: ['Make v4 from these comments', 'Hand them to Claude Code', 'Draft a reply to Laura'], createdAt: ago(29) },
   ];
 
 
@@ -666,7 +666,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
       b('blk_ml_voice', 'gallery', 'The narrator, first read of the idea', { items: [mlPic(21, media.audio('narrator'), 'audio')] }),
       b('blk_ml_cut', 'cut', ''),
       b('blk_ml_h2', 'h', 'To do'),
-      b('blk_ml_t1', 'task', 'Make v4 from the notes on v3', { assigneeId: 'eduardo', due: day(1), by: 'sofia', target: { view: 'editor' } }),
+      b('blk_ml_t1', 'task', 'Make v4 from the comments on v3', { assigneeId: 'eduardo', due: day(1), by: 'sofia', target: { view: 'editor' } }),
       b('blk_ml_t2', 'task', 'Duck the music under the narrator at 0:58', { assigneeId: 'marco', due: day(1), by: 'sofia', target: { view: 'editor' } }),
       b('blk_ml_t3', 'task', 'Rebuild in the isometric lesson style Laura picked', { assigneeId: 'ana', done: true, by: 'eduardo' }),
     ], [

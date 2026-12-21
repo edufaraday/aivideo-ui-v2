@@ -121,7 +121,7 @@ export function RenderMark({ item }: { item: LibraryItem }) {
   const all = s.notes.filter((n) => n.versionId === v.id);
   const open = all.filter((n) => n.status === 'open' || n.status === 'claude').length;
   return (
-    <span className="lf-render" title={`A render of ${sel.project(s, v.projectId)?.title ?? 'a project'}${all.length ? `, ${all.length} ${all.length === 1 ? 'note' : 'notes'}` : ''}`}>
+    <span className="lf-render" title={`A render of ${sel.project(s, v.projectId)?.title ?? 'a project'}${all.length ? `, ${all.length} ${all.length === 1 ? 'comment' : 'comments'}` : ''}`}>
       <Icon name="render" size={13} />Render
       {all.length ? <b className={open ? 'is-open' : ''}><Icon name="note" size={12} />{open || all.length}</b> : null}
     </span>
@@ -162,8 +162,6 @@ export function ItemPanel({ itemId, onClose }: { itemId: string; onClose: () => 
   const phone = useMedia(PHONE);
   const item = sel.libraryItem(s, itemId);
   const label = item ? `${item.name}, ${KIND_LABEL[item.kind].one.toLowerCase()}` : 'Library item';
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => { if (!phone) ref.current?.focus({ preventScroll: true }); }, [itemId, phone]);
   // Esc closes it, unless something of its own (a menu, a field) is taking the key
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -186,8 +184,7 @@ export function ItemPanel({ itemId, onClose }: { itemId: string; onClose: () => 
       onAskAva={openChat}
     />
   );
-  if (phone) return <Sheet open onClose={onClose} label={label} className="lb-insp-sheet">{body}</Sheet>;
-  return <aside ref={ref} tabIndex={-1} className={`lb-insp glass lf-insp${item?.kind === 'skill' ? ' wide' : ''}`} aria-label={label}>{body}</aside>;
+  return <Sheet open onClose={onClose} label={label} className="lb-insp-sheet" width={phone ? undefined : item?.kind === 'skill' ? 720 : 580}>{body}</Sheet>;
 }
 
 /* ---------- making something new ---------- */

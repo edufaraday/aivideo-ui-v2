@@ -14,5 +14,5 @@ export function fixWithAva(n: Note, opts: { goToEditor?: boolean } = {}) {
   const thread = threadKeyFor(getState(), n.projectId);
   openChat();
   // AVA's notes route answers "fix the notes"; this note leads
-  avaSend(thread, `Fix the notes, starting with ${who}’s at ${fmtTime(n.t)}: “${n.body}”`);
+  avaSend(thread, `Fix the comments, starting with ${who}’s at ${fmtTime(n.t)}: “${n.body}”`);
 }

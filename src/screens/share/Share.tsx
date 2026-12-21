@@ -101,7 +101,7 @@ function ShareBrief({ project: p, videos }: { project: Project; videos: number }
       {studio ? (
         <div className="sh-banner" role="note">
           <Icon name="eye" size={16} />
-          <span>{phone ? 'This is what the link opens.' : 'This is what the link to the brief opens: the page to read, with a note on any line.'}</span>
+          <span>{phone ? 'This is what the link opens.' : 'This is what the link to the brief opens: the page to read, with a comment on any line.'}</span>
           <button type="button" className="btn xs line" onClick={() => navigate(routes.doc(p.id))}>{phone ? 'Back' : 'Back to the project'}</button>
         </div>
       ) : null}
@@ -288,10 +288,10 @@ function SharePreview({ project: p, tl, set, pin }: {
           <Icon name="eye" size={16} />
           <span>
             {one
-              ? (phone ? 'This is what the link opens.' : `This is what the link to this draft opens: ${named && tl ? `${tl.name} ` : ''}v${v?.n ?? pin}, with its notes.`)
+              ? (phone ? 'This is what the link opens.' : `This is what the link to this draft opens: ${named && tl ? `${tl.name} ` : ''}v${v?.n ?? pin}, with its comments.`)
               : unsent && tl
                 ? (phone ? `${named ? tl.name : 'This video'} isn’t in the link.` : `${named ? tl.name : 'This video'} isn’t in the link to all videos yet. Once you tick it in Share, it opens like this.`)
-                : phone ? 'This is what the link opens.' : `This is what the link to all videos opens${several ? ' when this video is picked' : ''}. Notes kept to the studio are hidden.`}
+                : phone ? 'This is what the link opens.' : `This is what the link to all videos opens${several ? ' when this video is picked' : ''}. Comments kept to the studio are hidden.`}
           </span>
           <button type="button" className="btn xs line" onClick={() => navigate(backToProject)}>{phone ? 'Back' : 'Back to the project'}</button>
         </div>

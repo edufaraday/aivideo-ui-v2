@@ -288,7 +288,8 @@
 .pr-dock-done .btn { flex: none; min-height: 40px; }
 
 /* comments: a bottom sheet sized to the thread (the shared .sheet is already a bottom sheet on phones) */
-.pr-sheet.sheet { top: auto; display: flex; flex-direction: column; max-height: min(82dvh, 720px); }
+.pr-sheet.sheet { display: flex; flex-direction: column; max-height: min(82dvh, 720px); }
+@media (max-width: 760px) { .pr-sheet.sheet { top: auto; } }
 .pr-sheet-h { position: relative; display: flex; align-items: center; gap: 12px; padding: 20px 10px 12px 20px; border-bottom: 1px solid var(--line); }
 .pr-sheet-grip { position: absolute; top: 8px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line-2); }
 .pr-sheet-t { display: grid; gap: 2px; flex: 1; min-width: 0; }

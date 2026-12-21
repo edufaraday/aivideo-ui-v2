@@ -83,7 +83,7 @@ export function ShareList({ project: p, timelines, staleLink }: { project: Proje
       {studio ? (
         <div className="sh-banner" role="note">
           <Icon name="eye" size={16} />
-          <span>{phone ? 'This is what the link opens.' : 'This is what the link to all videos opens: the videos you ticked, in their folders, each with its notes.'}</span>
+          <span>{phone ? 'This is what the link opens.' : 'This is what the link to all videos opens: the videos you ticked, in their folders, each with its comments.'}</span>
           <button type="button" className="btn xs line" onClick={() => navigate(back)}>{phone ? 'Back' : 'Back to the project'}</button>
         </div>
       ) : null}
@@ -111,8 +111,8 @@ export function ShareList({ project: p, timelines, staleLink }: { project: Proje
               </div>
             ) : <span />}
             {total ? (
-              <button type="button" className="sh-talk" aria-pressed={talk} onClick={() => setTalk((x) => !x)} title={talk ? 'Back to the videos' : 'Every note, video by video'}>
-                <Icon name="note" size={15} />{total} {total === 1 ? 'note' : 'notes'}
+              <button type="button" className="sh-talk" aria-pressed={talk} onClick={() => setTalk((x) => !x)} title={talk ? 'Back to the videos' : 'Every comment, video by video'}>
+                <Icon name="note" size={15} />{total} {total === 1 ? 'comment' : 'comments'}
               </button>
             ) : null}
           </div>
@@ -137,11 +137,11 @@ export function ShareList({ project: p, timelines, staleLink }: { project: Proje
 function Talk({ groups }: { groups: { name: string; items: Item[] }[] }) {
   const s = useAppState();
   const items = groups.flatMap((g) => g.items).filter((it) => it.notes.length);
-  if (!items.length) return <p className="sh-talk-none">No notes in this folder yet.</p>;
+  if (!items.length) return <p className="sh-talk-none">No comments in this folder yet.</p>;
   return (
     <div className="sh-talks">
       {items.map((it) => (
-        <section key={it.t.id} className="sh-tk" aria-label={`Notes on ${it.t.name}`}>
+        <section key={it.t.id} className="sh-tk" aria-label={`Comments on ${it.t.name}`}>
           <Link to={it.href} className="sh-tk-h">
             <span className="sh-tk-th" style={arStyle(arOf(it.t.aspect))}>{it.v?.poster ? <img src={it.v.poster} alt="" loading="lazy" /> : null}</span>
             <span className="sh-tk-n ellipsis">{it.t.name}</span>
@@ -192,7 +192,7 @@ function Card({ it }: { it: Item }) {
   };
   const leave = () => { window.clearTimeout(timer.current); setHot(false); setLive(false); };
   const n = it.notes.length;
-  const label = `${it.t.name}${it.v ? `, v${it.v.n}` : ''}${n ? `, ${n} ${n === 1 ? 'note' : 'notes'}` : ''}`;
+  const label = `${it.t.name}${it.v ? `, v${it.v.n}` : ''}${n ? `, ${n} ${n === 1 ? 'comment' : 'comments'}` : ''}`;
 
   return (
     <Link to={it.href} className={`sh-card${live ? ' live' : ''}`} data-id={it.t.id} onPointerEnter={enter} onPointerLeave={leave} aria-label={label}>
@@ -217,7 +217,7 @@ function Card({ it }: { it: Item }) {
         <span className="sh-card-t" title={it.t.name}>{it.t.name}</span>
         <span className="sh-card-m">
           {it.v ? <span>v{it.v.n} · {fmtTime(it.v.duration)}</span> : <span>Nothing to watch yet</span>}
-          {n ? <span className="sh-cc" title={`${n} ${n === 1 ? 'note' : 'notes'}`}><Icon name="note" size={14} />{n}</span> : null}
+          {n ? <span className="sh-cc" title={`${n} ${n === 1 ? 'comment' : 'comments'}`}><Icon name="note" size={14} />{n}</span> : null}
         </span>
       </div>
     </Link>

@@ -17,7 +17,7 @@ import './share-dialog.css';
 type What = 'brief' | 'draft' | 'all';
 type Items = Parameters<typeof Menu>[0]['items'];
 const ratio = (a: string) => a.replace(':', ' / ');
-const notes = (n: number) => `${n} ${n === 1 ? 'note' : 'notes'}`;
+const notes = (n: number) => `${n} ${n === 1 ? 'comment' : 'comments'}`;
 
 export function ShareDialog(props: {
   project: Project; open: boolean; onClose: () => void;
@@ -58,7 +58,7 @@ function Sharing({ project: p, onClose, view, timelineId, versionN }: Parameters
   const url = `${siteRoot()}${path}`;
   const empty = what === 'all' && !inLink.length;
   const access = p.linkAccess ?? 'anyone';
-  const does = what === 'brief' ? 'read and leave notes' : 'watch and leave notes';
+  const does = what === 'brief' ? 'read and leave comments' : 'watch and leave comments';
 
   const copy = () => { void copyText(url, 'Link copied').then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1600); }); };
   const pick = (id: What) => { setWhat(id); setCopied(false); };
@@ -109,7 +109,7 @@ function Sharing({ project: p, onClose, view, timelineId, versionN }: Parameters
               <span>{fmtTime(v.duration)}</span>
               {notesOn(s, p, v).length ? <span>{notes(notesOn(s, p, v).length)}</span> : null}
             </div>
-            <p className="shd-say">The link opens this version, with its notes. Nothing else in the project.</p>
+            <p className="shd-say">The link opens this version, with its comments. Nothing else in the project.</p>
           </div>
         </div>
       ) : what === 'all' ? (
@@ -119,7 +119,7 @@ function Sharing({ project: p, onClose, view, timelineId, versionN }: Parameters
           <span className="shd-poster page" aria-hidden="true"><Icon name="doc" size={22} /></span>
           <div className="shd-draft-b">
             <b className="shd-name static ellipsis">{p.title}</b>
-            <p className="shd-say">The link opens the brief to read. A note can be left on any line. Tasks stay with the team.</p>
+            <p className="shd-say">The link opens the brief to read. A comment can be left on any line. Tasks stay with the team.</p>
           </div>
         </div>
       )}

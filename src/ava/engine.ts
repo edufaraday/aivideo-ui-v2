@@ -509,20 +509,20 @@ function clientSuggestions(c: Ctx): string[] {
   if (!c.here) return ['What needs me today?', 'Which directions are waiting on me?'];
   const v = sel.visibleVersions(s, c.here.id).at(-1);
   if (!v) return ['Summarise the directions', 'What needs me today?'];
-  return ['Summarise the open notes', ...(v.n > 1 ? [`What changed since v${v.n - 1}?`] : []), 'What happens when I approve?'];
+  return ['Summarise the open comments', ...(v.n > 1 ? [`What changed since v${v.n - 1}?`] : []), 'What happens when I approve?'];
 }
 
 async function decline(c: Ctx) {
-  await answer(c, 'That’s the studio’s side: they generate and edit, and I don’t change the cut for client teams. I can summarise the notes, explain what changed between versions, or draft a note for the studio.', { suggestions: clientSuggestions(c) });
+  await answer(c, 'That’s the studio’s side: they generate and edit, and I don’t change the cut for client teams. I can summarise the comments, explain what changed between versions, or draft a comment for the studio.', { suggestions: clientSuggestions(c) });
 }
 
 async function help(c: Ctx) {
   const s = getState();
   if (c.client) {
-    return answer(c, `I can summarise the notes, explain what changed between versions and draft a note for the studio${c.here ? '' : ', on any project you name'}. The studio makes the changes.`, { suggestions: clientSuggestions(c) });
+    return answer(c, `I can summarise the comments, explain what changed between versions and draft a comment for the studio${c.here ? '' : ', on any project you name'}. The studio makes the changes.`, { suggestions: clientSuggestions(c) });
   }
   if (c.here) {
-    return answer(c, `I work inside ${c.here.title}. Ask me to summarise the notes, make the next version from them, generate shots onto the Canvas, write the brief, draft a reply, or send the cut for review.`, { suggestions: starters(s, c.run.thread).slice(0, 3) });
+    return answer(c, `I work inside ${c.here.title}. Ask me to summarise the comments, make the next version from them, generate shots onto the Canvas, write the brief, draft a reply, or send the cut for review.`, { suggestions: starters(s, c.run.thread).slice(0, 3) });
   }
   return answer(c, 'I work inside AIVideo. I can tell you what needs you, start a project from one line, find or make a voice, and check on any project by name.', { suggestions: starters(s, c.run.thread).slice(0, 3) });
 }
@@ -530,20 +530,20 @@ async function help(c: Ctx) {
 /* ---------- notes ---------- */
 
 async function summary(c: Ctx) {
-  const p = await needProject(c, true, (x) => `Summarise the notes on ${shortTitle(x)}`);
+  const p = await needProject(c, true, (x) => `Summarise the comments on ${shortTitle(x)}`);
   if (!p) return;
   const s = getState();
   const tl = videoOf(s, c, p);
   const v = sel.visibleVersions(s, p.id, tl).at(-1);
   if (!v) {
     if (sel.directions(s, p.id).length) return directions(c);
-    return answer(c, `${p.title} has no version yet, so there’s nothing to note on.${c.client ? '' : ' Generate the first pieces on the Canvas.'}`, c.client ? {} : { suggestions: ['Generate 4 b-roll shots'] });
+    return answer(c, `${p.title} has no version yet, so there’s nothing to comment on.${c.client ? '' : ' Generate the first pieces on the Canvas.'}`, c.client ? {} : { suggestions: ['Generate 4 b-roll shots'] });
   }
   const open = sel.openNotes(s, p.id, tl);
-  await step(c.run, 'read', `Reading the notes on v${v.n}`, open.length ? `Read ${open.length} open ${plural(open.length, 'note')} on v${v.n}` : `Read the notes on v${v.n}`, { detail: open.length ? noteNames(s, open) : undefined });
+  await step(c.run, 'read', `Reading the comments on v${v.n}`, open.length ? `Read ${open.length} open ${plural(open.length, 'comment')} on v${v.n}` : `Read the comments on v${v.n}`, { detail: open.length ? noteNames(s, open) : undefined });
   if (!open.length) {
     const resolved = sel.notes(s, p.id, v.id).length;
-    return answer(c, `Nothing is open on v${v.n} of ${p.title}.${resolved ? ` All ${num(resolved)} ${plural(resolved, 'note')} on it ${resolved === 1 ? 'is' : 'are'} fixed or resolved.` : ''}`, {
+    return answer(c, `Nothing is open on v${v.n} of ${p.title}.${resolved ? ` All ${num(resolved)} ${plural(resolved, 'comment')} on it ${resolved === 1 ? 'is' : 'are'} fixed or resolved.` : ''}`, {
       suggestions: c.client ? clientSuggestions(c) : v.n > 1 ? [`What changed since v${v.n - 1}?`, 'Generate 4 b-roll shots'] : ['Generate 4 b-roll shots'],
     });
   }
@@ -552,7 +552,7 @@ async function summary(c: Ctx) {
   const orgs = uniq(open.map(orgOf)).sort((a, b) => (a === 'studio' ? 1 : b === 'studio' ? -1 : 0));
   const orgName = (o: string) => (o === 'studio' ? 'the studio' : o === 'guest' ? 'guests' : 'reviewers');
   const counts = orgs.map((o) => `${num(open.filter((n) => orgOf(n) === o).length)} from ${orgName(o)}`);
-  const L: string[] = [`${Num(open.length)} open ${plural(open.length, 'note')} on v${v.n}${orgs.length > 1 ? `: ${list(counts)}` : ''}.`];
+  const L: string[] = [`${Num(open.length)} open ${plural(open.length, 'comment')} on v${v.n}${orgs.length > 1 ? `: ${list(counts)}` : ''}.`];
   orgs.forEach((o) => {
     const ns = open.filter((n) => orgOf(n) === o);
     const studioOnly = o === 'studio' && ns.every((n) => n.visibility === 'studio');
@@ -573,7 +573,7 @@ async function summary(c: Ctx) {
   await answer(c, L.join('\n'), {
     suggestions: c.client
       ? clientSuggestions(c).filter((x) => !/^Summarise/.test(x))
-      : ['Make the next version from the notes', ...(firstClient ? [`Draft a reply to ${personShort(s, firstClient.authorId)}`] : []), ...(v.n > 1 ? [`What changed since v${v.n - 1}?`] : [])],
+      : ['Make the next version from the comments', ...(firstClient ? [`Draft a reply to ${personShort(s, firstClient.authorId)}`] : []), ...(v.n > 1 ? [`What changed since v${v.n - 1}?`] : [])],
   });
 }
 
@@ -587,7 +587,7 @@ async function changes(c: Ctx) {
   if (!latest) return answer(c, `${p.title} has no version yet.`, {});
   const asked = /\bv(\d+)\b/.exec(c.lower);
   const from = asked ? Number(asked[1]) : latest.n - 1;
-  if (from >= latest.n) return answer(c, `v${latest.n} is the latest${c.client ? ' version you can see' : ''}, so nothing has changed since.`, { suggestions: ['Summarise the open notes'] });
+  if (from >= latest.n) return answer(c, `v${latest.n} is the latest${c.client ? ' version you can see' : ''}, so nothing has changed since.`, { suggestions: ['Summarise the open comments'] });
   const newer = vs.filter((v) => v.n > from);
   if (from >= 1) await step(c.run, 'read', `Comparing v${from} with v${latest.n}`, `Compared v${from} with v${latest.n}`, { detail: `${newer.length} ${plural(newer.length, 'version')}` });
   else await step(c.run, 'read', `Reading v${latest.n}`, `Read v${latest.n}`);
@@ -604,27 +604,27 @@ async function changes(c: Ctx) {
   });
   await answer(c, L.join('\n'), {
     link: from >= 1 && vs.some((v) => v.n === from) ? { label: `Compare v${latest.n} with v${from}`, to: `${toVersion(s, p, tl, latest.n)}&compare=${from}` } : { label: `Open v${latest.n}`, to: toVersion(s, p, tl, latest.n) },
-    suggestions: c.client ? ['Summarise the open notes', 'What happens when I approve?'] : ['Summarise the open notes'],
+    suggestions: c.client ? ['Summarise the open comments', 'What happens when I approve?'] : ['Summarise the open comments'],
   });
 }
 
 async function nextVersion(c: Ctx) {
   if (c.client) return decline(c);
-  const p = await needProject(c, false, (x) => `Make the next version of ${shortTitle(x)} from the notes`);
+  const p = await needProject(c, false, (x) => `Make the next version of ${shortTitle(x)} from the comments`);
   if (!p) return;
   let s = getState();
   const tl = videoOf(s, c, p);
   const v = sel.latest(s, p.id, tl);
-  if (!v) return answer(c, `${p.title} has no version yet, so there are no notes to work from. Generate the first pieces on the Canvas.`, { link: { label: 'Open the Canvas', to: routes.canvas(p.id) } });
+  if (!v) return answer(c, `${p.title} has no version yet, so there are no comments to work from. Generate the first pieces on the Canvas.`, { link: { label: 'Open the Canvas', to: routes.canvas(p.id) } });
   const open = sel.openNotes(s, p.id, tl);
-  if (!open.length) return answer(c, `There are no open notes on v${v.n}, so there’s nothing to make yet.`, { suggestions: ['Generate 4 b-roll shots', ...(v.n > 1 ? [`What changed since v${v.n - 1}?`] : [])] });
+  if (!open.length) return answer(c, `There are no open comments on v${v.n}, so there’s nothing to make yet.`, { suggestions: ['Generate 4 b-roll shots', ...(v.n > 1 ? [`What changed since v${v.n - 1}?`] : [])] });
   const next = v.n + 1;
   const brand = brandSkill(s, p.workspaceId);
   const legal = open.some((n) => /tax|price|\$|legal|disclaim/i.test(n.body)) ? sel.library(s, 'skill', p.workspaceId).find((i) => /legal/i.test(i.name)) : undefined;
   const style = sel.library(s, 'style', p.workspaceId).find((i) => i.usedIn.includes(p.id));
 
-  await say(c.run, `On it. I’ll make v${next} from the ${num(open.length)} open ${plural(open.length, 'note')} on v${v.n}${brand ? ` and follow ${brand.name}` : ''}.`);
-  await step(c.run, 'read', `Reading the notes on v${v.n}`, `Read ${open.length} ${plural(open.length, 'note')} on v${v.n}`, { detail: noteNames(s, open) });
+  await say(c.run, `On it. I’ll make v${next} from the ${num(open.length)} open ${plural(open.length, 'comment')} on v${v.n}${brand ? ` and follow ${brand.name}` : ''}.`);
+  await step(c.run, 'read', `Reading the comments on v${v.n}`, `Read ${open.length} ${plural(open.length, 'comment')} on v${v.n}`, { detail: noteNames(s, open) });
 
   // the notes are being worked on now; put them back if this is stopped before v{next} lands
   const moved = open.filter((n) => n.status === 'open');
@@ -668,9 +668,9 @@ async function nextVersion(c: Ctx) {
   const clients = uniq(open.filter((n) => sel.isClientAuthor(s, n.authorId)).map((n) => personShort(s, n.authorId)));
   const internal = open.filter((n) => n.visibility === 'studio');
   const one = open.length === 1;
-  const L = [one ? `v${nv.n} is ready, with one change for ${personShort(s, open[0].authorId)}’s note.` : `v${nv.n} is ready: ${num(open.length)} changes, one for each note.`];
+  const L = [one ? `v${nv.n} is ready, with one change for ${personShort(s, open[0].authorId)}’s comment.` : `v${nv.n} is ready: ${num(open.length)} changes, one for each comment.`];
   if (internal.length) L.push(`${list(uniq(internal.map((n) => personShort(s, n.authorId))))}’s studio-only ${plural(internal.length, 'note is', 'notes are')} in too; only the studio sees ${internal.length === 1 ? 'it' : 'them'}.`);
-  L.push(`I replied under ${one ? 'the' : 'each'} note${clients.length ? ` so ${list(clients)} can check and resolve ${one ? 'it' : 'them'}` : ''}.`);
+  L.push(`I replied under ${one ? 'the' : 'each'} comment${clients.length ? ` so ${list(clients)} can check and resolve ${one ? 'it' : 'them'}` : ''}.`);
   // asked from another thread, the follow-ups name the project so they land on it
   const of = c.here?.id === p.id ? '' : `${shortTitle(p)} `;
   await answer(c, L.join(' '), { link: { label: `Open v${nv.n}`, to: toVersion(s, p, tl, nv.n) }, suggestions: [of ? `What changed in ${of}since v${v.n}?` : `What changed since v${v.n}?`, `Send ${of}v${nv.n} for review`] });
@@ -686,7 +686,7 @@ async function sendForReview(c: Ctx) {
   if (!v) return answer(c, `${p.title} has no version to send yet.`);
   const video = sel.timeline(s, tl);
   if ((video?.approvedVersionId ?? p.approvedVersionId) === v.id) return answer(c, `v${v.n} is already approved.`);
-  if ((video ? video.reviewVersionId : p.reviewVersionId) === v.id) return answer(c, `v${v.n} is already what the link shows.`, { suggestions: ['Summarise the open notes'] });
+  if ((video ? video.reviewVersionId : p.reviewVersionId) === v.id) return answer(c, `v${v.n} is already what the link shows.`, { suggestions: ['Summarise the open comments'] });
   actions.requestReview(p.id, v.id);
   const reviewers = p.members.map((id) => sel.person(s, id)).filter((x) => x.role === 'client').map((x) => x.short);
   await answer(c, `v${v.n} is what the link shows now.${reviewers.length ? ` ${list(reviewers)} will find it on their Home, ready to watch and leave notes.` : ''}`, p.shareId ? { link: { label: 'See what they see', to: routes.share(p.shareId) } } : {});
@@ -705,7 +705,7 @@ async function draft(c: Ctx) {
   const s = getState();
   const tl = videoOf(s, c, p);
   const v = sel.visibleVersions(s, p.id, tl).at(-1);
-  if (!v) return answer(c, `${p.title} has no version to note on yet.`);
+  if (!v) return answer(c, `${p.title} has no version to comment on yet.`);
 
   if (/\b(reply|answer|respon\w*)\b/.test(c.lower)) {
     const open = sel.openNotes(s, p.id, tl);
@@ -713,25 +713,25 @@ async function draft(c: Ctx) {
     const target = named
       ? open.filter((n) => n.authorId === named.id).at(-1) ?? sel.notes(s, p.id).filter((n) => n.authorId === named.id).at(-1)
       : open.filter((n) => n.authorId !== s.viewer.personId).at(-1);
-    if (!target) return answer(c, named ? `${named.short} has no notes on ${p.title}.` : `There’s no open note to reply to on v${v.n}.`);
+    if (!target) return answer(c, named ? `${named.short} has no comments on ${p.title}.` : `There’s no open comment to reply to on v${v.n}.`);
     const who = personShort(s, target.authorId);
-    await step(c.run, 'read', `Reading ${who}’s note`, `Read ${who}’s note at ${tcText(target)}`, { ms: jitter(450, 750) });
+    await step(c.run, 'read', `Reading ${who}’s comment`, `Read ${who}’s comment at ${tcText(target)}`, { ms: jitter(450, 750) });
     const nextN = (sel.latest(s, p.id, tl)?.n ?? v.n) + 1;
     const body = c.client ? `Thanks ${who}, that works for us.` : `Thanks ${who}. In v${nextN} we’ll ${notePlan(target, who).reply}.`;
     pending.set(c.run.thread, { kind: 'reply', noteId: target.id, body });
-    return answer(c, `Here’s a reply to ${who}’s note at ${noteLink(s, target)}:\n\n> ${body}\n\nPost it under the note, or tell me what to change.`, { suggestions: ['Post this reply'] });
+    return answer(c, `Here’s a reply to ${who}’s comment at ${noteLink(s, target)}:\n\n> ${body}\n\nPost it under the comment, or tell me what to change.`, { suggestions: ['Post this reply'] });
   }
 
   const colon = c.text.search(/:\s/);
   const what = colon >= 0 ? c.text.slice(colon + 2) : /\b(?:that|saying|about)\s+(.+)$/i.exec(c.text)?.[1] ?? '';
   const content = what.trim().replace(/^["“]|["”]$/g, '');
-  if (!content) return answer(c, 'Tell me what to say and where, for example: “Draft a note at 0:44: the price needs to be bigger.”');
+  if (!content) return answer(c, 'Tell me what to say and where, for example: “Draft a comment at 0:44: the price needs to be bigger.”');
   const tm = /\b(\d{1,2}):(\d{2})\b/.exec(c.text.slice(0, colon >= 0 ? colon + 1 : undefined));
   const t = Math.min(v.duration, tm ? Number(tm[1]) * 60 + Number(tm[2]) : c.t ?? 0);
   const body = cap(content.replace(/\s+$/, '')) + (/[.!?]$/.test(content) ? '' : '.');
   const visibility = c.client ? 'everyone' : 'studio';
   pending.set(c.run.thread, { kind: 'note', projectId: p.id, versionId: v.id, t, body, visibility });
-  await answer(c, `Here’s the note for v${v.n} at ${link(fmtTime(t), routes.project(p.id, { v: v.n, t }))}:\n\n> ${body}\n\n${c.client ? 'Everyone on the project will see it, including the studio.' : 'Studio only: just the studio will see it.'}`, { suggestions: ['Add this note'] });
+  await answer(c, `Here’s the comment for v${v.n} at ${link(fmtTime(t), routes.project(p.id, { v: v.n, t }))}:\n\n> ${body}\n\n${c.client ? 'Everyone on the project will see it, including the studio.' : 'Studio only: just the studio will see it.'}`, { suggestions: ['Add this comment'] });
 }
 
 async function doPending(c: Ctx, pend: Pending) {
@@ -739,14 +739,14 @@ async function doPending(c: Ctx, pend: Pending) {
   const s = getState();
   if (pend.kind === 'reply') {
     const n = s.notes.find((x) => x.id === pend.noteId);
-    if (!n) return answer(c, 'That note is gone, so I didn’t post the reply.');
+    if (!n) return answer(c, 'That comment is gone, so I didn’t post the reply.');
     actions.reply(n.id, pend.body);
-    return answer(c, `Posted under ${personShort(s, n.authorId)}’s note.`, { link: { label: 'Open the note', to: routes.project(n.projectId, { v: sel.version(s, n.versionId)?.n, t: n.t, note: n.id }) } });
+    return answer(c, `Posted under ${personShort(s, n.authorId)}’s comment.`, { link: { label: 'Open the comment', to: routes.project(n.projectId, { v: sel.version(s, n.versionId)?.n, t: n.t, note: n.id }) } });
   }
   const v = sel.version(s, pend.versionId);
-  if (!v) return answer(c, 'That version is gone, so I didn’t add the note.');
+  if (!v) return answer(c, 'That version is gone, so I didn’t add the comment.');
   const id = actions.addNote({ projectId: pend.projectId, versionId: pend.versionId, t: pend.t, body: pend.body, visibility: pend.visibility });
-  await answer(c, `Added at ${fmtTime(pend.t)} on v${v.n}.`, { link: { label: 'Open the note', to: routes.project(pend.projectId, { v: v.n, t: pend.t, note: id }) } });
+  await answer(c, `Added at ${fmtTime(pend.t)} on v${v.n}.`, { link: { label: 'Open the comment', to: routes.project(pend.projectId, { v: v.n, t: pend.t, note: id }) } });
 }
 
 /** the studio asking about approval: where each cut stands with the client (the client approves, never AVA) */
@@ -761,7 +761,7 @@ async function approvalStatus(c: Ctx) {
     const before = approved ? `v${approved.n} is approved. ` : '';
     if (p.reviewVersionId === v.id) {
       const changes = sel.status(s, p) === 'changes';
-      return answer(c, `${before}v${v.n} of ${p.title} is out for review. ${changes ? 'They left notes, so it needs another version before they approve.' : 'They approve it from their side.'}`, changes ? { suggestions: [`Summarise the notes on ${shortTitle(p)}`] } : {});
+      return answer(c, `${before}v${v.n} of ${p.title} is out for review. ${changes ? 'They left notes, so it needs another version before they approve.' : 'They approve it from their side.'}`, changes ? { suggestions: [`Summarise the comments on ${shortTitle(p)}`] } : {});
     }
     return answer(c, `${before}v${v.n} of ${p.title} hasn’t been sent for review yet. Once it is, reviewers can approve it from the same page.`, { suggestions: [c.here?.id === p.id ? `Send v${v.n} for review` : `Send ${shortTitle(p)} v${v.n} for review`] });
   }
@@ -785,10 +785,10 @@ async function approveInfo(c: Ctx) {
   if (!p) return answer(c, 'When you approve a version, the studio hears right away and the project shows it as approved. Open a project and use Approve at the top right.');
   const v = sel.version(s, p.reviewVersionId);
   if (!v) return answer(c, `Nothing on ${p.title} is waiting for your approval yet. The studio sends a version when it’s ready.`);
-  if (p.approvedVersionId === v.id) return answer(c, `v${v.n} of ${p.title} is approved. If something still needs to change, leave a note and the studio will pick it up.`);
+  if (p.approvedVersionId === v.id) return answer(c, `v${v.n} of ${p.title} is approved. If something still needs to change, leave a comment and the studio will pick it up.`);
   const open = sel.openNotes(s, p.id).length;
   const studio = p.members.map((id) => sel.person(s, id)).filter((x) => x.org === 'studio').map((x) => x.short).slice(0, 2);
-  await answer(c, `When you approve v${v.n}, ${studio.length ? list(studio) : 'the studio'} hear right away and ${p.title} shows “v${v.n} approved”.${open ? ` Your ${num(open)} open ${plural(open, 'note')} stay on v${v.n} for the record.` : ''} Use Approve v${v.n} at the top right when you’re ready; I don’t approve for you.`, { suggestions: ['Summarise the open notes'] });
+  await answer(c, `When you approve v${v.n}, ${studio.length ? list(studio) : 'the studio'} hear right away and ${p.title} shows “v${v.n} approved”.${open ? ` Your ${num(open)} open ${plural(open, 'comment')} stay on v${v.n} for the record.` : ''} Use Approve v${v.n} at the top right when you’re ready; I don’t approve for you.`, { suggestions: ['Summarise the open comments'] });
 }
 
 /* ---------- directions ---------- */
@@ -1048,7 +1048,7 @@ async function status(c: Ctx) {
   const first = waitingFirst ? waiting[0] ?? needs[0] : needs[0];
   await answer(c, out.join('\n'), {
     link: first ? { label: `Open ${shortTitle(first)}`, to: needsLink(s, first, false) } : undefined,
-    suggestions: needs[0] ? [`Summarise the notes on ${shortTitle(needs[0])}`] : [],
+    suggestions: needs[0] ? [`Summarise the comments on ${shortTitle(needs[0])}`] : [],
   });
 }
 
@@ -1074,19 +1074,19 @@ export function starters(s: State, thread: string): string[] {
     const dirs = sel.directions(s, p.id);
     if (client) {
       if (!v) return dirs.length ? ['Summarise the directions', 'What happens when I choose one?', 'What needs me today?'] : ['What needs me today?'];
-      return ['Summarise the open notes', v.n > 1 ? `What changed since v${v.n - 1}?` : 'What needs me today?', 'What happens when I approve?', 'Draft a note for the studio'];
+      return ['Summarise the open comments', v.n > 1 ? `What changed since v${v.n - 1}?` : 'What needs me today?', 'What happens when I approve?', 'Draft a comment for the studio'];
     }
     if (!v) return dirs.length ? ['Summarise the directions', 'Generate 4 images for this concept', 'Which direction do people like most?', 'What needs me today?'] : ['Generate 4 images for this concept', 'Generate 4 b-roll shots', 'Find a voice for a calm explainer', 'What needs me today?'];
     if (open.length) {
       const fromClient = open.find((n) => sel.isClientAuthor(s, n.authorId));
-      return ['Summarise the open notes', 'Make the next version from the notes', 'Generate 4 b-roll shots', v.n > 1 ? `What changed since v${v.n - 1}?` : fromClient ? `Draft a reply to ${sel.person(s, fromClient.authorId).short}` : 'What needs me today?'];
+      return ['Summarise the open comments', 'Make the next version from the comments', 'Generate 4 b-roll shots', v.n > 1 ? `What changed since v${v.n - 1}?` : fromClient ? `Draft a reply to ${sel.person(s, fromClient.authorId).short}` : 'What needs me today?'];
     }
     const sendable = (video ? video.reviewVersionId : p.reviewVersionId) !== v.id && (video?.approvedVersionId ?? p.approvedVersionId) !== v.id;
     return ['Generate 4 b-roll shots', 'Generate 4 images', v.n > 1 ? `What changed since v${v.n - 1}?` : 'What needs me today?', sendable ? `Send v${v.n} for review` : 'Find a voice for a calm explainer'];
   }
   if (client) {
     const recent = sel.projects(s).find((x) => sel.visibleVersions(s, x.id).length > 1) ?? sel.projects(s).find((x) => sel.visibleVersions(s, x.id).length);
-    return ['What needs me today?', 'Which directions are waiting on me?', ...(recent ? [`What changed in ${shortTitle(recent)}?`, `Summarise the notes on ${shortTitle(recent)}`] : [])];
+    return ['What needs me today?', 'Which directions are waiting on me?', ...(recent ? [`What changed in ${shortTitle(recent)}?`, `Summarise the comments on ${shortTitle(recent)}`] : [])];
   }
   const product = sel.library(s, 'product')[0];
   return ['What needs me today?', product ? `Start a 15-second ad for ${product.name}` : 'Start a 15-second ad', 'Find a voice for a calm explainer', 'Which projects are waiting for review?'];
