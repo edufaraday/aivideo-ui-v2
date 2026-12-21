@@ -457,6 +457,45 @@ export interface AvaStep {
   media?: string[];
   status: 'running' | 'done';
 }
+/* ---------- what a conversation shows besides words: it is about video, so it carries pictures and time ---------- */
+/** A moment of a video: one timeline of a project at a time (a stretch when `tEnd` is set). With `versionId` it is
+    that render's picture; without, the timeline as it stands. */
+export interface MomentRef {
+  projectId: string;
+  tl?: string;
+  versionId?: string;
+  t: number;
+  tEnd?: number;
+  /** the picture of it, kept with the message when it was pointed at on screen */
+  still?: string;
+}
+/** Something a line points at: a moment of a video, or a piece of footage, a picture or a sound. */
+export type AvaRef =
+  | ({ k: 'moment' } & MomentRef)
+  | { k: 'media'; id?: string; name: string; kind: GenKind; src: string; poster?: string; aspect?: Aspect; duration?: number }
+  | { k: 'video'; projectId: string; tl?: string };
+
+/** One line of a list of moments: where, who it is from, and what it is about. */
+export interface MomentLine { at: MomentRef; by?: string; text: string; noteId?: string; mark?: string }
+/** What an answer shows under its words. Every one of them is a picture of the work, not a description of it. */
+export type AvaPart =
+  /** a few numbers, read at a glance */
+  | { k: 'figures'; items: { label: string; value: string; note?: string }[] }
+  /** videos, each as its own frame, with what there is to say about it */
+  | { k: 'videos'; items: { projectId: string; tl?: string; lead?: string; text?: string }[] }
+  /** people and a count each, as bars of one scale */
+  | { k: 'people'; unit: string; items: { personId: string; value: number }[] }
+  /** moments of a video, each with its frame */
+  | { k: 'moments'; items: MomentLine[] }
+  /** what was made: pictures and clips, by the id of each (they fill in as they arrive) */
+  | { k: 'frames'; gens: string[]; srcs?: string[] }
+  /** a change to a timeline: the cut before and after, which can be played and taken back */
+  | { k: 'cut'; projectId: string; tl: string; what: string; from: number; to: number; before: Composition; after: Composition; undone?: boolean }
+  /** two renders of one video over each other, with a line to wipe between them */
+  | { k: 'compare'; projectId: string; a: string; b: string; changes?: { t?: number; text: string }[] }
+  /** a render that was made here */
+  | { k: 'slate'; versionId: string };
+
 export interface AvaMessage {
   id: string;
   role: 'user' | 'ava';
@@ -468,6 +507,10 @@ export interface AvaMessage {
   link?: { label: string; to: string };
   streaming?: boolean;
   createdAt: string;
+  /** what a person's line points at */
+  refs?: AvaRef[];
+  /** what AVA's answer shows under its words */
+  parts?: AvaPart[];
 }
 
 export interface Viewer {

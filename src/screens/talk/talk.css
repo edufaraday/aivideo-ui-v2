@@ -14,13 +14,31 @@
 
 .talk-body { flex: 1; min-height: 0; }
 /* the conversation keeps a reading width, and the field under it the same */
-.talk-body .av-thread, .talk-body .chat-empty, .talk-body .av-foot { width: 100%; max-width: 780px; margin-left: auto; margin-right: auto; }
-.talk-body .av-thread { padding-top: 28px; padding-bottom: 36px; font-size: 15px; }
+.talk-body .av-thread, .talk-body .chat-empty, .talk-body .av-foot { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
+.talk-body .av-thread { gap: 16px; padding-top: 34px; padding-bottom: 44px; }
 .talk-body .chat .av-foot { padding-bottom: 26px; }
-.talk-body .chat-empty { align-content: center; justify-items: center; text-align: center; gap: 6px; }
-.talk-body .chat-empty .av-sug { font-size: 15px; }
+/* on a page the two faces have room to be themselves: a person's line is a heading, AVA's answer is for reading */
+.talk-body .cm-bub { font-size: 22px; line-height: 1.26; letter-spacing: -.02em; }
+.talk-body .cm-line { margin-top: 34px; }
+.talk-body .av-thread > .cm-line:first-child, .talk-body .cm-when + .cm-line { margin-top: 0; }
+.talk-body .cm-when { margin-top: 34px; }
+.talk-body .cm-when:first-child { margin-top: 0; }
+.talk-body .cm { gap: 14px; }
+.talk-body .av-m { gap: 14px; }
+.talk-body .av-txt { font-size: 15.5px; line-height: 1.62; }
+.talk-body .av-sug, .talk-body .av-link { font-size: 14.5px; }
+.talk-body .av-work-h { font-size: 13px; }
+/* nothing said yet: three lines you could say, set the way yours will be, waiting in grey above the field */
+.talk-body .chat-empty { gap: 4px; padding-bottom: 22px; }
+.talk-body .chat-empty .av-sug { min-height: 0; padding: 4px 0; color: var(--faint); font: 600 22px/1.26 var(--font-ui); letter-spacing: -.02em; text-align: left; }
+.talk-body .chat-empty .av-sug::before { content: none; }
+.talk-body .chat-empty .av-sug:hover, .talk-body .chat-empty .av-sug:focus-visible { color: var(--ink); }
 
 @media (max-width: 760px) {
-  .talk-bar { height: 52px; padding: 0 8px 0 16px; margin-top: var(--topbar-h); }
-  .talk-make span { display: none; }
+  .talk-body .cm-bub, .talk-body .chat-empty .av-sug { font-size: 19px; }
+  .talk-body .av-txt { font-size: 15px; }
+  .talk-body .cm-line, .talk-body .cm-when { margin-top: 26px; }
+  /* the page already keeps clear of the strip at the top; the way on is in the three-dot menu, so the name has the line */
+  .talk-bar { height: 48px; padding: 0 8px 0 16px; }
+  .talk-make { display: none; }
 }

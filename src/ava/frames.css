@@ -1,0 +1,305 @@
+/* Frames and what an answer shows (prefixes fr- and pt-).
+
+   A conversation about video is full of pictures, and every one of them is drawn the same way: a frame at its own
+   shape with a small radius and nothing around it. No cards, no outlines, no panels: what AVA shows sits on the page
+   like the words do. A frame that can play shows a mark under the pointer and plays where it is. The thread is a
+   container (ava.css), so each part lays itself out by the room it has: a 380px side panel or a page. */
+
+/* ---------- a frame ---------- */
+.fr {
+  position: relative; display: block; flex: none; overflow: hidden; isolation: isolate;
+  aspect-ratio: var(--ar, 1); border-radius: 8px; background: var(--surface-2);
+}
+.fr > img, .fr > video, .fr > .fr-live, .fr-blank { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.fr > img { animation: av-fade var(--t-med) var(--ease); transition: transform 420ms var(--ease-out, var(--ease)); }
+.fr-blank { background: linear-gradient(135deg, var(--surface-2), var(--surface-3)); }
+button.fr { padding: 0; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fr-go:hover > img { transform: scale(1.035); }
+.fr-go:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* frames that are given a height take their width from their own shape */
+.cm-ref-f, .pt-moment-f, .pt-video-f, .pt-slate-f, .av-tok-f {
+  width: calc(var(--h) * var(--ar, 1)); height: auto; max-width: 100%;
+  transition: width 320ms var(--ease-out, var(--ease));
+}
+
+/* the mark of something that plays: there under the pointer, gone while it plays */
+.fr-mark {
+  position: absolute; left: 50%; top: 50%; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; margin: -15px;
+  border-radius: 50%; background: rgb(12 12 14 / .58); color: #fff; opacity: 0; transform: scale(.86);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: opacity var(--t-fast) var(--ease), transform var(--t-med) var(--spring); pointer-events: none;
+}
+.fr-mark .ic { width: 13px; height: 13px; }
+.fr-go:hover .fr-mark, .fr-go:focus-visible .fr-mark { opacity: 1; transform: none; }
+.fr-go.is-playing:not(:hover) .fr-mark { opacity: 0; }
+/* how far through the stretch it is */
+.fr-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; height: 2px; background: rgb(255 255 255 / .22); }
+.fr-bar i { display: block; height: 100%; background: #fff; transform-origin: left center; }
+
+/* a timecode under the pointer shows its frame */
+.fr-peek {
+  position: fixed; z-index: 400; display: grid; gap: 6px; padding: 5px 5px 8px; border-radius: 13px;
+  background: var(--bg-raise); box-shadow: var(--shadow-float); pointer-events: none;
+  opacity: 0; transform: translateY(5px) scale(.97); transform-origin: 50% 100%;
+  transition: opacity 130ms var(--ease), transform 180ms var(--ease-out, var(--ease));
+}
+.fr-peek.is-below { transform: translateY(-5px) scale(.97); transform-origin: 50% 0; }
+.fr-peek.is-in { opacity: 1; transform: none; }
+.fr-peek-tall { width: 116px; }
+.fr-peek-wide { width: 214px; }
+.fr-peek-l { display: flex; align-items: baseline; gap: 7px; width: 0; min-width: 100%; padding: 0 3px; color: var(--mute); font-size: 11.5px; line-height: 1.2; }
+.fr-peek-l b { flex: none; color: var(--yellow); font: 500 11.5px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; }
+:root[data-theme="light"] .fr-peek-l b { color: #7a5b00; }
+
+/* a video named in a sentence carries its own small picture */
+.fr-mention img { display: inline-block; width: 15px; height: 15px; margin-right: 5px; border-radius: 4px; object-fit: cover; vertical-align: -2.5px; background: var(--surface-2); }
+
+/* what a line points at */
+.cm-ref-f { --h: 76px; }
+/* played away from the Editor, a moment grows where it is, plays, and goes back */
+.cm-ref-f.is-here { --h: 248px; }
+
+/* words that act: quiet, underlined, nothing around them */
+.pt-word {
+  padding: 0; border: 0; background: none; color: var(--mute); font: 500 12.5px/1.3 var(--font-ui);
+  text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: 3px;
+  cursor: pointer; transition: color var(--t-fast) var(--ease), text-decoration-color var(--t-fast) var(--ease);
+}
+.pt-word:hover, .pt-word:focus-visible { color: var(--ink); text-decoration-color: currentColor; }
+
+/* ---------- numbers, set as numbers ---------- */
+.pt-figs { display: flex; flex-wrap: wrap; gap: 16px 30px; margin: 4px 0 2px; }
+.pt-fig { display: grid; gap: 6px; min-width: 0; align-content: start; }
+.pt-fig dd { margin: 0; color: var(--ink); font-size: 27px; font-weight: 600; line-height: 1; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.pt-fig dt { display: grid; gap: 2px; color: var(--mute); font-size: 12px; line-height: 1.3; }
+.pt-fig dt em { color: var(--faint); font-size: 11.5px; font-style: normal; }
+
+/* ---------- videos, each as itself ---------- */
+.pt-videos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: 100%; margin: 2px 0 0; padding: 0; list-style: none; }
+.pt-video { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 13px; align-items: center; min-width: 0; }
+.pt-video-f { --h: 92px; }
+.pt-video-t { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+/* what kind of thing this is, in the small capitals a slate is written in */
+.pt-lead { color: var(--faint); font: 500 10px/1.2 var(--font-mono); letter-spacing: .07em; text-transform: uppercase; }
+.pt-video-n {
+  max-width: 100%; padding: 0; border: 0; background: none; color: var(--ink);
+  font: 600 14px/1.3 var(--font-ui); letter-spacing: -.005em; text-align: left; cursor: pointer;
+  text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: 3px;
+  transition: text-decoration-color var(--t-fast) var(--ease);
+}
+.pt-video-n:hover, .pt-video-n:focus-visible { text-decoration-color: var(--mute); }
+.pt-video-d { color: var(--mute); font-size: 12.5px; line-height: 1.35; }
+
+/* ---------- people: one count each, bars of one scale ---------- */
+.pt-people { display: grid; gap: 10px; width: 100%; max-width: 440px; margin: 2px 0 0; padding: 0; list-style: none; }
+.pt-person { display: grid; grid-template-columns: 20px 62px minmax(0, 1fr) 26px; align-items: center; gap: 9px; font-size: 13px; line-height: 1; }
+.pt-person-n { color: var(--ink-2); }
+.pt-person-bar { display: block; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.pt-person-bar i { display: block; height: 100%; border-radius: 3px; background: var(--ink-2); transform-origin: left center; animation: pt-grow 520ms var(--ease-out, var(--ease)) backwards; }
+.pt-person:nth-child(2) .pt-person-bar i { animation-delay: 50ms; }
+.pt-person:nth-child(3) .pt-person-bar i { animation-delay: 100ms; }
+.pt-person:nth-child(4) .pt-person-bar i { animation-delay: 150ms; }
+.pt-person:nth-child(5) .pt-person-bar i { animation-delay: 200ms; }
+.pt-person-v { color: var(--ink); font: 500 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+
+/* ---------- moments: a list you can watch ---------- */
+.pt-moments { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: 100%; margin: 2px 0 0; padding: 0; list-style: none; }
+.pt-moment { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 13px; align-items: center; min-width: 0; }
+.pt-moment-f { --h: 76px; border-radius: 7px; }
+.pt-moments.is-one .pt-moment-f { --h: 124px; border-radius: 8px; }
+.pt-moment-f .fr-mark { width: 24px; height: 24px; margin: -12px; }
+.pt-moment-f .fr-mark .ic { width: 11px; height: 11px; }
+/* watched here (no Editor beside the conversation): the frame grows over its line, plays, and goes back */
+.pt-moment:has(.fr.is-here) { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+.pt-moment-f.is-here, .pt-moments.is-one .pt-moment-f.is-here { --h: 264px; border-radius: 10px; }
+.pt-moment-t {
+  display: grid; gap: 5px; min-width: 0; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.pt-moment-h { display: flex; align-items: center; gap: 8px; min-width: 0; line-height: 1; }
+.pt-moment-h .tc { flex: none; height: 20px; padding: 0 6px; font-size: 11.5px; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.pt-moment-t:hover .tc, .pt-moment-t:focus-visible .tc { background: var(--yellow); color: var(--on-yellow, #1a1400); }
+.pt-moment-who { flex: none; color: var(--ink); font-size: 13px; font-weight: 600; }
+.pt-moment-mark { flex: none; color: var(--faint); font-size: 11.5px; }
+.pt-moment-where { min-width: 0; color: var(--faint); font-size: 11.5px; }
+.pt-moment-d { color: var(--ink-2); font-size: 13.5px; line-height: 1.45; text-wrap: pretty; transition: color var(--t-fast) var(--ease); }
+.pt-moment-t:hover .pt-moment-d { color: var(--ink); }
+
+/* ---------- a sheet of what was made ---------- */
+.pt-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; align-items: start; width: 100%; max-width: 660px; margin: 2px 0 0; }
+.pt-shot { position: relative; display: block; min-width: 0; animation: pt-land 420ms var(--ease-out, var(--ease)) backwards; }
+.pt-shot-f { width: 100%; }
+/* a picture is shown whole on its tile: a prop on a clear ground is not cut by the frame */
+.pt-shot-f > img:only-of-type { object-fit: contain; }
+.pt-shot-f.is-making { animation: av-pulse 1.4s var(--ease) infinite; }
+/* point at one: the next line is about it */
+.pt-pick {
+  position: absolute; top: 5px; right: 5px; z-index: 2; display: grid; place-items: center; width: 20px; height: 20px; padding: 0;
+  border: 0; border-radius: 50%; background: rgb(12 12 14 / .45); color: transparent; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .85);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  opacity: 0; transform: scale(.8); cursor: pointer;
+  transition: opacity var(--t-fast) var(--ease), transform var(--t-med) var(--spring), background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.pt-pick .ic { stroke-width: 2.6; }
+.pt-shot:hover .pt-pick, .pt-pick:focus-visible, .pt-shot.is-picked .pt-pick { opacity: 1; transform: none; }
+.pt-shot.is-picked .pt-pick { background: #fff; color: #0a0a0b; box-shadow: none; }
+.pt-shot.is-picked .pt-shot-f { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ink); }
+.side .pt-shot.is-picked .pt-shot-f, .av-dock .pt-shot.is-picked .pt-shot-f { box-shadow: 0 0 0 2px var(--side-bg, var(--bg)), 0 0 0 3.5px var(--ink); }
+
+/* one shot, large */
+.pt-look { position: fixed; inset: 0; z-index: 500; display: grid; place-items: center; outline: none; animation: av-fade 160ms var(--ease); }
+.pt-look-scrim { position: absolute; inset: 0; background: rgb(6 6 7 / .9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.pt-look-in { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 16px; width: min(92vw, 1080px); height: min(90vh, 880px); pointer-events: none; }
+.pt-look-in > * { pointer-events: auto; }
+.pt-look-stage { display: grid; place-items: center; min-width: 0; min-height: 0; pointer-events: none; container-type: size; }
+.pt-look-stage img, .pt-look-stage video {
+  max-width: 100%; max-height: 100%; min-height: 0; border-radius: 14px; object-fit: contain; background: var(--surface); pointer-events: auto;
+  box-shadow: var(--shadow-2); animation: pt-look-in 260ms var(--ease-out, var(--ease));
+}
+/* footage fills the stage at its own shape, however small its file is */
+.pt-look-stage video { width: min(100cqw, calc(100cqh * var(--ar, .5625))); height: auto; aspect-ratio: var(--ar, .5625); object-fit: cover; cursor: pointer; }
+.pt-look-foot { display: flex; align-items: center; gap: 14px; min-width: 0; width: min(100%, 720px); margin: 0 auto; color: var(--mute); font-size: 13.5px; }
+.pt-look-foot .spacer { flex: 1; }
+.pt-look-n { flex: none; color: var(--ink); font: 500 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.pt-look-n i { color: var(--faint); font-style: normal; }
+.pt-look-name { min-width: 0; }
+.pt-look-prev, .pt-look-next, .pt-look-x { position: absolute; background: rgb(255 255 255 / .08); color: #fff; }
+.pt-look-prev:hover, .pt-look-next:hover, .pt-look-x:hover { background: rgb(255 255 255 / .16); color: #fff; }
+.pt-look-prev { left: 0; top: calc(50% - 44px); }
+.pt-look-next { right: 0; top: calc(50% - 44px); }
+.pt-look-x { right: 0; top: 0; }
+
+/* ---------- a cut: the timeline before and after ---------- */
+.pt-cut { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; width: 100%; max-width: 600px; margin: 2px 0 0; }
+.pt-cut-h { display: flex; align-items: baseline; gap: 10px; min-width: 0; color: var(--ink); font-size: 13.5px; line-height: 1.3; }
+.pt-cut-h b { min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.pt-cut-h .spacer { flex: 1; }
+.pt-cut-len { flex: none; display: inline-flex; align-items: baseline; gap: 6px; color: var(--mute); font: 500 11.5px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.pt-cut-len i { color: var(--faint); font-style: normal; }
+.pt-cut-gone { flex: none; color: var(--faint); font-size: 12.5px; }
+.pt-cut-strips { position: relative; display: grid; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pt-cut-strips:disabled { cursor: default; }
+.pt-strip { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: end; gap: 8px; transition: opacity var(--t-med) var(--ease); }
+.pt-strip-l { padding-bottom: 10px; color: var(--faint); font: 500 9.5px/1 var(--font-mono); letter-spacing: .07em; text-transform: uppercase; }
+.pt-strip-rows { display: grid; gap: 2px; min-width: 0; }
+.pt-strip-row { position: relative; display: block; height: 30px; border-radius: 6px; background: var(--surface); overflow: hidden; }
+.pt-strip-row.is-text { height: 13px; border-radius: 4px; background: none; }
+.pt-strip-row i {
+  position: absolute; top: 0; bottom: 0; display: flex; align-items: flex-end; overflow: hidden; border-radius: 5px;
+  background: var(--surface-3) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--bg); font-style: normal;
+}
+.side .pt-strip-row i, .av-dock .pt-strip-row i { box-shadow: inset 0 0 0 1px var(--side-bg, var(--bg)); }
+.pt-strip-row i::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(0 0 0 / .1), rgb(0 0 0 / .62)); }
+.pt-strip-row i span { position: relative; min-width: 0; padding: 0 6px 4px; color: #fff; font-size: 9.5px; font-weight: 600; line-height: 1.1; }
+.pt-strip-row.is-text i { align-items: center; border-radius: 3px; background: var(--yellow-soft); }
+.pt-strip-row.is-text i::before { content: none; }
+.pt-strip-row.is-text i span { padding: 0 4px; color: var(--yellow); font-size: 8.5px; }
+/* what was is paler; what changed carries a line of the timecode's yellow */
+.pt-strip.is-was { opacity: .46; }
+.pt-strip-row i.is-changed::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1.5px var(--yellow); }
+.pt-strip.is-was .pt-strip-row i.is-changed::after { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.pt-cut-play {
+  position: absolute; left: calc(50% + 26px); top: 50%; display: grid; place-items: center; width: 30px; height: 30px; margin: -15px;
+  border-radius: 50%; background: rgb(12 12 14 / .62); color: #fff; opacity: 0; transform: scale(.86);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: opacity var(--t-fast) var(--ease), transform var(--t-med) var(--spring); pointer-events: none;
+}
+.pt-cut-play .ic { width: 13px; height: 13px; }
+.pt-cut-strips:not(:disabled):hover .pt-cut-play, .pt-cut-strips:focus-visible .pt-cut-play, .pt-cut-strips.is-playing .pt-cut-play { opacity: 1; transform: none; }
+.pt-cut-ruler { display: flex; justify-content: space-between; margin-left: 52px; color: var(--faint); font: 500 10px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.pt-cut.is-undone .pt-cut-h b { color: var(--mute); text-decoration: line-through; text-decoration-color: var(--faint); }
+.pt-cut.is-undone .pt-strip:not(.is-was) { opacity: .3; }
+.pt-cut.is-undone .pt-strip.is-was { opacity: 1; }
+
+/* ---------- two renders, one over the other ---------- */
+.pt-cmp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; width: 100%; margin: 2px 0 0; }
+.pt-cmp-view { --h: 348px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; width: min(100%, calc(var(--h) * var(--ar, .5625))); min-width: 0; }
+.pt-cmp-f { position: relative; width: 100%; aspect-ratio: var(--ar, .5625); overflow: hidden; isolation: isolate; border-radius: 12px; background: #000; user-select: none; -webkit-user-select: none; }
+.pt-cmp-press { position: absolute; inset: 0; display: block; padding: 0; border: 0; background: none; cursor: pointer; }
+.pt-cmp-b, .pt-cmp-a { position: absolute; inset: 0; display: block; }
+.pt-cmp-b > *, .pt-cmp-a > * { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.pt-cmp-a { clip-path: inset(0 calc(100% - var(--x, 50%)) 0 0); }
+.pt-cmp-tag {
+  position: absolute; top: 9px; z-index: 2; padding: 4px 6px; border-radius: 6px; background: rgb(12 12 14 / .55); color: #fff;
+  font: 500 10.5px/1 var(--font-mono); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); pointer-events: none;
+}
+.pt-cmp-tag.is-a { left: 9px; }
+.pt-cmp-tag.is-b { right: 9px; }
+/* the line between them: drag it, or use the arrows */
+.pt-cmp-line { position: absolute; top: 0; bottom: 0; left: var(--x, 50%); z-index: 3; width: 30px; margin-left: -15px; outline: none; cursor: ew-resize; touch-action: none; }
+.pt-cmp-line::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1.5px; margin-left: -.75px; background: #fff; box-shadow: 0 0 6px rgb(0 0 0 / .35); }
+.pt-cmp-line i {
+  position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: #fff;
+  box-shadow: 0 2px 12px rgb(0 0 0 / .45); transition: transform var(--t-med) var(--spring);
+}
+.pt-cmp-line i::before, .pt-cmp-line i::after { content: ""; position: absolute; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border: solid #0a0a0b; border-width: 0 0 1.6px 1.6px; }
+.pt-cmp-line i::before { left: 6px; transform: rotate(45deg); }
+.pt-cmp-line i::after { right: 6px; transform: rotate(-135deg); }
+.pt-cmp-line:hover i, .pt-cmp-line:active i { transform: scale(1.1); }
+.pt-cmp-line:focus-visible i { box-shadow: 0 0 0 3px rgb(255 255 255 / .4), 0 2px 12px rgb(0 0 0 / .45); }
+.pt-cmp-mark { left: 24px; top: auto; bottom: 24px; opacity: 1; transform: none; }
+.pt-cmp-scrub { position: relative; height: 14px; cursor: pointer; outline: none; touch-action: none; }
+.pt-cmp-scrub::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 1.5px; background: var(--surface-3); }
+.pt-cmp-scrub i { position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 1.5px; background: var(--ink); transform-origin: left center; }
+.pt-cmp-scrub b { position: absolute; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 2px var(--bg); }
+.pt-cmp-scrub:focus-visible::before { box-shadow: 0 0 0 2px var(--line-2); }
+.pt-cmp-time { display: flex; justify-content: space-between; margin-top: -3px; color: var(--faint); font: 500 10px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.pt-cmp-list { display: grid; gap: 9px; align-content: start; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.pt-cmp-list li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: baseline; color: var(--ink-2); font-size: 13.5px; line-height: 1.45; }
+.pt-cmp-list .tc { justify-content: center; height: 20px; padding: 0; font-size: 11.5px; cursor: pointer; }
+.pt-cmp-dot { display: block; justify-self: center; width: 4px; height: 4px; border-radius: 50%; background: var(--faint); transform: translateY(-3px); }
+
+/* ---------- a render that was made: its slate ---------- */
+.pt-slate { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; width: 100%; min-width: 0; margin: 2px 0 0; }
+.pt-slate-f { --h: 136px; border-radius: 10px; }
+.pt-slate-f .fr-mark { opacity: 1; transform: none; }
+.pt-slate-t { flex: 1 1 150px; display: grid; gap: 4px; align-content: center; justify-items: start; min-width: 0; }
+/* the version, written by hand the way a slate is */
+.pt-slate-v { margin-bottom: 2px; color: var(--ink); font: 400 40px/.95 var(--font-hand); letter-spacing: .03em; }
+.pt-slate-d { color: var(--mute); font-size: 12.5px; line-height: 1.4; }
+.pt-slate-acts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 7px; }
+
+/* ---------- with room: a page, or a wide panel ---------- */
+@container thread (min-width: 540px) {
+  .cm-ref-f { --h: 92px; }
+  .pt-figs { gap: 20px 44px; margin-top: 8px; }
+  .pt-fig dd { font-size: 36px; }
+  .pt-fig dt { font-size: 12.5px; }
+  .pt-videos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; margin-top: 6px; }
+  .pt-video-f { --h: 112px; }
+  .pt-video-n { font-size: 15px; }
+  .pt-moment-f { --h: 88px; }
+  .pt-moment-d { font-size: 14.5px; }
+  .pt-moment { gap: 16px; }
+  .pt-moments { gap: 14px; }
+  .pt-sheet { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .pt-strip-row { height: 38px; }
+  .pt-slate-f { --h: 176px; }
+  .pt-slate-v { font-size: 52px; }
+  .pt-cmp-view { --h: 420px; }
+  /* an upright video leaves room beside it: what changed is read next to the pictures */
+  .pt-cmp.is-tall { grid-template-columns: max-content minmax(0, 1fr); gap: 32px; align-items: start; }
+  .pt-cmp.is-tall .pt-cmp-view { width: calc(var(--h) * var(--ar, .5625)); }
+  .pt-cmp.is-tall .pt-cmp-list { padding-top: 4px; gap: 12px; }
+  .pt-cmp-list li { font-size: 14.5px; }
+  .pt-person { grid-template-columns: 20px 76px minmax(0, 1fr) 28px; font-size: 13.5px; }
+}
+
+/* ---------- phones ---------- */
+@media (max-width: 760px) {
+  .pt-pick { opacity: 1; transform: none; width: 24px; height: 24px; }
+  .pt-word { min-height: 32px; }
+  .pt-look-in { width: 94vw; height: 88dvh; }
+  .pt-look-foot { flex-wrap: wrap; gap: 8px 12px; }
+  .pt-look-prev, .pt-look-next { top: auto; bottom: 64px; }
+  .pt-moment-f.is-here, .pt-moments.is-one .pt-moment-f.is-here, .cm-ref-f.is-here { --h: 220px; }
+  .fr-go:hover > img { transform: none; }
+}
+
+@keyframes pt-grow { from { transform: scaleX(0); } }
+@keyframes pt-land { from { opacity: 0; transform: translateY(6px) scale(.96); } }
+@keyframes pt-look-in { from { opacity: 0; transform: scale(.965); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fr > img, .pt-shot, .pt-person-bar i, .pt-look, .pt-look-stage img, .pt-look-stage video, .pt-shot-f.is-making { animation: none; }
+  .cm-ref-f, .pt-moment-f, .pt-video-f, .pt-slate-f, .av-tok-f, .fr-peek, .fr-mark, .fr > img { transition: none; }
+}

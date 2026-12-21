@@ -6,7 +6,7 @@
    On a computer it is a face of the side panel (shell/SidePanel.tsx) or a page of its own; on a phone, a sheet. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type WheelEvent } from 'react';
 import { actions, getState, sel, useAppState } from '@/data/store';
-import type { Person, Place, State } from '@/data/types';
+import type { AvaRef, Person, Place, State } from '@/data/types';
 import { navigate, useLocation } from '@/app/router';
 import { titleFrom } from '@/screens/home/intents';
 import { avaSend, avaStop, NEW_TALK, readModel, settleOrphans, starters, threadKeyFor, useRunning, type AvaModel } from './engine';
@@ -27,6 +27,14 @@ export function chatPeople(s: State, projectId?: string): Person[] {
     .map((id) => sel.person(s, id))
     // a client's thread is their own team's; the studio's holds the studio
     .filter((x) => (studio ? x.org === 'studio' : x.org === sel.me(s).org));
+}
+
+/** a conversation that starts by pointing at something is named after that thing */
+function nameOfRefs(s: State, refs?: AvaRef[]): string {
+  const r = refs?.[0];
+  if (!r) return '';
+  if (r.k === 'media') return r.name;
+  return sel.project(s, r.projectId)?.title ?? '';
 }
 
 /** who a message names with @ (AVA counts: "@AVA" asks it by name) */
@@ -133,24 +141,24 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
   /* ---------- saying something ---------- */
   const tq = Number(query.get('t'));
   const t = Number.isFinite(tq) && tq > 0 ? tq : undefined;
-  const send = useCallback((text: string, model: AvaModel = readModel()) => {
+  const send = useCallback((text: string, model: AvaModel = readModel(), refs?: AvaRef[]) => {
     stick.current = true;
     setFresh(false);
     const st = getState();
     if (free) {
       // the first words make the conversation: it is named after them and kept from here on
       let id = talkId ?? null;
-      if (!id) { id = actions.createTalk({ title: titleFrom(text, 'New chat'), place }); onTalk?.(id); }
-      avaSend(id, text, { model });
+      if (!id) { id = actions.createTalk({ title: titleFrom(text || nameOfRefs(st, refs), 'New chat'), place }); onTalk?.(id); }
+      avaSend(id, text, { model, refs });
       return;
     }
     const named = namedIn(text, chatPeople(st, projectId));
     // a message for a teammate is theirs to answer: AVA stays out of it unless it is named too
     if (named.people.length && !named.ava) {
-      actions.avaPush(thread, { role: 'user', authorId: st.viewer.personId, text: text.trim() });
+      actions.avaPush(thread, { role: 'user', authorId: st.viewer.personId, text: text.trim(), refs });
       return;
     }
-    avaSend(thread, text, { model, t });
+    avaSend(thread, text, { model, t, refs });
   }, [thread, t, projectId, setFresh, free, talkId, place, onTalk]);
 
   return (
@@ -159,7 +167,7 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
         <div ref={scroller} className="av-scroll" onScroll={onScroll} onWheel={onWheel} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
           <div ref={content} className="av-content">
             {msgs.length ? (
-              <Thread msgs={msgs} projectId={project?.id} busy={busy} studio={studio} names={[...people.map((x) => x.short), sel.me(s).short]} onSend={send} go={go} />
+              <Thread msgs={msgs} thread={thread} projectId={project?.id} busy={busy} studio={studio} names={[...people.map((x) => x.short), sel.me(s).short]} onSend={send} go={go} />
             ) : (
               <Empty thread={thread} people={people} where={project?.title} onSend={send} />
             )}

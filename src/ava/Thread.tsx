@@ -1,21 +1,28 @@
-/* The conversation, and nothing around it. What you said sits on the right in a quiet bubble; a teammate's words
-   sit on the left under their first name; AVA speaks in plain text on the page, with no box of its own. Nothing
-   here has an outline. What AVA did is one grey line that opens into its steps; what it made sits under the step
-   as pictures that open the Canvas. A time appears only where the conversation paused. What could be said next
-   follows AVA's last answer as plain lines. */
+/* The conversation, set like the notes of a cut and not like a messenger.
+
+   Nothing sits in a bubble and nothing takes a side. What a person says is a line in the larger, brighter face: it
+   reads as the heading of what it set in motion, so a long thread can be found again by its requests. What a line
+   points at (a moment, a shot, a video) sits over it as small frames. AVA answers under it in the reading face, and
+   shows the work instead of describing it (Parts.tsx). The two faces are enough to tell who speaks, so nobody is
+   named while it is one person and AVA; with a team in the thread every line says whose it is. What AVA did is one
+   short reel of marks, one per step, with the step it is on beside it; it opens into the steps. A time appears only
+   where the conversation paused. What could be said next follows AVA's last answer as plain lines. */
 import { Fragment, useId, useState } from 'react';
 import { fmtAgoLong, sel, useAppState } from '@/data/store';
-import type { AvaMessage, AvaStep, AvaStepKind } from '@/data/types';
+import type { AvaMessage, AvaRef, AvaStep, AvaStepKind } from '@/data/types';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
 import { Avatar } from '@/ui/parts';
 import { STOPPED, useLiveText } from './engine';
+import { MediaFrame, MomentFrame } from './Frames';
+import { Parts } from './Parts';
+import { ChatCtx, useChat } from './picks';
 import { Rich, UserText } from './Rich';
+import { momentText } from './stills';
 
 type Go = (to: string) => void;
 
 const ICON: Record<AvaStepKind, string> = { read: 'note', search: 'search', generate: 'sparkle', edit: 'scissors', render: 'film', think: 'bolt', library: 'library' };
-const VERB: Record<AvaStepKind, string> = { read: 'read', search: 'searched', generate: 'generated', edit: 'edited', render: 'rendered', think: 'planned', library: 'used the Library' };
 
 /** what one person said in a row: one name over it */
 type Group = { who: string; ms: { m: AvaMessage; i: number }[] };
@@ -37,8 +44,10 @@ function groupMsgs(msgs: AvaMessage[], me: string): Group[] {
   return out;
 }
 
-export function Thread({ msgs, projectId, busy, studio, names, onSend, go }: {
+export function Thread({ msgs, thread, projectId, busy, studio, names, onSend, go }: {
   msgs: AvaMessage[];
+  /** the conversation's key: what is marked in it shows over its field */
+  thread: string;
   projectId?: string;
   busy: boolean;
   studio: boolean;
@@ -50,63 +59,92 @@ export function Thread({ msgs, projectId, busy, studio, names, onSend, go }: {
   const s = useAppState();
   const me = s.viewer.personId;
   const groups = groupMsgs(msgs, me);
-  const lastUser = msgs.map((m) => m.role).lastIndexOf('user');
   const lastMsg = msgs[msgs.length - 1];
   const sugs = lastMsg?.role === 'ava' && !lastMsg.streaming && !busy ? (lastMsg.suggestions ?? []).filter((x) => !/\bclaude\b/i.test(x)) : [];
   const mine = sel.me(s).short;
+  // alone with AVA nobody needs naming; with a team in the thread every line says whose it is
+  const team = msgs.some((m) => m.role === 'user' && (m.authorId ?? me) !== me);
   return (
-    <div className="av-thread" role="log" aria-live="polite" aria-busy={busy} aria-label="The project's conversation">
-      {groups.map((g, gi) => {
-        const first = g.ms[0].m;
-        const person = sel.person(s, g.who);
-        const ava = g.who === 'ava';
-        const own = g.who === me;
-        const before = gi > 0 ? groups[gi - 1].ms[groups[gi - 1].ms.length - 1].m : undefined;
-        const paused = !before || Date.parse(first.createdAt) - Date.parse(before.createdAt) > PAUSE;
+    <ChatCtx.Provider value={{ thread, projectId, studio, go, onSend }}>
+      <div className={`av-thread${team ? ' is-team' : ''}`} role="log" aria-live="polite" aria-busy={busy} aria-label={projectId ? 'The project’s conversation' : 'The conversation'}>
+        {groups.map((g, gi) => {
+          const first = g.ms[0].m;
+          const person = sel.person(s, g.who);
+          const ava = g.who === 'ava';
+          const own = g.who === me;
+          const before = gi > 0 ? groups[gi - 1].ms[groups[gi - 1].ms.length - 1].m : undefined;
+          const paused = !before || Date.parse(first.createdAt) - Date.parse(before.createdAt) > PAUSE;
+          return (
+            <Fragment key={first.id}>
+              {paused ? <time className="cm-when" dateTime={first.createdAt} title={new Date(first.createdAt).toLocaleString()}>{fmtAgoLong(first.createdAt)}</time> : null}
+              {ava ? (
+                <article className="cm cm-ava" aria-label="AVA">
+                  {team ? <span className="cm-who"><AvaGlyph size={13} />AVA</span> : null}
+                  {g.ms.map(({ m }) => <AvaMsg key={m.id} m={m} projectId={projectId} go={go} />)}
+                </article>
+              ) : (
+                <article className={`cm cm-line ${own ? 'cm-me' : 'cm-them'}`} aria-label={own ? 'You' : person.name}>
+                  {team ? <span className="cm-who"><Avatar person={person} size="xs" />{own ? 'You' : person.short}</span> : null}
+                  {g.ms.map(({ m }) => (
+                    <div key={m.id} className="cm-said" data-id={m.id} title={new Date(m.createdAt).toLocaleString()}>
+                      {m.refs?.length ? <Refs refs={m.refs} /> : null}
+                      {m.text ? <p className="cm-bub"><UserText text={m.text} names={names} me={mine} /></p> : null}
+                    </div>
+                  ))}
+                </article>
+              )}
+            </Fragment>
+          );
+        })}
+        {sugs.length ? (
+          <div className="av-sugs" role="group" aria-label="Suggestions">
+            {sugs.map((t) => <button key={t} type="button" className="av-sug" onClick={() => onSend(t)}>{t}</button>)}
+          </div>
+        ) : null}
+      </div>
+    </ChatCtx.Provider>
+  );
+}
+
+/** What a line points at, as small frames over the words. A moment plays where it is pressed. */
+function Refs({ refs }: { refs: AvaRef[] }) {
+  const s = useAppState();
+  const { go } = useChat();
+  return (
+    <div className="cm-refs">
+      {refs.map((r, i) => {
+        if (r.k === 'moment') return <figure key={i} className="cm-ref"><MomentFrame at={r} className="cm-ref-f" /><figcaption className="cm-ref-tc">{momentText(r)}</figcaption></figure>;
+        if (r.k === 'media') return <figure key={i} className="cm-ref"><MediaFrame kind={r.kind} src={r.src} poster={r.poster} aspect={r.aspect} className="cm-ref-f" /><figcaption className="ellipsis" title={r.name}>{r.name}</figcaption></figure>;
+        const p = sel.project(s, r.projectId);
+        if (!p) return null;
+        const tl = sel.timeline(s, r.tl) ?? sel.mainTimeline(s, p.id);
+        const v = sel.latest(s, p.id, tl?.id);
+        const name = r.tl && tl && sel.timelines(s, p.id).length > 1 ? tl.name : p.title;
         return (
-          <Fragment key={first.id}>
-            {paused ? <time className="cm-when" dateTime={first.createdAt} title={new Date(first.createdAt).toLocaleString()}>{fmtAgoLong(first.createdAt)}</time> : null}
-            {ava ? (
-              <article className="cm cm-ava" aria-label="AVA">
-                <span className="cm-who"><AvaGlyph size={13} />AVA</span>
-                {g.ms.map(({ m, i }) => <AvaMsg key={m.id} m={m} recent={i > lastUser} projectId={projectId} studio={studio} go={go} />)}
-              </article>
-            ) : (
-              <article className={`cm ${own ? 'cm-me' : 'cm-them'}`} aria-label={own ? 'You' : person.name}>
-                {own ? null : <span className="cm-who">{person.short}</span>}
-                <div className="cm-row">
-                  {own ? null : <Avatar person={person} size="xs" />}
-                  <div className="cm-bubs">
-                    {g.ms.map(({ m }) => <p key={m.id} className="cm-bub" data-id={m.id} title={new Date(m.createdAt).toLocaleString()}><UserText text={m.text} names={names} me={mine} /></p>)}
-                  </div>
-                </div>
-              </article>
-            )}
-          </Fragment>
+          <figure key={i} className="cm-ref">
+            <MediaFrame kind="video" src={v?.src ?? ''} poster={v?.poster ?? p.poster} aspect={tl?.aspect ?? p.aspect} className="cm-ref-f" onOpen={() => go(`/p/${p.id}${r.tl && tl && tl.id !== sel.mainTimeline(s, p.id)?.id ? `?tl=${tl.id}` : ''}`)} label={`Open ${name}`} />
+            <figcaption className="ellipsis" title={name}>{name}</figcaption>
+          </figure>
         );
       })}
-      {sugs.length ? (
-        <div className="av-sugs" role="group" aria-label="Suggestions">
-          {sugs.map((t) => <button key={t} type="button" className="av-sug" onClick={() => onSend(t)}>{t}</button>)}
-        </div>
-      ) : null}
     </div>
   );
 }
 
-function AvaMsg({ m, recent, projectId, studio, go }: { m: AvaMessage; recent: boolean; projectId?: string; studio: boolean; go: Go }) {
+function AvaMsg({ m, projectId, go }: { m: AvaMessage; projectId?: string; go: Go }) {
   const live = useLiveText(m.id);
   const text = live ?? m.text;
   const steps = m.steps ?? [];
-  if (!text && !steps.length && !m.link) {
+  if (!text && !steps.length && !m.link && !m.parts?.length) {
     return m.streaming ? (
-      <div className="av-typing" role="status" aria-label="AVA is thinking"><i /><i /><i /></div>
+      <div className="av-typing" role="status" aria-label="AVA is thinking"><i /></div>
     ) : null;
   }
   return (
     <div className="av-m" data-id={m.id}>
       {text ? <Rich text={text} go={go} projectId={projectId} live={live !== undefined} /> : null}
-      {steps.length ? <Work steps={steps} streaming={!!m.streaming} defaultOpen={recent} projectId={projectId} canOpen={studio} go={go} /> : null}
+      {steps.length ? <Work steps={steps} streaming={!!m.streaming} projectId={projectId} go={go} /> : null}
+      <Parts m={m} />
       {m.link ? (
         <button type="button" className="av-link" onClick={() => go(m.link!.to)}>
           {m.link.label}
@@ -117,24 +155,31 @@ function AvaMsg({ m, recent, projectId, studio, go }: { m: AvaMessage; recent: b
   );
 }
 
-function Work({ steps, streaming, defaultOpen, projectId, canOpen, go }: { steps: AvaStep[]; streaming: boolean; defaultOpen: boolean; projectId?: string; canOpen: boolean; go: Go }) {
-  const [open, setOpen] = useState(defaultOpen || streaming);
+/** What AVA did: a reel with one mark for each step. While it works, the step it is on is beside the reel; after,
+    one line says what was done, and a press opens the steps. */
+function Work({ steps, streaming, projectId, go }: { steps: AvaStep[]; streaming: boolean; projectId?: string; go: Go }) {
+  const [open, setOpen] = useState(false);
   const id = useId();
-  const fold = !streaming && steps.length > 3;
-  const show = !fold || open;
-  const verbs = [...new Set(steps.map((x) => VERB[x.kind]))];
-  const summary = verbs.length > 1 ? `${verbs.slice(0, -1).join(', ')} and ${verbs[verbs.length - 1]}` : verbs[0];
+  const { studio } = useChat();
+  const running = steps.find((x) => x.status === 'running');
+  // while it works, the step it is on; after, the last thing it did (where the work ended) and how many steps it took
+  const last = steps[steps.length - 1];
+  const shown = running ?? last;
+  const label = shown.label;
+  const detail = running ? running.detail : steps.length > 1 ? `${steps.length} steps` : last.detail;
   return (
-    <div className="av-work">
-      {fold ? (
-        <button type="button" className="av-work-h" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
-          <span className="ellipsis">{summary.charAt(0).toUpperCase() + summary.slice(1)}</span>
-          <Icon name="chevronDown" size={13} className="av-work-chev" />
-        </button>
-      ) : null}
-      {show ? (
+    <div className={`av-work${running ? ' is-live' : ''}`}>
+      <button type="button" className="av-work-h" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} title={open ? 'Hide the steps' : 'Show the steps'}>
+        <span className="av-reel" aria-hidden="true">
+          {steps.map((st) => <i key={st.id} className={st.status === 'running' ? 'run' : st.detail === STOPPED ? 'stop' : undefined} />)}
+          {streaming && !running ? <i className="next" /> : null}
+        </span>
+        <span className="av-work-l ellipsis">{label}{detail && detail !== STOPPED ? <em>{detail}</em> : null}</span>
+        {steps.length > 1 || open ? <Icon name="chevronDown" size={13} className="av-work-chev" /> : null}
+      </button>
+      {open ? (
         <ol className="av-steps" id={id}>
-          {steps.map((st) => <Step key={st.id} st={st} projectId={projectId} canOpen={canOpen} go={go} />)}
+          {steps.map((st) => <Step key={st.id} st={st} projectId={projectId} canOpen={studio} go={go} />)}
         </ol>
       ) : null}
     </div>

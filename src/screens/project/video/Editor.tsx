@@ -36,6 +36,7 @@ import { AssetsDrawer, mediaPanelId } from '../AssetsDrawer';
 import { ASSET_MIME, dragged, isAssetDrag, isFileDrag, stillOf, type AssetRef } from '../media/assets';
 import { useLocal } from '../media/local';
 import { Clock, editor, useClock } from './clock';
+import { hist } from './history';
 import { CompStage, type Ghost } from './CompStage';
 import { Tracks } from './Tracks';
 import { addAt, clipFromAdd, compFromRender, compOf, cutGaps, closeGaps, endOf, findClip, fitClip, isBlank, lenOf, mainTrack, mark, putClip, removeClip, splitClip, clipAt, trackKind, type Target } from './comp';
@@ -48,9 +49,6 @@ import { openRender } from '../renders';
 /** keys are the Editor's, except while someone is writing, talking in the chat, or working in the Media Panel */
 const NOT_OURS = 'input, textarea, select, [contenteditable="true"], [contenteditable=""], .chat, .ava-dock, .ctray, .ad';
 
-/* ---------- what each timeline was before the last changes (Undo and Redo), kept while the app is open ---------- */
-const HIST = new Map<string, { past: Composition[]; future: Composition[] }>();
-const hist = (id: string) => { let h = HIST.get(id); if (!h) { h = { past: [], future: [] }; HIST.set(id, h); } return h; };
 
 /** What a drop carries, as things for the timeline: an asset from the Media Panel, or files from the desktop. */
 export function itemsFromDrop(dt: DataTransfer): TimelineAdd[] {
@@ -115,6 +113,16 @@ export function Editor({ project: p }: { project: Project }) {
   const clock = useMemo(() => new Clock(), [tlId]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { clock.setLen(len); }, [clock, len]);
   useEffect(() => { editor.clock = clock; return () => { clock.pause(); if (editor.clock === clock) editor.clock = null; }; }, [clock]);
+  // A link to a moment ("…?t=44", a timecode in the chat) puts the playhead there. The number then leaves the
+  // address, so the same link works a second time. With a render open over the Editor, the moment is the render's.
+  const tParam = query.get('t');
+  const viewing = !!(query.get('render') || query.get('note') || query.get('v'));
+  useEffect(() => {
+    if (tParam === null || viewing) return;
+    const t = Number(tParam);
+    if (Number.isFinite(t) && t >= 0) { clock.pause(); clock.seek(t); }
+    setQuery({ t: null });
+  }, [tParam, viewing, clock]);
 
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => { setPicked(null); }, [tlId]);

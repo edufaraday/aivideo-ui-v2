@@ -90,6 +90,7 @@ export function TalkScreen({ id }: { id: string }) {
             align="end"
             width={200}
             items={[
+              ...(msgs.length ? [{ label: 'Make it a project', icon: 'projects', onSelect: () => makeProject(talk.id) }, 'sep' as const] : []),
               { label: 'Rename', icon: 'text', onSelect: () => setRenaming(true) },
               'sep',
               { label: 'Delete chat', icon: 'trash', danger: true, onSelect: remove },

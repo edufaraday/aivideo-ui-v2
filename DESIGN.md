@@ -19,6 +19,38 @@ become the next cut. AIVideo owns that loop and makes every part of it readable 
 
 Everything in the product serves one of three verbs: **look**, **say**, **hand off**.
 
+## A conversation cut for video (December, eighth pass: the Chat)
+
+The brief: take the Chat much further; make it recognisably a conversation about video (a moment, footage, an edit,
+generated work, versions side by side), and keep it simple.
+
+The answer is to let the video into the conversation instead of describing it, and to take everything else out.
+
+- **No bubbles, no sides** (`ava/Thread.tsx`, `ava/ava.css`). A line of yours is set large and bright, like the
+  heading of what it set in motion; AVA answers under it in a reading face. Nobody is named while it is you and AVA;
+  in a project with a team every line says whose it is. A whole conversation reads like a page.
+- **One frame** (`ava/Frames.tsx`, `ava/frames.css`). Every picture in a conversation is the same object: the
+  footage at its own shape, a small radius, nothing around it. It plays where it is.
+- **AVA shows instead of telling** (`ava/Parts.tsx`; a message carries `parts`). Comments come as *moments*: the
+  frame at that time, the time, who said it; a press plays those seconds. What it generated is a *sheet* that fills
+  frame by frame; a press looks at one large, a mark holds it for your next line. An edit is *the cut*: the clips
+  before and after on one ruler, the change in length, Play and Undo. Two renders lie *over each other* with a line
+  to drag between them and the changes as times beside it; it rests on the first change. A render it made is a
+  *slate*. Numbers are set as numbers, people as bars.
+- **Pointing** (`ava/Composer.tsx`, `ava/picks.ts`). The field holds what your next line is about, as small
+  frames: the moment on screen (the mark at its left edge carries the playhead's time; one press pins it), a shot
+  you marked, footage carried in from the Media Panel or the desktop, a video called with @. "Trim this", "put this
+  at the end", "what is on screen here?" then need no description.
+- **A time is a place.** A timecode in a sentence shows its frame under the pointer and moves the Editor there when
+  pressed. A moment plays on the Editor's own clock when the Editor shows that video; anywhere else it grows and
+  plays in its own frame.
+- **Edits are real** (`ava/edits.ts`, `video/history.ts`). AVA trims, cuts, splits, closes gaps, adds titles and
+  places footage by changing the timeline through the Editor's own history, so ⌘Z in the Editor, Undo on the card
+  and "undo that" in words all take the same step back. A cut goes through every track, so sound stays in step.
+- **Work is a reel.** The steps AVA takes are one mark each on a short strip with the running step beside it;
+  afterwards it is one quiet line ("Rendered v3 · 6 steps") that opens. Thinking is a playhead moving on a track.
+- **An empty page** is three lines you could say, set the way yours will be, waiting in grey above the field.
+
 ## Quieter surfaces, and folders that know things (December, eighth pass)
 
 The brief: pinned projects without the band behind them; project folders that feel like actual folders; a folder

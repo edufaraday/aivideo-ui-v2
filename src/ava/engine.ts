@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from 'react';
 import { actions, docText, fmtAgoLong, fmtDue, fmtTime, getState, KIND_LABEL, sel } from '@/data/store';
 import { media, POOLS } from '@/data/seed';
-import type { AvaMessage, AvaStep, AvaStepKind, Aspect, Board, DocBlock, GenKind, Library, LibraryItem, Note, Place, Project, ProjectKind, State, Talk, Version, Widget } from '@/data/types';
+import type { AvaMessage, AvaPart, AvaRef, AvaStep, AvaStepKind, Aspect, Board, DocBlock, GenKind, Library, LibraryItem, MomentLine, MomentRef, Note, Place, Project, ProjectKind, State, Talk, Version, Widget } from '@/data/types';
 import { change, figure, fmtChange, fmtMetric, METRICS, series, shareOut, type MetricId } from '@/data/metrics';
 import { readTask, teamOf } from '@/screens/tasks/read';
 import { applyGroup, finishOrganize, messyFolders, planOrganize, startUndo, undoOrganize } from './organize';
@@ -15,6 +15,10 @@ import { getLocation, match, routes } from '@/app/router';
 import { notePlan } from './notes';
 import { draftBrief } from './draft';
 import { boardOf } from '@/screens/project/canvas/boardPort';
+import { compOf, endOf, lenOf, mainTrack, tracksOf } from '@/screens/project/video/comp';
+import { commitOutside } from '@/screens/project/video/history';
+import { isEdit, planEdit } from './edits';
+import { editorFor, momentText, spotOf } from './stills';
 
 /* ====================================================================================================
    threads
@@ -153,8 +157,8 @@ async function say(run: Run, text: string) {
   let id = run.cur;
   const m = findMsg(run.thread, id)!;
   let base = '';
-  // text always sits above a message's steps, so text that comes after work starts a new message
-  if (m.steps?.length) {
+  // text always sits above a message's steps and what it shows, so text that comes after either starts a new message
+  if (m.steps?.length || m.parts?.length) {
     id = actions.avaPush(run.thread, { role: 'ava', text: '', streaming: true });
     run.cur = id;
     run.ids.push(id);
@@ -201,6 +205,21 @@ async function step(run: Run, kind: AvaStepKind, running: string, done: string, 
   await wait(run, 120 * run.speed);
 }
 
+/** Put something to look at under the message being written: frames, a cut, a comparison (data/types AvaPart). */
+function show(run: Run, part: AvaPart): { msg: string; i: number } {
+  ensureAlive(run);
+  const m = findMsg(run.thread, run.cur)!;
+  const parts = [...(m.parts ?? []), part];
+  actions.avaPatch(run.thread, run.cur, { parts });
+  return { msg: run.cur, i: parts.length - 1 };
+}
+/** change what was shown while it is still being made: a sheet gains frames as they land */
+function reshow(run: Run, at: { msg: string; i: number }, part: AvaPart) {
+  ensureAlive(run);
+  const m = findMsg(run.thread, at.msg);
+  if (m?.parts) actions.avaPatch(run.thread, at.msg, { parts: m.parts.map((x, n) => (n === at.i ? part : x)) });
+}
+
 function finish(run: Run, extra: Pick<AvaMessage, 'link' | 'suggestions'>) {
   ensureAlive(run);
   const patch: Partial<AvaMessage> = {};
@@ -234,13 +253,15 @@ function finalize(run: Run, stopped: boolean) {
 }
 
 /** Send a message to AVA in a thread. AVA answers in the same thread. */
-export function avaSend(thread: string, raw: string, opts: { model?: AvaModel; t?: number } = {}) {
+export function avaSend(thread: string, raw: string, opts: { model?: AvaModel; t?: number; refs?: AvaRef[] } = {}) {
   const text = raw.trim();
-  if (!text) return;
+  const points = opts.refs?.length ? opts.refs : undefined;
+  // a line can be nothing but what it points at: a moment, a shot
+  if (!text && !points) return;
   const prev = runs.get(thread);
   if (prev) cancelRun(prev);
   const s = getState();
-  actions.avaPush(thread, { role: 'user', authorId: s.viewer.personId, text });
+  actions.avaPush(thread, { role: 'user', authorId: s.viewer.personId, text, ...(points ? { refs: points } : null) });
   const id = actions.avaPush(thread, { role: 'ava', text: '', steps: [], streaming: true });
   const run: Run = { thread, cur: id, ids: [id], pending: new Map(), cancelled: false, speed: SPEED[opts.model ?? 'Smartest'] ?? 1, undo: [] };
   runs.set(thread, run);
@@ -249,7 +270,7 @@ export function avaSend(thread: string, raw: string, opts: { model?: AvaModel; t
     let stopped = false;
     try {
       await wait(run, jitter(380, 700) * run.speed);
-      await route(makeCtx(run, text, opts.t));
+      await route(makeCtx(run, text, opts.t, points));
     } catch (e) {
       if (e === CANCEL) stopped = true;
       else {
@@ -398,7 +419,14 @@ interface Ctx {
   talk?: Talk;
   /** the place it is about: what is on screen now, else where the conversation started */
   place?: Place;
+  /** what the line points at: the frames that sat in the field when it was sent */
+  points: AvaRef[];
+  /** the moment it points at */
+  at?: MomentRef;
+  /** the footage and pictures it points at */
+  footage: Footage[];
 }
+type Footage = Extract<AvaRef, { k: 'media' }>;
 
 const REF_RE = /([@/])\[([^\]]+)\]/g;
 
@@ -417,7 +445,7 @@ const videoOf = (s: State, c: Ctx, p: Project) => (c.tl && sel.timeline(s, c.tl)
 /** a link to a version of that video; the first video needs no name in the address */
 const toVersion = (s: State, p: Project, tl: string | undefined, n: number) => routes.project(p.id, { tl: tl && tl !== sel.mainTimeline(s, p.id)?.id ? tl : undefined, v: n });
 
-function makeCtx(run: Run, raw: string, t?: number): Ctx {
+function makeCtx(run: Run, raw: string, t?: number, points: AvaRef[] = []): Ctx {
   const s = getState();
   // "Using these notes on v4:" + one line per note, then a blank line and what the person asked
   const cm = COMMENTS_RE.exec(raw);
@@ -429,11 +457,23 @@ function makeCtx(run: Run, raw: string, t?: number): Ctx {
     if (it && !refs.includes(it)) refs.push(it);
   }
   const text = raw.replace(REF_RE, ' ').replace(/\s+/g, ' ').trim();
-  const pid = projectOfThread(run.thread);
+  const own = projectOfThread(run.thread);
   // v2 calls notes "comments": both words reach the same answers
   const lower = text.toLowerCase().replace(/[’']/g, "'").replace(/\bcomments\b/g, 'notes').replace(/\bcomment\b/g, 'note');
   const talk = isTalk(run.thread) ? sel.talk(s, run.thread) : undefined;
-  return { run, text, lower, refs, client: s.viewer.role !== 'studio', here: pid ? sel.project(s, pid) : undefined, tl: onScreen(s, pid), t, comments, talk, place: placeNow(s) ?? talk?.place };
+  const at = points.find((r): r is Extract<AvaRef, { k: 'moment' }> => r.k === 'moment');
+  const video = points.find((r): r is Extract<AvaRef, { k: 'video' }> => r.k === 'video');
+  // The project a line is about: this thread's own. In a conversation with no project it is the video the line
+  // points at, and after that the one the conversation pointed at last, so "and what changed in it?" still lands.
+  const earlier = own || at || video ? undefined : [...(s.ava[run.thread] ?? [])].reverse().flatMap((m) => m.refs ?? []).find((r): r is Exclude<AvaRef, Footage> => r.k !== 'media');
+  const pid = own ?? at?.projectId ?? video?.projectId ?? earlier?.projectId;
+  const pointedTl = at ? at.tl ?? sel.version(s, at.versionId)?.timelineId : video?.tl;
+  return {
+    run, text, lower, refs, client: s.viewer.role !== 'studio', here: pid ? sel.project(s, pid) : undefined,
+    // "a comment here" means the moment pointed at, else where the playhead is (the render's, or the Editor's)
+    tl: pointedTl ?? onScreen(s, pid), t: at?.t ?? t ?? (pid ? editorFor({ projectId: pid })?.t : undefined), comments, talk, place: placeNow(s) ?? talk?.place,
+    points, at, footage: points.filter((r): r is Footage => r.k === 'media'),
+  };
 }
 
 /** the comments block the composer puts in front of a message when the person adds them as context */
@@ -446,7 +486,7 @@ async function route(c: Ctx) {
   // the person moved on: a later "ok" must not post a draft they have stopped looking at
   pending.delete(c.run.thread);
   if (c.refs.length) await readRefs(c);
-  if (!L) return aboutRefs(c);
+  if (!L) return c.points.length ? aboutPoints(c) : aboutRefs(c);
   // things AVA does anywhere, project or not
   if (/^(undo|put (it|them|that|everything) back|take (it|that) (back|off))\b/.test(L) && undoers.has(c.run.thread)) return undoLast(c);
   if (!c.client) {
@@ -457,6 +497,18 @@ async function route(c: Ctx) {
   if (/\b(organi[sz]e|tidy|sort out|clean up|structure)\b/.test(L) && /\b(library|folders?|uploads?|uploaded|assets?|files?|footage|everything|this|here|there)\b/.test(L)) return organize(c);
   if (AD_RE.test(L)) return adAccount(c);
   if (TEAM_RE.test(L)) return teamPerformance(c);
+  // A line that points at a moment or at footage is about that: an edit when it asks for one. With a moment, what
+  // is left after the questions a moment can be asked (its comments, what changed) is talk about what is there.
+  const pointing = !!c.at || c.footage.length > 0;
+  if (isEdit(L, pointing)) return edit(c);
+  if (c.at) {
+    if (/\b(draft|write|leave|add)\b.*\b(reply|note|answer|response)\b|\breply to\b/.test(L)) return draft(c);
+    if (/\b(next version|make v\d+)\b/.test(L)) return nextVersion(c);
+    if (/\b(changed|what's new|since v\d+|differen\w*|diff|compare|side by side)\b/.test(L)) return changes(c);
+    if (/\b(summari[sz]e|summary|recap|open notes|what's open|still open)\b/.test(L)) return summary(c);
+    if (!/\b(generat\w*|more like)\b/.test(L)) return aboutMoment(c);
+  }
+  if (c.footage.length && !/\b(generat\w*|more like)\b/.test(L)) return aboutPoints(c);
   // a conversation that is not a project yet: making something is an offer to become one
   if (c.talk && !c.client) {
     if (MAKE_RE.test(L)) return offerProject(c);
@@ -472,7 +524,7 @@ async function route(c: Ctx) {
   if (/\bapprov|\bwhen i choose\b|\bchoose one\b/.test(L)) return approveInfo(c);
   if (/\bdirections?\b/.test(L)) return directions(c);
   if (/\bvoices?\b|\bvoice-?over\b|\bnarrator\b/.test(L)) return voice(c);
-  if (/\b(changed|what's new|since v\d+|differen\w*|diff)\b/.test(L)) return changes(c);
+  if (/\b(changed|what's new|since v\d+|differen\w*|diff|compare|side by side|against v\d+)\b/.test(L)) return changes(c);
   if (/\b(summari[sz]e|summary|recap|open notes|what's open|still open|notes)\b/.test(L)) return summary(c);
   if (/\b(start|new project|kick off)\b|\b(ad|explainer|video) for\b/.test(L)) return startProject(c);
   if (/\b(generat\w*|b-?roll|images?|shots?|frames?|clips?|props?|stills?|scenes?)\b|\bmore like these\b/.test(L)) return generate(c);
@@ -569,6 +621,128 @@ async function help(c: Ctx) {
   return answer(c, 'I work inside AIVideo. I can tell you what needs you, start a project from one line, find or make a voice, and check on any project by name.', { suggestions: starters(s, c.run.thread).slice(0, 3) });
 }
 
+/* ---------- a line that points: at a moment, at footage, at a video ---------- */
+
+/** the notes of a list of moments: each one where it is, who it is from and what it asks for */
+function momentsOf(s: State, notes: Note[], tl: string | undefined, studioOnly = false): MomentLine[] {
+  return notes.map((n) => {
+    const who = personShort(s, n.authorId);
+    const last = n.replies.filter((r) => r.authorId !== 'claude').at(-1);
+    const mark = n.status === 'claude' ? 'With Claude' : n.visibility === 'studio' && !studioOnly ? 'Studio only' : n.drawing ? 'Drawing' : undefined;
+    return {
+      at: { projectId: n.projectId, tl, versionId: n.versionId, t: n.t, tEnd: n.tEnd },
+      by: n.authorId, noteId: n.id, mark,
+      text: `${cap(notePlan(n, who).gist)}.${last ? ` ${personShort(s, last.authorId)} added: “${trimTo(last.body, 60)}”` : ''}`,
+    };
+  });
+}
+
+/** A moment was pointed at and the line is talk, not an order: say what is there, and what can be done with it. */
+async function aboutMoment(c: Ctx) {
+  const s = getState();
+  const at = c.at!;
+  const sp = spotOf(s, at);
+  if (!sp) return answer(c, 'That video is gone, so there is no moment to look at.');
+  const p = sp.project;
+  const t = Math.max(0, Math.min(at.t, Math.max(0, sp.len - 0.05)));
+  const end = at.tEnd ?? t;
+  const clip = sp.clip;
+  const over = tracksOf(sp.comp, 'text').flatMap((x) => x.clips).filter((x) => t < endOf(x) && end >= x.start);
+  const near = sel.openNotes(s, p.id, sp.timeline?.id).filter((n) => (n.tEnd ?? n.t) >= t - 2.5 && n.t <= end + 2.5);
+  const when = momentText(at);
+  await step(c.run, 'read', `Looking at ${when}`, `Looked at ${when}`, { detail: clip?.label, ms: jitter(420, 700) });
+  const L: string[] = [];
+  L.push(clip
+    ? `${when} is in **${clip.label}**, which runs ${fmtTime(clip.start)}–${fmtTime(endOf(clip))}${at.versionId && sp.version ? ` in v${sp.version.n}` : ''}.${over.length ? ` ${list(over.slice(0, 2).map((x) => `“${x.label}”`))} ${over.length === 1 ? 'is' : 'are'} on screen there.` : ''}`
+    : `${when} of ${p.title}: nothing is cut there yet.`);
+  L.push(near.length ? `${Num(near.length)} open ${plural(near.length, 'comment sits', 'comments sit')} on it:` : 'Nobody has commented on it.');
+  await say(c.run, L.join(' '));
+  if (near.length) show(c.run, { k: 'moments', items: momentsOf(s, near, sp.timeline?.id) });
+  // what the person said about it can be left there as a comment; the cut itself is one sentence away
+  const said = c.text.replace(/[.?!\s]+$/, '');
+  const asks = /\?\s*$/.test(c.text) || /^(what|which|who|why|how|is|are|does|do|can|could|should|when|where)\b/.test(c.lower);
+  const sugs: string[] = [];
+  if (said && !asks && said.length <= 120) sugs.push(`Draft a comment at ${fmtTime(t)}: ${said.charAt(0).toLowerCase()}${said.slice(1)}`);
+  if (!c.client && clip && !at.versionId) {
+    sugs.push(`Trim “${clip.label}” by half a second`);
+    // a split is offered where there is something on both sides of it
+    if (t - clip.start > 0.6 && endOf(clip) - t > 0.6) sugs.push(`Split at ${fmtTime(t)}`);
+  }
+  if (near.length && !sugs.length) sugs.push('Summarise the open comments');
+  finish(c.run, { suggestions: sugs.slice(0, 3) });
+}
+
+/** A line that is only what it points at, or footage with no order: say what it is and what it can become. */
+async function aboutPoints(c: Ctx) {
+  if (c.at) return aboutMoment(c);
+  const s = getState();
+  const shots = c.footage;
+  if (shots.length) {
+    const one = shots.length === 1;
+    const x = shots[0];
+    const what = one ? `“${trimTo(x.name, 48)}” is a ${x.kind === 'video' ? `clip${x.duration ? ` of ${Math.round(x.duration)} s` : ''}` : x.kind === 'image' ? 'picture' : 'sound'}.` : `${Num(shots.length)} things to work with.`;
+    if (c.client) return answer(c, `${what} The studio places footage in the cut; I can pass on a comment about it.`);
+    const p = c.here;
+    const first = p ? mainTrack(compOf(s, p, sel.timeline(s, videoOf(s, c, p))))?.clips[0] : undefined;
+    return answer(c, `${what} Tell me where ${one ? 'it goes' : 'they go'} and ${one ? 'it is' : 'they are'} in the cut: at the end, after a clip you name, at a time, or in place of a shot.`, {
+      suggestions: p ? ['Put this at the end of the cut', ...(first ? [`Replace ${first.label} with this`] : []), 'Generate 4 more like these'].slice(0, 3) : [],
+    });
+  }
+  const v = c.points.find((r) => r.k === 'video');
+  const p = v && v.k === 'video' ? sel.project(s, v.projectId) : undefined;
+  if (!p) return help(c);
+  const tl = videoOf(s, c, p);
+  const latest = sel.visibleVersions(s, p.id, tl).at(-1);
+  const open = sel.openNotes(s, p.id, tl);
+  show(c.run, { k: 'videos', items: [{ projectId: p.id, tl, lead: sel.statusLabel(s, p), text: latest ? `v${latest.n} · ${fmtTime(latest.duration)} · ${open.length ? `${num(open.length)} open ${plural(open.length, 'comment')}` : 'no open comments'}` : 'No render yet' }] });
+  await answer(c, 'What about it? Point at a moment of it, or ask.', {
+    suggestions: latest ? [open.length ? `Summarise the comments on ${shortTitle(p)}` : `What changed in ${shortTitle(p)}?`, ...(latest.n > 1 ? [`Compare v${latest.n - 1} and v${latest.n} of ${shortTitle(p)}`] : [])] : [],
+  });
+}
+
+/* ---------- edits: a sentence changes the timeline, and the answer is the cut itself ---------- */
+
+async function edit(c: Ctx) {
+  if (c.client) return decline(c);
+  const p = await needProject(c, false, (x) => `Close the gaps in ${shortTitle(x)}`);
+  if (!p) return;
+  const tl = sel.timeline(getState(), videoOf(getState(), c, p));
+  if (!tl) return answer(c, `${p.title} has no timeline yet. Open its Editor and put footage on it first.`, { link: { label: 'Open the Editor', to: routes.project(p.id) } });
+  const read = () => {
+    const before = compOf(getState(), p, tl);
+    const ed = editorFor({ projectId: p.id, tl: tl.id });
+    // a moment of an older render is not a place on today's timeline
+    const at = c.at && c.at.projectId === p.id && !c.at.versionId ? c.at : undefined;
+    return { before, plan: planEdit(before, { lower: c.lower, text: c.text, at, media: c.footage, playhead: ed ? ed.t : undefined }) };
+  };
+  let { before, plan } = read();
+  if ('miss' in plan) return answer(c, plan.miss, { suggestions: plan.suggestions });
+  await step(c.run, 'edit', plan.doing, plan.did, { detail: `${tl.name} · ${fmtTime(lenOf(before), true)}`, doneDetail: `${tl.name} · ${fmtTime(lenOf(plan.after), true)}`, ms: jitter(520, 820) });
+  ensureAlive(c.run);
+  // the timeline can move while the step shows: the change is made to what is there now
+  if (JSON.stringify(compOf(getState(), p, tl)) !== JSON.stringify(before)) {
+    ({ before, plan } = read());
+    if ('miss' in plan) return answer(c, plan.miss, { suggestions: plan.suggestions });
+  }
+  const after = plan.after;
+  commitOutside(tl.id, before, after);
+  await say(c.run, plan.say);
+  show(c.run, { k: 'cut', projectId: p.id, tl: tl.id, what: plan.what, from: plan.from, to: plan.to, before, after });
+  const thread = c.run.thread, msgId = c.run.cur;
+  undoers.set(thread, {
+    what: 'The cut',
+    run: () => {
+      const cur = getState().comps?.[tl.id];
+      if (!cur || JSON.stringify(cur) !== JSON.stringify(after)) return false;
+      commitOutside(tl.id, after, before);
+      const m = findMsg(thread, msgId);
+      if (m?.parts) actions.avaPatch(thread, msgId, { parts: m.parts.map((x) => (x.k === 'cut' && x.tl === tl.id && !x.undone ? { ...x, undone: true } : x)) });
+      return true;
+    },
+  });
+  finish(c.run, {});
+}
+
 /* ---------- notes ---------- */
 
 async function summary(c: Ctx) {
@@ -594,25 +768,19 @@ async function summary(c: Ctx) {
   const orgs = uniq(open.map(orgOf)).sort((a, b) => (a === 'studio' ? 1 : b === 'studio' ? -1 : 0));
   const orgName = (o: string) => (o === 'studio' ? 'the studio' : o === 'guest' ? 'guests' : 'reviewers');
   const counts = orgs.map((o) => `${num(open.filter((n) => orgOf(n) === o).length)} from ${orgName(o)}`);
-  const L: string[] = [`${Num(open.length)} open ${plural(open.length, 'comment')} on v${v.n}${orgs.length > 1 ? `: ${list(counts)}` : ''}.`];
-  orgs.forEach((o) => {
-    const ns = open.filter((n) => orgOf(n) === o);
-    const studioOnly = o === 'studio' && ns.every((n) => n.visibility === 'studio');
-    L.push('', `**${o === 'studio' ? (studioOnly ? 'Studio only' : 'Studio') : cap(orgName(o))}**`);
-    ns.forEach((n) => {
-      const who = personShort(s, n.authorId);
-      const extra: string[] = [];
-      n.replies.filter((r) => r.authorId !== 'claude').slice(-1).forEach((r) => extra.push(`${personShort(s, r.authorId)} added: “${trimTo(r.body, 60)}”`));
-      if (n.drawing) extra.push('Has a drawing.');
-      if (n.status === 'claude') extra.push('With Claude now.');
-      if (o === 'studio' && !studioOnly && n.visibility === 'studio') extra.push('Studio only.');
-      L.push(`- ${who} at ${noteLink(s, n)}: ${notePlan(n, who).gist}.${extra.length ? ' ' + extra.join(' ') : ''}`);
-    });
-  });
+  // Each comment is a moment: where, who and what it asks for, with its frame, and pressing one plays it. The
+  // words only say how many there are and which one cannot wait.
+  const onlyStudio = !c.client && open.every((n) => n.visibility === 'studio');
   const legal = open.find((n) => /legal/i.test(sel.person(s, n.authorId).title));
-  if (legal && !c.client) L.push('', `${personShort(s, legal.authorId)}’s is a legal line, so it has to be in v${v.n + 1}.`);
   const firstClient = open.find((n) => sel.isClientAuthor(s, n.authorId));
-  await answer(c, L.join('\n'), {
+  const L = [
+    `${Num(open.length)} open ${plural(open.length, 'comment')} on v${v.n}${orgs.length > 1 ? `: ${list(counts)}` : ''}.`,
+    onlyStudio ? `Only the studio sees ${open.length === 1 ? 'it' : 'them'}.` : '',
+    legal && !c.client ? `${personShort(s, legal.authorId)}’s is a legal line, so it has to be in v${v.n + 1}.` : '',
+  ];
+  await say(c.run, L.filter(Boolean).join(' '));
+  show(c.run, { k: 'moments', items: momentsOf(s, orgs.flatMap((o) => open.filter((n) => orgOf(n) === o)), tl, onlyStudio) });
+  finish(c.run, {
     suggestions: c.client
       ? clientSuggestions(c).filter((x) => !/^Summarise/.test(x))
       : ['Make the next version from the comments', ...(firstClient ? [`Draft a reply to ${personShort(s, firstClient.authorId)}`] : []), ...(v.n > 1 ? [`What changed since v${v.n - 1}?`] : [])],
@@ -625,27 +793,40 @@ async function changes(c: Ctx) {
   const s = getState();
   const tl = videoOf(s, c, p);
   const vs = sel.visibleVersions(s, p.id, tl);
-  const latest = vs.at(-1);
-  if (!latest) return answer(c, `${p.title} has no version yet.`, {});
-  const asked = /\bv(\d+)\b/.exec(c.lower);
-  const from = asked ? Number(asked[1]) : latest.n - 1;
+  const newest = vs.at(-1);
+  if (!newest) return answer(c, `${p.title} has no version yet.`, {});
+  // "compare v1 and v3" names both ends; one number is where to start from; none means the one before the latest
+  const asked = [...c.lower.matchAll(/\bv(\d+)\b/g)].map((m) => Number(m[1]));
+  const latest = (asked.length >= 2 ? vs.find((v) => v.n === Math.max(asked[0], asked[1])) : undefined) ?? newest;
+  const from = asked.length >= 2 ? Math.min(asked[0], asked[1]) : asked.length ? asked[0] : latest.n - 1;
   if (from >= latest.n) return answer(c, `v${latest.n} is the latest${c.client ? ' version you can see' : ''}, so nothing has changed since.`, { suggestions: ['Summarise the open comments'] });
-  const newer = vs.filter((v) => v.n > from);
-  if (from >= 1) await step(c.run, 'read', `Comparing v${from} with v${latest.n}`, `Compared v${from} with v${latest.n}`, { detail: `${newer.length} ${plural(newer.length, 'version')}` });
+  const newer = vs.filter((v) => v.n > from && v.n <= latest.n);
+  const base = vs.find((v) => v.n === from);
+  if (from >= 1) await step(c.run, 'read', `Comparing v${from} with v${latest.n}`, `Compared v${from} with v${latest.n}`, newer.length > 1 ? { detail: `${newer.length} versions` } : {});
   else await step(c.run, 'read', `Reading v${latest.n}`, `Read v${latest.n}`);
-  const L: string[] = [from >= 1 ? (newer.length === 1 ? `One new version since v${from}.` : `${Num(newer.length)} versions since v${from}.`) : `${p.title} has one version so far.`];
+  const L: string[] = [];
+  const shown: { t?: number; text: string }[] = [];
   newer.forEach((v) => {
-    L.push('', `**v${v.n}** · ${fmtAgoLong(v.createdAt)} · ${byline(s, v)}`);
+    // with both renders on the page each change is a place to look at; without, it is a line under its version
+    if (!base) L.push('', `**v${v.n}** · ${fmtAgoLong(v.createdAt)} · ${byline(s, v)}`);
     const ch = sel.versionChanges(s, v);
-    if (!ch.length) L.push('- Small fixes from the studio.');
+    if (!ch.length) { if (base) shown.push({ text: `${newer.length > 1 ? `v${v.n}: s` : 'S'}mall fixes from the studio.` }); else L.push('- Small fixes from the studio.'); }
     ch.forEach((x) => {
       const n = x.noteId ? s.notes.find((q) => q.id === x.noteId) : undefined;
       const t = x.text.replace(/\s+$/, '');
-      L.push(`- ${t}${/[.!?]$/.test(t) ? '' : '.'}${n ? ` For ${personShort(s, n.authorId)}’s note at ${noteLink(s, n)}.` : ''}`);
+      const stop = /[.!?]$/.test(t) ? '' : '.';
+      if (base) shown.push({ t: n?.t, text: `${t}${stop}${n ? ` For ${personShort(s, n.authorId)}.` : ''}` });
+      else L.push(`- ${t}${stop}${n ? ` For ${personShort(s, n.authorId)}’s note at ${noteLink(s, n)}.` : ''}`);
     });
   });
-  await answer(c, L.join('\n'), {
-    link: from >= 1 && vs.some((v) => v.n === from) ? { label: `Compare v${latest.n} with v${from}`, to: `${toVersion(s, p, tl, latest.n)}&compare=${from}` } : { label: `Open v${latest.n}`, to: toVersion(s, p, tl, latest.n) },
+  const lead = base
+    ? `${Num(shown.length)} ${plural(shown.length, 'thing')} changed from v${from} to v${latest.n}${newer.length > 1 ? `, over ${num(newer.length)} versions` : ''}.`
+    : from >= 1 ? (newer.length === 1 ? `One new version since v${from}.` : `${Num(newer.length)} versions since v${from}.`) : `${p.title} has one version so far.`;
+  L.unshift(lead);
+  await say(c.run, L.join('\n'));
+  if (base) show(c.run, { k: 'compare', projectId: p.id, a: base.id, b: latest.id, changes: shown.sort((x, y) => (x.t ?? 1e9) - (y.t ?? 1e9)) });
+  finish(c.run, {
+    link: base ? { label: 'Open both with their comments', to: `${toVersion(s, p, tl, latest.n)}&compare=${from}` } : { label: `Open v${latest.n}`, to: toVersion(s, p, tl, latest.n) },
     suggestions: c.client ? ['Summarise the open comments', 'What happens when I approve?'] : ['Summarise the open comments'],
   });
 }
@@ -679,17 +860,16 @@ async function nextVersion(c: Ctx) {
   // the frames come from this project's own Playground; a project with too few borrows from the shared prop pool
   const own = sel.generations(s, p.id).filter((g) => g.status === 'ready' && g.kind !== 'audio' && (g.poster || g.kind === 'image')).map((g) => (g.poster || g.src) as string);
   const pics = own.length >= 6 ? own : uniq([...own, ...POOLS.image]);
-  const k = own.length >= 12 ? 12 : 6;
+  const k = Math.min(pics.length, own.length >= 8 ? 8 : 6);
   if (k) {
+    // the frames land on the page one by one, as a sheet to look through and point at
+    const sheet = show(c.run, { k: 'frames', gens: [], srcs: [] });
     await step(c.run, 'generate', `Generating ${k} frames`, `Generated ${k} frames`, {
       detail: `Nano Banana Pro${style ? ` · ${style.name}` : ''}`,
-      media: Array<string>(k).fill(''),
-      work: async (set) => {
-        const m = Array<string>(k).fill('');
+      work: async () => {
         for (let i = 0; i < k; i++) {
           await wait(c.run, jitter(110, 220) * c.run.speed);
-          m[i] = pics[i];
-          set({ media: [...m] });
+          reshow(c.run, sheet, { k: 'frames', gens: [], srcs: pics.slice(0, i + 1) });
         }
       },
     });
@@ -715,7 +895,9 @@ async function nextVersion(c: Ctx) {
   L.push(`I replied under ${one ? 'the' : 'each'} comment${clients.length ? ` so ${list(clients)} can check and resolve ${one ? 'it' : 'them'}` : ''}.`);
   // asked from another thread, the follow-ups name the project so they land on it
   const of = c.here?.id === p.id ? '' : `${shortTitle(p)} `;
-  await answer(c, L.join(' '), { link: { label: `Open v${nv.n}`, to: toVersion(s, p, tl, nv.n) }, suggestions: [of ? `What changed in ${of}since v${v.n}?` : `What changed since v${v.n}?`, `Send ${of}v${nv.n} for review`] });
+  await say(c.run, L.join(' '));
+  show(c.run, { k: 'slate', versionId: nv.id });
+  finish(c.run, { suggestions: [of ? `What changed in ${of}since v${v.n}?` : `What changed since v${v.n}?`, `Send ${of}v${nv.n} for review`] });
 }
 
 async function sendForReview(c: Ctx) {
@@ -916,9 +1098,10 @@ async function generate(c: Ctx) {
   ensureAlive(c.run);
   const ids = actions.generate({ projectId: p.id, kind, prompt, model, aspect: p.aspect, count: n, folder: 'From AVA', by: 'ava' });
   let ready = 0;
+  // the sheet is on the page before the first one lands, and fills in as they do
+  show(c.run, { k: 'frames', gens: ids });
   await step(c.run, 'generate', `Generating ${n} ${noun}`, `Generated ${n} ${noun}`, {
     detail: `${model} · ${kind === 'image' ? 'square' : p.aspect} · “${trimTo(prompt, 48)}”`,
-    media: ids.map(() => ''),
     work: async (set) => {
       const t0 = Date.now();
       let seen = '';
@@ -929,10 +1112,10 @@ async function generate(c: Ctx) {
         m = ids.map((id) => { const g = st.generations.find((x) => x.id === id); return g && g.status === 'ready' ? g.poster || g.src : ''; });
         ready = m.filter(Boolean).length;
         const key = m.join('|');
-        if (key !== seen) { seen = key; set({ media: m, label: `Generating ${n} ${noun} · ${ready} ready` }); }
+        if (key !== seen) { seen = key; set({ label: `Generating ${n} ${noun} · ${ready} ready` }); }
         if (ready === n) break;
       }
-      return { media: m, label: ready === n ? `Generated ${n} ${noun}` : `${ready} of ${n} ${many} ready` };
+      return { label: ready === n ? `Generated ${n} ${noun}` : `${ready} of ${n} ${many} ready` };
     },
   });
   // with the project's board on screen they landed on it (the Canvas places what is made while it is open), as
@@ -940,10 +1123,9 @@ async function generate(c: Ctx) {
   const onBoard = kind !== 'audio' && !!boardOf(p.id);
   const inScene = onBoard && sceneNo > 0 && !last;
   const nextScene = inScene && (boardOf(p.id)?.getObjects() ?? []).some((o) => o.kind === 'frame' && new RegExp(`\\bscene\\s*${sceneNo + 1}\\b`, 'i').test(o.title)) ? sceneNo + 1 : 0;
-  const where = inScene ? `in Scene ${sceneNo}` : onBoard ? 'on the board' : 'in the project’s media, in the From AVA folder';
-  const next = onBoard ? 'Select one to make more like it, or send it to the timeline.' : 'Drag the ones you like onto the board or the timeline.';
+  const where = inScene ? `in Scene ${sceneNo}` : onBoard ? 'on the board' : 'in the project’s media, under From AVA';
+  const next = `Mark ${n === 1 ? 'it' : 'one'} and tell me where it goes, or ask for more like it.`;
   await answer(c, ready === n ? `${Num(n)} ${noun} ${n === 1 ? 'is' : 'are'} ${where}. ${next}` : `${Num(ready)} of ${num(n)} ${many} are ready ${where}. The rest will land there in a moment.`, {
-    ...(onBoard ? null : { link: { label: 'Open the Canvas', to: routes.canvas(p.id) } }),
     suggestions: nextScene ? [`Draft images for Scene ${nextScene}`] : [`Generate ${n} more like these`],
   });
 }
@@ -1072,10 +1254,6 @@ async function status(c: Ctx) {
   const waiting = ps.filter((p) => { const st = sel.status(s, p); return st === 'review' || (st === 'concept' && sel.directions(s, p.id).length > 0 && !sel.directions(s, p.id).some((d) => d.status === 'chosen')); });
   const working = ps.filter((p) => p.working);
   const waitingFirst = /\bwaiting\b/.test(L) && !/\b(me|you)\b/.test(L);
-  const needLines = needs.map((p) => {
-    const newest = sel.openNotes(s, p.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-    return line(p, newest ? ` Newest from ${personShort(s, newest.authorId)}, ${fmtAgoLong(newest.createdAt)}.` : '');
-  });
   const waitLines = waiting.map((p) => line(p));
   if (waitingFirst) {
     out.push(waiting.length ? `${Num(waiting.length)} ${plural(waiting.length, 'project is', 'projects are')} waiting for review:` : 'Nothing is waiting for review right now.');
@@ -1083,13 +1261,22 @@ async function status(c: Ctx) {
     if (needs.length) out.push('', `And ${num(needs.length)} ${plural(needs.length, 'needs', 'need')} you: ${list(needs.map((p) => link(p.title, routes.project(p.id))))}.`);
   } else {
     out.push(needs.length ? `${Num(needs.length)} ${plural(needs.length, 'project needs', 'projects need')} you:` : mine.length ? 'No project is waiting on you beyond those.' : 'Nothing needs you right now.');
-    if (needs.length) out.push('', ...needLines);
-    if (waiting.length) out.push('', 'Waiting for review:', ...waitLines);
+    if (needs.length) {
+      // the projects that need you are shown as themselves, each with what is newest on it; the rest is said after
+      await say(c.run, out.join('\n'));
+      out.length = 0;
+      show(c.run, { k: 'videos', items: needs.map((p) => {
+        const newest = sel.openNotes(s, p.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+        return { projectId: p.id, lead: sel.statusLabel(s, p), text: newest ? `Newest from ${personShort(s, newest.authorId)}, ${fmtAgoLong(newest.createdAt)}` : undefined };
+      }) });
+    }
+    if (waiting.length) out.push('Waiting for review:', ...waitLines);
   }
-  if (working.length) out.push('', ...working.map((p) => `${p.working!.by === 'claude' ? 'Claude' : sel.person(s, p.working!.by).short} is working on ${link(p.title, routes.project(p.id))}: ${p.working!.what.charAt(0).toLowerCase()}${p.working!.what.slice(1)}.`));
+  if (working.length) out.push(...(out.length ? [''] : []), ...working.map((p) => `${p.working!.by === 'claude' ? 'Claude' : sel.person(s, p.working!.by).short} is working on ${link(p.title, routes.project(p.id))}: ${p.working!.what.charAt(0).toLowerCase()}${p.working!.what.slice(1)}.`));
   const first = waitingFirst ? waiting[0] ?? needs[0] : needs[0];
-  await answer(c, out.join('\n'), {
-    link: first ? { label: `Open ${shortTitle(first)}`, to: needsLink(s, first, false) } : undefined,
+  if (out.length) await say(c.run, out.join('\n'));
+  finish(c.run, {
+    link: first && (waitingFirst || !needs.length) ? { label: `Open ${shortTitle(first)}`, to: needsLink(s, first, false) } : undefined,
     suggestions: needs[0] ? [`Summarise the comments on ${shortTitle(needs[0])}`] : [],
   });
 }
@@ -1268,7 +1455,7 @@ async function addToHome(c: Ctx) {
 }
 
 /** what the last thing AVA did in a thread takes back */
-const undoers = new Map<string, { what: string; run: () => void }>();
+const undoers = new Map<string, { what: string; run: () => boolean | void }>();
 
 async function undoLast(c: Ctx) {
   const u = undoers.get(c.run.thread);
@@ -1276,7 +1463,7 @@ async function undoLast(c: Ctx) {
   undoers.delete(c.run.thread);
   await step(c.run, 'library', 'Putting everything back', 'Put everything back', { ms: jitter(500, 800) });
   ensureAlive(c.run);
-  u.run();
+  if (u.run() === false) return answer(c, `${u.what} has changed since, so I left it alone. In the Editor, ⌘Z takes it back step by step.`);
   await answer(c, `Done. ${u.what} is the way it was before I touched it.`);
 }
 
@@ -1329,18 +1516,22 @@ const SAMPLE = 'These are sample numbers: the Meta Ads connection is not set up 
 async function adAccount(c: Ctx) {
   const s = getState();
   const ws = sel.workspace(s);
-  await step(c.run, 'search', 'Reading the ad account', `Read 7 days of ${ws.name}’s ad account`, { ms: jitter(700, 1000), detail: 'Sample numbers' });
+  await step(c.run, 'search', 'Reading the ad account', 'Read 7 days of the ad account', { ms: jitter(700, 1000), detail: 'Sample numbers' });
   const f = (id: Parameters<typeof series>[0]) => figure(id, series(id, 7, ws.id));
-  const up = (id: Parameters<typeof series>[0]) => { const x = change(id, 7, ws.id); return `${x >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(x * 100))}% on the week before`; };
+  const wk = (id: Parameters<typeof series>[0]) => `${fmtChange(change(id, 7, ws.id))} on the week before`;
   const cuts = sel.projects(s).filter((p) => p.versionIds.length).slice(0, 2);
   const best = cuts[0], tired = cuts[1];
-  const lines = [
-    `- **Spend** ${fmtMetric('spend', f('spend'))}, ${up('spend')}.`,
-    `- **ROAS** ${fmtMetric('roas', f('roas'))} (${fmtChange(change('roas', 7, ws.id))}). Cost per result ${fmtMetric('cpa', f('cpa'))}.`,
-    ...(best ? [`- **Carrying the account**: ${projectLink(best)}, ROAS ${fmtMetric('roas', f('roas') * 1.4)} after 12 days.`] : []),
-    ...(tired ? [`- **Tiring**: ${projectLink(tired)}. Its CTR is down 31% since Monday.`] : []),
-  ];
-  await answer(c, `${ws.name}’s ad account, last 7 days:\n\n${lines.join('\n')}\n\n${best ? `I would remix ${shortTitle(best)} into two new openers before the tired one drags the average down. ` : ''}${SAMPLE}`, {
+  await say(c.run, 'The ad account, last 7 days.');
+  show(c.run, { k: 'figures', items: [
+    { label: 'Spend', value: fmtMetric('spend', f('spend')), note: wk('spend') },
+    { label: 'ROAS', value: fmtMetric('roas', f('roas')), note: wk('roas') },
+    { label: 'Cost per result', value: fmtMetric('cpa', f('cpa')), note: wk('cpa') },
+  ] });
+  if (best) show(c.run, { k: 'videos', items: [
+    { projectId: best.id, lead: 'Carrying the account', text: `ROAS ${fmtMetric('roas', f('roas') * 1.4)} after 12 days` },
+    ...(tired ? [{ projectId: tired.id, lead: 'Tiring', text: 'CTR down 31% since Monday' }] : []),
+  ] });
+  await answer(c, `${best ? `I would remix ${shortTitle(best)} into two new openers before the tired one drags the average down.\n\n` : ''}${SAMPLE}`, {
     suggestions: ['Add the ad account to my Home', best ? `Draft a brief to remix ${shortTitle(best)}` : 'How is the team doing this week?', 'How is the team doing this week?'].filter((x, i, a) => a.indexOf(x) === i),
   });
 }
@@ -1356,8 +1547,14 @@ async function teamPerformance(c: Ctx) {
   const per = shareOut(delivered, team.map((x) => x.id), `${ws}:delivered`);
   const waiting = sel.projects(s).filter((p) => sel.status(s, p) === 'review');
   const open = sel.projects(s).reduce((n, p) => n + sel.openNotes(s, p.id).length, 0);
-  const lines = [...team].sort((a, b) => per[b.id] - per[a.id]).map((x) => `- **${x.id === s.viewer.personId ? 'You' : x.short}** · ${per[x.id]} delivered`);
-  await answer(c, `The team delivered **${delivered} videos** in the last 7 days, ${diff === 0 ? 'the same as' : `${Math.abs(diff)} ${diff > 0 ? 'more' : 'fewer'} than`} the week before.\n\n${lines.join('\n')}\n\n${open ? `${Num(open)} ${plural(open, 'comment is', 'comments are')} still open across the projects` : 'No comment is open'}${waiting.length ? `, and ${num(waiting.length)} ${plural(waiting.length, 'project is', 'projects are')} waiting for a client: ${list(waiting.slice(0, 3).map(projectLink))}` : ''}. The delivery counts are sample numbers in this prototype.`, {
+  await say(c.run, 'The team, last 7 days.');
+  show(c.run, { k: 'figures', items: [
+    { label: 'Videos delivered', value: String(delivered), note: diff === 0 ? 'the same as the week before' : `${Math.abs(diff)} ${diff > 0 ? 'more' : 'fewer'} than the week before` },
+    { label: `${plural(open, 'Comment')} still open`, value: String(open) },
+    { label: 'Waiting for a client', value: String(waiting.length) },
+  ] });
+  show(c.run, { k: 'people', unit: 'Videos delivered', items: [...team].sort((a, b) => per[b.id] - per[a.id]).map((x) => ({ personId: x.id, value: per[x.id] })) });
+  await answer(c, `${waiting.length ? `Waiting for a client: ${list(waiting.slice(0, 3).map(projectLink))}.\n\n` : ''}Sample numbers: deliveries are not counted for real in this prototype.`, {
     suggestions: ['Add videos delivered per day to my Home', 'What needs me today?'],
   });
 }

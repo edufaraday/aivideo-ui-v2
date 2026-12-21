@@ -1,11 +1,11 @@
 /* Demo data. Greenlight is the client in focus; its media comes from the AIVideo Brain. Times are relative to
    the moment the seed is built, so "2m ago" stays true. */
-import type { Activity, AvaMessage, Board, ClaudeSession, Direction, Doc, DocBlock, DocMedia, Folder, Format, Generation, HomeSetup, Library, LibraryItem, Note, Person, Project, State, Talk, TaskPlace, Timeline, Version, Widget, Workspace } from './types';
+import type { Activity, AvaMessage, AvaStepKind, Board, ClaudeSession, Direction, Doc, DocBlock, DocMedia, Folder, Format, Generation, HomeSetup, Library, LibraryItem, Note, Person, Project, State, Talk, TaskPlace, Timeline, Version, Widget, Workspace } from './types';
 
 const M = '/media';
 /** The shape of the saved demo. The seed and the store read the same number, so a saved demo is either
     current or replaced by a fresh one; bump it when the seed changes in a way saved demos should pick up. */
-export const STATE_VERSION = 16;
+export const STATE_VERSION = 17;
 
 export const media = {
   video: (n: string) => `${M}/video/${n}.mp4`,
@@ -669,19 +669,31 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     ...(['ui', 'numbers', 'charts', 'flow'] as const).map((c, i) => gen({ projectId: 'prj_aspire_w2', kind: 'video', prompt: ['Business IQ 100 card over the tower', 'Financial IQ 20 counter', 'Gold bars stack', 'Money moves to the right column'][i], model: 'Kling 4.0', src: media.video('clip_' + c), poster: media.poster('clip_' + c), duration: 5.17, by: 'claude', folder: 'Ad 1', ago: 60 + i })),
   ];
 
+  /* The Money lesson's conversation shows what a conversation about video holds: the work as a reel, what was made
+     as a sheet of frames, the render as a slate, and the open comments as moments, each with its frame. */
+  const mlTl = mainTl('prj_money_lesson');
+  const mlProps = PROPS.slice(0, 8).map(([f]) => generations.find((x) => x.projectId === 'prj_money_lesson' && x.kind === 'image' && x.src === media.img(f))?.id).filter((x): x is string => !!x);
+  const mlAt = (t: number, tEnd?: number) => ({ projectId: 'prj_money_lesson', tl: mlTl, versionId: 'ver_money_3', t, ...(tEnd ? { tEnd } : null) });
   const avaMoney: AvaMessage[] = [
     { id: 'am_1', role: 'user', authorId: 'eduardo', text: 'Make v3 from Laura’s and Maya’s comments on v2. Keep the isometric style.', createdAt: ago(5 * 60 + 50) },
     { id: 'am_2', role: 'ava', text: 'On it. I’ll follow the Greenlight brand rules and the Money lesson format.', createdAt: ago(5 * 60 + 49), steps: [
       { id: 's1', kind: 'read', label: 'Read 2 comments on v2', detail: 'Laura at 0:01 · Maya at 0:22', status: 'done' },
       { id: 's2', kind: 'library', label: 'Read skill: Greenlight brand rules', status: 'done' },
-      { id: 's3', kind: 'generate', label: 'Generated 8 props', detail: 'Nano Banana Pro · Isometric lesson', media: PROPS.slice(0, 8).map(([f]) => media.img(f)), status: 'done' },
+      { id: 's3', kind: 'generate', label: 'Generated 8 props', detail: 'Nano Banana Pro · Isometric lesson', status: 'done' },
       { id: 's4', kind: 'edit', label: 'Trimmed the intro from 6.0 s to 3.2 s', status: 'done' },
       { id: 's5', kind: 'edit', label: 'Enlarged the price rows by 20%', status: 'done' },
       { id: 's6', kind: 'render', label: 'Rendered v3', detail: '1:32 · 9:16 · 1080p', status: 'done' },
-    ] },
-    { id: 'am_3', role: 'ava', text: 'v3 is ready. The title lands at 0:03 and the prices read on a phone. I replied to both comments so Laura and Maya can resolve them.', link: { label: 'Open v3', to: '/p/prj_money_lesson?v=3' }, createdAt: ago(5 * 60) },
+    ], parts: [{ k: 'frames', gens: mlProps }] },
+    { id: 'am_3', role: 'ava', text: 'v3 is ready. The title lands at 0:03 and the prices read on a phone. I replied to both comments so Laura and Maya can resolve them.', parts: [{ k: 'slate', versionId: 'ver_money_3' }], createdAt: ago(5 * 60) },
     { id: 'am_4', role: 'user', authorId: 'sofia', text: 'What’s still open on v3?', createdAt: ago(30) },
-    { id: 'am_5', role: 'ava', text: 'Five comments. Greenlight asked for the hook number on the first frame (0:02), prices that strike through one by one (0:22) and lesson colours on the pie (1:06). Mark needs “plus tax” under $17.99/mo (0:44). You flagged the VO level at 0:58, which only the studio sees.', suggestions: ['Make v4 from these comments', 'Hand them to Claude Code', 'Draft a reply to Laura'], createdAt: ago(29) },
+    { id: 'am_5a', role: 'ava', text: '', createdAt: ago(29), steps: [{ id: 's7', kind: 'read', label: 'Read 5 open comments on v3', detail: 'Laura 0:02 · Maya 0:22 · Mark 0:44 · +2', status: 'done' }] },
+    { id: 'am_5', role: 'ava', text: 'Five open comments on v3: four from reviewers, one from the studio. Mark’s is a legal line, so it has to be in v4.', createdAt: ago(29), parts: [{ k: 'moments', items: [
+      { at: mlAt(2.5), by: 'laura', noteId: 'nte_m1', text: '“Spent last month: $???” on screen from the first frame.' },
+      { at: mlAt(22, 27.5), by: 'maya', noteId: 'nte_m2', mark: 'Drawing', text: 'Old prices striking through one at a time, with a tick for each. Laura added: “+1, and a little sound on each tick.”' },
+      { at: mlAt(44), by: 'mark', noteId: 'nte_m3', text: '“plus tax” under $17.99/mo, at the same size.' },
+      { at: mlAt(66), by: 'laura', noteId: 'nte_m4', mark: 'Drawing', text: 'The pie in the lesson palette instead of pink.' },
+      { at: mlAt(58, 63), by: 'sofia', noteId: 'nte_m5', mark: 'Studio only', text: 'The narrator brought forward.' },
+    ] }], suggestions: ['Make the next version from the comments', 'What changed since v2?', 'Trim the hook by half a second'] },
   ];
 
 
@@ -802,17 +814,46 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
   /* Conversations with AVA that are not projects: Eduardo's last three, so the list in the navigation has something
      to return to. The third already has a brief AVA drafted: one click makes it a project. */
   const talks: Talk[] = [
+    { id: 'c_money_cmp', workspaceId: 'greenlight', by: 'eduardo', title: 'Money lesson, v2 against v3', createdAt: ago(48), updatedAt: ago(47) },
     { id: 'c_ads_week', workspaceId: 'greenlight', by: 'eduardo', title: 'Ad account, this week', createdAt: ago(3 * H + 6), updatedAt: ago(3 * H) },
     { id: 'c_spring_ideas', workspaceId: 'greenlight', by: 'eduardo', title: 'Ideas for the spring savings push', createdAt: ago(1 * D + 2 * H), updatedAt: ago(1 * D + 2 * H - 9),
       draft: { title: 'Spring savings: before and after', kind: 'ad', aspect: '9:16', brief: '15-second ad for the spring savings push, vertical. The same week twice: once without a goal, once with one. One cut down the middle, the number on screen for two seconds. Follow Greenlight brand rules.' } },
     { id: 'c_team_nov', workspaceId: 'greenlight', by: 'eduardo', title: 'How the team did in November', createdAt: ago(6 * D), updatedAt: ago(6 * D - 4) },
   ];
-  const said = (id: string, min: number, text: string): AvaMessage => ({ id, role: 'user', authorId: 'eduardo', text, createdAt: ago(min) });
+  const said = (id: string, min: number, text: string, x: Partial<AvaMessage> = {}): AvaMessage => ({ id, role: 'user', authorId: 'eduardo', text, createdAt: ago(min), ...x });
   const heard = (id: string, min: number, text: string, x: Partial<AvaMessage> = {}): AvaMessage => ({ id, role: 'ava', text, createdAt: ago(min), ...x });
+  /** the work AVA did before it spoke: one line of its reel */
+  const did = (id: string, min: number, kind: AvaStepKind, label: string, detail?: string): AvaMessage => heard(id, min, '', { steps: [{ id: `${id}_s`, kind, label, detail, status: 'done' }] });
   const avaTalks: Record<string, AvaMessage[]> = {
+    // two renders of one video, laid over each other: the changes are places to look at
+    c_money_cmp: [
+      said('am_k1', 48, 'Compare v2 and v3', { refs: [{ k: 'video', projectId: 'prj_money_lesson' }] }),
+      did('am_k2', 48, 'read', 'Compared v2 with v3'),
+      heard('am_k3', 47, 'Three things changed from v2 to v3.', {
+        parts: [{ k: 'compare', projectId: 'prj_money_lesson', a: 'ver_money_2', b: 'ver_money_3', changes: [
+          { t: 3.4, text: 'Intro cut from 6.0 s to 3.2 s; the title lands at 0:03. For Laura.' },
+          { t: 22, text: 'Price rows 20% larger with stronger contrast. For Maya.' },
+          { text: 'Lesson-yellow background behind the price card.' },
+        ] }],
+        link: { label: 'Open both with their comments', to: '/p/prj_money_lesson?v=3&compare=2' },
+        suggestions: ['Summarise the open comments'],
+      }),
+    ],
     c_ads_week: [
       said('am_c1', 3 * H + 6, 'How is the ad account doing this week?'),
-      heard('am_c2', 3 * H + 5, 'Greenlight’s ad account, last 7 days:\n\n- **Spend** $4,820, up 8% on the week before.\n- **ROAS** 2.9 (+6%). Cost per result $18.40.\n- **Carrying the account**: [Family Hub: creator UGC](/p/prj_hub_ugc), ROAS 4.1 after 12 days.\n- **Tiring**: [Spend smarter: host explainer](/p/prj_spend). Its CTR is down 31% since Monday.\n\nI would remix Family Hub into two new openers before the tired one drags the average down. These are sample numbers: the Meta Ads connection is not set up in this prototype.', { suggestions: ['Add the ad account to my Home', 'Draft a brief to remix Family Hub', 'How is the team doing this week?'] }),
+      did('am_c2a', 3 * H + 5, 'search', 'Read 7 days of the ad account', 'Sample numbers'),
+      heard('am_c2', 3 * H + 5, 'The ad account, last 7 days.', { parts: [
+        { k: 'figures', items: [
+          { label: 'Spend', value: '$4,820', note: '+8% on the week before' },
+          { label: 'ROAS', value: '2.9×', note: '+6% on the week before' },
+          { label: 'Cost per result', value: '$18.40', note: '−4% on the week before' },
+        ] },
+        { k: 'videos', items: [
+          { projectId: 'prj_hub_ugc', lead: 'Carrying the account', text: 'ROAS 4.1× after 12 days' },
+          { projectId: 'prj_spend', lead: 'Tiring', text: 'CTR down 31% since Monday' },
+        ] },
+      ] }),
+      heard('am_c2b', 3 * H + 5, 'I would remix Family Hub into two new openers before the tired one drags the average down.\n\nThese are sample numbers: the Meta Ads connection is not set up in this prototype.', { suggestions: ['Add the ad account to my Home', 'Draft a brief to remix Family Hub', 'How is the team doing this week?'] }),
     ],
     c_spring_ideas: [
       said('am_c3', 1 * D + 2 * H, 'Give me ideas for the spring savings push'),
@@ -822,7 +863,15 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     ],
     c_team_nov: [
       said('am_c7', 6 * D, 'How did the team do in November?'),
-      heard('am_c8', 6 * D - 1, 'The team delivered **96 videos** in November, 11 more than in October.\n\n- **Sofia** · 29 delivered\n- **Marco** · 27 delivered\n- **Ana** · 22 delivered\n- **You** · 18 delivered\n\nComments were answered in about five hours on average. The delivery counts are sample numbers in this prototype.', { suggestions: ['Add videos delivered per day to my Home', 'What needs me today?'] }),
+      did('am_c8a', 6 * D - 1, 'search', 'Counted 30 days of work by four people'),
+      heard('am_c8', 6 * D - 1, 'The team in November.', { parts: [
+        { k: 'figures', items: [
+          { label: 'Videos delivered', value: '96', note: '11 more than in October' },
+          { label: 'To answer a comment', value: '5 h', note: 'on average' },
+        ] },
+        { k: 'people', unit: 'Videos delivered', items: [{ personId: 'sofia', value: 29 }, { personId: 'marco', value: 27 }, { personId: 'ana', value: 22 }, { personId: 'eduardo', value: 18 }] },
+      ] }),
+      heard('am_c8b', 6 * D - 1, 'Sample numbers: deliveries are not counted for real in this prototype.', { suggestions: ['Add videos delivered per day to my Home', 'What needs me today?'] }),
     ],
   };
 
