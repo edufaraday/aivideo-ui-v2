@@ -2,10 +2,12 @@
    so a link opens exactly this list: /projects?q=hub&sort=name&view=list
    Phones get the same list as cards: search opens from an icon, and the grid is forced.
    Folders group projects: the plain list shows folders, then loose projects; ?folder=<id> opens one in place.
-   A folder is the team's or private (only the person who made it sees it and what is in it).
-   Pinned projects come first, in a row of their own; pins are each person's own, also in a folder the team shares.
+   A folder is drawn as a folder (the object the Library uses, src/ui/folder.css): what is inside stands in it.
+   A folder is the team's or private (only the person who made it sees it and what is in it), and it keeps the
+   context for every project in it (src/screens/project/Context.tsx).
+   Pinned projects come first, under a plain heading; pins are each person's own, also in a folder the team shares.
    A search or a filter (a team member, open notes) lists matching projects flat, wherever they live. */
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { actions, fmtAgoLong, sel, useAppState } from '@/data/store';
 import type { Folder, Project, ProjectKind, State, Version } from '@/data/types';
 import { Link, navigate, routes, setQuery, useLocation, siteRoot } from '@/app/router';
@@ -17,6 +19,8 @@ import { copyText, toast } from '@/ui/toast';
 import { usePhone } from '@/screens/project/canvas/usePhone';
 import { compOf } from '@/screens/project/video/comp';
 import { ShareDialog } from '@/screens/share/ShareDialog';
+import { FolderContextHost, contextCount, openFolderContext } from '@/screens/project/Context';
+import '@/ui/folder.css';
 import './projects.css';
 
 type Sort = 'updated' | 'name';
@@ -343,6 +347,11 @@ export function Projects() {
             {/* how this page is organized: who sees the folder, whose projects, which need an answer, in what order */}
             <div className="pj-org">
               {folder ? <FolderAccess folder={folder} /> : null}
+              {folder && studio ? (
+                <button type="button" className="pj-chip pj-ctx" onClick={() => openFolderContext(folder.id)} title="What every project in this folder knows">
+                  <Icon name="context" /><span>Context</span>{contextCount(s, folder.id) ? <span className="n">{contextCount(s, folder.id)}</span> : null}
+                </button>
+              ) : null}
               {people ? (
                 <Menu
                   width={240}
@@ -385,15 +394,12 @@ export function Projects() {
 
             <div className="pj-body">
               {data.pinned.length && view !== 'list' ? (
-                <section className="pj-pins" aria-labelledby="pj-sec-pins">
-                  <div className="pj-pins-h">
-                    <Icon name="pin" /><h2 className="label" id="pj-sec-pins">Pinned</h2>
-                    <span className="pj-pins-who">{folder?.access === 'team' ? 'Your pins in this folder. Everyone on the team has their own.' : 'Only you see your pins'}</span>
-                  </div>
+                <section className="sec pj-pins" aria-labelledby="pj-sec-pins">
+                  <div className="sec-h"><h2 className="label" id="pj-sec-pins" title={folder?.access === 'team' ? 'Your pins in this folder. Everyone on the team has their own.' : 'Only you see your pins'}>Pinned</h2></div>
                   <div className="pj-pins-row">
                     {data.pinned.map((p) => (
                       <div key={p.id} className="pj-cell" draggable={studio || undefined} onDragStart={studio ? (e) => dragProject(e, p.id) : undefined}>
-                        <ProjectCard project={p} where={folder ? undefined : sel.folder(s, p.folderId)?.name} actions={studio ? <CardActions project={p} /> : undefined} menu={studio ? <CardMenu project={p} /> : undefined} />
+                        <ProjectCard project={p} actions={studio ? <CardActions project={p} /> : undefined} menu={studio ? <CardMenu project={p} /> : undefined} />
                       </div>
                     ))}
                   </div>
@@ -402,8 +408,8 @@ export function Projects() {
               {data.folders.length ? (
                 <section className="sec pj-fsec" aria-labelledby="pj-sec-folders">
                   <div className="sec-h"><h2 className="label" id="pj-sec-folders">Folders</h2></div>
-                  <div className="pj-folders">
-                    {data.folders.map((x) => <FolderTile key={x.id} folder={x} projects={data.inFolder(x.id)} />)}
+                  <div className={`pj-folders${view === 'list' ? ' is-rows' : ''}`}>
+                    {data.folders.map((x) => <FolderTile key={x.id} folder={x} projects={data.inFolder(x.id)} row={view === 'list'} />)}
                   </div>
                 </section>
               ) : null}
@@ -463,6 +469,7 @@ export function Projects() {
         {naming?.projectId ? <NewFolderForm onCreate={makeFolder} moving={sel.project(s, naming.projectId)?.title} /> : null}
       </Dialog>
       {shared ? <ShareDialog project={shared} open onClose={() => setSharing(null)} view="video" /> : null}
+      {studio ? <FolderContextHost /> : null}
     </div>
     </FolderCtx.Provider>
   );
@@ -570,7 +577,8 @@ function moveProject(s: State, projectId: string, folderId: string | null) {
   const from = p.folderId ?? null;
   actions.moveToFolder(projectId, folderId);
   const to = folderId ? sel.folder(s, folderId) : undefined;
-  toast(to ? `Moved to ${to.name}${to.access === 'private' ? '. Only you see it there.' : ''}` : 'Removed from folder', { action: { label: 'Undo', run: () => actions.moveToFolder(projectId, from) } });
+  const knows = to ? contextCount(s, to.id) > 0 : false;
+  toast(to ? `Moved to ${to.name}${to.access === 'private' ? '. Only you see it there.' : knows ? '. It uses the folder’s context now.' : ''}` : 'Removed from folder', { action: { label: 'Undo', run: () => actions.moveToFolder(projectId, from) } });
 }
 
 /** Drop a dragged project here to move it into `folderId` (null: out of any folder). */
@@ -602,46 +610,75 @@ function folderHref(id: string): string {
   return u.pathname + u.search;
 }
 
-function FolderTile({ folder: x, projects }: { folder: Folder; projects: Project[] }) {
+/** A folder, drawn as one: the newest three projects stand in it, its name is on the pocket in front. In the list
+    layout it is a row with a small folder. Either way it opens in place, and takes a project dropped on it. */
+function FolderTile({ folder: x, projects, row }: { folder: Folder; projects: Project[]; row?: boolean }) {
   const s = useAppState();
   const ui = useContext(FolderCtx);
   const drop = useDropTarget(x.id);
   const posters = [...projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((p) => shownVersion(s, p)?.poster ?? p.poster).filter(Boolean).slice(0, 3);
   const n = projects.length;
+  const holds = n === 0 ? 'Empty' : n === 1 ? '1 project' : `${n} projects`;
+  const priv = x.access === 'private';
+  const renaming = ui.renaming === x.id;
+  const menu = ui.studio && !renaming ? <FolderMenu folder={x} count={n} /> : null;
+  if (row) {
+    return (
+      <div className="pj-ft" data-over={drop.over ? 'true' : undefined} {...drop.props}>
+        <span className="pj-ft-ic" aria-hidden="true" />
+        <span className="pj-ft-b">
+          {renaming ? <RenameField folder={x} className="pj-ft-input" /> : <Link to={folderHref(x.id)} replace={false} className="pj-ft-name ellipsis">{x.name}</Link>}
+          <span className="pj-ft-n">{priv ? <Icon name="lock" size={12} /> : null}{drop.over ? 'Drop to move it here' : holds}</span>
+        </span>
+        {menu}
+      </div>
+    );
+  }
+  const inside = (
+    <>
+      <span className="lf-folder-back" aria-hidden="true" />
+      <span className="lf-sheets" aria-hidden="true">
+        {posters.map((src, i) => <span key={src + i} className="lf-sheet" style={{ '--i': i } as CSSProperties}><img src={src} alt="" loading="lazy" decoding="async" draggable={false} /></span>)}
+      </span>
+      <span className="lf-folder-front">
+        {renaming ? <RenameField folder={x} className="pj-fo-input" /> : <b className="ellipsis">{x.name}</b>}
+        <span className="lf-folder-m ellipsis">{drop.over ? 'Drop to move it here' : holds}</span>
+        {priv ? <span className="lf-folder-by" title="Only you see this folder and what is in it"><Icon name="lock" size={13} /></span> : null}
+      </span>
+    </>
+  );
+  const cls = `lf-folder pj-fo n${posters.length}${drop.over ? ' is-over' : ''}`;
   return (
-    <div className="pj-ft" data-over={drop.over ? 'true' : undefined} {...drop.props}>
-      <span className="pj-ft-stack" aria-hidden="true" data-n={posters.length}>
-        {posters.length ? posters.map((src, i) => <img key={i} src={src} alt="" loading="lazy" decoding="async" style={{ zIndex: 3 - i }} />) : <Icon name="folder" />}
-      </span>
-      <span className="pj-ft-b">
-        {ui.renaming === x.id ? (
-          <RenameField folder={x} className="pj-ft-input" />
-        ) : (
-          <Link to={folderHref(x.id)} replace={false} className="pj-ft-name ellipsis">{x.name}</Link>
-        )}
-        <span className="pj-ft-n"><Icon name={x.access === 'private' ? 'lock' : 'users'} size={12} /><span className="pj-ft-acc">{x.access === 'private' ? 'Private' : 'Team'}</span><i aria-hidden="true">·</i>{n === 0 ? 'Empty' : n === 1 ? '1 project' : `${n} projects`}</span>
-      </span>
-      {ui.studio && ui.renaming !== x.id ? <FolderMenu folder={x} count={n} /> : null}
+    <div className="pj-fw" {...drop.props}>
+      {renaming
+        ? <div className={cls}>{inside}</div>
+        : <Link to={folderHref(x.id)} replace={false} className={cls} aria-label={`${x.name}, ${priv ? 'private, ' : ''}${holds}`} draggable={false}>{inside}</Link>}
+      {menu}
     </div>
   );
 }
 
 function FolderMenu({ folder: x, count, onDeleted }: { folder: Folder; count: number; onDeleted?: () => void }) {
+  const s = useAppState();
   const ui = useContext(FolderCtx);
+  const known = contextCount(s, x.id);
   return (
     <Menu
       align="end"
       width={200}
       items={[
+        { label: 'Context', icon: 'context', hint: known ? String(known) : undefined, onSelect: () => openFolderContext(x.id) },
+        'sep',
         { label: 'Rename', icon: 'edit', onSelect: () => ui.setRenaming(x.id) },
         x.access === 'private'
           ? { label: 'Share with the team', icon: 'users', onSelect: () => { actions.setFolderAccess(x.id, 'team'); toast(`Everyone on your team now sees “${x.name}”${count ? ' and what is in it' : ''}`, { action: { label: 'Undo', run: () => actions.setFolderAccess(x.id, 'private') } }); } }
           : { label: 'Make private', icon: 'lock', onSelect: () => { actions.setFolderAccess(x.id, 'private'); toast(`Only you see “${x.name}” now${count ? ', and what is in it' : ''}`, { action: { label: 'Undo', run: () => actions.setFolderAccess(x.id, 'team') } }); } },
         'sep',
         { label: 'Delete folder', icon: 'trash', danger: true, onSelect: () => {
-          actions.deleteFolder(x.id);
+          const d = actions.deleteFolder(x.id);
+          if (!d) return;
           onDeleted?.();
-          toast(count ? `Deleted “${x.name}”. Its ${count === 1 ? 'project is' : `${count} projects are`} back in Projects.` : `Deleted “${x.name}”`);
+          toast(count ? `Deleted “${x.name}”. Its ${count === 1 ? 'project is' : `${count} projects are`} back in Projects${known ? ', without the folder’s context' : ''}.` : `Deleted “${x.name}”`, { action: { label: 'Undo', run: () => actions.restoreFolder(d) } });
         } },
       ]}
       trigger={(t) => (

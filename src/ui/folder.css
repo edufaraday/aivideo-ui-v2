@@ -1,0 +1,61 @@
+/* The folder object: a back with its tab, up to three things from inside standing in it, and a pocket in front
+   with the name on it. One folder for the whole product: the Library draws its folders with it, and so does
+   Projects. The class names keep the prefix of the Library front, where it was first made. */
+.lf-folder {
+  position: relative; display: block; aspect-ratio: 1.3; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left;
+  cursor: pointer; isolation: isolate; border-radius: 18px;
+}
+.lf-folder:focus-visible { outline: 2px solid var(--pink); outline-offset: 4px; }
+/* the back of the folder and its tab */
+.lf-folder-back { position: absolute; inset: 9% 0 0 0; border-radius: 4px 16px 18px 18px; background: var(--surface-2); transition: background var(--t-fast) var(--ease); }
+.lf-folder-back::before {
+  content: ""; position: absolute; left: 0; bottom: calc(100% - 1px); width: 40%; height: 15px; background: inherit;
+  border-radius: 10px 6px 0 0; clip-path: polygon(0 0, 82% 0, 100% 100%, 0 100%);
+}
+/* the sheets: three things from inside, standing in the folder */
+.lf-sheets { position: absolute; left: 8%; right: 8%; top: 0; bottom: 30%; }
+.lf-sheet {
+  position: absolute; bottom: -14%; left: calc(4% + var(--i) * 25%); width: 42%; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 9px;
+  background: var(--surface-3); box-shadow: 0 1px 0 rgb(255 255 255 / .06) inset, 0 8px 18px rgb(0 0 0 / .38);
+  transform-origin: 50% 100%; transition: transform var(--t-med) var(--ease-out);
+}
+.lf-sheet:nth-child(1) { transform: rotate(-7deg); }
+.lf-sheet:nth-child(2) { transform: translateY(-7%) rotate(1.5deg); z-index: 1; }
+.lf-sheet:nth-child(3) { transform: rotate(8deg); }
+.lf-folder.n1 .lf-sheet { left: 29%; transform: rotate(-2deg); }
+.lf-folder.n2 .lf-sheet { left: calc(14% + var(--i) * 30%); }
+.lf-folder:hover .lf-sheet:nth-child(1) { transform: translate(-5%, -9%) rotate(-11deg); }
+.lf-folder:hover .lf-sheet:nth-child(2) { transform: translateY(-17%) rotate(1.5deg); }
+.lf-folder:hover .lf-sheet:nth-child(3) { transform: translate(5%, -9%) rotate(12deg); }
+.lf-folder.n1:hover .lf-sheet { transform: translateY(-12%) rotate(-2deg); }
+.lf-sheet img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lf-sheet.k-character img { object-position: 50% 18%; }
+/* cut-outs sit on paper, so a prop reads as a prop */
+.lf-sheet.is-cut img { object-fit: contain; padding: 12%; background: #f1eee7; }
+.lf-sheet.is-sign { display: grid; place-items: center; padding: 0 14%; color: var(--mute); background: linear-gradient(160deg, var(--surface-3), var(--surface-2)); }
+.lf-sheet.is-sign .lf-bars { height: 34%; flex: none; width: 100%; }
+/* the pocket in front: the name on it, the sheets going down behind it */
+.lf-folder-front {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; height: 46%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: end; gap: 1px 10px;
+  padding: 0 14px 13px 16px; border-radius: 14px 14px 18px 18px;
+  background: color-mix(in srgb, var(--surface-3) 80%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .09), 0 -10px 24px rgb(0 0 0 / .22);
+  transition: background var(--t-fast) var(--ease);
+}
+.lf-folder:hover .lf-folder-front { background: color-mix(in srgb, var(--surface-3) 92%, transparent); }
+.lf-folder-front b { grid-column: 1; font: 600 15px/21px var(--font-ui); letter-spacing: -.01em; color: var(--ink); }
+.lf-folder-m { grid-column: 1; font-size: 12.5px; line-height: 18px; color: var(--mute); }
+.lf-folder-by { grid-column: 2; grid-row: 1 / span 2; align-self: end; display: inline-flex; align-items: center; padding-bottom: 1px; color: var(--faint); }
+.lf-folder-by { gap: 2px; }
+.lf-folder.is-over .lf-folder-front { background: var(--ink); }
+.lf-folder.is-over .lf-folder-front b { color: var(--bg); }
+.lf-folder.is-over .lf-folder-m { color: var(--bg); opacity: .7; }
+/* a folder that isn't there yet */
+.lf-folder.is-new .lf-folder-back { background: none; box-shadow: inset 0 0 0 1px var(--line-2); }
+.lf-folder.is-new .lf-folder-back::before { display: none; }
+.lf-folder.is-new .lf-folder-front { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.lf-folder.is-new .lf-folder-front b { font-weight: 500; color: var(--mute); }
+.lf-folder-plus { position: absolute; left: 0; right: 0; top: 9%; bottom: 30%; display: grid; place-items: center; color: var(--faint); transition: color var(--t-fast) var(--ease), transform var(--t-med) var(--ease-out); }
+.lf-folder.is-new:hover .lf-folder-plus { color: var(--ink); transform: scale(1.12); }
+.lf-folder.is-new:hover .lf-folder-front b { color: var(--ink); }

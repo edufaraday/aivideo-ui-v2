@@ -30,6 +30,7 @@ import { Bars, bringFiles, FolderActions, ItemPanel, MakeSheet, NewMenu, openAsR
 import { deepItems, faceOf, foldersInside, groupsOf, pathOf, rememberScope, scopeOf, setFolderView, useFolderView, type FolderView } from './space';
 import { fileMeta } from './Tiles';
 import './library.css';
+import '@/ui/folder.css';
 import './front.css';
 
 const VIEWS: { v: FolderView; icon: string; label: string }[] = [

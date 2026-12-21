@@ -578,11 +578,27 @@ export const actions = {
     if (!name.trim()) return;
     update((s) => { const f = s.folders.find((x) => x.id === id); if (f) f.name = name.trim(); });
   },
-  /** its projects go back to loose; nothing is deleted with it */
-  deleteFolder(id: string) {
+  /** its projects go back to loose and what the folder knew goes with it; what comes back puts all of it where it was */
+  deleteFolder(id: string): { folder: Folder; index: number; projectIds: string[]; context?: ProjectContext } | null {
+    let out: { folder: Folder; index: number; projectIds: string[]; context?: ProjectContext } | null = null;
     update((s) => {
-      s.folders = s.folders.filter((f) => f.id !== id);
+      const index = s.folders.findIndex((f) => f.id === id);
+      if (index < 0) return;
+      const projectIds = s.projects.filter((p) => p.folderId === id).map((p) => p.id);
+      out = structuredClone({ folder: s.folders[index], index, projectIds, context: s.context?.[id] });
+      s.folders.splice(index, 1);
       s.projects.forEach((p) => { if (p.folderId === id) delete p.folderId; });
+      if (s.context) delete s.context[id];
+    });
+    return out;
+  },
+  restoreFolder(d: { folder: Folder; index: number; projectIds: string[]; context?: ProjectContext }) {
+    update((s) => {
+      if (s.folders.some((f) => f.id === d.folder.id)) return;
+      s.folders.splice(Math.min(d.index, s.folders.length), 0, d.folder);
+      // only the projects that have not been filed somewhere else since
+      s.projects.forEach((p) => { if (d.projectIds.includes(p.id) && !p.folderId) p.folderId = d.folder.id; });
+      if (d.context) (s.context ??= {})[d.folder.id] = d.context;
     });
   },
   moveToFolder(projectId: string, folderId: string | null) {
@@ -872,7 +888,7 @@ export const actions = {
     update((s) => { ctxOf(s, projectId).instructions = text; });
   },
   /** remember something; a note is remembered once */
-  addContext(projectId: string, e: { text: string; source: ContextSource; versionId?: string; noteId?: string; by?: string }): string | null {
+  addContext(projectId: string, e: { text: string; source: ContextSource; versionId?: string; noteId?: string; by?: string; /** for a folder: the project it was learned in */ projectId?: string }): string | null {
     const text = e.text.trim();
     if (!text) return null;
     let id: string | null = null;
@@ -880,7 +896,7 @@ export const actions = {
       const c = ctxOf(s, projectId);
       if (e.noteId && c.entries.some((x) => x.noteId === e.noteId)) return;
       id = uid('ctx');
-      c.entries.unshift({ id, text, source: e.source, at: nowIso(), by: e.by ?? s.viewer.personId, versionId: e.versionId, noteId: e.noteId });
+      c.entries.unshift({ id, text, source: e.source, at: nowIso(), by: e.by ?? s.viewer.personId, versionId: e.versionId, noteId: e.noteId, ...(e.projectId ? { projectId: e.projectId } : {}) });
     });
     return id;
   },
@@ -903,6 +919,28 @@ export const actions = {
   },
   setContextSource(projectId: string, key: 'fromNotes' | 'ads', on: boolean) {
     update((s) => { ctxOf(s, projectId)[key] = on; });
+  },
+  /** Something one project remembers becomes the whole folder's: it moves to the folder's memory and keeps saying
+      where it was learned. Returns where it was, for Undo. */
+  shareContext(projectId: string, id: string, folderId: string): { entry: ContextEntry; index: number } | null {
+    let out: { entry: ContextEntry; index: number } | null = null;
+    update((s) => {
+      const from = ctxOf(s, projectId);
+      const index = from.entries.findIndex((x) => x.id === id);
+      if (index < 0 || !s.folders.some((f) => f.id === folderId)) return;
+      const [entry] = from.entries.splice(index, 1);
+      out = { entry: structuredClone(entry), index };
+      ctxOf(s, folderId).entries.unshift({ ...entry, projectId });
+    });
+    return out;
+  },
+  unshareContext(folderId: string, projectId: string, d: { entry: ContextEntry; index: number }) {
+    update((s) => {
+      const f = ctxOf(s, folderId);
+      f.entries = f.entries.filter((x) => x.id !== d.entry.id);
+      const c = ctxOf(s, projectId);
+      if (!c.entries.some((x) => x.id === d.entry.id)) c.entries.splice(Math.min(d.index, c.entries.length), 0, d.entry);
+    });
   },
   /** file a video in one of its project's folders; no name takes it out of its folder */
   setTimelineFolder(id: string, folder?: string) { update((s) => { const t = s.timelines.find((x) => x.id === id); if (t) t.folder = folder?.trim() || undefined; }); },

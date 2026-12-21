@@ -76,18 +76,6 @@
 .pj-ft:hover { background: var(--surface-2); }
 .pj-ft:focus-within:has(.pj-ft-name:focus-visible) { box-shadow: inset 0 0 0 2px var(--pink); }
 .pj-ft[data-over="true"] { background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--ink); }
-/* up to three posters, fanned; an empty folder shows the folder glyph */
-.pj-ft-stack { position: relative; flex: none; width: 52px; height: 40px; display: grid; place-items: center; color: var(--faint); }
-.pj-ft-stack img {
-  position: absolute; top: 0; width: 30px; height: 40px; object-fit: cover; border-radius: 6px;
-  background: var(--surface-2); box-shadow: 0 0 0 1.5px var(--surface);
-}
-.pj-ft-stack img:nth-child(1) { left: 0; }
-.pj-ft-stack img:nth-child(2) { left: 11px; transform: scale(.92); transform-origin: right center; }
-.pj-ft-stack img:nth-child(3) { left: 22px; transform: scale(.84); transform-origin: right center; }
-.pj-ft:hover .pj-ft-stack img, .pj-ft[data-over="true"] .pj-ft-stack img { box-shadow: 0 0 0 1.5px var(--surface-2); }
-.pj-ft-stack:not(:has(img)) { border-radius: 8px; background: var(--surface-2); width: 40px; margin-right: 12px; }
-.pj-ft-stack .ic { width: 18px; height: 18px; }
 .pj-ft-b { display: grid; gap: 1px; flex: 1; min-width: 0; line-height: 1.3; }
 .pj-ft-name { font-size: 14px; font-weight: 600; color: var(--ink); letter-spacing: -.005em; outline: none; }
 /* the whole tile opens the folder */
@@ -229,11 +217,6 @@
   .pj-fsec { margin-bottom: 32px; }
   .pj-folders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .pj-ft { gap: 10px; padding: 10px 4px 10px 10px; }
-  .pj-ft-stack { width: 44px; }
-  .pj-ft-stack img { width: 26px; height: 36px; top: 2px; }
-  .pj-ft-stack img:nth-child(2) { left: 9px; }
-  .pj-ft-stack img:nth-child(3) { left: 18px; }
-  .pj-ft-stack:not(:has(img)) { width: 36px; margin-right: 8px; }
   .pj-secs { gap: 32px; }
   .pj .grid-cards { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   /* the card's pin is always shown on touch; give it a thumb-sized target without growing the pill */
@@ -265,10 +248,11 @@
 .pj-search.search { background: rgb(255 255 255 / .05); box-shadow: none; }
 .pj-search.search:focus-within { background: rgb(255 255 255 / .08); box-shadow: 0 0 0 1px var(--line-2); }
 :root[data-theme="light"] .pj-search.search { background: rgb(0 0 0 / .04); }
-/* folders are a quiet row of stacks; the only section needs no name */
-.pj-fsec > .sec-h, .pj-secs > .sec:only-child > .sec-h { display: none; }
-.pj-fsec { margin-bottom: 40px; }
-.pj-secs .sec-h .label { font: 400 22px/28px var(--font-display); letter-spacing: -.015em; text-transform: none; color: var(--ink); }
+/* section names (Pinned, Folders, Projects): quiet, the same in every section; a page with one section has none */
+.pj-body > .sec:only-child > .sec-h { display: none; }
+.pj-fsec { margin-bottom: 44px; }
+.pj-body .sec-h { min-height: 0; }
+.pj-body .sec-h .label { margin: 0; font: 600 15px/22px var(--font-ui); letter-spacing: -.01em; text-transform: none; color: var(--ink); }
 .pj-ft { background: rgb(255 255 255 / .04); box-shadow: none; border-radius: 16px; padding: 12px 10px 12px 12px; }
 .pj-ft:hover { background: rgb(255 255 255 / .07); }
 :root[data-theme="light"] .pj-ft { background: rgb(0 0 0 / .035); }
@@ -320,23 +304,45 @@
 .pj-access .avs { margin-left: 2px; }
 .pj-access.is-team { padding-right: 6px; }
 
-/* ---------- pinned: first, in a row of their own ---------- */
-.pj-pins {
-  margin: 0 calc(var(--pins-pad) * -1) 40px; padding: 16px var(--pins-pad) 20px; border-radius: 24px;
-  background: rgb(255 255 255 / .035); --pins-pad: 20px; min-width: 0;
-}
-:root[data-theme="light"] .pj-pins { background: rgb(0 0 0 / .03); }
-.pj-pins-h { display: flex; align-items: center; gap: 8px; min-width: 0; margin-bottom: 16px; color: var(--ink); }
-.pj-pins-h > .ic { width: 14px; height: 14px; fill: currentColor; }
-.pj-pins-h .label { margin: 0; font: 400 22px/28px var(--font-display); letter-spacing: -.015em; text-transform: none; color: var(--ink); }
-.pj-pins-who { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--faint); }
-.pj-pins-row {
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 232px); gap: 20px; min-width: 0;
-  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: -8px calc(var(--pins-pad) * -1); padding: 8px var(--pins-pad);
-}
-.pj-pins-row::-webkit-scrollbar { display: none; }
+/* ---------- pinned: first, under a plain name. No band behind them: the cards are the row. ---------- */
+.pj-pins { margin-bottom: 44px; }
+.pj-pins-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 28px 20px; min-width: 0; }
 .pj-pins .pcard { gap: 10px; }
 .pj-pins .pcard-t { font-size: 14px; }
+/* the row says they are pinned, so the pin on each card waits for the pointer like on any other card */
+@media (hover: hover) {
+  .pj-pins .pcard-pin.on { opacity: 0; }
+  .pj-pins .pcard:hover .pcard-pin.on, .pj-pins .pcard-pin.on:focus-visible { opacity: 1; }
+}
+
+/* ---------- a folder is a folder: the object the Library uses (src/ui/folder.css), with the newest projects in it ---------- */
+.pj-folders { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 28px 20px; padding-top: 2px; }
+.pj-fw { position: relative; min-width: 0; }
+.pj-fw > .lf-folder { width: 100%; }
+.pj-fo .lf-sheet { aspect-ratio: 4 / 5; }
+.pj-fo.is-over .lf-sheet:nth-child(1) { transform: translate(-5%, -9%) rotate(-11deg); }
+.pj-fo.is-over .lf-sheet:nth-child(2) { transform: translateY(-17%) rotate(1.5deg); }
+.pj-fo.is-over .lf-sheet:nth-child(3) { transform: translate(5%, -9%) rotate(12deg); }
+.pj-fo.n0 .lf-folder-back { box-shadow: inset 0 0 0 1px var(--line); }
+.pj-fw .pj-ft-more {
+  position: absolute; z-index: 4; top: calc(9% + 8px); right: 8px; width: 28px; height: 28px; border-radius: 50%;
+  background: rgb(0 0 0 / .55); color: #fff; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.pj-fw .pj-ft-more:hover, .pj-fw .pj-ft-more[aria-expanded="true"] { background: rgb(0 0 0 / .8); color: #fff; }
+.pj-fw:hover .pj-ft-more, .pj-fw:focus-within .pj-ft-more { opacity: 1; }
+.pj-fo-input {
+  grid-column: 1 / -1; min-width: 0; width: 100%; margin: 0 0 0 -6px; padding: 1px 6px; border: 0; border-radius: 7px;
+  background: var(--bg); color: var(--ink); font: 600 15px/21px var(--font-ui); letter-spacing: -.01em; outline: none;
+  box-shadow: inset 0 0 0 1px var(--ink-2), 0 0 0 3px var(--pink-soft);
+}
+/* the list layout: a folder is a row, with a small folder in front of its name */
+.pj-folders.is-rows { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; padding-top: 0; }
+.pj-ft-ic { position: relative; flex: none; width: 34px; height: 24px; margin: 4px 2px 0 2px; border-radius: 2px 5px 6px 6px; background: var(--surface-3); }
+.pj-ft-ic::before { content: ""; position: absolute; left: 0; bottom: calc(100% - 1px); width: 46%; height: 5px; border-radius: 3px 2px 0 0; background: inherit; clip-path: polygon(0 0, 78% 0, 100% 100%, 0 100%); }
+.pj-ft-ic::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 68%; border-radius: 4px 4px 6px 6px; background: rgb(255 255 255 / .09); box-shadow: inset 0 1px 0 rgb(255 255 255 / .1); }
+.pj-ft[data-over="true"] .pj-ft-ic { background: var(--ink-2); }
+/* what the folder knows, beside who sees it */
+.pj-ctx > .ic { width: 15px; height: 15px; }
 
 /* ---------- filters: a team member, open notes ---------- */
 .pj-org { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 12px; }
@@ -361,15 +367,20 @@
 /* grouped by team member: a face, a name, how many */
 .pj-secs .sec-h .label { display: flex; align-items: center; gap: 10px; }
 .pj-secs .sec-h .label .n { font: 400 13px/1 var(--font-ui); letter-spacing: 0; color: var(--mute); }
-.pj-table .pj-group th .ic { margin-right: 6px; vertical-align: -1px; fill: currentColor; }
+.pj-table .pj-group th .ic { display: inline-block; margin-right: 6px; vertical-align: -1px; fill: currentColor; }
 
 @media (max-width: 760px) {
   .pj-nf { position: fixed; left: 12px; right: 12px; top: 96px; width: auto; }
-  .pj-pins { --pins-pad: 14px; margin-bottom: 28px; border-radius: 20px; }
-  .pj-pins-row { grid-auto-columns: minmax(0, 168px); gap: 12px; }
-  .pj-pins-who { display: none; }
-  /* two tiles to a row: the icon says who sees the folder, the name keeps the room */
-  .pj-ft-acc, .pj-ft-n i { display: none; }
+  .pj-pins, .pj-fsec { margin-bottom: 32px; }
+  .pj-pins-row {
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 168px); gap: 12px;
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 calc(var(--gut) * -1); padding: 0 var(--gut);
+  }
+  .pj-pins-row::-webkit-scrollbar { display: none; }
+  .pj-folders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }
+  .pj-fo .lf-folder-front { padding: 0 10px 10px 12px; }
+  .pj-fo .lf-folder-front b, .pj-fo-input { font-size: 14px; line-height: 19px; }
+  .pj-fw .pj-ft-more { opacity: 1; }
   .pj-org { margin: 4px calc(var(--gut) * -1) 0; padding: 0 var(--gut); overflow-x: auto; scrollbar-width: none; }
   .pj-org::-webkit-scrollbar { display: none; }
   .pj-org > .pj-chip:first-child { margin-left: -10px; }

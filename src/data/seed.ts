@@ -5,7 +5,7 @@ import type { Activity, AvaMessage, Board, ClaudeSession, Direction, Doc, DocBlo
 const M = '/media';
 /** The shape of the saved demo. The seed and the store read the same number, so a saved demo is either
     current or replaced by a fresh one; bump it when the seed changes in a way saved demos should pick up. */
-export const STATE_VERSION = 15;
+export const STATE_VERSION = 16;
 
 export const media = {
   video: (n: string) => `${M}/video/${n}.mp4`,
@@ -863,14 +863,28 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     comps: {},
     spaceSections: { 'greenlight:team': [{ id: 'ssc_gl_brand', title: 'Brand' }, { id: 'ssc_gl_work', title: 'Productions' }] },
     context: {
+      /* a folder keeps the context for every project in it: said once for the series */
+      fld_gl_lessons: {
+        instructions: 'A series of money lessons for teens, 60 to 90 seconds each. One idea per lesson. Every number stays on screen for at least two seconds. Lesson palette only: blue, yellow, lavender.',
+        fromNotes: true, ads: false,
+        entries: [
+          { id: 'ctx_f1', source: 'notes', text: 'Charts use the lesson palette (blue, yellow, lavender), never pink.', at: ago(18), by: 'laura', versionId: 'ver_money_3', noteId: 'nte_m4', projectId: 'prj_money_lesson' },
+          { id: 'ctx_f2', source: 'you', text: 'The narrator voice at normal speed is the approved one for this series.', at: ago(6 * D), by: 'eduardo' },
+        ],
+      },
+      fld_gl_ads: {
+        instructions: 'Paid social for Greenlight. The hook lands in the first two seconds, captions are always on, and every video ends on the app.',
+        fromNotes: true, ads: false,
+        entries: [
+          { id: 'ctx_f3', source: 'you', text: 'Parents are the buyers: speak to them, show the kids.', at: ago(9 * D), by: 'sofia' },
+        ],
+      },
       prj_money_lesson: {
-        instructions: 'Lessons for teens, 60 to 90 seconds. Every number stays on screen for at least two seconds. Lesson palette only: blue, yellow, lavender.',
+        instructions: 'This lesson: fixed costs against variable ones, with one month of a teen’s budget as the example.',
         fromNotes: true, ads: false,
         entries: [
           { id: 'ctx_m1', source: 'notes', text: 'Laura wants the question on screen in the first second. The 6 second intro was cut to 3.2 in v3.', at: ago(5 * H), by: 'laura', versionId: 'ver_money_2', noteId: 'nte_m0a' },
-          { id: 'ctx_m2', source: 'notes', text: 'Charts use the lesson palette (blue, yellow, lavender), never pink.', at: ago(18), by: 'laura', versionId: 'ver_money_3', noteId: 'nte_m4' },
           { id: 'ctx_m3', source: 'notes', text: 'A price always carries “plus tax” under it, at the same size.', at: ago(42), by: 'mark', versionId: 'ver_money_3', noteId: 'nte_m3' },
-          { id: 'ctx_m4', source: 'you', text: 'The narrator voice at normal speed is the approved one for this series.', at: ago(6 * D), by: 'eduardo' },
         ],
       },
       prj_hub_ugc: {

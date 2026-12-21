@@ -154,7 +154,10 @@ export interface ContextEntry {
   /** learned from a note: the render it was written on */
   versionId?: string;
   noteId?: string;
+  /** kept by a folder: the project it was learned in */
+  projectId?: string;
 }
+/** What a project knows, or what a folder knows for every project in it (the same shape, kept under the folder's id). */
 export interface ProjectContext {
   /** what AVA and Claude should always keep in mind here */
   instructions: string;

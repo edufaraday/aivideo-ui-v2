@@ -31,6 +31,7 @@ import { deepItems, everyFolderIn, faceOf, foldersIn, holds, peekOf, rememberSco
 import { InlineTitle } from './bits';
 import './library.css';
 import './browser.css';
+import '@/ui/folder.css';
 import './front.css';
 
 /** the kinds a search answer is grouped by, in this order */

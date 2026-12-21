@@ -23,7 +23,7 @@ import { slideTo } from '@/app/slide';
 import { VideoView } from './video/VideoView';
 import { Editor } from './video/Editor';
 import { RenderHistory, openRender } from './renders';
-import { ContextSheet, OPEN_CONTEXT } from './Context';
+import { ContextSheet, FolderContextHost, OPEN_CONTEXT, contextCount } from './Context';
 import { DocView } from './doc/DocView';
 import { CanvasView } from './canvas/CanvasView';
 import { Present } from './canvas/Present';
@@ -113,7 +113,8 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
   /** what Download gives: in the Editor the latest render of the timeline on screen, elsewhere the project's newest */
   const newest = view === 'video' ? sel.latest(s, p.id, tl?.id) : [...s.versions].filter((x) => x.projectId === p.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   const newestTl = newest ? sel.timeline(s, newest.timelineId) : undefined;
-  const ctxCount = s.context?.[p.id]?.entries.length ?? 0;
+  /** what this project knows, with what its folder knows for it */
+  const ctxCount = contextCount(s, p.id) + contextCount(s, sel.folder(s, p.folderId)?.id);
   const titleRef = useRef<HTMLInputElement>(null);
   const dirs = sel.directions(s, p.id);
   const doc = sel.doc(s, p.id);
@@ -257,6 +258,7 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
       </div>
       <ShareDialog project={p} open={sharing} onClose={() => setSharing(false)} view={view} timelineId={tl?.id} versionN={view === 'video' && !desk ? v?.n : undefined} />
       {studio ? <ContextSheet project={p} open={context} onClose={() => setContext(false)} onOpenRender={openRender} /> : null}
+      {studio ? <FolderContextHost /> : null}
     </header>
   );
 }

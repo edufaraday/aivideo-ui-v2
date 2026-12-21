@@ -19,6 +19,32 @@ become the next cut. AIVideo owns that loop and makes every part of it readable 
 
 Everything in the product serves one of three verbs: **look**, **say**, **hand off**.
 
+## Quieter surfaces, and folders that know things (December, eighth pass)
+
+The brief: pinned projects without the band behind them; project folders that feel like actual folders; a folder
+that keeps the context for every project in it; a left navigation that never scrolls sideways; a cleaner foot of the
+Editor.
+
+- **One folder for the whole product** (`ui/folder.css`). Projects draws its folders with the object the Library
+  already had: a back with its tab, the newest three projects standing in it, the name on the pocket in front. The
+  sheets rise under the pointer and when a project is held over the folder. In the list layout a folder is a row
+  with a small folder in front of its name.
+- **Pinned** is a plain name and a row of cards, on the same columns as the folders below it. The row says they are
+  pinned, so the pin on each card waits for the pointer like on any other card.
+- **A folder keeps context** (`screens/project/Context.tsx`). The same three parts a project has (instructions,
+  memory, sources), kept under the folder's id and said once for the series, the client or the campaign. A project
+  in a folder uses the folder's context on top of its own: its Context starts with "From the folder", and one press
+  on anything it remembers shares it with the whole folder (Undo gives it back). The folder's Context also lists
+  what each of its projects knows by itself. It opens from the folder's three-dot menu and from a quiet chip inside
+  the folder. Moving a project into a folder says the context comes with it; deleting a folder can be undone,
+  context and all.
+- **The navigation keeps its width** (`shell/nav.css`). Its lists were grids with an automatic track: one long chat
+  title stretched the whole list, and because the column scrolled up and down, the browser let it scroll sideways
+  too. A list is now one track that cannot grow past the column, and the column only scrolls vertically.
+- **The foot of the Editor** (`video/editor.css`). With the timeline closed there is no strip and no line: Timeline
+  and which timeline on the left, the render on the right, as words on the stage, on the line of the chat's field.
+  The open timeline stands on the stage's own background under one hairline.
+
 ## One thing, three ways in (December, seventh pass)
 
 The brief: talk to AVA without first making a project; let a task be the project where the work happens; let each
