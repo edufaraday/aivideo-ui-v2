@@ -88,13 +88,13 @@
 .ed-tls { position: relative; flex: none; min-width: 0; margin-left: 2px; }
 .ed-tl {
   display: inline-flex; align-items: center; gap: 7px; max-width: 300px; height: 28px; padding: 0 8px 0 9px; border: 0; border-radius: 8px;
-  background: var(--surface); color: var(--ink); font: 550 12.5px/1 var(--font-ui);
-  transition: background var(--t-fast) var(--ease);
+  background: none; color: var(--ink-2); font: 600 12.5px/1 var(--font-ui);
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 .ed-tl > .ic:first-child { width: 14px; height: 14px; color: var(--mute); }
 .ed-tl small { flex: none; font-size: 11px; font-weight: 500; color: var(--faint); }
 .ed-tl-c { width: 14px; height: 14px; color: var(--mute); }
-.ed-tl:hover, .ed-tl[aria-expanded="true"] { background: var(--surface-2); }
+.ed-tl:hover, .ed-tl[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
 .ed-tls-pop {
   position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 30; width: 340px; max-height: min(420px, 60dvh); display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
   border-radius: 14px; background: var(--menu-bg); backdrop-filter: blur(24px) saturate(1.4); box-shadow: var(--shadow-float);
@@ -132,5 +132,14 @@ button.ed-render.is-due:hover { background: var(--ink-2); color: var(--bg); }
 .ed-spin { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--line-2); border-top-color: var(--ink); animation: ed-spin .8s linear infinite; }
 @keyframes ed-spin { to { transform: rotate(360deg); } }
 
-.tk.is-closed { height: auto; grid-template-rows: auto; animation: none; }
-.tk.is-closed .tk-bar { border-bottom: 0; }
+/* The foot of the Editor while the timeline is closed: no strip and no line. Three quiet controls stand on the stage
+   itself, at the corners where the open timeline keeps them: Timeline and which one on the left, the render on the
+   right. Words, not boxes; the only filled thing is a render that is due. */
+.tk.is-closed { height: auto; grid-template-rows: auto; animation: none; border-top: 0; background: none; }
+/* on the line of the chat's field beside it, so the foot of the window reads as one line */
+.tk.is-closed .tk-bar { height: 58px; padding: 0 20px 14px 14px; border-bottom: 0; gap: 4px; }
+.tk.is-closed .tk-toggle, .tk.is-closed .ed-tl, .tk.is-closed .ed-render { height: 30px; border-radius: 9px; }
+.tk.is-closed .ed-tl:hover, .tk.is-closed .ed-tl[aria-expanded="true"], .tk.is-closed .tk-toggle:hover { background: var(--surface); color: var(--ink); }
+.tk.is-closed button.ed-render:not(.is-due):hover { background: var(--surface); }
+/* a render that cannot be made yet is a quiet word, not a grey block */
+.ed-render.is-due:disabled { background: none; color: var(--faint); opacity: 1; }

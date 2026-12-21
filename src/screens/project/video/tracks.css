@@ -1,13 +1,13 @@
 /* The timeline under the player (Tracks.tsx). */
 .tk {
   display: grid; grid-template-rows: auto minmax(0, 1fr); height: clamp(176px, var(--tk-need, 34dvh), min(46dvh, 420px)); min-height: 0; min-width: 0;
-  border-top: 1px solid var(--line); background: var(--bg-raise); user-select: none; -webkit-user-select: none;
+  border-top: 1px solid var(--line); background: var(--bg); user-select: none; -webkit-user-select: none;
   animation: tk-in var(--t-med) var(--ease-out);
 }
 @keyframes tk-in { from { opacity: 0; transform: translateY(8px); } }
 
 /* one row of controls, always in the same place */
-.tk-bar { display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 10px 0 8px; border-bottom: 1px solid var(--line); min-width: 0; }
+.tk-bar { display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 20px 0 14px; border-bottom: 1px solid var(--line); min-width: 0; }
 .tk-bar .ib:disabled, .tk-act:disabled { opacity: .3; pointer-events: none; }
 .tk-sep { flex: none; width: 1px; height: 16px; margin: 0 8px; background: var(--line-2); }
 .tk-act {
@@ -29,10 +29,10 @@
 /* the tracks */
 .tk-body { position: relative; overflow: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; }
 .tk-in { position: relative; width: calc(var(--tk-head) + var(--tk-w)); min-width: 100%; min-height: 100%; padding-bottom: 12px; }
-.tk-ruler { position: sticky; top: 0; z-index: 4; display: flex; height: 24px; background: var(--bg-raise); }
+.tk-ruler { position: sticky; top: 0; z-index: 4; display: flex; height: 24px; background: var(--bg); }
 .tk-head {
   position: sticky; left: 0; z-index: 6; flex: none; width: var(--tk-head); display: flex; align-items: center; justify-content: center; gap: 2px;
-  color: var(--faint); background: var(--bg-raise);
+  color: var(--faint); background: var(--bg);
 }
 .tk-head b { font: 600 9.5px/1 var(--font-mono); }
 .tk-ruler-lane { position: relative; flex: 1; cursor: ew-resize; border-bottom: 1px solid var(--line); touch-action: none; }
