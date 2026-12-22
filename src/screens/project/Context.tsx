@@ -12,7 +12,7 @@ import { toast } from '@/ui/toast';
 import { Brain } from '@/screens/context/Brain';
 import { chain, sameLevel, type Level } from '@/screens/context/model';
 
-export { contextCount } from '@/screens/context/model';
+export { contextCount, mindCount } from '@/screens/context/model';
 
 export const OPEN_CONTEXT = 'aivideo:context';
 /** open the context of the project on screen (the project's bar listens) */

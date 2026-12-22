@@ -117,7 +117,7 @@ export function WidgetMaker({ open, editId, onClose }: { open: boolean; editId?:
                     <Menu
                       width={248}
                       items={[{ label: 'Nothing', checked: !draft.compare, onSelect: () => set({ compare: undefined }) }, 'sep', ...metricItems(draft.compare, (id) => set({ compare: id, ...(draft.size === 's' ? { size: 'm' as WidgetSize } : null) }), draft.metric)]}
-                      trigger={chip(draft.compare ? `next to ${METRICS[draft.compare].label.toLowerCase()}` : 'next to nothing', !draft.compare)}
+                      trigger={chip(draft.compare ? `next to ${METRICS[draft.compare].label.toLowerCase()}` : 'Compare', !draft.compare)}
                     />
                   ) : null}
                   <Menu width={160} items={PERIODS.map((x) => ({ label: x.label, checked: (draft.days ?? 7) === x.value, onSelect: () => set({ days: x.value }) }))} trigger={chip(PERIODS.find((x) => x.value === (draft.days ?? 7))!.label)} />

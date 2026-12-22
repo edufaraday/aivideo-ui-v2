@@ -19,6 +19,10 @@
   position: absolute; inset: 0; overflow: hidden;
   background: var(--bg);
 }
+/* a board outside a project shares its corner with the way to AVA: the view controls stand beside that chip, on
+   its line, never under it (they were covered: the zoom could not be pressed) */
+.app:has(> .ava-float) .lb .ck2-dock { right: calc(22px + var(--ava-float-w, 109px) + 10px); bottom: 25px; }
+
 .lb.is-toast { --lb-dock-y: -56px; }
 .lb.is-tray { --lb-dock-y: -84px; }
 .lb.is-tray.is-toast { --lb-dock-y: -140px; }

@@ -90,10 +90,16 @@ export function flowTitle(prompt: string, fallback: string): string {
   for (let i = 0; i < 3; i++) t = t.replace(FILLER, '');
   t = t.replace(LEAD, '');
   if (/^(?:a|an|some|me|us)\b/i.test(t)) t = t.replace(ARTICLE, '');
+  // what follows a comma is the "how" as well ("…for the spring sale, upbeat, vertical"): the name ends before it
+  const clause = t.split(/,\s+/)[0];
+  if (clause !== t && clause.split(' ').filter(Boolean).length >= 3) t = clause;
   const words = t.split(' ').filter(Boolean);
   // a name, not the whole sentence: stop where the "how" begins
   const cut = words.findIndex((w, i) => i >= 3 && CUT.has(w.toLowerCase().replace(/[^\p{L}]/gu, '')));
-  const kept = (cut > 0 ? words.slice(0, cut) : words).slice(0, 6).join(' ');
+  const named = cut > 0 ? words.slice(0, cut) : words;
+  // a short name is kept whole, so it never stops one word early ("20 second teaser for the spring sale")
+  const whole = named.length <= 8 && named.join(' ').length <= 44;
+  const kept = (whole ? named : named.slice(0, 6)).join(' ');
   return titleFrom(kept, fallback);
 }
 

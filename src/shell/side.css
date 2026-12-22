@@ -46,6 +46,8 @@ h2.side-word { cursor: default; }
 .side-where { flex: none; display: flex; align-items: center; gap: 7px; margin: 0; padding: 0 22px 6px; color: var(--faint); font-size: 12px; }
 @keyframes side-in { from { opacity: 0; transform: translateX(18px); } }
 
+/* the chip's own width, for a page whose corner controls stand beside it instead of under it */
+.app { --ava-float-w: 109px; }
 .ava-float {
   position: fixed; z-index: 34; right: 22px; bottom: 22px; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 13px;
   border: 0; border-radius: 22px; background: var(--menu-bg); color: var(--ink); font: 550 13.5px/1 var(--font-ui); letter-spacing: -.005em; cursor: pointer;

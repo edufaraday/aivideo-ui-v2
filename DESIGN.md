@@ -19,6 +19,78 @@ become the next cut. AIVideo owns that loop and makes every part of it readable 
 
 Everything in the product serves one of three verbs: **look**, **say**, **hand off**.
 
+## A mind you can read, and a place to start (December, eleventh pass)
+
+The brief: eight parts, three of them to be invented rather than tidied (Context, widgets, the console on Home), and
+one rule over all of them: more intelligence on screen, less interface. What ties the round together is that the
+product now says what it knows. A number is never shown from a source nobody connected, a count beside a door is
+the count behind it, and whatever is asked "which one?" can be searched.
+
+- **The console** (`screens/home/Composer.tsx`, `home/glyphs.tsx`, `home/starts.ts`). At rest one quiet slab of
+  glass under the greeting; it is not focused on arrival, so that stepping up to it is an event: light comes up
+  behind it from where it was touched, the rest of Home steps back, and under it stand a few sentences written from
+  this person's own work. The place the words will open (a conversation, the Doc, the Canvas, the Editor) sits
+  inside the console and follows the sentence while it is typed; a press pins it. "@Marco by Friday" gives the work
+  away in the same sentence.
+- **"/" reaches anything that exists** (`ui/RefPicker.tsx`, `data/refs.ts`). One small window wherever the product
+  asks "which one?": projects, boards, Library things, conversations, folders. The caret is in its field the moment
+  it opens, Tab narrows by kind, the arrows walk, and what they stand on shows its picture and where it lives.
+  What is picked lies on the console's tray and lights up where its name stands in the sentence. Every other
+  list that chooses a thing is searched the same way (a menu grows a field past eight lines).
+- **Context is the mind behind the work** (`screens/context/Brain.tsx`, `BrainTabs.tsx`, `model.ts`). One window
+  at three levels. The scope is drawn as shells one inside the other: the organization holds the folder, the
+  folder holds the project; a lit shell feeds what is on screen and a press goes there. Overview is what AVA keeps
+  in mind, a few lines under the sentence that leads them, each woven by a thread to the source it came from
+  (comments, renders, conversations, referenced projects, rules, documents, integrations), and under them what is
+  not known yet with the one press that would change it. Rules is what people said, here and in every level
+  around; Memory what was learned from the work; Sources what is read; Integrations what is connected. One search
+  finds anything, at any level. A door to this window (a folder's chip, a project's menu) carries the number the
+  window opens with.
+- **The organization has a context of its own** (`context/OrgContext.tsx`, `shell/OrgSettings.tsx`). A page, reached
+  from the account menu, which now holds only what an account needs (Organization context, Organization settings,
+  what is new, terms, privacy, log out; Discord and the FAQ are gone). Going into a folder or a project from there
+  stays in the page.
+- **Integrations are connected once, for everyone** (`data/integrations.ts`). GitHub, Meta Ads, WhatsApp and the
+  rest are cards that say in a line what AVA would know; a press connects one. Anything that needs a source asks
+  here first: a widget, a line of context and an answer of AVA's all say what they are missing and offer to
+  connect it. There is no backend, so connecting is a press and what follows is sample data.
+- **A widget is made from a sentence** (`home/widgets/generate.ts`, `Maker.tsx`). The sentence is read into what
+  is counted, what it stands next to, over how long, in which form and at which size; the widget takes shape under
+  the field at its real size, and what was understood stands as chips that can be changed with a press. The form
+  is the platform's, by seven rules written at the head of `generate.ts`: five forms, two numbers at most and never
+  on one axis, thirty marks at most, one ink with the accent for today, three sizes on one grid, a title that is a
+  name, and nothing from a source that is not connected (such a widget shows its shape, says what it needs, and
+  fills in when the source arrives). AVA makes one from a line in any conversation.
+- **The timeline** (`project/video/Tracks.tsx`, `comp.ts`, `keys.ts`). Their existing timeline was right about
+  bands, so it is bands: each track a strip with a head that names it (T1, V1, A1) and holds Hide and Lock; text
+  above, pictures in the middle, sound below. One toolbar row with fixed places: the two tools, Undo, Redo and the
+  magnet on the left, the transport in the middle, zoom on the right. A track is never created: carrying something
+  over the timeline shows a dashed band, and dropping there makes the track. A gap is something to point at; the
+  words of a text clip are edited on the clip; everything else about a clip is on its right-click.
+- **The room and the floor** (`project/ProjectScreen.tsx` `.prj-room`, `.prj-floor`). The timeline is the floor of
+  the whole window; the frame and the chat stand on it side by side. Folded, the floor is one row and a line (the
+  cut itself, one segment per clip). Unfolded it is as tall as its tracks need and can be pulled taller; the room
+  gives the height back in one motion, and never falls under a least height.
+- **Where a project stands** (`project/BoardControl.tsx`). One control with two halves, like the timeline's: the
+  board (a press opens it) and, after the slash, the column (a press moves the project). A project on no board
+  offers "Assign to board" when the pointer comes near its title. The title is renamed where it stands; "Add to
+  board" and "Copy project ID" left the menu.
+- **The Canvas keeps one corner** (`canvaskit/Island.tsx`, `settings.ts`, `project/canvas/CanvasView.tsx`). Search
+  is a mark that opens into a field in place, Present stands beside it, and the gear holds the four switches of
+  their existing Canvas (smart guides, dot grid, collaborator cursors, autoplay videos), all bottom right with the
+  view controls. Guides and cursors are real in the sense that they are drawn; the others on the board are played.
+- **The Media Panel** (`project/media/*`). Folders are the folder object of the Library and Projects. Every
+  transition and effect is shown on the same two drawn frames (`public/media/ref`: A, a speaker against a sun; B, a
+  moon over hills), so the effect is the only thing that differs. The console has three slots (first frame,
+  references, last frame) that follow the model: a clip in the first frame means "continue it", a model that takes
+  no references dims that slot. Shape, length, resolution, prompt expansion and takes are one sheet. References
+  are chosen in a small Library that stands inside the console (`MiniLibrary.tsx`): kinds, brand, folders, search.
+- **The review.** Sixteen screens at four window sizes, then the four older suites, then every flow of this round
+  by hand. Found and fixed on the way: the organization's context page under the phone's top strip; a folder's
+  Context chip and the window it opens counting differently; the Library board's zoom lying under the Ask AVA
+  chip, where it could not be pressed; a project named one word short of its sentence; a chip that read "next to
+  nothing". The rule that came out of it: **a number beside a door is the number behind the door.**
+
 ## Nothing in the way (December, tenth pass)
 
 The brief: two controls at the foot of the Editor that are one thought, tooltips and a New chat mark that were

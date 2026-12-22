@@ -19,7 +19,7 @@ import { copyText, toast } from '@/ui/toast';
 import { usePhone } from '@/screens/project/canvas/usePhone';
 import { compOf } from '@/screens/project/video/comp';
 import { ShareDialog } from '@/screens/share/ShareDialog';
-import { FolderContextHost, contextCount, openFolderContext } from '@/screens/project/Context';
+import { FolderContextHost, contextCount, mindCount, openFolderContext } from '@/screens/project/Context';
 import '@/ui/folder.css';
 import './projects.css';
 
@@ -357,7 +357,7 @@ export function Projects() {
               {folder ? <FolderAccess folder={folder} /> : null}
               {folder && studio ? (
                 <button type="button" className="pj-chip pj-ctx" onClick={() => openFolderContext(folder.id)} title="What every project in this folder knows">
-                  <Icon name="context" /><span>Context</span>{contextCount(s, folder.id) ? <span className="n">{contextCount(s, folder.id)}</span> : null}
+                  <Icon name="context" /><span>Context</span>{mindCount(s, { kind: 'folder', id: folder.id }) ? <span className="n">{mindCount(s, { kind: 'folder', id: folder.id })}</span> : null}
                 </button>
               ) : null}
               {people ? (
@@ -663,7 +663,7 @@ function FolderTile({ folder: x, projects, row }: { folder: Folder; projects: Pr
 function FolderMenu({ folder: x, count, onDeleted }: { folder: Folder; count: number; onDeleted?: () => void }) {
   const s = useAppState();
   const ui = useContext(FolderCtx);
-  const known = contextCount(s, x.id);
+  const known = mindCount(s, { kind: 'folder', id: x.id });
   return (
     <Menu
       align="end"

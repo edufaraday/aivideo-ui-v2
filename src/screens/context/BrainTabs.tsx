@@ -12,7 +12,7 @@ import { Avatar, Menu, Switch } from '@/ui/parts';
 import { IntegrationMark } from '@/ui/IntegrationMark';
 import { RefPicker } from '@/ui/RefPicker';
 import { toast } from '@/ui/toast';
-import { brandThings, chain, ctxAt, filesAt, folderProjects, holds, levelKey, levelName, projectNotes, projectTalks, refsAt, team, usedThings, contextCount, type Level } from './model';
+import { brandThings, chain, ctxAt, filesAt, folderProjects, holds, levelKey, levelName, linesOf, projectNotes, projectTalks, refsAt, team, usedThings, contextCount, type Level } from './model';
 import type { Spot } from './Brain';
 
 const levelIcon = (l: Level) => (l.kind === 'org' ? 'org' : l.kind === 'folder' ? 'folder' : 'projects');
@@ -155,7 +155,7 @@ export function RulesTab({ level, onLevel, at }: { level: Level; onLevel: (l: Le
         const lc = ctxAt(s, l);
         const lr = lc.entries.filter((e) => e.source === 'you');
         return (
-          <Around key={levelKey(s, l)} level={l} onLevel={onLevel} n={lr.length + (lc.instructions.trim() ? 1 : 0)}>
+          <Around key={levelKey(s, l)} level={l} onLevel={onLevel} n={linesOf(s, l).filter((x) => x.origin === 'rules').length}>
             {lc.instructions.trim() ? <p className="bn-inst is-read">{lc.instructions}</p> : null}
             {lr.length ? <ul className="bn-list">{lr.map((e) => <Kept key={e.id} holder={levelKey(s, l)} e={e} locked />)}</ul> : null}
           </Around>

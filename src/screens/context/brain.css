@@ -315,6 +315,8 @@ p.bn-inst.is-read { width: auto; margin: 0; padding: 0; font-size: 18px; color: 
 .bn.is-page .bn-ov { max-width: 1180px; margin: 0 auto; }
 .bn.is-page .bn-lead { font-size: 30px; }
 
+/* on a phone the page stands under the strip with the mark and you */
+@media (max-width: 760px) { .bn-page { padding-top: var(--topbar-h); } }
 @media (max-width: 720px) {
   .sheet.bn-sheet { height: auto; }
   .bn-h { padding: 14px 10px 0 12px; }

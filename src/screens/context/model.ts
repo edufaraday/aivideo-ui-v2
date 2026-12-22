@@ -153,9 +153,12 @@ export function madeOf(lines: Line[]): { origin: Origin; n: number }[] {
   return order.map((origin) => ({ origin, n: lines.filter((x) => x.origin === origin).length })).filter((x) => x.n > 0);
 }
 
-/** how much a project or a folder knows by itself (the number on its Context chip) */
+/** how much a project or a folder knows by itself: the number beside its name in the context window */
 export const contextCount = (s: State, id?: string | null): number => {
   if (!id) return 0;
   const c = s.context?.[id];
-  return c ? c.entries.length + (c.instructions.trim() ? 1 : 0) : 0;
+  return c ? sentences(c.instructions).length + c.entries.length : 0;
 };
+/** how much AVA has in mind at a level, its own and what every level around it gives: the number the context
+ *  window opens with, so whatever opens the window carries the same number as the window */
+export const mindCount = (s: State, l: Level): number => inMind(s, l).length;
