@@ -101,6 +101,14 @@
 .pj-crumb-cur { min-width: 0; }
 .pj-crumb-input { width: min(100%, 14em); }
 .pj-crumbs .pj-ft-more { opacity: 1; }
+/* A narrow page: the folder keeps its whole name, and the way back to Projects becomes an arrow. */
+.pj-crumb-back.ic { display: none; flex: none; width: .8em; height: .8em; }
+.pj-in { container: pj / inline-size; }
+@container pj (max-width: 900px) {
+  .pj-crumb-w, .pj-crumb-sep.ic { display: none; }
+  .pj-crumb-back.ic { display: block; }
+  .pj-crumb-up { display: flex; align-items: center; margin-left: -.18em; }
+}
 
 /* grid cards: a ⋯ at the end of the meta row; dragging a card onto a folder moves it */
 .pj-cell { min-width: 0; display: grid; }
@@ -349,7 +357,13 @@
 .pj-org { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 12px; }
 .pj-org > .pj-chip:first-child { margin-left: -12px; }
 .pj-org > .pj-access { margin-right: 10px; }
-@media (min-width: 761px) { .pj-org { grid-column: 1 / -1; margin-top: 22px; } .pj-in .pj-body { margin-top: 28px; } }
+@media (min-width: 761px) { .pj-org { grid-column: 1 / -1; margin-top: 22px; flex-wrap: wrap; row-gap: 4px; } .pj-in .pj-body { margin-top: 28px; } }
+/* a narrow page: the order keeps its mark and gives up its word (the word is in its tooltip and its list), so the
+   row of a folder never runs past the page */
+@container pj (min-width: 600px) and (max-width: 900px) {
+  .pj-chip.pj-order { width: 34px; padding: 0; justify-content: center; }
+  .pj-chip.pj-order > span, .pj-chip.pj-order > .pj-chip-c { display: none; }
+}
 .pj-chip {
   display: inline-flex; align-items: center; gap: 7px; flex: none; height: 34px; padding: 0 12px; border: 0; border-radius: var(--r-pill);
   background: none; color: var(--ink-2); font: 500 13px/1 var(--font-ui); cursor: pointer; white-space: nowrap;

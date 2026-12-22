@@ -140,8 +140,9 @@ function Kept({ holder, e, openAt, where, share }: {
 function Offer({ text, from, icon, onKeep, onOpen, children }: { text: string; from: string; icon: string; onKeep: () => void; onOpen?: () => void; children?: ReactNode }) {
   return (
     <li className="cx-row is-offer">
-      <button type="button" className="cx-offer" onClick={onKeep} title="Remember">
-        <span className="cx-mark" aria-hidden="true"><Icon name="plus" size={15} /></span>
+      <button type="button" className="cx-offer" onClick={onKeep} aria-label={`Remember: ${text}`}>
+        {/* the plus says what a press does; its slip stands in the margin, so it never lies over words being read */}
+        <span className="cx-mark" data-tip="Remember" data-tip-side="left"><Icon name="plus" size={15} /></span>
         <span className="cx-t">{text}</span>
       </button>
       <span className="cx-acts">

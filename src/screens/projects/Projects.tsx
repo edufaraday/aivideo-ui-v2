@@ -391,7 +391,7 @@ export function Projects() {
                   ...SORTS.map((o) => ({ label: o.label, checked: sort === o.value, onSelect: () => setQuery({ sort: o.value === 'updated' ? null : o.value }) })),
                 ]}
                 trigger={(t) => (
-                  <button type="button" className={`pj-chip${sort !== 'updated' ? ' on' : ''}`} {...t} aria-label={`Sort by: ${sortLabel}`} title={`Sort by: ${sortLabel}`}>
+                  <button type="button" className={`pj-chip pj-order${sort !== 'updated' ? ' on' : ''}`} {...t} aria-label={`Sort by: ${sortLabel}`} title={`Sort by: ${sortLabel}`}>
                     <Icon name="filter" /><span>{sortLabel}</span><Icon name="chevronDown" className="pj-chip-c" />
                   </button>
                 )}
@@ -728,7 +728,9 @@ function FolderCrumbs({ folder: x }: { folder: Folder }) {
   return (
     <div className="pj-crumbs">
       <h1 className="t-title pj-crumbs-h">
-        <Link to={((u) => { u.searchParams.delete('folder'); return u.pathname + u.search; })(new URL(window.location.href))} className="pj-crumb-up" data-over={drop.over ? 'true' : undefined} {...drop.props}>Projects</Link>
+        <Link to={((u) => { u.searchParams.delete('folder'); return u.pathname + u.search; })(new URL(window.location.href))} className="pj-crumb-up" aria-label="Projects" data-over={drop.over ? 'true' : undefined} {...drop.props}>
+          <Icon name="chevronLeft" className="pj-crumb-back" /><span className="pj-crumb-w">Projects</span>
+        </Link>
         <Icon name="chevronRight" className="pj-crumb-sep" />
         {ui.renaming === x.id ? <RenameField folder={x} className="pj-crumb-input" /> : <span className="pj-crumb-cur ellipsis">{x.name}</span>}
       </h1>
