@@ -5,7 +5,7 @@ import { POOLS, STATE_VERSION, media, seed, seedFolders } from './seed';
 import type {
   AvaMessage, AvaStep, GenKind, Generation, Timeline, Folder, Format, Library, LibrarySection,
   Activity, ClaudeTarget, Direction, Doc, DocBlock, LibraryItem, LibraryKind, Note, NoteStatus, Permissions, Person, Project,
-  ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect, Composition, ContextEntry, ContextSource, ProjectContext, SpaceSection, Talk, Place, Board, TaskPlace, Widget, HomeSetup,
+  ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect, Composition, ContextEntry, ContextSource, ProjectContext, Ref, Connection, IntegrationId, SpaceSection, Talk, Place, Board, TaskPlace, Widget, HomeSetup,
 } from './types';
 import { isTextBlock } from './types';
 
@@ -29,7 +29,7 @@ function load(): State {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as State;
-      if (s && s.v === VERSION) return withoutClientNames(withFolders(withMoneyCuts(withFirstTimelines({ ...s, talks: s.talks ?? [], boards: s.boards ?? [], home: s.home ?? {}, avaOpen: false })))); // panels open when asked, not because they were open last time
+      if (s && s.v === VERSION) return withoutClientNames(withFolders(withMoneyCuts(withFirstTimelines({ ...s, talks: s.talks ?? [], boards: s.boards ?? [], home: s.home ?? {}, connections: s.connections ?? [], avaOpen: false })))); // panels open when asked, not because they were open last time
     }
   } catch { /* private mode or bad JSON: start fresh */ }
   return fresh();
@@ -405,6 +405,9 @@ export const sel = {
     const lines = sel.needs(s).flatMap((n) => (n.kind === 'task' && !cards.some((p) => p.id === n.project.id) ? [{ project: n.project, block: n.block }] : []));
     return { cards, lines };
   },
+  /** the organization's own context is kept under this key, beside the folders' and the projects' */
+  orgKey: (s: State, workspaceId = s.workspaceId): string => `org:${workspaceId}`,
+  connection: (s: State, id: IntegrationId): Connection | undefined => (s.connections ?? []).find((c) => c.id === id),
   home: (s: State, personId = s.viewer.personId): HomeSetup => s.home?.[personId] ?? { widgets: [], order: [], hidden: [], learned: [] },
   /** this person's conversations with AVA, the one touched last first */
   talks: (s: State, workspaceId = s.workspaceId): Talk[] =>
@@ -609,7 +612,7 @@ export const actions = {
       else delete p.folderId;
     });
   },
-  createProject(input: { title: string; kind: ProjectKind; aspect?: Aspect; brief: string; canvas?: boolean; poster?: string; blocks?: Omit<DocBlock, 'id'>[]; members?: string[] }): string {
+  createProject(input: { title: string; kind: ProjectKind; aspect?: Aspect; brief: string; canvas?: boolean; poster?: string; blocks?: Omit<DocBlock, 'id'>[]; members?: string[]; /** what it was pointed at when it was asked for */ refs?: Ref[] }): string {
     const id = uid('prj');
     update((s) => {
       const p: Project = {
@@ -629,6 +632,8 @@ export const actions = {
       // every project starts with one timeline, ready for its first cut
       s.timelines.push({ id: `tl_${id.slice(4)}`, projectId: id, name: 'Main', aspect: p.aspect, order: 0, createdAt: nowIso() });
       s.recent = [id, ...s.recent.filter((x) => x !== id)].slice(0, 12);
+      // what the sentence pointed at is the first thing the project knows
+      if (input.refs?.length) ctxOf(s, id).refs = input.refs.map((r) => ({ kind: r.kind, id: r.id }));
     });
     return id;
   },
@@ -919,6 +924,42 @@ export const actions = {
   },
   setContextSource(projectId: string, key: 'fromNotes' | 'ads', on: boolean) {
     update((s) => { ctxOf(s, projectId)[key] = on; });
+  },
+  /** point a context at something that exists (another project, a board, a Library thing, a conversation) */
+  addContextRef(key: string, ref: Ref) {
+    update((s) => { const c = ctxOf(s, key); if (!(c.refs ??= []).some((r) => r.kind === ref.kind && r.id === ref.id)) c.refs.push(ref); });
+  },
+  removeContextRef(key: string, ref: Ref) {
+    update((s) => { const c = ctxOf(s, key); c.refs = (c.refs ?? []).filter((r) => !(r.kind === ref.kind && r.id === ref.id)); });
+  },
+  /** hand a context a document to read; what it takes from it arrives as lines it remembers */
+  addContextFile(key: string, f: { name: string; size: string; pages?: number }): string {
+    const id = uid('cxf');
+    update((s) => {
+      const ext = (/\.([a-z0-9]{1,5})$/i.exec(f.name)?.[1] ?? 'file').toLowerCase();
+      (ctxOf(s, key).files ??= []).unshift({ id, name: f.name, ext, size: f.size, pages: f.pages, at: nowIso(), by: s.viewer.personId, about: 'Being read', learned: [] });
+    });
+    return id;
+  },
+  /** the document has been read: what it is about is known now */
+  readContextFile(key: string, id: string, about: string) {
+    update((s) => { const f = ctxOf(s, key).files?.find((x) => x.id === id); if (f) f.about = about; });
+  },
+  removeContextFile(key: string, id: string) {
+    update((s) => { const c = ctxOf(s, key); c.files = (c.files ?? []).filter((x) => x.id !== id); c.entries = c.entries.filter((e) => e.fileId !== id); });
+  },
+  /** a source or an integration, switched off (or back on) at one level */
+  toggleContextOff(key: string, what: string, off: boolean) {
+    update((s) => { const c = ctxOf(s, key); const cur = new Set(c.off ?? []); if (off) cur.add(what); else cur.delete(what); c.off = [...cur]; });
+  },
+  /* --- what the organization has connected --- */
+  connect(id: IntegrationId, account: string) {
+    update((s) => { s.connections = [...(s.connections ?? []).filter((c) => c.id !== id), { id, account, at: nowIso(), by: s.viewer.personId }]; });
+  },
+  disconnect(id: IntegrationId): Connection | null {
+    let out: Connection | null = null;
+    update((s) => { out = (s.connections ?? []).find((c) => c.id === id) ?? null; s.connections = (s.connections ?? []).filter((c) => c.id !== id); });
+    return out;
   },
   /** Something one project remembers becomes the whole folder's: it moves to the folder's memory and keeps saying
       where it was learned. Returns where it was, for Undo. */

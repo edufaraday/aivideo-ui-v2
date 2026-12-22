@@ -8,8 +8,9 @@
      while the panel is open the stage keeps the same room on both sides, so the frame may get a little smaller but
      its centre does not move.
      The chat on the right does not move it either: the stage leaves the same room on the left.
-   - Under the frame, Play and the time. At the foot, the timeline's bar: Timeline (open or close the tracks), the
-     timeline this is and the project's others, and Render. Closed, that bar is all there is of it.
+   - The timeline is the floor of the whole window (ProjectScreen gives it its place, under the frame and the chat
+     alike). Its row holds Timeline (unfold the tracks, fold them), the timeline this is and the project's others,
+     Play and the time in the middle, and Render. Folded, the row and one line (the cut) are all there is of it.
    - A project holds several timelines; they are switched and made in that one menu, inside the project.
    - Render freezes the composition as the next version of this timeline. Renders live in the project's render
      history (ProjectScreen).
@@ -21,33 +22,33 @@
    Clients, review links and phones never see this: they watch renders (VideoView). */
 import './video.css';
 import './editor.css';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as RDragEvent, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as RDragEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { actions, fmtTime, getState, sel, useAppState } from '@/data/store';
-import type { Aspect, Composition, Note, Project, Stroke, Timeline, Version } from '@/data/types';
+import type { Aspect, Clip, Composition, Note, Project, Stroke, Timeline, Version } from '@/data/types';
 import { setQuery, useLocation } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { Menu } from '@/ui/parts';
 import { toast } from '@/ui/toast';
 import { IslandButton } from '@/canvaskit/Island';
 import { side as panel, useSide } from '@/shell/side';
-import { TIMELINE_ADD, type TimelineAdd } from '@/shell/events';
+import { TIMELINE_ADD, seedPrompt, writeToAva, type TimelineAdd } from '@/shell/events';
 import { AssetsDrawer, mediaPanelId } from '../AssetsDrawer';
 import { ASSET_MIME, dragged, isAssetDrag, isFileDrag, stillOf, type AssetRef } from '../media/assets';
-import { useLocal } from '../media/local';
+import { UPLOADS, ingest, useLocal } from '../media/local';
+import { grabFrame } from '../media/grab';
 import { Clock, editor, useClock } from './clock';
 import { hist } from './history';
 import { CompStage, type Ghost } from './CompStage';
-import { Tracks } from './Tracks';
-import { addAt, clipFromAdd, compFromRender, compOf, cutGaps, closeGaps, endOf, findClip, fitClip, isBlank, lenOf, mainTrack, mark, putClip, removeClip, splitClip, clipAt, trackKind, type Target } from './comp';
+import { Tracks, type ClipAsk } from './Tracks';
+import { NOT_OURS } from './keys';
+import { addAt, clipFromAdd, compFromRender, compOf, cutGaps, cutsOf, closeGaps, dupClip, endOf, findClip, fitClip, isBlank, lenOf, mainTrack, mark, patchClip, putClip, removeClip, splitClip, clipAt, trackKind, type Target } from './comp';
 import { aspectRatio, isOpen, pickTimeline } from './model';
 import { DrawingLayer } from './Drawing';
 import { NotesPanel } from './NotesPanel';
 import { selectTimeline } from './TimelineTabs';
 import { RenderMenu, openRender } from '../renders';
 
-/** keys are the Editor's, except while someone is writing, talking in the chat, or working in the Media Panel */
-const NOT_OURS = 'input, textarea, select, [contenteditable="true"], [contenteditable=""], .chat, .ava-dock, .ctray, .ad';
 
 
 /** What a drop carries, as things for the timeline: an asset from the Media Panel, or files from the desktop. */
@@ -93,7 +94,7 @@ export function leftIt(e: RDragEvent<HTMLElement>): boolean {
   return e.clientX <= r.left || e.clientX >= r.right || e.clientY <= r.top || e.clientY >= r.bottom;
 }
 
-export function Editor({ project: p }: { project: Project }) {
+export function Editor({ project: p, floor }: { project: Project; /** where the timeline stands: the floor of the window */ floor: HTMLElement | null }) {
   const s = useAppState();
   const { query } = useLocation();
   const tlParam = query.get('tl');
@@ -295,6 +296,42 @@ export function Editor({ project: p }: { project: Project }) {
   };
   const dropOnTrack = useCallback((dt: DataTransfer, target: Target, at: number) => add(itemsFromDrop(dt), { target, at }, true), [add]);
 
+  /* ---------- what a clip's own menu asks for ---------- */
+  const ask = useCallback((what: ClipAsk, clip: Clip) => {
+    const id = live.current.tlId;
+    const last = async (): Promise<File | null> => {
+      if (clip.kind !== 'video' || !clip.src) return null;
+      const b = await grabFrame(clip.src, (clip.in ?? 0) + clip.dur - 0.05);
+      return b ? new File([b], `${clip.label} last frame.jpg`, { type: 'image/jpeg' }) : null;
+    };
+    if (what === 'media') { setMediaOpen(true); return; }
+    if (what === 'ava') {
+      panel.show('chat');
+      window.setTimeout(() => writeToAva(`About “${clip.label}” at ${fmtTime(clip.start)}: `), 80);
+      return;
+    }
+    if (what === 'audio') {
+      if (!id || clip.kind !== 'video' || !clip.src) return;
+      const cur = live.current.comp;
+      const r = putClip(patchClip(cur, clip.id, { mute: true }), { kind: 'audio', label: clip.label, src: clip.src, dur: clip.dur, in: clip.in, max: clip.max, style: 'sound' }, { fresh: 'audio' }, clip.start);
+      commit(r.comp); setPicked(r.id);
+      toast(`The sound of “${clip.label}” is on a track of its own`, { action: { label: 'Undo', run: undo } });
+      return;
+    }
+    if (what === 'frame') {
+      void last().then((f) => {
+        if (!f) { toast('That frame could not be read'); return; }
+        ingest(p.id, [f], UPLOADS);
+        toast(`The last frame of “${clip.label}” is in Media`, { action: { label: 'Show', run: () => setMediaOpen(true) } });
+      });
+      return;
+    }
+    // the next shot starts where this one ends: its last frame is the first frame of what is made
+    setMediaOpen(true);
+    if (clip.kind === 'image' && clip.src) { seedPrompt({ kind: 'video', first: { id: clip.id, name: clip.label, thumb: clip.src } }); return; }
+    void last().then((f) => seedPrompt({ kind: 'video', first: f ? { id: clip.id, name: `${clip.label}, last frame`, thumb: URL.createObjectURL(f) } : clip.poster ? { id: clip.id, name: clip.label, thumb: clip.poster } : undefined }));
+  }, [commit, undo, p.id]);
+
   /* ---------- keys ---------- */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -303,6 +340,12 @@ export function Editor({ project: p }: { project: Project }) {
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
       if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+      if (mod && key === 'd') {
+        const got = findClip(live.current.comp, live.current.picked);
+        const r = got && !got.clip.locked && !got.track.locked ? dupClip(live.current.comp, got.clip.id) : null;
+        if (r) { e.preventDefault(); commit(r.comp); setPicked(r.id); }
+        return;
+      }
       if (mod || e.altKey) return;
       const { comp: c, picked: id } = live.current;
       switch (key) {
@@ -311,8 +354,10 @@ export function Editor({ project: p }: { project: Project }) {
         case 't': e.preventDefault(); actions.setTimelineOpen(!getState().timelineOpen); break;
         case 'a': e.preventDefault(); toggleMedia(); break;
         case 'm': e.preventDefault(); clock.set({ muted: !clock.muted }); break;
-        case 's': { const m = mainTrack(c); const hit = findClip(c, id)?.clip ?? (m ? clipAt(m, clock.t) : undefined); if (hit) { e.preventDefault(); commit(splitClip(c, hit.id, clock.t)); } break; }
-        case 'backspace': case 'delete': if (id) { e.preventDefault(); commit(removeClip(c, id)); setPicked(null); } break;
+        case 's': { const m = mainTrack(c); const got = findClip(c, id); const hit = got && !got.clip.locked && !got.track.locked ? got.clip : m && !m.locked ? clipAt(m, clock.t) : undefined; if (hit && !hit.locked) { e.preventDefault(); commit(splitClip(c, hit.id, clock.t)); } break; }
+        case 'backspace': case 'delete': { const got = findClip(c, id); if (got && !got.clip.locked && !got.track.locked) { e.preventDefault(); commit(removeClip(c, got.clip.id)); setPicked(null); } break; }
+        case 'arrowup': e.preventDefault(); clock.pause(); clock.seek([...cutsOf(c)].reverse().find((x) => x < clock.t - 0.05) ?? 0); break;
+        case 'arrowdown': e.preventDefault(); clock.pause(); clock.seek(cutsOf(c).find((x) => x > clock.t + 0.05) ?? clock.len); break;
         case 'g': if (cutGaps(c)) { e.preventDefault(); commit(closeGaps(c)); } break;
         case 'arrowleft': e.preventDefault(); clock.pause(); clock.seek(clock.t - (e.shiftKey ? 5 : 1)); break;
         case 'arrowright': e.preventDefault(); clock.pause(); clock.seek(clock.t + (e.shiftKey ? 5 : 1)); break;
@@ -364,7 +409,6 @@ export function Editor({ project: p }: { project: Project }) {
               </div>
             )}
           </div>
-          <Transport clock={clock} disabled={blank} marks={comments} seen={seen} onMark={selectNote} />
         </div>
         <div className="vv-tools">
           <div className="ck2-isl vv-isl" role="toolbar" aria-label="Editor tools" aria-orientation="vertical" data-tip-side="right">
@@ -381,10 +425,15 @@ export function Editor({ project: p }: { project: Project }) {
           </div>
           {media}
         </div>
-        <div className="vv-tl-wrap">
+        {/* the arrival from Home opens the timeline and the media through this (flow/arrive/editor.ts) */}
+        <button type="button" hidden className="vv-start-card" data-start="timeline" tabIndex={-1} onClick={() => { actions.setTimelineOpen(true); openMedia(); }} />
+      </section>
+      {/* the timeline: the floor of the window */}
+      {floor ? createPortal(
           <Tracks
             open={tlOpen} onToggle={() => actions.setTimelineOpen(!tlOpen)}
             lead={tl ? <TimelineMenu project={p} current={tl} /> : null}
+            transport={<Transport clock={clock} comp={comp} disabled={blank} />}
             tail={(
               <>
                 {tl ? <RenderMenu project={p} timeline={tl} clean={!dirty && !rendering} /> : null}
@@ -398,12 +447,11 @@ export function Editor({ project: p }: { project: Project }) {
               </>
             )}
             comp={comp} clock={clock} picked={picked} onPick={setPicked} onCommit={commit} onUndo={undo} onRedo={redo}
-            canUndo={!!h?.past.length} canRedo={!!h?.future.length} onDropAsset={dropOnTrack} onOpenMedia={openMedia}
-          />
-        </div>
-        {/* the arrival from Home opens the timeline and the media through this (flow/arrive/editor.ts) */}
-        <button type="button" hidden className="vv-start-card" data-start="timeline" tabIndex={-1} onClick={() => { actions.setTimelineOpen(true); openMedia(); }} />
-      </section>
+            canUndo={!!h?.past.length} canRedo={!!h?.future.length} onDropAsset={dropOnTrack}
+            marks={comments} seen={seen} onMark={selectNote} onAsk={ask}
+          />,
+        floor,
+      ) : null}
       {/* the side panel's second face: what was said about this cut */}
       {tl && side.host && side.open && side.tab === 'notes' ? createPortal(
         <>
@@ -470,55 +518,36 @@ function BigPlay({ clock }: { clock: Clock }) {
   return idle ? <span className="vv-bigplay" aria-hidden="true"><Icon name="play" /></span> : null;
 }
 
-/** Play, the time and a line to move along, under the frame and as centred as it is. */
-function Transport({ clock, disabled, marks = [], seen, onMark }: { clock: Clock; disabled: boolean; marks?: Note[]; seen?: string | null; onMark?: (id: string) => void }) {
+/** Play, in the middle of the timeline's row: the cut before and the cut after on either side of it, the time,
+    how fast, and the sound. */
+const RATES = [0.5, 0.75, 1, 1.5, 2];
+function Transport({ clock, comp, disabled }: { clock: Clock; comp: Composition; disabled: boolean }) {
   const playing = useClock(clock, (c) => c.playing);
   const muted = useClock(clock, (c) => c.muted);
-  const t = useClock(clock, (c) => Math.floor(c.t * 10) / 10);
+  const rate = useClock(clock, (c) => c.rate);
+  const t = useClock(clock, (c) => Math.floor(c.t));
   const len = useClock(clock, (c) => c.len);
-  const bar = useRef<HTMLDivElement | null>(null);
-  const drag = (e: RPointerEvent<HTMLDivElement>) => {
-    const el = e.currentTarget;
-    el.setPointerCapture(e.pointerId);
-    const was = clock.playing;
-    clock.pause();
-    const to = (x: number) => { const r = el.getBoundingClientRect(); clock.seek(((x - r.left) / Math.max(1, r.width)) * clock.len); };
-    to(e.clientX);
-    const move = (ev: PointerEvent) => to(ev.clientX);
-    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (was) clock.play(); };
-    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  };
-  const key = (e: RKeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); clock.seek(clock.t + (e.key === 'ArrowLeft' ? -1 : 1)); }
-  };
+  const cuts = useMemo(() => cutsOf(comp), [comp]);
+  const prev = () => { clock.pause(); clock.seek([...cuts].reverse().find((x) => x < clock.t - 0.05) ?? 0); };
+  const next = () => { clock.pause(); clock.seek(cuts.find((x) => x > clock.t + 0.05) ?? clock.len); };
   return (
-    <div className="vv-transport ed-tr-c" role="group" aria-label="Playback">
-      <button type="button" className="ib vv-play" onClick={() => clock.toggle()} disabled={disabled} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause  Space' : 'Play  Space'}>
+    <div className="tr" role="group" aria-label="Playback">
+      <button type="button" className="ib sm" onClick={prev} disabled={disabled} aria-label="Previous cut" title="Previous cut  ↑"><Icon name="prevCut" /></button>
+      <button type="button" className="ib tr-play" onClick={() => clock.toggle()} disabled={disabled} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause  Space' : 'Play  Space'}>
         <Icon name={playing ? 'pause' : 'play'} />
       </button>
-      <span className="vv-time mono" aria-hidden="true">
-        <span className="vv-time-now">{fmtTime(t)}</span>
-        <span className="vv-time-dur"><span className="vv-time-sep">/</span><span>{fmtTime(len)}</span></span>
-      </span>
-      <div className="ed-scrub" ref={bar} role="slider" tabIndex={disabled ? -1 : 0} aria-label="Position" aria-valuemin={0} aria-valuemax={Math.round(len)} aria-valuenow={Math.round(t)} aria-valuetext={fmtTime(t)} onPointerDown={disabled ? undefined : drag} onKeyDown={key}>
-        <ScrubFill clock={clock} />
-        {len > 0 ? marks.map((n) => (
-          <button
-            key={n.id} type="button" className={`ed-mark${isOpen(n) ? ' is-open' : ''}${n.id === seen ? ' is-on' : ''}`} style={{ left: `${Math.min(100, (n.t / len) * 100)}%` }}
-            aria-label={`Comment at ${fmtTime(n.t)}${n.body ? `: ${n.body}` : ''}`} title={`${fmtTime(n.t)}${n.body ? `  ${n.body}` : ''}`}
-            onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onMark?.(n.id); }}
-          />
-        )) : null}
-      </div>
-      <button type="button" className="ib" onClick={() => clock.set({ muted: !muted })} aria-label={muted ? 'Turn sound on' : 'Mute'} title={muted ? 'Sound on  M' : 'Mute  M'}>
+      <button type="button" className="ib sm" onClick={next} disabled={disabled} aria-label="Next cut" title="Next cut  ↓"><Icon name="nextCut" /></button>
+      <span className="tr-time mono" aria-label={`${fmtTime(t)} of ${fmtTime(len)}`}><b>{fmtTime(t)}</b><i>/</i><span>{fmtTime(len)}</span></span>
+      <Menu
+        placement="top" width={132}
+        items={[{ header: 'Speed' }, ...RATES.map((r) => ({ label: `${r}×`, checked: rate === r, onSelect: () => clock.set({ rate: r }) }))]}
+        trigger={(m) => <button type="button" className={`tr-rate${rate !== 1 ? ' is-set' : ''}`} {...m} aria-label={`Speed, ${rate}×`} title="Speed">{rate}×</button>}
+      />
+      <button type="button" className="ib sm" onClick={() => clock.set({ muted: !muted })} aria-label={muted ? 'Turn sound on' : 'Mute'} title={muted ? 'Sound on  M' : 'Mute  M'}>
         <Icon name={muted ? 'mute' : 'volume'} />
       </button>
     </div>
   );
-}
-function ScrubFill({ clock }: { clock: Clock }) {
-  const k = useClock(clock, (c) => (c.len > 0 ? c.t / c.len : 0));
-  return <><i className="ed-scrub-f" style={{ transform: `scaleX(${k})` }} /><i className="ed-scrub-k" style={{ left: `${k * 100}%` }} /></>;
 }
 
 /* ---------- the project's timelines: which one this is, the others, a new one ---------- */

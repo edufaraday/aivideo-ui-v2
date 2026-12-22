@@ -65,3 +65,20 @@ export function SlidersIcon({ size = 18 }: { size?: number }) {
     </svg>
   );
 }
+
+/** a frame standing on the line a shot starts from */
+export function FirstFrameIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg className="ic" viewBox="0 0 24 24" width={size} height={size} style={{ width: size, height: size }} aria-hidden="true">
+      <path d="M4.5 4.5v15M8 7.5h9.5A1.5 1.5 0 0 1 19 9v6a1.5 1.5 0 0 1-1.5 1.5H8zM11.5 10.5v3l2.6-1.5z" />
+    </svg>
+  );
+}
+/** a frame standing on the line a shot ends at */
+export function LastFrameIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg className="ic" viewBox="0 0 24 24" width={size} height={size} style={{ width: size, height: size }} aria-hidden="true">
+      <path d="M19.5 4.5v15M16 7.5H6.5A1.5 1.5 0 0 0 5 9v6a1.5 1.5 0 0 0 1.5 1.5H16zM9.5 10.5h3v3h-3z" />
+    </svg>
+  );
+}

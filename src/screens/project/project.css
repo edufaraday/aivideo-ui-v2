@@ -1,10 +1,13 @@
 /* Project frame: the project's strip over a full-height body, and the side panel (chat, notes) on its right.
    Views own everything inside .prj-body. The strip says where you are (the navigation, the title), shows the
    project's three frames as they are right now, and keeps Share. Everything else comes when called. */
-.prj { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; min-width: 0; background: var(--bg); }
-.prj > .ptb { grid-column: 1 / -1; }
-.prj-body { position: relative; grid-column: 1; grid-row: 2; min-height: 0; min-width: 0; }
-.prj > .side { grid-column: 2; grid-row: 2; }
+.prj { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; min-width: 0; background: var(--bg); }
+/* the room holds the work and, on its right, the side panel. In the Editor the timeline is the floor under both:
+   it runs across the whole window, and the room gives it height as it unfolds. */
+.prj-room { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); min-height: 0; min-width: 0; }
+.prj-body { position: relative; grid-column: 1; grid-row: 1; min-height: 0; min-width: 0; }
+.prj-room > .side { grid-column: 2; grid-row: 1; }
+.prj-floor { position: relative; z-index: 8; min-width: 0; container: prj-floor / inline-size; }
 
 .ptb {
   position: relative; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px;
@@ -13,9 +16,40 @@
 .ptb-l, .ptb-r { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ptb-r { justify-content: flex-end; }
 .ptb-c { display: flex; justify-content: center; }
-.ptb-title { font: 500 15px/1.2 var(--font-ui); letter-spacing: -.01em; min-width: 0; cursor: default; color: var(--ink); }
+.ptb-title { flex: 0 1 auto; font: 500 15px/1.2 var(--font-ui); letter-spacing: -.01em; min-width: 72px; cursor: default; color: var(--ink); margin: 0; }
+.ptb-title.is-field, .ptb-name-w { margin: 0 -2px 0 -8px; }
+/* the name is a field waiting to be one: the pointer over it shows where, a click writes in the same place */
+.ptb-name { display: flex; max-width: 100%; min-width: 0; height: 30px; align-items: center; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: text; transition: background var(--t-fast) var(--ease); }
+.ptb-name:hover { background: var(--surface); }
+.ptb-name:focus-visible { outline: 2px solid var(--line-2); outline-offset: 0; }
+.ptb-name-w { position: relative; display: inline-grid; align-items: center; height: 30px; }
+.ptb-name-w::after { content: attr(data-v); visibility: hidden; white-space: pre; padding: 0 8px; grid-area: 1 / 1; overflow: hidden; }
+.ptb-name-in { grid-area: 1 / 1; width: 100%; min-width: 60px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; letter-spacing: inherit; box-shadow: inset 0 0 0 1px var(--line-2); }
+.ptb-name-in:focus { outline: none; }
+
+/* where the project stands: its board, and after the slash its column (BoardControl.tsx) */
+/* names go whole, never half a word: data-fit is set by the control after it has measured the bar */
+.bc { position: relative; display: inline-flex; align-items: center; flex: none; height: 32px; padding: 2px; border-radius: 11px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.bc-board, .bc-stage { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 28px; border: 0; background: none; font: 500 12.5px/1 var(--font-ui); white-space: nowrap; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.bc-board { padding: 0 8px; border-radius: 9px 5px 5px 9px; color: var(--mute); }
+.bc-board > .ic { flex: none; }
+.bc-board > span, .bc-stage > span { line-height: 16px; max-width: 22ch; }
+.bc-stage { padding: 0 5px 0 7px; border-radius: 5px 9px 9px 5px; color: var(--ink); font-weight: 550; }
+.bc[data-fit="stage"] .bc-board > span, .bc[data-fit="marks"] .bc-board > span, .bc[data-fit="marks"] .bc-stage > span { display: none; }
+.bc-board:hover { background: var(--surface-3); color: var(--ink); }
+.bc-stage:hover, .bc-stage[aria-expanded="true"] { background: var(--surface-3); }
+.bc-stage .ed-tl-c { flex: none; }
+.bc-stage-g { flex: none; color: var(--ink-2); overflow: visible; }
+.bc-stage-g[data-done] { color: var(--ink); }
+.menu .bc-stage-g { width: 16px; height: 16px; margin: 0 1px; }
+/* on no board: a quiet mark, which says what it is for when the pointer comes near the name */
+.bc-add { display: inline-flex; align-items: center; flex: none; height: 28px; padding: 0 7px; border: 0; border-radius: 9px; background: none; color: var(--faint); font: 500 12.5px/1 var(--font-ui); white-space: nowrap; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
+.bc-add > span { display: block; max-width: 0; margin-left: 0; opacity: 0; overflow: hidden; transition: max-width var(--t-med) var(--ease-out), opacity var(--t-fast) var(--ease), margin-left var(--t-med) var(--ease-out); }
+.ptb-l:hover .bc-add, .bc-add:focus-visible, .bc-add[aria-expanded="true"] { color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.ptb-l:hover .bc-add[data-room] > span, .bc-add[data-room]:focus-visible > span, .bc-add[data-room][aria-expanded="true"] > span { max-width: 120px; margin-left: 6px; opacity: 1; }
+.bc-add:hover, .bc-add[aria-expanded="true"] { background: var(--surface); color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .bc-add > span { transition: none; } }
 /* the project's name is always here, at the top left, next to the button that opens the navigation */
-.ptb-title-in { font-size: 15px; font-weight: 500; letter-spacing: -.01em; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); padding: 4px 8px; min-width: 200px; }
 .ptb-ver { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 10px; border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font: 600 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; flex: none; }
 .ptb-ver:hover { background: var(--surface-2); }
 .ptb-ver .mute { font-weight: 500; }

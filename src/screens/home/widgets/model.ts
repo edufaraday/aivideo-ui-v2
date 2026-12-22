@@ -15,29 +15,29 @@ export const PERIODS: { value: 7 | 14 | 30; label: string }[] = [{ value: 7, lab
 /** what a widget is called: in its own corner, in menus, and when it is read aloud */
 export function nameOf(s: State, w: Draft): string {
   if (w.kind === 'metric') return `${METRICS[w.metric ?? 'delivered'].label}${w.compare ? ` next to ${METRICS[w.compare].label.toLowerCase()}` : ''}`;
+  if (w.kind === 'rank') return `${METRICS[w.metric ?? 'delivered'].label} by person`;
   if (w.kind === 'board') return sel.board(s, w.boardId)?.name ?? 'Board';
   if (w.kind === 'next') return 'Up next';
   return 'Ad account';
 }
 
-/** the gallery: a few widgets ready to add, each one a starting point that can be changed */
-export function presets(s: State): { title: string; say: string; draft: Draft }[] {
+/** ready made: a few widgets to start from, each one also a sentence that can be said differently */
+export function presets(s: State): { title: string; icon: string; draft: Draft }[] {
   const board = sel.boards(s)[0];
   return [
-    { title: 'Videos delivered', say: 'How many videos the team delivered, day by day', draft: { kind: 'metric', size: 'm', metric: 'delivered', days: 7 } },
-    { title: 'Delivered next to comments', say: 'Two numbers side by side, on the same days', draft: { kind: 'metric', size: 'm', metric: 'delivered', compare: 'comments', days: 7 } },
-    ...(board ? [{ title: board.name, say: 'Where the work on a board stands', draft: { kind: 'board', size: 'm', boardId: board.id } as Draft }] : []),
-    { title: 'Up next', say: 'What is yours, soonest first', draft: { kind: 'next', size: 'm' } },
-    { title: 'Ad account', say: 'Spend, return and cost per result', draft: { kind: 'ads', size: 'm' } },
-    { title: 'Renders made', say: 'One number, small', draft: { kind: 'metric', size: 's', metric: 'renders', days: 7 } },
+    { title: 'Videos delivered', icon: 'chart', draft: { kind: 'metric', size: 'm', metric: 'delivered', days: 7 } },
+    ...(board ? [{ title: board.name, icon: 'board', draft: { kind: 'board', size: 'm', boardId: board.id } as Draft }] : []),
+    { title: 'Up next', icon: 'check', draft: { kind: 'next', size: 'm' } },
+    { title: 'Comments received', icon: 'note', draft: { kind: 'metric', size: 's', metric: 'comments', days: 7 } },
+    { title: 'Who delivered most', icon: 'users', draft: { kind: 'rank', size: 'm', metric: 'delivered', days: 30 } },
   ];
 }
 
-export const same = (a: Draft, b: Draft) => a.kind === b.kind && a.size === b.size && a.metric === b.metric && a.compare === b.compare && (a.days ?? 7) === (b.days ?? 7) && a.boardId === b.boardId;
+export const same = (a: Draft, b: Draft) => a.kind === b.kind && a.size === b.size && a.metric === b.metric && a.compare === b.compare && (a.days ?? 7) === (b.days ?? 7) && a.boardId === b.boardId && (a.form ?? 'bars') === (b.form ?? 'bars');
 
 /** the question a widget hands to AVA */
 export function questionOf(s: State, w: Draft): string {
-  if (w.kind === 'metric') return METRICS[w.metric ?? 'delivered'].group === 'Ad account' ? 'How is the ad account doing this week?' : 'How is the team doing this week?';
+  if (w.kind === 'metric' || w.kind === 'rank') return METRICS[w.metric ?? 'delivered'].group === 'Ad account' ? 'How is the ad account doing this week?' : 'How is the team doing this week?';
   if (w.kind === 'board') return `Where does the ${sel.board(s, w.boardId)?.name ?? 'board'} board stand?`;
   if (w.kind === 'next') return 'What needs me today?';
   return 'How is the ad account doing this week?';

@@ -35,7 +35,7 @@ const aProject = (s: State, withCut = false) => {
 const LESSONS: Lesson[] = [
   {
     id: 'ask', title: 'Start with a sentence', min: 2, hue: 'pink',
-    promise: 'Ask AVA about the ad account, the team or a folder. A chat needs no project, and becomes one when it has grown.',
+    promise: 'Ask AVA about the team, a folder or what needs you. A chat needs no project, and becomes one when it has grown.',
     steps: ['Type a question on Home and press Enter. No project is made.', 'Find it again under Chats, in the navigation, and go on where you stopped.', 'When the idea is ready for a workspace, press Make it a project: the chat comes along.'],
     go: { label: 'Ask AVA something', to: () => routes.talk('new') },
     picture: () => <span className="vg vg-ask" aria-hidden="true"><i className="b1"><b /><b /><b /></i><i className="b2"><b /><b /></i><i className="pg"><b /><b /><b /><b /></i></span>,

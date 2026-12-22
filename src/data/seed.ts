@@ -5,7 +5,7 @@ import type { Activity, AvaMessage, AvaStepKind, Board, ClaudeSession, Direction
 const M = '/media';
 /** The shape of the saved demo. The seed and the store read the same number, so a saved demo is either
     current or replaced by a fresh one; bump it when the seed changes in a way saved demos should pick up. */
-export const STATE_VERSION = 18;
+export const STATE_VERSION = 19;
 
 export const media = {
   video: (n: string) => `${M}/video/${n}.mp4`,
@@ -855,19 +855,10 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     ],
     c_ads_week: [
       said('am_c1', 3 * H + 6, 'How is the ad account doing this week?'),
-      did('am_c2a', 3 * H + 5, 'search', 'Read 7 days of the ad account', 'Sample numbers'),
-      heard('am_c2', 3 * H + 5, 'The ad account, last 7 days.', { parts: [
-        { k: 'figures', items: [
-          { label: 'Spend', value: '$4,820', note: '+8% on the week before' },
-          { label: 'ROAS', value: '2.9×', note: '+6% on the week before' },
-          { label: 'Cost per result', value: '$18.40', note: '−4% on the week before' },
-        ] },
-        { k: 'videos', items: [
-          { projectId: 'prj_hub_ugc', lead: 'Carrying the account', text: 'ROAS 4.1× after 12 days' },
-          { projectId: 'prj_spend', lead: 'Tiring', text: 'CTR down 31% since Monday' },
-        ] },
-      ] }),
-      heard('am_c2b', 3 * H + 5, 'I would remix Family Hub into two new openers before the tired one drags the average down.\n\nThese are sample numbers: the Meta Ads connection is not set up in this prototype.', { suggestions: ['Add the ad account to my Home', 'Draft a brief to remix Family Hub', 'How is the team doing this week?'] }),
+      heard('am_c2', 3 * H + 5, 'I cannot see the ad account yet: **Meta Ads** is not connected. Connect it once for the organization and I can read the spend, the results and which videos carry them.', {
+        link: { label: 'Connect Meta Ads', to: '/context?tab=integrations&at=meta' },
+        suggestions: ['How is the team doing this week?', 'What needs me today?'],
+      }),
     ],
     c_spring_ideas: [
       said('am_c3', 1 * D + 2 * H, 'Give me ideas for the spring savings push'),
@@ -926,13 +917,32 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     comps: {},
     spaceSections: { 'greenlight:team': [{ id: 'ssc_gl_brand', title: 'Brand' }, { id: 'ssc_gl_work', title: 'Productions' }] },
     context: {
+      /* the organization: what holds for everything made here. Its documents are read once and kept as lines. */
+      'org:greenlight': {
+        instructions: 'We make short videos that teach or sell in under a minute. Captions are always on. The first two seconds carry the idea. Never show cash, a card with real numbers, or a child alone with a phone.',
+        fromNotes: true, ads: false,
+        entries: [
+          { id: 'ctx_o1', source: 'file', text: 'Headlines are set in the brand typeface, sentence case, never all capitals.', at: ago(20 * D), by: 'eduardo', fileId: 'cxf_brand' },
+          { id: 'ctx_o2', source: 'file', text: 'The logo keeps a clear space of twice its height on every side.', at: ago(20 * D), by: 'eduardo', fileId: 'cxf_brand' },
+          { id: 'ctx_o5', source: 'file', text: 'A saving is said as an amount in dollars, never as a percentage alone.', at: ago(15 * D), by: 'sofia', fileId: 'cxf_claims' },
+          { id: 'ctx_o3', source: 'you', text: 'A render goes out for review only after someone on the team has watched it to the end.', at: ago(12 * D), by: 'sofia' },
+          { id: 'ctx_o4', source: 'chat', text: 'Renders are 1080 by 1920 unless a brief says otherwise.', at: ago(8 * D), by: 'eduardo', chatKey: 'c_team_nov' },
+        ],
+        files: [
+          { id: 'cxf_brand', name: 'Brand book 2026.pdf', ext: 'pdf', pages: 48, size: '18 MB', at: ago(20 * D), by: 'eduardo', about: 'Logo, colour, type and tone of voice', learned: [] },
+          { id: 'cxf_claims', name: 'Claims we can make.docx', ext: 'docx', pages: 6, size: '84 KB', at: ago(15 * D), by: 'sofia', about: 'What legal approved, word for word', learned: [] },
+        ],
+      },
       /* a folder keeps the context for every project in it: said once for the series */
       fld_gl_lessons: {
+        files: [{ id: 'cxf_series', name: 'Lesson format.pdf', ext: 'pdf', pages: 9, size: '2.1 MB', at: ago(11 * D), by: 'eduardo', about: 'How a lesson runs, beat by beat', learned: [] }],
+        refs: [{ kind: 'thing', id: 'lib_vo_narrator' }],
         instructions: 'A series of money lessons for teens, 60 to 90 seconds each. One idea per lesson. Every number stays on screen for at least two seconds. Lesson palette only: blue, yellow, lavender.',
         fromNotes: true, ads: false,
         entries: [
           { id: 'ctx_f1', source: 'notes', text: 'Charts use the lesson palette (blue, yellow, lavender), never pink.', at: ago(18), by: 'laura', versionId: 'ver_money_3', noteId: 'nte_m4', projectId: 'prj_money_lesson' },
           { id: 'ctx_f2', source: 'you', text: 'The narrator voice at normal speed is the approved one for this series.', at: ago(6 * D), by: 'eduardo' },
+          { id: 'ctx_f4', source: 'file', text: 'A lesson opens on a question, answers it by second 40, and ends on one thing to try.', at: ago(11 * D), by: 'eduardo', fileId: 'cxf_series' },
         ],
       },
       fld_gl_ads: {
@@ -945,7 +955,9 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
       prj_money_lesson: {
         instructions: 'This lesson: fixed costs against variable ones, with one month of a teen’s budget as the example.',
         fromNotes: true, ads: false,
+        refs: [{ kind: 'project', id: 'prj_spend' }, { kind: 'thing', id: 'lib_gl_colors' }],
         entries: [
+          { id: 'ctx_m4', source: 'chat', text: 'The lesson should land at 70 seconds; v3 runs 74.', at: ago(3 * H), by: 'eduardo', chatKey: 'prj_money_lesson' },
           { id: 'ctx_m1', source: 'notes', text: 'Laura wants the question on screen in the first second. The 6 second intro was cut to 3.2 in v3.', at: ago(5 * H), by: 'laura', versionId: 'ver_money_2', noteId: 'nte_m0a' },
           { id: 'ctx_m3', source: 'notes', text: 'A price always carries “plus tax” under it, at the same size.', at: ago(42), by: 'mark', versionId: 'ver_money_3', noteId: 'nte_m3' },
         ],
@@ -963,5 +975,6 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     talks,
     boards,
     home: { eduardo: homeOf(), sofia: homeOf(), marco: homeOf(), ana: homeOf() },
+    connections: [],
   };
 }

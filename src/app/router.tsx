@@ -132,5 +132,7 @@ export const routes = {
   tasks: (boardId?: string) => (boardId ? `/tasks/${boardId}` : '/tasks'),
   /** a conversation with AVA that is not a project (yet) */
   talk: (id: string) => `/c/${id}`,
+  /** the organization's context */
+  context: () => '/context',
   claude: () => '/claude',
 };

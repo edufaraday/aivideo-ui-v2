@@ -1,8 +1,10 @@
 /* CanvasKit: one canvas for every board in AIVideo. Read the notes at the top of CanvasStage.tsx before adopting it. */
 export {
   CanvasStage, isObjKey, useCkSelected, useCkSelection,
-  type CanvasStageHandle, type CanvasStageProps, type MenuEntry,
+  type CanvasStageHandle, type CanvasStageProps, type MenuEntry, type Peer,
 } from './CanvasStage';
+export { ClipOver } from './Objects';
+export { canvasSettings, useCanvasSettings, type CanvasSettings } from './settings';
 export { IslandButton, IslandPopover, keepCanvasFocus, usePopover, type AddMenuItem, type Tool } from './Island';
 export type { LayerEntry } from './Layers';
 export { CkIcon } from './icons';

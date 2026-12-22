@@ -39,7 +39,7 @@ export function release(projectId: string, ids: string[]) {
 }
 
 /** height over width */
-const RATIO: Record<Aspect, number> = { '9:16': 16 / 9, '16:9': 9 / 16, '1:1': 1, '4:5': 5 / 4 };
+const RATIO: Record<Aspect, number> = { '9:16': 16 / 9, '16:9': 9 / 16, '1:1': 1, '4:5': 5 / 4, '4:3': 3 / 4, '3:4': 4 / 3, '21:9': 9 / 21 };
 
 /** How big a take is on the board, in world units. Takes sit on the board's own measure (boardPort): tall ones come
     four across a half, wide ones two, the rest three, so a row of them is as wide as a frame and lines up with it. */

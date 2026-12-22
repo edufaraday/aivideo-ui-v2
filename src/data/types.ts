@@ -28,7 +28,9 @@ export interface Workspace {
   about: string;
 }
 
-export type Aspect = '9:16' | '16:9' | '1:1' | '4:5';
+/** the shape of a picture. Projects are made in the first four; a generated take can also be the other shapes a
+    model makes (4:3, 3:4, 21:9). */
+export type Aspect = '9:16' | '16:9' | '1:1' | '4:5' | '4:3' | '3:4' | '21:9';
 export type ProjectKind = 'explainer' | 'ugc' | 'ad' | 'concept' | 'music' | 'podcast';
 export type ProjectStatus = 'concept' | 'progress' | 'review' | 'changes' | 'approved';
 
@@ -107,8 +109,13 @@ export interface Clip {
   /** a transition into this clip, and an effect on it (names from the Media Panel) */
   tr?: string;
   fx?: string;
+  /** switched off: it keeps its place on the timeline and is left out of the picture and the sound */
+  off?: boolean;
+  /** it cannot be moved, trimmed or cut until it is unlocked */
+  locked?: boolean;
 }
-export interface Track { id: string; kind: TrackKind; clips: Clip[] }
+/** `hidden`: the whole track is left out (a sound track is silent). `locked`: nothing on it can be changed. */
+export interface Track { id: string; kind: TrackKind; clips: Clip[]; hidden?: boolean; locked?: boolean }
 export interface Composition { tracks: Track[] }
 
 /** One timeline in a project: a composition of its own (the main cut, a cut-down, a variation, one per speaker…).
@@ -147,7 +154,7 @@ export interface Version {
 }
 
 /* ---------- Project context: what a project has learned ---------- */
-export type ContextSource = 'you' | 'notes' | 'ads' | 'ava';
+export type ContextSource = 'you' | 'notes' | 'ads' | 'ava' | 'chat' | 'file';
 export interface ContextEntry {
   id: string;
   text: string;
@@ -159,6 +166,10 @@ export interface ContextEntry {
   noteId?: string;
   /** kept by a folder: the project it was learned in */
   projectId?: string;
+  /** learned from a document: which one */
+  fileId?: string;
+  /** learned in a conversation: its key in State.ava */
+  chatKey?: string;
 }
 /** What a project knows, or what a folder knows for every project in it (the same shape, kept under the folder's id). */
 export interface ProjectContext {
@@ -168,7 +179,28 @@ export interface ProjectContext {
   /** the sources that feed it: notes on renders, and ad results once connected */
   fromNotes: boolean;
   ads: boolean;
+  /** what it was pointed at when it began or later: other projects, boards, Library things, conversations */
+  refs?: Ref[];
+  /** documents handed to it to read (a brand book, a client's brief) */
+  files?: ContextFile[];
+  /** sources and integrations switched off at this level: AVA does not read them here */
+  off?: string[];
 }
+/** Something that exists in the product and can be pointed at from a sentence ("/"): it rides along as context. */
+export type RefKind = 'project' | 'board' | 'thing' | 'talk' | 'folder';
+export interface Ref { kind: RefKind; id: string }
+/** A document given to a context to read. `learned` lines are what AVA took from it. */
+export interface ContextFile {
+  id: string; name: string; ext: string; pages?: number; size: string; at: string; by: string;
+  /** what it is, in a line, and what was taken from it */
+  about: string;
+  learned: string[];
+}
+
+/* ---------- Integrations: what the organization has connected ---------- */
+export type IntegrationId = 'meta' | 'tiktok' | 'youtube' | 'github' | 'whatsapp' | 'slack' | 'drive' | 'notion';
+/** One connection, made once for the organization. Everything that needs its data asks for it by id. */
+export interface Connection { id: IntegrationId; at: string; by: string; account: string }
 
 export type NoteStatus = 'open' | 'claude' | 'fixed' | 'resolved';
 
@@ -561,7 +593,7 @@ export interface Board {
 export interface TaskPlace { boardId: string; col: string; order: number; assigneeId?: string; due?: string }
 
 /** A widget on a person's Home: one small picture of something they chose to watch. */
-export type WidgetKind = 'metric' | 'board' | 'next' | 'ads';
+export type WidgetKind = 'metric' | 'board' | 'next' | 'ads' | 'rank';
 export type WidgetSize = 's' | 'm' | 'l';
 export interface Widget {
   id: string; // wdg_…
@@ -573,6 +605,10 @@ export interface Widget {
   days?: 7 | 14 | 30;
   /** board: which one */
   boardId?: string;
+  /** metric: columns (the default for a count) or a line (a trend) */
+  form?: 'bars' | 'line';
+  /** the sentence it was made from, kept so it can be said again differently */
+  prompt?: string;
 }
 /** how one person has arranged their Home: their widgets, the order of its parts, the parts put away, and the
     lessons they have been through */
@@ -633,4 +669,6 @@ export interface State {
   boards: Board[];
   /** each person's Home (person id → their widgets and arrangement) */
   home: Record<string, HomeSetup>;
+  /** what the organization has connected (Context, Integrations) */
+  connections: Connection[];
 }

@@ -73,6 +73,8 @@
                        16px) — set it on your class when your top bar is there.
      leftExtra         ReactNode  more islands under the tool island (e.g. a section index)
      zoomLift          number     lift the zoom pill (px) above your bottom chrome
+     dock              ReactNode  your controls at the bottom right, left of the view pill (search, Present)
+     peers             Peer[]     the others on the board; their pointers show while "Collaborator cursors" is on
      rightInset        number     keep the zoom pill clear of a right-hand panel (px)
      uploadAccept      string     the + › Upload files… file types (default "image/*")
      handle            Ref<CanvasStageHandle>
@@ -119,7 +121,7 @@
 import {
   createContext, useCallback, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState,
   type CSSProperties, type DragEvent as RDragEvent, type FocusEvent as RFocusEvent, type MouseEvent as RMouseEvent,
-  type PointerEvent as RPointerEvent, type ReactNode, type Ref,
+  type PointerEvent as RPointerEvent, type ReactNode, type Ref, type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { getState, sel, useAppState } from '@/data/store';
@@ -135,9 +137,12 @@ import { LayersPanel, type LayerEntry } from './Layers';
 import { DraftPin, ObjView, SelToolbar, ThreadCard, ToolHint, type ObjOps } from './Objects';
 import { CkIcon } from './icons';
 import { createValue } from './value';
+import { canvasSettings, useCanvasSettings } from './settings';
 import './canvaskit.css';
 
 export type { LayerEntry } from './Layers';
+/** someone else on the board */
+export type Peer = { id: string; name: string; color: string; ink: string };
 export type { AddMenuItem, Tool } from './Island';
 
 /** a row in the right-click menu */
@@ -167,7 +172,7 @@ export type CanvasStageHandle = {
   select: (keys: string[]) => void;
   /** world rect of a board object or a [data-ck-node] */
   rectOf: (key: string) => Rect | null;
-  addImage: (img: { src: string; name: string; w?: number; ratio?: number }, at?: Point) => string;
+  addImage: (img: { src: string; name: string; w?: number; ratio?: number; video?: string }, at?: Point) => string;
   addObjects: (objects: BoardObject[]) => void;
   /** put things on the board without touching the selection (something that arrives while the person works) */
   place: (objects: BoardObject[]) => void;
@@ -207,6 +212,10 @@ export type CanvasStageProps = {
   seedObjects?: () => BoardObject[];
   onObjectsChange?: (objects: BoardObject[]) => void;
   chrome?: ReactNode;
+  /** your controls for the bottom right, to the left of the view pill (a search, Present) */
+  dock?: ReactNode;
+  /** the others on this board: with "Collaborator cursors" on, each one's pointer is shown, with their name */
+  peers?: Peer[];
   leftExtra?: ReactNode;
   zoomLift?: number;
   rightInset?: number;
@@ -248,10 +257,12 @@ const escSel = (v: string) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.es
 type DrawKind = ShapeKind | LineKind | 'frame';
 type Drawing = { kind: DrawKind; x0: number; y0: number; x1: number; y1: number };
 
+/** a line something can be lined up with: where it is, and from where to where it runs */
+type Edge = { at: number; a: number; b: number };
 type G =
   | { t: 'pan'; id: number; sx: number; sy: number; cx: number; cy: number; moved: boolean; touch: boolean; onTap?: () => void }
   | { t: 'pinch'; d0: number; z0: number; mx: number; my: number; cx: number; cy: number }
-  | { t: 'move'; id: number; sx: number; sy: number; started: boolean; els: HTMLElement[]; ids: string[]; keys: string[]; dx: number; dy: number; raf: number; onTap?: () => void }
+  | { t: 'move'; id: number; sx: number; sy: number; started: boolean; els: HTMLElement[]; ids: string[]; keys: string[]; dx: number; dy: number; raf: number; onTap?: () => void; box?: Rect | null; xs?: Edge[]; ys?: Edge[] }
   | { t: 'marq'; id: number; sx: number; sy: number; base: ReadonlySet<string>; started: boolean; onTap: () => void }
   | { t: 'draw'; id: number; kind: DrawKind; sx: number; sy: number; wx: number; wy: number; ex: number; ey: number; started: boolean; raf: number; shift: boolean }
   | { t: 'place'; id: number; kind: 'text' | 'sticky' | 'comment' | 'stamp'; sx: number; sy: number; touch: boolean }
@@ -270,7 +281,7 @@ export function CanvasStage(props: CanvasStageProps) {
 
 function Stage(props: CanvasStageProps) {
   const {
-    storageKey, label, readOnly = false, children, islandSlot, addMenuExtra, onPlus, plusActive, plusLabel, plusControls, layers, chrome, leftExtra,
+    storageKey, label, readOnly = false, children, islandSlot, addMenuExtra, onPlus, plusActive, plusLabel, plusControls, layers, chrome, dock, peers, leftExtra,
     zoomLift = 0, rightInset = 0, uploadAccept = 'image/*', handle, className,
   } = props;
   const P = useRef(props);
@@ -353,6 +364,9 @@ function Stage(props: CanvasStageProps) {
   const saveT = useRef(0);
   const lastZ = useRef(-1);
   const [zoom] = useState(() => createValue(100));
+  const settings = useCanvasSettings();
+  const guideV = useRef<HTMLElement>(null);
+  const guideH = useRef<HTMLElement>(null);
   const camSubs = useRef(new Set<() => void>());
   const anchorStage = useMemo<AnchorStage>(() => ({
     shown: () => shown.current,
@@ -793,6 +807,7 @@ function Stage(props: CanvasStageProps) {
 
   /** stop whatever one pointer was doing, as if it were cancelled (a second finger makes it a pinch) */
   const abortGesture = () => {
+    hideGuides();
     const G = g.current;
     if (!G) return;
     if (G.t === 'move') {
@@ -833,6 +848,51 @@ function Stage(props: CanvasStageProps) {
   const startPan = (e: { pointerId: number; clientX: number; clientY: number }, touch: boolean, onTap?: () => void) => {
     const c = cam.current;
     g.current = { t: 'pan', id: e.pointerId, sx: e.clientX, sy: e.clientY, cx: c.x, cy: c.y, moved: false, touch, onTap };
+  };
+
+  /* ---------- smart guides: while things are moved, their edges and middles catch on their neighbours' ---------- */
+  const hideGuides = () => { if (guideV.current) guideV.current.hidden = true; if (guideH.current) guideH.current.hidden = true; };
+  /** at the start of a move: the box of what moves, and every line of what stays that it could meet */
+  const lineUpWith = (M: Extract<G, { t: 'move' }>) => {
+    M.box = null; M.xs = []; M.ys = [];
+    const w = worldRef.current;
+    if (!w || !canvasSettings.get().guides) return;
+    M.box = union(M.els.map(elRect));
+    const mine = (el: Element) => M.els.some((m) => m === el || m.contains(el) || el.contains(m));
+    w.querySelectorAll<HTMLElement>('[data-ck-obj], [data-ck-node]').forEach((el) => {
+      const k = el.dataset.kind;
+      if (k === 'comment' || k === 'stamp' || k === 'arrow' || k === 'line' || !el.offsetWidth || mine(el)) return;
+      const r = elRect(el);
+      M.xs!.push({ at: r.x, a: r.y, b: r.y + r.h }, { at: r.x + r.w / 2, a: r.y, b: r.y + r.h }, { at: r.x + r.w, a: r.y, b: r.y + r.h });
+      M.ys!.push({ at: r.y, a: r.x, b: r.x + r.w }, { at: r.y + r.h / 2, a: r.x, b: r.x + r.w }, { at: r.y + r.h, a: r.x, b: r.x + r.w });
+    });
+  };
+  /** one step of a move: the offset after it has caught on the nearest line (⌘ held: it moves free), guides drawn */
+  const linedUp = (M: Extract<G, { t: 'move' }>, dx: number, dy: number, free: boolean): [number, number] => {
+    const b = M.box;
+    if (!b || free) { hideGuides(); return [dx, dy]; }
+    const reach = 6 / cam.current.z;
+    const nearest = (edges: Edge[], marks: number[]) => {
+      let best: (Edge & { d: number }) | null = null;
+      for (const m of marks) for (const e of edges) {
+        const d = e.at - m;
+        if (Math.abs(d) < reach && (!best || Math.abs(d) < Math.abs(best.d))) best = { ...e, d };
+      }
+      return best;
+    };
+    const x = nearest(M.xs ?? [], [b.x + dx, b.x + b.w / 2 + dx, b.x + b.w + dx]);
+    const y = nearest(M.ys ?? [], [b.y + dy, b.y + b.h / 2 + dy, b.y + b.h + dy]);
+    const nx = dx + (x?.d ?? 0), ny = dy + (y?.d ?? 0);
+    const v = guideV.current, h = guideH.current;
+    if (v) {
+      v.hidden = !x;
+      if (x) { const top = Math.min(x.a, b.y + ny), end = Math.max(x.b, b.y + b.h + ny); v.style.left = `${x.at}px`; v.style.top = `${top}px`; v.style.height = `${end - top}px`; }
+    }
+    if (h) {
+      h.hidden = !y;
+      if (y) { const left = Math.min(y.a, b.x + nx), end = Math.max(y.b, b.x + b.w + nx); h.style.top = `${y.at}px`; h.style.left = `${left}px`; h.style.width = `${end - left}px`; }
+    }
+    return [nx, ny];
   };
 
   /** begin moving the selection (objects, things inside selected frames, and the host's nodes) */
@@ -1031,9 +1091,10 @@ function Stage(props: CanvasStageProps) {
           G.started = true;
           setBusy(true);
           vpRef.current?.classList.add('is-dragging');
+          lineUpWith(G);
         }
         const z = cam.current.z;
-        G.dx = dx / z; G.dy = dy / z;
+        [G.dx, G.dy] = linedUp(G, dx / z, dy / z, e.metaKey || e.ctrlKey);
         if (!G.raf) G.raf = requestAnimationFrame(() => {
           const M = g.current;
           if (!M || M.t !== 'move') return;
@@ -1165,10 +1226,11 @@ function Stage(props: CanvasStageProps) {
         cancelAnimationFrame(G.raf);
         vpRef.current?.classList.remove('is-dragging');
         setBusy(false);
+        hideGuides();
         if (!G.started) { if (!cancel) G.onTap?.(); return; }
         if (cancel) { G.els.forEach((el) => { el.style.translate = ''; }); return; }
-        const z = cam.current.z;
-        const dx = Math.round((e.clientX - G.sx) / z), dy = Math.round((e.clientY - G.sy) / z);
+        // where the last step left it, lined up or not
+        const dx = Math.round(G.dx), dy = Math.round(G.dy);
         if (!dx && !dy) { G.els.forEach((el) => { el.style.translate = ''; }); return; }
         // hold the final offset until the committed positions render (the layout effect above takes it off)
         G.els.forEach((el) => { el.style.translate = `${dx}px ${dy}px`; });
@@ -1511,7 +1573,7 @@ function Stage(props: CanvasStageProps) {
     addImage: (img, at) => {
       const p = at ?? viewCenter();
       const w = img.w ?? 320;
-      const o: BoardObject = { id: uid(), kind: 'image', x: Math.round(p.x - w / 2), y: Math.round(p.y - (w * (img.ratio ?? 0.75)) / 2), w, src: img.src, name: img.name, ...(img.ratio ? { ratio: img.ratio } : {}), ...meta() };
+      const o: BoardObject = { id: uid(), kind: 'image', x: Math.round(p.x - w / 2), y: Math.round(p.y - (w * (img.ratio ?? 0.75)) / 2), w, src: img.src, name: img.name, ...(img.ratio ? { ratio: img.ratio } : {}), ...(img.video ? { video: img.video } : {}), ...meta() };
       addObjects([o]);
       return o.id;
     },
@@ -1585,7 +1647,7 @@ function Stage(props: CanvasStageProps) {
     />
   );
 
-  const vpClass = ['ck2-vp', `t-${activeTool}`, readOnly ? 'is-ro' : 'can-edit', busy ? 'is-busy' : ''].filter(Boolean).join(' ');
+  const vpClass = ['ck2-vp', `t-${activeTool}`, readOnly ? 'is-ro' : 'can-edit', busy ? 'is-busy' : '', settings.grid ? '' : 'no-grid'].filter(Boolean).join(' ');
 
   return (
     <div ref={rootRef} className={`ck2${className ? ' ' + className : ''}`} style={{ '--ck2-lift': `${zoomLift}px`, '--ck2-right': `${rightInset}px` } as CSSProperties}>
@@ -1617,6 +1679,9 @@ function Stage(props: CanvasStageProps) {
             {marks.map(view)}
             {draft ? <DraftPin x={draft.x} y={draft.y} me={me} /> : null}
           </div>
+          <i ref={guideV} className="ck2-guide is-v" hidden aria-hidden="true" />
+          <i ref={guideH} className="ck2-guide is-h" hidden aria-hidden="true" />
+          {settings.cursors && peers?.length ? <PeerCursors peers={peers} world={worldRef} rect={elRect} /> : null}
         </div>
         <div ref={marqRef} className="ck2-marq" hidden />
         {dropping ? <div className="ck2-drop" aria-hidden="true" /> : null}
@@ -1718,7 +1783,10 @@ function Stage(props: CanvasStageProps) {
       </div>
 
       {hint ? <ToolHint>{hint}</ToolHint> : null}
-      <ZoomPill zoom={zoom} onFit={() => fit()} onZoomBy={zoomBy} onReset={() => zoomTo(1)} />
+      <div className="ck2-dock">
+        {dock}
+        <ZoomPill zoom={zoom} onFit={() => fit()} onZoomBy={zoomBy} onReset={() => zoomTo(1)} />
+      </div>
       {chrome}
       {ctx ? <CtxMenu x={ctx.x} y={ctx.y} items={ctx.items} onClose={() => setCtx(null)} /> : null}
     </div>
@@ -1728,6 +1796,49 @@ function Stage(props: CanvasStageProps) {
 /* ====================================================================================================
    pieces
    ==================================================================================================== */
+
+/** The others on the board. Each pointer is drawn in the person's colour with their name, at a steady size at any
+    zoom, and travels the way a hand does: it goes to something, rests there, goes to something else.
+    (There is no server behind this prototype, so the travelling is played: between the things that are on the board.) */
+function PeerCursors({ peers, world, rect }: { peers: Peer[]; world: RefObject<HTMLDivElement | null>; rect: (el: Element) => Rect }) {
+  const [at, setAt] = useState<Record<string, Point>>({});
+  const R = useRef(rect);
+  R.current = rect;
+  const ids = peers.map((p) => p.id).join(' ');
+  useEffect(() => {
+    const timers: number[] = [];
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const somewhere = (): Point | null => {
+      const els = [...(world.current?.querySelectorAll<HTMLElement>('[data-ck-node], [data-ck-obj], [data-ck-bounds]') ?? [])].filter((el) => el.offsetWidth > 0);
+      if (!els.length) return null;
+      const r = R.current(els[Math.floor(rnd() * els.length)]);
+      return { x: r.x + r.w * (0.2 + rnd() * 0.6), y: r.y + r.h * (0.2 + rnd() * 0.6) };
+    };
+    peers.forEach((p, i) => {
+      const go = () => {
+        if (!document.hidden) { const to = somewhere(); if (to) setAt((cur) => ({ ...cur, [p.id]: to })); }
+        timers[i] = window.setTimeout(go, 4200 + rnd() * 5200);
+      };
+      timers[i] = window.setTimeout(go, 900 + i * 700);
+    });
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids, world]);
+  return (
+    <div className="ck2-peers" aria-hidden="true">
+      {peers.map((p) => {
+        const to = at[p.id];
+        return to ? (
+          <span key={p.id} className="ck2-peer" style={{ translate: `${to.x}px ${to.y}px`, '--peer': p.color, '--peer-ink': p.ink } as CSSProperties}>
+            <svg viewBox="0 0 16 18" width="16" height="18"><path d="M2 1.5l11.4 7.9-5.3 1.1-2.7 5z" /></svg>
+            <b>{p.name}</b>
+          </span>
+        ) : null;
+      })}
+    </div>
+  );
+}
 
 /** what is being drawn, before it exists */
 function DrawGhost({ d }: { d: Drawing }) {

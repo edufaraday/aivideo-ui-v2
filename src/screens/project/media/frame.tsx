@@ -8,7 +8,7 @@ import type { Aspect } from '@/data/types';
 import { waveBars, type ConKind } from '../playground/model';
 
 /** width ÷ height of a shape (9:16 when unknown, the shape most of the work has) */
-export const arOf = (a?: Aspect): number => (a === '16:9' ? 16 / 9 : a === '4:5' ? 4 / 5 : a === '1:1' ? 1 : 9 / 16);
+export const arOf = (a?: Aspect): number => { const [w, h] = (a ?? '9:16').split(':').map(Number); return w > 0 && h > 0 ? w / h : 9 / 16; };
 
 /** what a still or a clip is expected to be: pictures come back square, clips keep the shape they were asked for */
 export const guessAr = (kind: 'video' | 'image' | 'audio', aspect?: Aspect): number => (kind === 'image' ? 1 : arOf(aspect));

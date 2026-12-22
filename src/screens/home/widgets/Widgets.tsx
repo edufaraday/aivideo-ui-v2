@@ -1,22 +1,21 @@
 /* Home · widgets (prefix wg-). Each person puts on their Home the few things they look at every day: a number day
-   by day (alone, or next to another one), a board, what is next for them, the ad account. Three sizes on one grid.
+   by day (alone, or next to another one), who made how much of it, a board, what is next for them. Three sizes on
+   one grid.
 
-   Adding one takes a sentence or two clicks: the pop-up shows the widget as it will be, and it changes as you say
-   or choose what it shows. A widget is dragged to another place, and its own menu resizes, edits or removes it.
-   AVA adds one when asked ("add renders per day next to comments to my Home"): it reads the sentence the same way
-   this pop-up does (ava/engine.ts, widgetFrom). */
-import { useEffect, useRef, useState } from 'react';
+   A widget is made by saying what you want to see (Maker.tsx): the sentence is read into a widget that follows the
+   platform's own rules for form, type and colour (generate.ts). One that needs a source nobody connected says so
+   and waits. A widget is dragged to another place, and its own menu changes, resizes or removes it. AVA adds one
+   when asked, reading the sentence the same way. */
+import { useEffect, useState } from 'react';
 import { actions, sel, useAppState } from '@/data/store';
-import type { Widget, WidgetSize } from '@/data/types';
-import { METRICS, type MetricId } from '@/data/metrics';
+import type { Widget } from '@/data/types';
 import { Icon } from '@/ui/Icon';
-import { AvaGlyph } from '@/ui/NavIcon';
-import { Dialog, Menu, Segmented } from '@/ui/parts';
+import { Menu } from '@/ui/parts';
 import { toast } from '@/ui/toast';
-import { widgetFrom } from '@/ava/engine';
 import { askAva } from '@/ava/ask';
 import { WidgetView } from './WidgetView';
-import { METRIC_GROUPS, nameOf, PERIODS, presets, questionOf, same, SIZES, type Draft } from './model';
+import { WidgetMaker } from './Maker';
+import { nameOf, questionOf, SIZES, type Draft } from './model';
 import './widgets.css';
 
 const DRAG = 'application/x-aivideo-widget';
@@ -59,7 +58,7 @@ export function Widgets({ onCustomize }: { onCustomize?: () => void }) {
           </span>
         </button>
       )}
-      <WidgetDialog open={!!dialog} editId={dialog?.id} onClose={() => setDialog(null)} />
+      <WidgetMaker open={!!dialog} editId={dialog?.id} onClose={() => setDialog(null)} />
     </section>
   );
 }
@@ -86,7 +85,7 @@ function Tile({ w, index, count, dragId, onDrag, onEdit }: { w: Widget; index: n
         align="end"
         width={220}
         items={[
-          { label: 'Edit', icon: 'edit', onSelect: onEdit },
+          { label: 'Change', icon: 'edit', onSelect: onEdit },
           'sep', { header: 'Size' },
           ...SIZES.map((z) => ({ label: z.label, hint: z.hint, checked: w.size === z.value, onSelect: () => actions.updateWidget(w.id, { size: z.value }) })),
           'sep',
@@ -99,123 +98,5 @@ function Tile({ w, index, count, dragId, onDrag, onEdit }: { w: Widget; index: n
         trigger={(p) => <button type="button" className="ib sm wg-more" {...p} aria-label={`More for ${name}`} title="Edit, resize, remove"><Icon name="more" /></button>}
       />
     </li>
-  );
-}
-
-/* ---------- the pop-up: say it or choose it, and watch it take shape ---------- */
-
-function WidgetDialog({ open, editId, onClose }: { open: boolean; editId?: string; onClose: () => void }) {
-  const s = useAppState();
-  const boards = sel.boards(s);
-  const editing = editId ? sel.home(s).widgets.find((x) => x.id === editId) : undefined;
-  const starts = presets(s);
-  const [draft, setDraft] = useState<Draft>(starts[0].draft);
-  const [say, setSay] = useState('');
-  const sayRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    setDraft(editing ? strip(editing) : starts[0].draft);
-    setSay('');
-  }, [open, editId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-  /** a sentence describes it: the preview follows what is typed */
-  const describe = (text: string) => {
-    setSay(text);
-    const w = widgetFrom(text.toLowerCase().replace(/\bcomments?\b/g, 'notes'), boards);
-    if (w) setDraft((d) => ({ ...w, size: d.kind === w.kind || w.kind !== 'metric' ? d.size : w.size }));
-  };
-  const save = () => {
-    // what a kind does not use does not stay on it
-    const w: Draft = draft.kind === 'metric' ? { kind: 'metric', size: draft.size, metric: draft.metric ?? 'delivered', ...(draft.compare && draft.compare !== draft.metric ? { compare: draft.compare } : null), days: draft.days ?? 7 }
-      : draft.kind === 'board' ? { kind: 'board', size: draft.size, boardId: draft.boardId ?? boards[0]?.id }
-      : { kind: draft.kind, size: draft.size };
-    if (editing) {
-      actions.updateWidget(editing.id, { metric: undefined, compare: undefined, days: undefined, boardId: undefined, ...w });
-    } else {
-      const id = actions.addWidget(w);
-      toast(`${nameOf(s, w)} is on your Home`, { action: { label: 'Undo', run: () => { actions.removeWidget(id); } } });
-    }
-    onClose();
-  };
-
-  const metricItems = (now: MetricId | undefined, pick: (id: MetricId) => void, skip?: MetricId) => METRIC_GROUPS.flatMap((g, i) => [
-    ...(i ? ['sep' as const] : []),
-    { header: g.group },
-    ...g.ids.filter((id) => id !== skip).map((id) => ({ label: METRICS[id].label, checked: id === now, onSelect: () => pick(id) })),
-  ]);
-  const word = (label: string) => (p: { onClick: () => void; 'aria-haspopup': 'menu'; 'aria-expanded': boolean; ref: (el: HTMLElement | null) => void }) => (
-    <button type="button" className="wgd-word" {...p}>{label}<Icon name="chevronDown" size={12} /></button>
-  );
-  const board = sel.board(s, draft.boardId) ?? boards[0];
-
-  return (
-    <Dialog
-      open={open} onClose={onClose} title={editing ? 'Edit widget' : 'Add a widget'} width={800}
-      footer={<>
-        <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-        <button type="button" className="btn pri" onClick={save}>{editing ? 'Done' : 'Add to Home'}</button>
-      </>}
-    >
-      <div className="wgd" onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); save(); } }}>
-        {!editing ? (
-          <label className="wgd-say">
-            <AvaGlyph size={18} />
-            <input ref={sayRef} autoFocus value={say} onChange={(e) => describe(e.target.value)} placeholder="Say what you want to see: renders per day next to comments, last 30 days" aria-label="Describe the widget" />
-          </label>
-        ) : null}
-
-        <div className="wgd-main">
-          <div className="wgd-stage" data-size={draft.size}>
-            <div className="wg wgd-live" data-size={draft.size} data-kind={draft.kind} aria-label="How it will look"><WidgetView w={draft} demo /></div>
-          </div>
-          <div className="wgd-set">
-            {draft.kind === 'metric' ? (
-              <p className="wgd-s">
-                Show{' '}
-                <Menu width={240} items={metricItems(draft.metric, (id) => set({ metric: id, ...(draft.compare === id ? { compare: undefined } : null) }))} trigger={word(METRICS[draft.metric ?? 'delivered'].label.toLowerCase())} />
-                {' '}each day, next to{' '}
-                <Menu
-                  width={240}
-                  items={[{ label: 'Nothing', checked: !draft.compare, onSelect: () => set({ compare: undefined }) }, 'sep', ...metricItems(draft.compare, (id) => set({ compare: id, ...(draft.size === 's' ? { size: 'm' as WidgetSize } : null) }), draft.metric)]}
-                  trigger={word(draft.compare ? METRICS[draft.compare].label.toLowerCase() : 'nothing')}
-                />
-                , over the last{' '}
-                <Menu width={160} items={PERIODS.map((x) => ({ label: x.label, checked: (draft.days ?? 7) === x.value, onSelect: () => set({ days: x.value }) }))} trigger={word(PERIODS.find((x) => x.value === (draft.days ?? 7))!.label)} />
-                .
-              </p>
-            ) : draft.kind === 'board' ? (
-              <p className="wgd-s">
-                Show where{' '}
-                <Menu width={240} items={boards.map((b) => ({ label: b.name, checked: b.id === board?.id, onSelect: () => set({ boardId: b.id }) }))} trigger={word(board?.name ?? 'a board')} />
-                {' '}stands.
-              </p>
-            ) : draft.kind === 'next' ? (
-              <p className="wgd-s">What is yours, soonest first.</p>
-            ) : (
-              <p className="wgd-s">The ad account over the last 7 days.</p>
-            )}
-            {draft.kind === 'metric' && draft.compare && draft.size === 's' ? <p className="wgd-note">A small widget shows one number. Choose Medium to see both.</p> : null}
-            <div className="wgd-size">
-              <span className="label">Size</span>
-              <Segmented size="sm" label="Size" value={draft.size} onChange={(v) => set({ size: v })} options={SIZES.map((z) => ({ value: z.value, label: z.label }))} />
-            </div>
-          </div>
-        </div>
-
-        {!editing ? (
-          <div className="wgd-starts">
-            <span className="label">Or start from one of these</span>
-            <ul>
-              {starts.map((p) => (
-                <li key={p.title}>
-                  <button type="button" className="wgd-start" aria-pressed={same(p.draft, draft)} title={p.say} onClick={() => { setDraft(p.draft); setSay(''); }}>{p.title}</button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </div>
-    </Dialog>
   );
 }

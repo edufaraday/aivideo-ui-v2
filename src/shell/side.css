@@ -32,6 +32,8 @@ h2.side-word { cursor: default; }
 /* a narrow window: the panel lies over the work instead of taking a column from it */
 @media (max-width: 1099px) {
   .side { position: absolute; z-index: 40; right: 0; top: var(--topbar-h); bottom: 0; width: min(var(--side-w), calc(100vw - 56px)); box-shadow: -24px 0 60px rgb(0 0 0 / .35); }
+  /* in a project it lies over the room, and stands on the Editor's floor like everything else */
+  .prj-room > .side { top: 0; }
 }
 @media (max-width: 760px) { .side, .side-toggle { display: none; } }
 

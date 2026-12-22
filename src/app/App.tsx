@@ -18,6 +18,7 @@ import { KeepHost } from '@/screens/library/Keep';
 import { SaveFormatDialog } from '@/formats/SaveFormatDialog';
 import { Home } from '@/screens/home/Home';
 import { Projects } from '@/screens/projects/Projects';
+import { OrgContext } from '@/screens/context/OrgContext';
 import { ProjectScreen } from '@/screens/project/ProjectScreen';
 import { Share } from '@/screens/share/Share';
 import { useFlow } from '@/flow/flow';
@@ -85,6 +86,7 @@ export function App() {
   else if (path === '/' || RETIRED(path)) screen = <Home />;
   else if (path === '/projects') screen = <Projects />;
   else if ((m = match('/c/:id', path))) screen = <TalkScreen key={m.id === 'new' ? 'new' : 'talk'} id={m.id} />;
+  else if (path === '/context') screen = <OrgContext />;
   else if (path === '/tasks') screen = <TasksHome />;
   else if ((m = match('/tasks/:id', path))) screen = <BoardScreen id={m.id} />;
   else if (path === '/library' || path === '/library/canvas') screen = <LibraryFront />;

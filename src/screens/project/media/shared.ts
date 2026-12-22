@@ -3,8 +3,9 @@ import type { Project } from '@/data/types';
 import type { ConKind } from '../playground/model';
 import type { Where } from './place';
 
-export type PromptRef = { id: string; name: string; thumb?: string };
-export type PromptPrefill = { kind?: ConKind; prompt?: string; model?: string };
+/** something a take follows: a picture (when no type is given), a clip or a sound */
+export type PromptRef = { id: string; name: string; thumb?: string; type?: 'image' | 'video' | 'audio' };
+export type PromptPrefill = { kind?: ConKind; prompt?: string; model?: string; /** the picture the shot starts on */ first?: PromptRef };
 export type PromptApi = {
   prefill: (x: PromptPrefill) => void;
   focus: () => void;

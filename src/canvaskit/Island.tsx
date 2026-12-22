@@ -7,8 +7,10 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/ui/Icon';
+import { Switch } from '@/ui/parts';
 import { SHAPES, STAMPS, clamp, type LineKind, type ShapeKind, type StampKind } from './board';
 import { CkIcon } from './icons';
+import { SETTING_ROWS, canvasSettings, useCanvasSettings } from './settings';
 import { useValue, type Value } from './value';
 import './canvaskit.css';
 
@@ -324,14 +326,56 @@ export function Island({
 }
 
 /* ====================================================================================================
-   zoom pill (bottom right): Fit, −, %, +
+   the view, bottom right: the gear with the canvas's four switches, then Fit, −, %, +
    ==================================================================================================== */
+
+/** The gear and what it holds. The four things a person sets about a canvas, each a switch, all in sight at once:
+    nothing to learn, nothing to confirm. A press anywhere else, or Esc, puts it away. */
+function SettingsButton() {
+  const [open, setOpen] = useState(false);
+  const st = useCanvasSettings();
+  const wrap = useRef<HTMLSpanElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault(); e.stopPropagation();
+      setOpen(false);
+      btn.current?.focus({ preventScroll: true });
+    };
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('keydown', key, true);
+    return () => { document.removeEventListener('pointerdown', down, true); document.removeEventListener('keydown', key, true); };
+  }, [open]);
+  return (
+    <span className="ck2-set-w" ref={wrap}>
+      <button
+        ref={btn} type="button" className="ck2-zb" aria-label="Canvas settings" data-tip={open ? '' : 'Canvas settings'}
+        aria-haspopup="dialog" aria-expanded={open} onPointerDown={keepCanvasFocus} onClick={() => setOpen(!open)}
+      ><CkIcon name="settings" /></button>
+      {open ? (
+        <div className="ck2-set" role="dialog" aria-label="Canvas settings">
+          {SETTING_ROWS.map(({ key, label }) => (
+            <label key={key} className="ck2-set-r">
+              <span>{label}</span>
+              <Switch checked={st[key]} onChange={(v) => canvasSettings.set({ [key]: v })} label={label} />
+            </label>
+          ))}
+        </div>
+      ) : null}
+    </span>
+  );
+}
 
 export function ZoomPill({ zoom, onFit, onZoomBy, onReset }: { zoom: Value; onFit: () => void; onZoomBy: (f: number) => void; onReset: () => void }) {
   const pct = useValue(zoom);
   return (
-    <div className="ck2-zoom" role="group" aria-label="Zoom">
+    <div className="ck2-zoom" role="group" aria-label="View">
+      <SettingsButton />
       <button type="button" className="ck2-zb" aria-label="Fit to content" title="Fit  ⌘0" onPointerDown={keepCanvasFocus} onClick={onFit}><CkIcon name="fit" /></button>
+      <i className="ck2-zsep" aria-hidden="true" />
       <button type="button" className="ck2-zb" aria-label="Zoom out" title="Zoom out  ⌘−" onPointerDown={keepCanvasFocus} onClick={() => onZoomBy(0.8)} disabled={pct <= 10}><CkIcon name="minus" /></button>
       <button type="button" className="ck2-zoom-pct mono" aria-label={`Zoom ${pct}%. Reset to 100%`} title="Reset to 100%  ⇧0" onPointerDown={keepCanvasFocus} onClick={onReset}>{pct}%</button>
       <button type="button" className="ck2-zb" aria-label="Zoom in" title="Zoom in  ⌘+" onPointerDown={keepCanvasFocus} onClick={() => onZoomBy(1.25)} disabled={pct >= 200}><CkIcon name="plus" /></button>

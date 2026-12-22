@@ -29,7 +29,9 @@ const column = (x: number, y: number, w: number, base: number) => {
   return `M${x} ${base}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${base}Z`;
 };
 
-export function DayChart({ id, values, active, onActive, height, labels, name }: {
+export function DayChart({ id, values, active, onActive, height, labels, name, line }: {
+  /** a count drawn as a line: asked for when the trend matters more than each day */
+  line?: boolean;
   id: MetricId;
   values: number[];
   /** the day in question: under the pointer, or reached with the arrow keys */
@@ -47,7 +49,7 @@ export function DayChart({ id, values, active, onActive, height, labels, name }:
   const axis = labels && width / n >= 11 ? 16 : 0;
   const plot = height - axis;
   const band = n ? width / n : 0;
-  const counts = METRICS[id].sum;
+  const counts = METRICS[id].sum && !line;
   const today = n - 1;
 
   const key = (e: KeyboardEvent) => {
@@ -66,19 +68,19 @@ export function DayChart({ id, values, active, onActive, height, labels, name }:
       marks = values.map((v, i) => {
         const h = v > 0 ? Math.max(2, (v / max) * (plot - 3)) : 0;
         const x = i * band + (band - bw) / 2;
-        return h ? <path key={i} className={`wg-col${i === active ? ' is-on' : i === today ? ' is-now' : ''}`} d={column(Math.round(x * 2) / 2, plot - h, bw, plot)} /> : null;
+        return h ? <path key={i} className={`wg-col${i === active ? ' is-on' : i === today ? ' is-now' : ''}`} style={{ animationDelay: `${Math.min(i * (360 / n), 360).toFixed(0)}ms` }} d={column(Math.round(x * 2) / 2, plot - h, bw, plot)} /> : null;
       });
     } else {
       const lo = Math.min(...values), hi = Math.max(...values);
       const pad = (hi - lo || 1) * 0.28;
       const y = (v: number) => 6 + (1 - (v - (lo - pad)) / (hi - lo + 2 * pad)) * (plot - 12);
       const x = (i: number) => i * band + band / 2;
-      const line = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+      const path = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
       const at = active ?? today;
       marks = (
         <>
-          <path className="wg-wash" d={`${line}L${x(today).toFixed(1)} ${plot}L${x(0).toFixed(1)} ${plot}Z`} />
-          <path className="wg-line" d={line} />
+          <path className="wg-wash" d={`${path}L${x(today).toFixed(1)} ${plot}L${x(0).toFixed(1)} ${plot}Z`} />
+          <path className="wg-line" d={path} pathLength={1} />
           {active !== null ? <line className="wg-cross" x1={x(active)} x2={x(active)} y1={2} y2={plot} /> : null}
           <circle className={`wg-dot${active !== null ? ' is-on' : ''}`} cx={x(at)} cy={y(values[at])} r={4} />
         </>

@@ -15,6 +15,8 @@ import { openCommandK } from './events';
 import { side, useSide } from './side';
 import { NameBoard } from '@/screens/tasks/Tasks';
 import { DropHint, useOver, zone } from '@/screens/library/drops';
+import { toast } from '@/ui/toast';
+import { OrgSettings, WhatsNew, orgKnows } from './OrgSettings';
 import './nav.css';
 
 /* ---------- over the work: look (hover) or keep (click) ---------- */
@@ -66,6 +68,8 @@ export function Sidebar() {
   const atEdge = useRef(false);
   const me = sel.me(s);
   const studio = s.viewer.role === 'studio';
+  const [settings, setSettings] = useState(false);
+  const [news, setNews] = useState(false);
   const inProject = path.startsWith('/p/');
   const docked = !inProject && !s.sidebarCollapsed;
   const ws = sel.workspace(s);
@@ -190,14 +194,25 @@ export function Sidebar() {
             placement="top"
             width={248}
             items={[
-              { header: 'Team' },
-              // the demo's people: each one opens on their own Home, with what is theirs
-              ...VIEWERS.map((id) => {
-                const x = sel.person(s, id);
-                return { label: x.short, hint: x.title, checked: s.viewer.personId === id, onSelect: () => { actions.viewAs(id); navigate('/'); } };
-              }),
+              ...(studio ? [
+                { label: 'Organization context', icon: 'context', hint: orgKnows(s) ? String(orgKnows(s)) : undefined, onSelect: () => navigate(routes.context()) },
+                { label: 'Organization settings', icon: 'settings', onSelect: () => setSettings(true) },
+                'sep' as const,
+              ] : []),
+              { label: 'What’s new', icon: 'sparkle', onSelect: () => setNews(true) },
+              { label: 'Terms and conditions', icon: 'doc', onSelect: () => window.open('https://aivideo.com/terms', '_blank', 'noopener') },
+              { label: 'Privacy policy', icon: 'lock', onSelect: () => window.open('https://aivideo.com/privacy', '_blank', 'noopener') },
               'sep',
-              { label: 'Reset the demo', icon: 'history', onSelect: () => { actions.resetDemo(); side.reset(); navigate('/'); } },
+              // the demo's people: each one opens on their own Home, with what is theirs
+              { label: 'Demo', icon: 'users', items: [
+                ...VIEWERS.map((id) => {
+                  const x = sel.person(s, id);
+                  return { label: x.short, hint: x.title, checked: s.viewer.personId === id, onSelect: () => { actions.viewAs(id); navigate('/'); } };
+                }),
+                'sep' as const,
+                { label: 'Reset the demo', icon: 'history', onSelect: () => { actions.resetDemo(); side.reset(); navigate('/'); } },
+              ] },
+              { label: 'Log out', icon: 'arrowRight', onSelect: () => toast('There are no accounts in this prototype') },
             ]}
             trigger={(p) => (
               <button type="button" className="sb-i sb-me" {...p} aria-label={`${me.name}, account and view`}>
@@ -209,6 +224,8 @@ export function Sidebar() {
         </div>
       </nav>
       <DropHint />
+      <OrgSettings open={settings} onClose={() => setSettings(false)} />
+      <WhatsNew open={news} onClose={() => setNews(false)} />
     </>
   );
 }

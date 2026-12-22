@@ -106,7 +106,7 @@ function storyboard(prompt: string): { scenes: Scene[]; arc: string } {
   return { scenes: beats.map((caption, i) => ({ title: `Scene ${i + 1}`, caption })), arc };
 }
 
-const RATIO: Record<Aspect, number> = { '9:16': 9 / 16, '16:9': 16 / 9, '1:1': 1, '4:5': 4 / 5 };
+const RATIO: Record<Aspect, number> = { '9:16': 9 / 16, '16:9': 16 / 9, '1:1': 1, '4:5': 4 / 5, '4:3': 4 / 3, '3:4': 3 / 4, '21:9': 21 / 9 };
 
 interface Plan { cols: number; rows: number; w: number; h: number; gapX: number; gapY: number; width: number; height: number }
 

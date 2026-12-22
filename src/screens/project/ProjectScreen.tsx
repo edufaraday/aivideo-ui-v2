@@ -10,11 +10,11 @@ import { lastPlace, Link, navigate, routes, setQuery, useLocation } from '@/app/
 import { rememberView } from '@/app/open';
 import { Icon } from '@/ui/Icon';
 import { Menu } from '@/ui/parts';
-import { copyText, toast } from '@/ui/toast';
+import { toast } from '@/ui/toast';
 import { NavIcon } from '@/ui/NavIcon';
 import { NavToggle } from '@/shell/Sidebar';
 import { SidePanel, SideToggle } from '@/shell/SidePanel';
-import { TaskChip } from '@/screens/tasks/Tasks';
+import { BoardControl } from './BoardControl';
 import { side, useSide } from '@/shell/side';
 import { openSaveFormat } from '@/shell/events';
 import { usePhone } from '@/ava/AvaPanel';
@@ -36,6 +36,8 @@ export function ProjectScreen({ id, view }: { id: string; view: ProjectViewName 
   const s = useAppState();
   const p = sel.project(s, id);
   const phone = usePhone();
+  /** the floor of the Editor: the timeline stands here, across the whole window, under the frame and the chat alike */
+  const [floor, setFloor] = useState<HTMLDivElement | null>(null);
 
   // every project opens on the work: the timeline and the media panel come when they are called
   useEffect(() => { if (p) { actions.touchRecent(p.id); actions.setTimelineOpen(false); } }, [p?.id]);
@@ -56,8 +58,12 @@ export function ProjectScreen({ id, view }: { id: string; view: ProjectViewName 
     <div className="prj">
       <ProjectTopBar project={p} view={view} />
       {desk && view === 'video' ? <RenderLinks project={p} /> : null}
-      <div className="prj-body">{view === 'doc' ? <DocView project={p} /> : view === 'canvas' ? <CanvasView project={p} /> : desk ? <Editor project={p} /> : <VideoView project={p} mode="app" />}</div>
-      {!phone && s.viewer.role !== 'guest' ? <SidePanel projectId={p.id} /> : null}
+      {/* the room: the work, and the chat beside it. Under both, in the Editor, the floor. */}
+      <div className="prj-room">
+        <div className="prj-body">{view === 'doc' ? <DocView project={p} /> : view === 'canvas' ? <CanvasView project={p} /> : desk ? <Editor project={p} floor={floor} /> : <VideoView project={p} mode="app" />}</div>
+        {!phone && s.viewer.role !== 'guest' ? <SidePanel projectId={p.id} /> : null}
+      </div>
+      {desk && view === 'video' ? <div className="prj-floor" ref={setFloor} /> : null}
     </div>
   );
 }
@@ -93,7 +99,6 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
   const latest = versions[versions.length - 1];
   const [sharing, setSharing] = useState(false);
   const [context, setContext] = useState(false);
-  const [editing, setEditing] = useState(false);
   const desk = studio && !phone;
   /** what Download gives: in the Editor the latest render of the timeline on screen, elsewhere the project's newest */
   const newest = view === 'video' ? sel.latest(s, p.id, tl?.id) : [...s.versions].filter((x) => x.projectId === p.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
@@ -101,7 +106,6 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
   /** what this project knows, with what its folder knows for it */
   const ctxCount = contextCount(s, p.id) + contextCount(s, sel.folder(s, p.folderId)?.id);
   const renderCount = s.versions.filter((x) => x.projectId === p.id).length;
-  const titleRef = useRef<HTMLInputElement>(null);
   const dirs = sel.directions(s, p.id);
   const doc = sel.doc(s, p.id);
   const snap = doc?.history.find((h) => h.id === query.get('h'));
@@ -115,7 +119,6 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
     slideTo(to === 'doc' ? routes.doc(p.id) : to === 'canvas' ? routes.canvas(p.id) : routes.project(p.id), order[to] > order[view] ? 'fwd' : 'back');
   };
 
-  useEffect(() => { if (editing) titleRef.current?.select(); }, [editing]);
   useEffect(() => {
     if (!studio) return;
     const on = () => setContext(true);
@@ -129,21 +132,11 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
         {/* a computer: the navigation comes over the work. A phone has no column, so it has a way back. */}
         <NavToggle />
         <Link to={back} className="ib ptb-back" aria-label={back === '/' ? 'Back to Home' : 'Back'} title={back === '/' ? 'Home' : back === '/projects' ? 'Projects' : 'Back'}><Icon name="chevronLeft" /></Link>
-        {editing && studio ? (
-          <input
-            ref={titleRef}
-            className="ptb-title-in"
-            defaultValue={p.title}
-            aria-label="Project title"
-            onBlur={(e) => { actions.renameProject(p.id, e.currentTarget.value); setEditing(false); }}
-            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setEditing(false); }}
-          />
-        ) : (
-          <h1 className="ptb-title ellipsis" onDoubleClick={() => studio && setEditing(true)} title={studio ? 'Double-click to rename' : p.title}>{p.title.trim() || 'Untitled'}</h1>
-        )}
-        {/* a project that is a task says where it stands, and moves from here. Nothing else stands beside the name:
-            the comments come with the pencil, the renders live at the timeline's foot and in the menu. */}
-        {desk ? <TaskChip project={p} /> : null}
+        {/* the name is written where it stands: one click, and it is a field */}
+        {studio ? <Title project={p} /> : <h1 className="ptb-title ellipsis" title={p.title}>{p.title.trim() || 'Untitled'}</h1>}
+        {/* where the project stands: its board and its column, in one control. A project on no board offers one here.
+            Nothing else stands beside the name. */}
+        {desk ? <BoardControl project={p} /> : null}
         {!desk && view === 'video' && versions.length ? (
           <Menu
             width={340}
@@ -205,18 +198,10 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
               { label: 'Project context', icon: 'context', hint: ctxCount ? String(ctxCount) : undefined, onSelect: () => setContext(true) },
               'sep' as const,
             ] : []),
-            // a project becomes a task by being put on a board; nothing else changes
-            ...(studio && !(p.task && sel.board(s, p.task.boardId)) && sel.boards(s).length ? [
-              { header: 'Make it a task on' } as const,
-              ...sel.boards(s).map((b) => ({ label: b.name, icon: 'board', onSelect: () => { actions.moveTask(p.id, b.id, b.columns[0].id); toast(`On ${b.name}, in ${b.columns[0].name}`, { action: { label: 'Open the board', run: () => navigate(routes.tasks(b.id)) } }); } })),
-              'sep' as const,
-            ] : []),
             { label: sel.isPinned(s, p.id) ? 'Unpin' : 'Pin for me', icon: 'pin', onSelect: () => actions.togglePin(p.id) },
             { label: sel.isFavorite(s, p.id) ? 'Remove from favourites' : 'Add to favourites', icon: 'star', onSelect: () => actions.toggleFavorite(p.id) },
             // what worked once is worth making again: the project becomes a template on Home
             ...(studio && (p.versionIds.length || p.poster) ? [{ label: 'Save as a template', icon: 'copy', onSelect: () => openSaveFormat(p.id, view === 'video' ? tl?.id : undefined) }] : []),
-            'sep',
-            { label: 'Copy project ID', icon: 'copy', hint: p.id, onSelect: () => void copyText(p.id, 'Project ID copied') },
             ...(studio ? ['sep' as const, {
               label: 'Delete project', icon: 'trash', danger: true,
               onSelect: () => {
@@ -249,5 +234,35 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
       {studio ? <FolderContextHost /> : null}
       {studio ? <RendersDialog project={p} /> : null}
     </header>
+  );
+}
+
+/** The project's name, at the top left. One click and it is a field, in the same place and the same letters: Enter
+    or a click elsewhere keeps what was written, Esc leaves it as it was. */
+function Title({ project: p }: { project: Project }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(p.title);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (!editing) setText(p.title); }, [p.title, editing]);
+  useEffect(() => { if (editing) ref.current?.select(); }, [editing]);
+  const name = p.title.trim() || 'Untitled';
+  if (!editing) {
+    return (
+      <h1 className="ptb-title is-field">
+        <button type="button" className="ptb-name" onClick={() => setEditing(true)} aria-label={`${name}. Rename the project`} title="Rename">
+          <span className="ellipsis">{name}</span>
+        </button>
+      </h1>
+    );
+  }
+  const keep = () => { const v = text.trim(); if (v && v !== p.title) actions.renameProject(p.id, v); setEditing(false); };
+  return (
+    <span className="ptb-title ptb-name-w" data-v={text || ' '}>
+      <input
+        ref={ref} className="ptb-name-in" value={text} aria-label="Project name" spellCheck={false} autoComplete="off"
+        onChange={(e) => setText(e.target.value)} onBlur={keep}
+        onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setText(p.title); setEditing(false); } }}
+      />
+    </span>
   );
 }

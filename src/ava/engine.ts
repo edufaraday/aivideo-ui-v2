@@ -4,6 +4,8 @@
 
    Streaming text lives here, outside the app store, so a reply that types itself out re-renders one message,
    not the whole app. It is written to the store once, when the sentence is finished. */
+import { generate as widgetOf, needsOf } from '@/screens/home/widgets/generate';
+import { integration, isConnected } from '@/data/integrations';
 import { useSyncExternalStore } from 'react';
 import { actions, docText, fmtAgoLong, fmtDue, fmtTime, getState, KIND_LABEL, sel } from '@/data/store';
 import { media, POOLS } from '@/data/seed';
@@ -1211,7 +1213,7 @@ async function startProject(c: Ctx) {
   const kind: ProjectKind = /\b(ugc|creator)\b/.test(L) ? 'ugc' : /\b(explainer|lesson)\b/.test(L) ? 'explainer' : /\b(concept|key ?art|directions?)\b/.test(L) ? 'concept' : 'ad';
   const kindWord: Partial<Record<ProjectKind, string>> = { ugc: 'creator UGC', explainer: 'explainer', concept: 'concept', ad: 'ad', podcast: 'podcast' };
   const aspect: Aspect = /16:9|landscape|youtube|\bwide\b/.test(L) ? '16:9' : /1:1|square/.test(L) ? '1:1' : /4:5/.test(L) ? '4:5' : '9:16';
-  const shape: Record<Aspect, string> = { '9:16': 'vertical', '16:9': 'landscape', '1:1': 'square', '4:5': 'portrait' };
+  const shape: Record<Aspect, string> = { '9:16': 'vertical', '16:9': 'landscape', '1:1': 'square', '4:5': 'portrait', '4:3': 'classic', '3:4': 'tall', '21:9': 'cinema' };
   const subject = product?.name;
   const length = secs ? `${secs}-second ` : '';
   const title = subject ? `${subject}: ${length}${kindWord[kind] ?? 'video'}` : cap(`${length}${kindWord[kind] ?? 'video'}`);
@@ -1422,18 +1424,9 @@ const METRIC_WORDS: [MetricId, RegExp][] = [
   ['cpa', /\bcpa\b|\bcost per\b/],
 ];
 
-/** the widget a sentence asks for */
-export function widgetFrom(lower: string, boards: Board[]): Omit<Widget, 'id'> | null {
-  const days: 7 | 14 | 30 = /\b(30|thirty) days\b|\bmonth\b/.test(lower) ? 30 : /\b(14|fourteen) days\b|\btwo weeks\b|\bfortnight\b/.test(lower) ? 14 : 7;
-  const found = METRIC_WORDS.map(([id, re]) => ({ id, at: lower.search(re) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at);
-  // "comments resolved" is one thing, not comments and resolved
-  const ids = found.map((x) => x.id).filter((id, i, a) => !(id === 'comments' && a.includes('resolved') && !/\bnotes? (?:received|left|in)\b|\breceived\b/.test(lower)) && a.indexOf(id) === i);
-  if (ids.length) return { kind: 'metric', size: 'm', metric: ids[0], ...(ids[1] ? { compare: ids[1] } : null), days };
-  if (/\bad account\b|\bads?\b|\bmeta\b/.test(lower)) return { kind: 'ads', size: 'm' };
-  const board = [...boards].sort((a, b) => b.name.length - a.name.length).find((b) => lower.includes(b.name.toLowerCase()));
-  if (board || /\b(?:board|pipeline|production|kanban)\b/.test(lower)) return boards.length ? { kind: 'board', size: 'm', boardId: (board ?? boards[0]).id } : null;
-  if (/\b(?:up next|what's next|next|my tasks|to.?dos?|due|mine)\b/.test(lower)) return { kind: 'next', size: 'm' };
-  return null;
+/** the widget a sentence asks for (read the same way Home's own widget maker reads it) */
+export function widgetFrom(lower: string, _boards: Board[]): Omit<Widget, 'id'> | null {
+  return widgetOf(lower, getState())?.draft ?? null;
 }
 
 async function addToHome(c: Ctx) {
@@ -1445,14 +1438,16 @@ async function addToHome(c: Ctx) {
   const what = w.kind === 'metric'
     ? `**${METRICS[w.metric!].label}** per day${w.compare ? `, next to **${METRICS[w.compare].label.toLowerCase()}**` : ''}, over the last ${w.days} days`
     : w.kind === 'ads' ? 'the **ad account**: spend, ROAS and the creative carrying it'
+    : w.kind === 'rank' ? `**${METRICS[w.metric!].label}** by person, over the last ${w.days} days`
     : w.kind === 'board' ? `**${sel.board(s, w.boardId)?.name ?? 'the board'}**, column by column`
     : '**Up next**: what is yours, by day';
   if (same) return answer(c, `That one is already on your Home: ${what}.`, { link: { label: 'Open Home', to: routes.home() } });
   await step(c.run, 'edit', 'Adding a widget to your Home', 'Added a widget to your Home', { ms: jitter(450, 700) });
   ensureAlive(c.run);
   const id = actions.addWidget(w);
+  const waits = needsOf(getState(), w);
   undoers.set(c.run.thread, { what: 'Your Home', run: () => { actions.removeWidget(id); } });
-  await answer(c, `It is on your Home: ${what}.${w.kind === 'metric' && !w.compare ? ' Ask for a second number and I will stand it beside this one.' : ''}${w.kind === 'ads' || (w.kind === 'metric' && METRICS[w.metric!].group === 'Ad account') ? ` ${SAMPLE}` : ''}\n\nIts size and what it shows change from the widget itself.`, {
+  await answer(c, `It is on your Home: ${what}.${w.kind === 'metric' && !w.compare ? ' Ask for a second number and I will stand it beside this one.' : ''}${waits.length ? ` It is waiting for **${waits.map((i) => integration(i).name).join(' and ')}**: connect it from the widget and it fills in.` : ''}\n\nIts size and what it shows change from the widget itself.`, {
     link: { label: 'Open Home', to: routes.home() },
     suggestions: ['Undo that'],
   });
@@ -1520,6 +1515,13 @@ const SAMPLE = 'These are sample numbers: the Meta Ads connection is not set up 
 async function adAccount(c: Ctx) {
   const s = getState();
   const ws = sel.workspace(s);
+  /* nothing is said about a source that is not connected */
+  if (!isConnected(s, 'meta')) {
+    return answer(c, 'I cannot see the ad account yet: **Meta Ads** is not connected. Connect it once for the organization and I can read the spend, the results and which videos carry them.', {
+      link: { label: 'Connect Meta Ads', to: '/context?tab=integrations&at=meta' },
+      suggestions: ['How is the team doing this week?', 'What needs me today?'],
+    });
+  }
   await step(c.run, 'search', 'Reading the ad account', 'Read 7 days of the ad account', { ms: jitter(700, 1000), detail: 'Sample numbers' });
   const f = (id: Parameters<typeof series>[0]) => figure(id, series(id, 7, ws.id));
   const wk = (id: Parameters<typeof series>[0]) => `${fmtChange(change(id, 7, ws.id))} on the week before`;
@@ -1583,7 +1585,7 @@ function specFrom(c: Ctx) {
   const kind: ProjectKind = /\b(ugc|creator)\b/.test(L) ? 'ugc' : /\b(explainer|lesson)\b/.test(L) ? 'explainer' : /\b(concept|key ?art|directions?)\b/.test(L) ? 'concept' : 'ad';
   const kindWord: Partial<Record<ProjectKind, string>> = { ugc: 'creator UGC', explainer: 'explainer', concept: 'concept', ad: 'ad', podcast: 'podcast' };
   const aspect: Aspect = /16:9|landscape|youtube|\bwide\b/.test(L) ? '16:9' : /1:1|square/.test(L) ? '1:1' : /4:5/.test(L) ? '4:5' : '9:16';
-  const shape: Record<Aspect, string> = { '9:16': 'vertical', '16:9': 'landscape', '1:1': 'square', '4:5': 'portrait' };
+  const shape: Record<Aspect, string> = { '9:16': 'vertical', '16:9': 'landscape', '1:1': 'square', '4:5': 'portrait', '4:3': 'classic', '3:4': 'tall', '21:9': 'cinema' };
   const length = secs ? `${secs}-second ` : '';
   const word = kindWord[kind] ?? 'video';
   const title = product ? `${product.name}: ${length}${word}` : cap(`${length}${word}`);
@@ -1641,13 +1643,13 @@ export function freeStarters(s: State, place?: Place): string[] {
   if (place?.kind === 'library') {
     const lib = sel.libraryById(s, place.id);
     const waiting = lib ? planOrganize(s, lib.id)?.count ?? 0 : 0;
-    return [waiting ? 'Organize everything in this folder' : 'Is this folder in order?', 'How is the ad account doing this week?', 'What needs me today?'];
+    return [waiting ? 'Organize everything in this folder' : 'Is this folder in order?', isConnected(s, 'meta') ? 'How is the ad account doing this week?' : 'How is the team doing this week?', 'What needs me today?'];
   }
   if (place?.kind === 'board') {
     const other = teamOf(s.people).find((x) => x.id !== s.viewer.personId);
     return ['Where does this board stand?', 'Who has what on this board?', `Create a task for ${other?.short ?? 'me'} to cut a 15-second teaser by Friday`];
   }
-  return ['How is the ad account doing this week?', 'How is the team doing this week?', 'What needs me today?', 'Organize what I just uploaded'];
+  return [...(isConnected(s, 'meta') ? ['How is the ad account doing this week?'] : []), 'How is the team doing this week?', 'What needs me today?', 'Organize what I just uploaded'];
 }
 
 /* ====================================================================================================

@@ -105,3 +105,17 @@ export function shareOut(total: number, ids: string[], seed: string): Record<str
   ids.forEach((id, i) => { const n = i === ids.length - 1 ? left : Math.min(left, Math.round((total * w[i]) / all)); out[id] = n; left -= n; });
   return out;
 }
+
+/** A count over a period, split among people: who made how much of it. The same sample wherever it is read, and
+    the parts always add up to the period's figure. */
+export function byPerson(id: MetricId, days: number, ws: string, people: string[]): number[] {
+  const total = Math.round(figure(id, series(id, days, ws)));
+  if (!people.length) return [];
+  const w = people.map((p) => 0.35 + rand(`${ws}:${id}:${p}`));
+  const sum = w.reduce((a, b) => a + b, 0);
+  const raw = w.map((x) => (x / sum) * total);
+  const out = raw.map(Math.floor);
+  let left = total - out.reduce((a, b) => a + b, 0);
+  raw.map((x, i) => ({ i, r: x - Math.floor(x) })).sort((a, b) => b.r - a.r).forEach(({ i }) => { if (left > 0) { out[i]++; left--; } });
+  return out;
+}

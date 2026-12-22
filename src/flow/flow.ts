@@ -186,6 +186,8 @@ export interface StartOpts {
   title?: string;
   blocks?: Parameters<typeof actions.createProject>[0]['blocks'];
   members?: string[];
+  /** what the sentence pointed at ("/"): it becomes the first thing the project knows */
+  refs?: Parameters<typeof actions.createProject>[0]['refs'];
   /** called once the flow has settled (the dashboard is gone) / once Esc has put everything back */
   onSettle?: () => void;
   onCancel?: () => void;
@@ -496,7 +498,7 @@ function mount(r: Run) {
     const brief = r.o.brief ?? r.o.prompt;
     const id = actions.createProject({
       title: r.o.title ?? r.analysis.title, kind: hero?.kind ?? 'ad', aspect: hero?.aspect, brief: r.view === 'canvas' && brief.trim() === r.o.prompt ? '' : brief,
-      canvas: r.view === 'canvas' || !!hero?.canvas, poster: r.o.poster, members: r.o.members,
+      canvas: r.view === 'canvas' || !!hero?.canvas, poster: r.o.poster, members: r.o.members, refs: r.o.refs,
       // the page keeps what was said, whichever view the project opens in
       blocks: r.o.blocks ?? (r.o.prompt ? [{ type: 'p', html: docHtml(r.o.prompt) }] : undefined),
     });

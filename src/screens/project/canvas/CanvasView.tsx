@@ -16,12 +16,13 @@ import { actions, docText, fmtAgo, fmtDue, getState, KIND_LABEL, sel, useAppStat
 import type { Direction, DocBlock, LibraryItem, Project, State, Version } from '@/data/types';
 import { Link, navigate, routes, setQuery, useLocation, siteRoot } from '@/app/router';
 import { openChat } from '@/shell/side';
+import { chatPeople } from '@/ava/Chat';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
 import { Avatar, AvatarStack } from '@/ui/parts';
 import { copyText, toast } from '@/ui/toast';
 import {
-  CanvasStage, isObjKey, KIND_NAME, objLabel, roughRect, uid, union, useCkSelected,
+  CanvasStage, ClipOver, isObjKey, KIND_NAME, objLabel, roughRect, uid, union, useCkSelected,
   type BoardObject, type CanvasStageHandle, type ImageObj, type LayerEntry, type MenuEntry, type Rect,
 } from '@/canvaskit';
 import { AssetsDrawer, mediaPanelId, useProjectAssets, type AssetRef, type DrawerAsset } from '../AssetsDrawer';
@@ -442,11 +443,11 @@ function Canvas({ project }: { project: Project }) {
     let a: AssetRef;
     try { a = JSON.parse(raw) as AssetRef; } catch { return; }
     if (a.kind === 'audio') { toast('Sound can’t go on the canvas. Add it to the timeline in the Editor.'); return; }
-    // a clip shows its still; an image shows itself (an <img> can't draw a video file)
+    // a clip lies on the board as its still, and plays over it (Canvas settings say when); an image shows itself
     const src = a.kind === 'video' ? a.poster : a.src || a.poster;
     if (!src) { toast('This clip has no still to show on the canvas yet'); return; }
     // the image learns its own proportions when it loads
-    stage.current?.addImage({ src, name: a.name, w: a.kind === 'video' ? 220 : 280 }, at);
+    stage.current?.addImage({ src, name: a.name, w: a.kind === 'video' ? 220 : 280, ...(a.kind === 'video' && a.src ? { video: a.src } : {}) }, at);
   }, []);
 
   // A toggles the media panel, as before
@@ -481,6 +482,7 @@ function Canvas({ project }: { project: Project }) {
 
   /* ---------- search (/): what doesn't match fades, the list flies the camera to what does ---------- */
   const [q, setQ] = useState('');
+  const [searching, setSearching] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const [pulse, setPulse] = useState<{ r: Rect; n: number } | null>(null);
   const index = useMemo((): Found[] => {
@@ -551,6 +553,7 @@ function Canvas({ project }: { project: Project }) {
       if (typing || e.metaKey || e.ctrlKey || e.altKey || overlay()) return;
       if (e.key === '/') {
         e.preventDefault();
+        setSearching(true);
         searchRef.current?.focus();
         searchRef.current?.select();
       } else if (e.key === 'Escape' && qRef.current && !t?.closest?.('.ava-dock, .ctray, .sb, .sb-overlay')) {
@@ -568,6 +571,13 @@ function Canvas({ project }: { project: Project }) {
 
   /* ---------- chrome ---------- */
   const presentDir = selDir ? dirs.find((d) => d.id === selDir) : undefined;
+  // the others on this board: one of the project's people is shown at work on it (Canvas settings can hide the pointer)
+  const peerId = chatPeople(s, project.id)[0]?.id;
+  const peers = useMemo(() => {
+    const x = peerId ? sel.person(getState(), peerId) : undefined;
+    // yellow is the colour of what people say and point at, here as everywhere
+    return x ? [{ id: x.id, name: x.short, color: 'var(--yellow)', ink: '#17150c' }] : [];
+  }, [peerId]);
   const trayOn = false;
   const empty = !dirs.length && !layout.story && !layout.refs && !objCount && !awaiting && !spots.length;
   // what this person was asked to do here: the line from the Doc, under the brief
@@ -602,20 +612,23 @@ function Canvas({ project }: { project: Project }) {
           plusLabel={assetsOpen ? 'Close the media panel' : 'Media panel'}
           plusControls={mediaPanelId(project.id)}
           zoomLift={trayOn ? 80 : 0}
-          chrome={(
-            /* One row across the top, clear of the open media panel: the task on the left, search and Present on
-               the right. When the row is short the search field gives way first (down to its icon; it opens again
-               on focus), so what the person was asked to do stays readable. */
-            <div className="cv-bar" style={{ left: panelEdge ? panelEdge + 12 : 16 }}>
-              {ask ? <Ask project={project} ask={ask} /> : null}
-              <CanvasSearch q={q} onQ={setQ} inputRef={searchRef} found={found} terms={terms} onGo={goTo} />
+          peers={peers}
+          chrome={ask ? (
+            /* what this person was asked to do here: the one thing at the top, clear of the open media panel */
+            <div className="cv-bar" style={{ left: panelEdge ? panelEdge + 12 : 16 }}><Ask project={project} ask={ask} /></div>
+          ) : null}
+          dock={(
+            /* Search and Present stand with the view controls, bottom right. Search is a mark until it is wanted:
+               a press (or /) opens it into a field, in place, and what it finds lists above it. */
+            <div className={`cv-dock${searching || q ? ' is-searching' : ''}`}>
+              <CanvasSearch q={q} onQ={setQ} open={searching || !!q} onOpen={setSearching} inputRef={searchRef} found={found} terms={terms} onGo={goTo} />
               <button
-                type="button"
-                className="btn sm"
+                type="button" className="cv-dock-b"
                 onClick={() => navigate(routes.present(project.id, presentDir?.id))}
-                title={dirs.length ? 'Show directions one at a time, the way reviewers see them' : 'Present'}
+                aria-label={presentDir ? `Present ${presentDir.code}` : 'Present'}
+                data-tip={dirs.length ? 'Show the directions one at a time' : 'Show this canvas full screen'}
               >
-                <Icon name="present" />{presentDir ? `Present ${presentDir.code}` : 'Present'}
+                <Icon name="present" /><span>{presentDir ? `Present ${presentDir.code}` : 'Present'}</span>
               </button>
             </div>
           )}
@@ -684,97 +697,101 @@ function snippet(text: string, terms: string[]): string {
   return `${a ? '…' : ''}${flat.slice(a, a + 90).trim()}${a + 90 < flat.length ? '…' : ''}`;
 }
 
-const SHOW = 8;
+const SHOW = 6;
 
-function CanvasSearch({ q, onQ, inputRef, found, terms, onGo }: {
-  q: string; onQ: (v: string) => void; inputRef: RefObject<HTMLInputElement | null>;
+/** Search, at the bottom right with the view controls. At rest it is a mark. A press, or /, opens it into a field in
+    the same place, and what it finds lists above it: names first, then the words inside things. What doesn't match
+    fades on the board meanwhile. Esc empties it, and Esc again (or leaving it empty) folds it back into its mark. */
+function CanvasSearch({ q, onQ, open, onOpen, inputRef, found, terms, onGo }: {
+  q: string; onQ: (v: string) => void; open: boolean; onOpen: (v: boolean) => void; inputRef: RefObject<HTMLInputElement | null>;
   found: Found[] | null; terms: string[]; onGo: (f: Found) => void;
 }) {
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(0);
   useEffect(() => { setActive(0); }, [q]);
   const shown = found ? found.slice(0, SHOW) : [];
-  const open = focused && !!found;
+  const listed = open && focused && !!found;
   const listId = 'cv-search-list';
+  const toCanvas = () => document.querySelector<HTMLElement>('.cv .ck2-vp')?.focus({ preventScroll: true });
   return (
-    <div className={`cv-search-w${open ? ' is-open' : ''}`}>
-      <label className="cv-search">
-        <Icon name="search" />
-        <input
-          ref={inputRef}
-          type="search"
-          value={q}
-          onChange={(e) => onQ(e.target.value)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.preventDefault();
-              e.stopPropagation();
-              if (q) onQ('');
-              else { e.currentTarget.blur(); document.querySelector<HTMLElement>('.cv .ck2-vp')?.focus({ preventScroll: true }); }
-            } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-              if (!shown.length) return;
-              e.preventDefault();
-              setActive((a) => (a + (e.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length);
-            } else if (e.key === 'Enter') {
-              const f = shown[active];
-              if (!f) return;
-              e.preventDefault();
-              onGo(f);
-            }
-          }}
-          placeholder="Search canvas"
-          aria-label="Search this canvas"
-          enterKeyHint="search"
-          role="combobox"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          aria-activedescendant={open && shown[active] ? `cv-sr-${active}` : undefined}
-        />
-        {q ? (
+    <div className={`cv-search${open ? ' is-open' : ''}`}>
+      <button
+        type="button" className="cv-search-b" tabIndex={open ? -1 : 0} aria-label="Search this canvas" title={open ? undefined : 'Search canvas  /'}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => { onOpen(true); inputRef.current?.focus(); }}
+      ><Icon name="search" /></button>
+      <input
+        ref={inputRef}
+        type="search"
+        value={q}
+        tabIndex={open ? 0 : -1}
+        onChange={(e) => onQ(e.target.value)}
+        onFocus={() => { setFocused(true); onOpen(true); }}
+        onBlur={() => { setFocused(false); if (!q.trim()) onOpen(false); }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (q) onQ('');
+            else { onOpen(false); e.currentTarget.blur(); toCanvas(); }
+          } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!shown.length) return;
+            e.preventDefault();
+            setActive((a) => (a + (e.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length);
+          } else if (e.key === 'Enter') {
+            const f = shown[active];
+            if (!f) return;
+            e.preventDefault();
+            onGo(f);
+          }
+        }}
+        placeholder="Search canvas"
+        aria-label="Search this canvas"
+        enterKeyHint="search"
+        role="combobox"
+        aria-expanded={listed}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={listed && shown[active] ? `cv-sr-${active}` : undefined}
+      />
+      {/* nothing stands at the field's right end until something is written: the pointer that opened the mark is
+          resting there, and a second press must not close what the first one opened */}
+      {open && q ? (
+        <>
+          {found ? <span className="cv-search-n mono" aria-hidden="true">{found.length}</span> : null}
           <button
-            type="button" className="cv-search-x" aria-label="Clear search"
+            type="button" className="cv-search-x" aria-label="Clear and close search"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => { onQ(''); inputRef.current?.focus(); }}
-          ><Icon name="close" size={14} /></button>
-        ) : (
-          <kbd aria-hidden="true">/</kbd>
-        )}
-      </label>
-      {open ? (
+            onClick={() => { onQ(''); onOpen(false); inputRef.current?.blur(); toCanvas(); }}
+          ><Icon name="close" size={13} /></button>
+        </>
+      ) : null}
+      {listed ? (
         <div className="cv-results" onMouseDown={(e) => e.preventDefault()}>
           {shown.length ? (
-            <>
-              <p className="cv-results-h">
-                <span>{found!.length} {found!.length === 1 ? 'match' : 'matches'}</span>
-                <span className="cv-results-k"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>↵</kbd> to go</span>
-              </p>
-              <ul id={listId} role="listbox" aria-label="Matches on this canvas">
-                {shown.map((f, i) => {
-                  const sn = snippet(f.text, terms);
-                  return (
-                    <li
-                      key={f.key} id={`cv-sr-${i}`} role="option" aria-selected={i === active}
-                      className={`cv-result${i === active ? ' is-on' : ''}`}
-                      onMouseEnter={() => setActive(i)}
-                      onClick={() => onGo(f)}
-                    >
-                      <span className="cv-result-ic"><Icon name={f.icon} /></span>
-                      <span className="cv-result-b">
-                        <span className="cv-result-t ellipsis">{marked(f.label, terms)}</span>
-                        <span className="cv-result-s ellipsis">{sn && sn !== f.label ? marked(sn, terms) : f.kind}</span>
-                      </span>
-                      <span className="cv-result-k">{f.kind}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-              {found!.length > SHOW ? <p className="cv-results-more">{found!.length - SHOW} more fade in on the board. Add a word to narrow it.</p> : null}
-            </>
+            <ul id={listId} role="listbox" aria-label={`${found!.length} ${found!.length === 1 ? 'match' : 'matches'} on this canvas`}>
+              {shown.map((f, i) => {
+                const sn = snippet(f.text, terms);
+                return (
+                  <li
+                    key={f.key} id={`cv-sr-${i}`} role="option" aria-selected={i === active}
+                    className={`cv-result${i === active ? ' is-on' : ''}`}
+                    onMouseEnter={() => setActive(i)}
+                    onClick={() => onGo(f)}
+                  >
+                    <span className="cv-result-ic"><Icon name={f.icon} /></span>
+                    <span className="cv-result-b">
+                      <span className="cv-result-t ellipsis">{marked(f.label, terms)}</span>
+                      <span className="cv-result-s ellipsis">{sn && sn !== f.label ? marked(sn, terms) : f.kind}</span>
+                    </span>
+                    <span className="cv-result-k">{f.kind}</span>
+                  </li>
+                );
+              })}
+              {found!.length > SHOW ? <li className="cv-results-more" role="presentation">{found!.length - SHOW} more on the board</li> : null}
+            </ul>
           ) : (
-            <p className="cv-results-none" id={listId}>Nothing on this canvas matches “{q.trim()}”. Search reads names, text, notes and comments.</p>
+            <p className="cv-results-none" id={listId}>No match for “{q.trim()}”</p>
           )}
         </div>
       ) : null}
@@ -891,7 +908,7 @@ function StoryFrame({ project, s, versions, box, onOpen }: { project: Project; s
               key={v.id} data-id={v.id} data-open={`ver:${v.n}`} style={{ width: TILE }}
               onDoubleClick={(e) => { e.stopPropagation(); onOpen(`ver:${v.n}`); }}
             >
-              <SquareFrame src={v.poster} alt={`v${v.n} of ${project.title}`} size={TILE} ratio={ratio} />
+              <SquareFrame src={v.poster} alt={`v${v.n} of ${project.title}`} size={TILE} ratio={ratio} video={v.src} />
               <p className="cv-cap">
                 <Link to={routes.project(project.id, { v: v.n })} className="mono">v{v.n}</Link>
                 <span className="mute">{state || fmtAgo(v.createdAt)}</span>
@@ -937,7 +954,7 @@ function RefsFrame({ items, box, onOpen }: { items: LibraryItem[]; box: Box & { 
 /** A square tile on a matte: the media sits whole and centred inside it, with its own small radius, whatever its
     proportions (9:16, 16:9, a product shot). `ratio` (width / height) is the first guess, e.g. the project's aspect;
     the picture's own proportions win once it loads, so a poster that doesn't match the project is never cropped. */
-function SquareFrame({ src, alt, size, ratio, icon }: { src?: string; alt: string; size: number; ratio?: number; icon?: string }) {
+function SquareFrame({ src, alt, size, ratio, icon, video }: { src?: string; alt: string; size: number; ratio?: number; icon?: string; /** the film this is the still of */ video?: string }) {
   const [measured, setMeasured] = useState<number | undefined>(undefined);
   const r = measured ?? ratio;
   const inner = size - TILE_PAD * 2;
@@ -946,17 +963,20 @@ function SquareFrame({ src, alt, size, ratio, icon }: { src?: string; alt: strin
   return (
     <div className="cv-sq" style={{ width: size, height: size }}>
       {src ? (
-        <img
-          src={src} alt={alt} draggable={false} decoding="async" loading="lazy"
-          className={r ? undefined : 'is-unsized'}
-          style={{ width: w, height: h }}
-          onLoad={(e) => {
-            const i = e.currentTarget;
-            if (!i.naturalWidth || !i.naturalHeight) return;
-            const m = i.naturalWidth / i.naturalHeight;
-            if (!r || Math.abs(m - r) > 0.01) setMeasured(m);
-          }}
-        />
+        <span className="cv-sq-m" style={{ width: w, height: h }}>
+          <img
+            src={src} alt={alt} draggable={false} decoding="async" loading="lazy"
+            className={r ? undefined : 'is-unsized'}
+            style={{ width: w, height: h }}
+            onLoad={(e) => {
+              const i = e.currentTarget;
+              if (!i.naturalWidth || !i.naturalHeight) return;
+              const m = i.naturalWidth / i.naturalHeight;
+              if (!r || Math.abs(m - r) > 0.01) setMeasured(m);
+            }}
+          />
+          {video ? <ClipOver src={video} /> : null}
+        </span>
       ) : (
         <span className="cv-sq-ic"><Icon name={icon ?? 'image'} /></span>
       )}

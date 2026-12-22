@@ -11,6 +11,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Clip
 import { KIND_LABEL, fmtTime, sel, useAppState } from '@/data/store';
 import type { AvaRef, GenKind, LibraryItem, LibraryKind, Person } from '@/data/types';
 import { navigate, routes, useLocation } from '@/app/router';
+import { AVA_WRITE } from '@/shell/events';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
 import { Avatar } from '@/ui/parts';
@@ -68,6 +69,18 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
   const studio = s.viewer.role === 'studio';
 
   useEffect(() => { drafts.set(thread, { text, refs }); }, [thread, text, refs]);
+
+  // words handed over from somewhere else (a clip's menu in the Editor): they are written here, ready to go on
+  useEffect(() => {
+    const on = (e: Event) => {
+      const t = (e as CustomEvent<{ text: string }>).detail?.text;
+      if (typeof t !== 'string') return;
+      setText(t);
+      requestAnimationFrame(() => { const el = ta.current; if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(t.length, t.length); } });
+    };
+    window.addEventListener(AVA_WRITE, on);
+    return () => window.removeEventListener(AVA_WRITE, on);
+  }, []);
 
   // grow with the text, up to about seven lines
   useLayoutEffect(() => {

@@ -174,42 +174,37 @@
   .md-level[data-turn="out"] { animation: md-level-out 220ms var(--ease-out) both; }
 }
 
-/* folders: calm tiles with a count and a peek of what's inside, on the same columns as the media under them. A click
-   goes in. One that holds folders shows a second tab behind its own. */
-.md-folds { display: grid; grid-template-columns: repeat(var(--md-cols, 3), minmax(0, 1fr)); gap: 16px 8px; padding-top: 8px; }
-.md-fold { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: var(--mute); text-align: left; cursor: pointer; }
-.md-fold-box {
-  position: relative; display: block; height: 54px; border-radius: 3px 10px 10px 10px; background: var(--surface);
-  transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+/* Folders: the folder object the Library and Projects use (src/ui/folder.css), at the panel's size, on the same
+   columns as the media under them. What is inside stands in it; a click goes in. */
+.md-folds { display: grid; grid-template-columns: repeat(var(--md-cols, 3), minmax(0, 1fr)); gap: 14px 8px; padding-top: 10px; }
+.md-fold { display: block; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+.md-fold:focus-visible { outline: 2px solid var(--pink); outline-offset: 3px; }
+.md-fold:active .lf-folder { transform: scale(.975); }
+.md-fold .lf-folder { transition: transform var(--t-fast) var(--ease); }
+.lf-folder.is-mini { aspect-ratio: 1.14; border-radius: 12px; cursor: inherit; }
+.lf-folder.is-mini .lf-folder-back { inset: 8% 0 0 0; border-radius: 3px 11px 12px 12px; background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
+.lf-folder.is-mini .lf-folder-back::before { width: 42%; height: 9px; border-radius: 6px 4px 0 0; }
+.md-fold:hover .lf-folder.is-mini .lf-folder-back { background: var(--surface-2); }
+.lf-folder.is-mini .lf-sheets { left: 7%; right: 7%; bottom: 34%; }
+.lf-folder.is-mini .lf-sheet { border-radius: 5px; box-shadow: 0 1px 0 rgb(255 255 255 / .06) inset, 0 4px 10px rgb(0 0 0 / .4); }
+.md-fold:hover .lf-sheet:nth-child(1) { transform: translate(-5%, -9%) rotate(-11deg); }
+.md-fold:hover .lf-sheet:nth-child(2) { transform: translateY(-15%) rotate(1.5deg); }
+.md-fold:hover .lf-sheet:nth-child(3) { transform: translate(5%, -9%) rotate(12deg); }
+.md-fold:hover .lf-folder.n1 .lf-sheet { transform: translateY(-11%) rotate(-2deg); }
+.lf-folder.is-mini .lf-folder-front {
+  height: 50%; gap: 0 6px; padding: 0 8px 7px 9px; border-radius: 9px 9px 12px 12px;
+  background: color-mix(in srgb, var(--surface-2) 82%, transparent); box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), 0 -6px 14px rgb(0 0 0 / .2);
 }
-.md-fold-box::before {
-  content: ""; position: absolute; left: 0; top: -5px; width: 28px; height: 5px; border-radius: 5px 6px 0 0;
-  background: var(--surface); transition: background var(--t-fast) var(--ease);
-}
-.md-fold.has-kids .md-fold-box::after {
-  content: ""; position: absolute; left: 31px; top: -3px; width: 14px; height: 3px; border-radius: 3px 4px 0 0;
-  background: var(--surface-3);
-}
-.md-fold:hover .md-fold-box, .md-fold:hover .md-fold-box::before { background: var(--surface-2); }
-.md-fold:hover .md-fold-name { color: var(--ink); }
-.md-fold:active .md-fold-box { transform: scale(.97); }
-.md-fold.over .md-fold-box, .md-fold.over .md-fold-box::before { background: var(--ink); }
-.md-fold.over .md-fold-n { color: var(--bg); }
-.md-fold.over .md-fold-name { color: var(--ink); }
-.md-fold:focus-visible { outline: none; }
-.md-fold:focus-visible .md-fold-box { outline: 2px solid var(--pink); outline-offset: 2px; }
-.md-fold-n { position: absolute; left: 9px; top: 8px; color: var(--ink-2); font-size: 12px; font-weight: 600; }
-.md-fold-peek { position: absolute; right: 7px; bottom: 7px; display: flex; flex-direction: row-reverse; }
-.md-fold-peek img { width: 20px; height: 20px; max-width: none; margin-left: -7px; border-radius: 6px; object-fit: cover; box-shadow: 0 0 0 1.5px var(--surface); }
-.md-fold:hover .md-fold-peek img { box-shadow: 0 0 0 1.5px var(--surface-2); }
-.md-fold-name { font-size: 12px; line-height: 15px; transition: color var(--t-fast) var(--ease); }
+.md-fold:hover .lf-folder.is-mini .lf-folder-front { background: color-mix(in srgb, var(--surface-3) 88%, transparent); }
+.lf-folder.is-mini .lf-folder-front b { font: 600 12px/16px var(--font-ui); letter-spacing: 0; }
+.lf-folder.is-mini .lf-folder-m { font-size: 11px; line-height: 14px; }
+.lf-folder.is-mini.is-over .lf-folder-front { background: var(--ink); }
 .md-fold-new { cursor: default; }
-.md-fold-new .md-fold-box { display: grid; place-items: center; color: var(--mute); box-shadow: inset 0 0 0 1px var(--line-2); background: none; }
-.md-fold-new .md-fold-box::before { background: var(--line-2); }
-.md-fold-in { width: 100%; min-width: 0; height: 22px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--ink-2); background: none; color: var(--ink); font-size: 12px; outline: none; }
+.lf-folder.is-mini.is-new .lf-folder-back { background: none; }
+.md-fold-in { grid-column: 1 / -1; width: 100%; min-width: 0; height: 22px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--ink-2); background: none; color: var(--ink); font-size: 12px; outline: none; }
 /* just made, or just put here */
 @keyframes md-fold-new { 0%, 50% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ink); } 100% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px transparent; } }
-.md-fold.md-fold-fresh .md-fold-box { animation: md-fold-new 1.8s var(--ease) both; }
+.md-fold.md-fold-fresh { animation: md-fold-new 1.8s var(--ease) both; }
 
 /* the same folders in the list: a row that leads somewhere */
 .md-frow { grid-template-columns: auto minmax(0, 1fr) auto; cursor: pointer; }
@@ -312,25 +307,44 @@
   transition: box-shadow var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
 }
 .md-pb:focus-within { box-shadow: inset 0 0 0 1px var(--line-2); }
-.md-pb.drop { background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--ink-2); }
-.md-pb-refs { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 36px; }
-.md-slot {
-  display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 10px 0 9px; border: 1px dashed var(--line-2);
-  border-radius: 10px; background: none; color: var(--mute); transition: color var(--t-fast), border-color var(--t-fast), background var(--t-fast);
+.md-pb.drop { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+/* The three slots: what the shot starts on, what it follows, what it ends on. One row, the middle one a little
+   wider. Empty, a slot says what it is for; filled, it shows what is in it. */
+.md-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; min-width: 0; }
+.md-slots.is-one { grid-template-columns: minmax(0, max-content); }
+.md-slot { position: relative; min-width: 0; }
+.md-slot-b {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; height: 36px; padding: 0 7px 0 8px; border: 1px dashed var(--line-2);
+  border-radius: 10px; background: none; color: var(--mute); font: 500 12.5px/1 var(--font-ui); white-space: nowrap;
+  transition: color var(--t-fast), border-color var(--t-fast), background var(--t-fast) var(--ease);
 }
-.md-slot:hover { border-color: var(--ink-2); color: var(--ink); }
-.md-slot[aria-expanded="true"] { border-style: solid; border-color: var(--ink-2); background: var(--surface-2); color: var(--ink); }
-.md-slot-n { font-size: 11px; }
-.md-refs { display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.md-refs::-webkit-scrollbar { display: none; }
-.md-ref { position: relative; flex: none; width: 36px; height: 36px; overflow: hidden; border-radius: 9px; background: var(--surface-2); animation: md-pop var(--t-fast) var(--spring); }
-.md-ref img { width: 100%; height: 100%; max-width: none; object-fit: cover; }
-.md-ref-ph { display: grid; place-items: center; width: 100%; height: 100%; color: var(--faint); }
-.md-ref-x {
-  position: absolute; right: 2px; top: 2px; display: grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%;
-  background: rgb(0 0 0 / .66); color: #fff; opacity: 0; transition: opacity var(--t-fast);
+.md-slot-b .ic { flex: none; }
+.md-slot-l { min-width: 0; }
+.md-slot-b:hover { border-color: var(--ink-2); color: var(--ink); }
+.md-slot-b[aria-expanded="true"] { border-style: solid; border-color: var(--ink-2); background: var(--surface-2); color: var(--ink); }
+.md-slot.is-full .md-slot-b { padding-left: 4px; border-style: solid; border-color: transparent; background: var(--surface-2); color: var(--ink); }
+.md-slot.is-full .md-slot-b:hover, .md-slot.is-full .md-slot-b[aria-expanded="true"] { border-color: var(--line-2); background: var(--surface-3); }
+.md-slot.is-off .md-slot-b { border-color: var(--line); color: var(--faint); cursor: default; }
+.md-slot.is-off.is-full .md-slot-b { background: none; border-style: dashed; }
+.md-slot.is-off .md-stack, .md-slot.is-off .md-slot-th { opacity: .35; }
+.md-slot-th { position: relative; display: grid; flex: none; place-items: center; width: 26px; height: 26px; overflow: hidden; border-radius: 7px; background: var(--surface-3); color: var(--mute); animation: md-pop var(--t-fast) var(--spring); }
+.md-slot-th img, .md-stack-i img { width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.md-slot-n { margin-left: auto; color: var(--mute); font-size: 11px; }
+.md-stack { display: flex; flex: none; padding-left: 2px; }
+.md-stack-i {
+  position: relative; z-index: calc(3 - var(--i)); display: grid; place-items: center; width: 26px; height: 26px; margin-left: calc(min(var(--i), 1) * -9px); overflow: hidden;
+  border-radius: 7px; background: var(--surface-3); color: var(--mute); box-shadow: 0 0 0 1.5px var(--surface-2); animation: md-pop var(--t-fast) var(--spring);
 }
-.md-ref:hover .md-ref-x, .md-ref-x:focus-visible { opacity: 1; }
+.md-stack-i.is-off { opacity: .35; }
+.md-stack-i .ml-wave, .md-slot-th .ml-wave { width: 16px; height: 12px; }
+.md-slot-x {
+  position: absolute; right: -4px; top: -4px; z-index: 4; display: grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--ink); color: var(--bg); opacity: 0; transform: scale(.8); transition: opacity var(--t-fast), transform var(--t-fast) var(--ease);
+}
+.md-slot:hover .md-slot-x, .md-slot-x:focus-visible { opacity: 1; transform: none; }
+/* something is carried over the console: every slot that can take it stands ready, the one under it lights */
+.md-slots.is-drop .md-slot:not(.is-off) .md-slot-b { border-style: dashed; border-color: var(--ink-2); color: var(--ink); }
+.md-slots.is-drop .md-slot.is-over .md-slot-b { border-style: solid; border-color: var(--pink); background: var(--pink-soft); color: var(--ink); }
 .md-pb-hint { min-width: 0; overflow: hidden; color: var(--faint); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
 
 .md-pb-in { position: relative; }
@@ -355,6 +369,10 @@
 .md-ctl-model { flex: 0 1 auto; min-width: 0; max-width: 160px; padding-right: 6px; }
 .md-ctl-model .ic { width: 13px; height: 13px; color: var(--mute); }
 .md-ctl-l.mono { font-size: 11.5px; }
+.md-ctl-set { gap: 6px; font-variant-numeric: tabular-nums; }
+.md-ctl-set .md-ctl-x { color: var(--mute); }
+@container md-pb (max-width: 345px) { .md-slot.is-full[data-slot="first"] .md-slot-l, .md-slot.is-full[data-slot="last"] .md-slot-l { display: none; } }
+.md-shape-g rect { fill: none; stroke: currentColor; stroke-width: 1.5; }
 .md-ctl-kind { display: none; }
 @container md-pb (min-width: 350px) { .md-ctl-kind { display: inline; } }
 .md-cr { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 0 6px 0 4px; color: var(--mute); font-size: 12px; }
@@ -365,28 +383,42 @@
 .md-pb .md-send.pri:active { transform: scale(.94); }
 .md-pb .md-send[disabled] { cursor: default; }
 
-/* the reference picker rises over the grid */
-.md-pick {
-  position: absolute; z-index: 20; left: 0; right: 0; bottom: calc(100% + 8px); display: grid; grid-template-rows: auto minmax(0, 1fr);
-  max-height: min(380px, 52vh); overflow: hidden; border: 1px solid var(--line-2); border-radius: 16px; background: var(--bg-raise);
-  box-shadow: var(--shadow-2); animation: md-pop var(--t-fast) var(--ease);
+/* a sheet of the console rises over the grid, as wide as the console: the small Library (minilib.css), the settings */
+.md-set, .ml {
+  position: absolute; z-index: 20; left: 0; right: 0; bottom: calc(100% + 8px); border: 1px solid var(--line-2); border-radius: 16px;
+  background: var(--bg-raise); box-shadow: var(--shadow-float); animation: md-sheet var(--t-med) var(--ease-out);
 }
-.md-pick-h { display: flex; align-items: center; gap: 8px; padding: 10px 10px 8px 14px; }
-.md-pick-n { margin-right: auto; color: var(--mute); font-size: 12px; }
-.md-pick-b { display: grid; align-content: start; gap: 14px; padding: 0 12px 12px; overflow-y: auto; overscroll-behavior: contain; }
-.md-pick-sh { margin-bottom: 6px; color: var(--mute); font-size: 12px; font-weight: 600; }
-.md-pick-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 8px 6px; }
-/* the picker's choices are the panel's square frame in small: the picture whole inside, the check top-left */
-.md-pick-i {
-  position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; border: 0; border-radius: 9px;
-  background: var(--surface-2); color: var(--faint); transition: box-shadow var(--t-fast);
+@keyframes md-sheet { from { opacity: 0; transform: translateY(6px) scale(.985); } }
+.md-set { display: grid; gap: 2px; max-height: var(--md-room, none); padding: 7px 8px 7px 14px; overflow-y: auto; scrollbar-width: thin; transform-origin: 50% 100%; }
+.md-pb.is-cover .ml { bottom: 0; }
+.md-set-r { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 38px; min-width: 0; }
+.md-set-r.is-shapes { align-items: start; padding: 6px 0 4px; }
+.md-set-r.is-shapes .md-set-l { padding-top: 9px; }
+.md-set-l { flex: none; color: var(--ink-2); font-size: 13px; }
+.md-shapes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; min-width: 0; }
+.md-shape {
+  display: grid; justify-items: center; gap: 3px; width: 40px; padding: 6px 0 5px; border: 0; border-radius: 9px; background: none; color: var(--mute);
+  font-size: 10px; transition: background var(--t-fast) var(--ease), color var(--t-fast);
 }
-:root[data-theme="light"] .md-pick-i { background: var(--surface); }
-.md-pick-i img { position: absolute; inset: 8%; width: 84%; height: 84%; max-width: none; border-radius: 4px; object-fit: contain; }
-.md-pick-i:hover { box-shadow: 0 0 0 1px var(--line-2); }
-.md-pick-i[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
-.md-pick-on { position: absolute; z-index: 1; left: 3px; top: 3px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); color: var(--bg); }
-.md-pick-l { display: block; margin-top: 3px; color: var(--mute); font-size: 10.5px; }
+.md-shape:hover { background: var(--surface-2); color: var(--ink); }
+.md-shape[aria-pressed="true"] { background: var(--surface-3); color: var(--ink); }
+.md-shape .ic { width: 18px; height: 18px; }
+.md-range { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.md-range output { width: 30px; color: var(--ink); font-size: 12px; text-align: right; }
+.md-range input {
+  width: 150px; height: 20px; margin: 0; background: none; cursor: pointer; -webkit-appearance: none; appearance: none;
+}
+.md-range input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ink) var(--p, 0%), var(--surface-3) var(--p, 0%)); }
+.md-range input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--surface-3); }
+.md-range input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--ink); }
+.md-range input::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -5px; border: 0; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 4px rgb(0 0 0 / .5); -webkit-appearance: none; appearance: none; transition: transform var(--t-fast) var(--ease); }
+.md-range input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ink); }
+.md-range input:active::-webkit-slider-thumb { transform: scale(1.15); }
+.md-range input:focus-visible { outline: none; }
+.md-range input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--pink); }
+.md-step { display: inline-flex; align-items: center; gap: 2px; }
+.md-step output { width: 22px; color: var(--ink); font-size: 12.5px; text-align: center; }
+.md-step .ib[disabled] { color: var(--faint); cursor: default; }
 
 /* ====================================================================================================
    Text
@@ -490,7 +522,7 @@
 .md-cap:hover .md-cs-cosmic-float { animation: md-float 2.4s var(--ease) infinite; }
 
 /* ====================================================================================================
-   Transitions: two real frames; at rest the middle of the move, on hover the move itself
+   Transitions: from reference frame A to reference frame B; at rest the middle of the move, on hover the move itself
    ==================================================================================================== */
 .md-tr-stage { background: #000; isolation: isolate; perspective: 420px; }
 .md-tr-stage > img, .md-tr-stage > span { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; backface-visibility: hidden; }

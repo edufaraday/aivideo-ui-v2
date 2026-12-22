@@ -66,7 +66,8 @@ export type FrameObj = Base & { kind: 'frame'; w: number; h: number; title: stri
 export type TextObj = Base & { kind: 'text'; w: number; text: string; color?: ColorKey };
 export type StickyObj = Base & { kind: 'sticky'; w: number; text: string; color?: ColorKey };
 /** images keep their proportions: ratio is height / width, once known */
-export type ImageObj = Base & { kind: 'image'; w: number; src: string; name: string; ratio?: number };
+/** `video`: the picture is the still of a clip, which can play where it lies */
+export type ImageObj = Base & { kind: 'image'; w: number; src: string; name: string; ratio?: number; video?: string };
 export type CommentMsg = { id: string; by: string; text: string; at: string };
 /** a pin at x, y; its thread is the conversation */
 export type CommentObj = Base & { kind: 'comment'; by: string; thread: CommentMsg[]; resolved?: boolean };
@@ -193,7 +194,8 @@ function clean(raw: unknown): BoardObject | null {
       const src = str(o.src);
       // object URLs die with the page that made them
       if (!src || src.startsWith('blob:')) return null;
-      return { ...base, kind: 'image', w: w ?? 320, src, name: str(o.name, 'Image'), ...(num(o.ratio) && o.ratio > 0 ? { ratio: o.ratio } : {}) };
+      const video = str(o.video);
+      return { ...base, kind: 'image', w: w ?? 320, src, name: str(o.name, 'Image'), ...(num(o.ratio) && o.ratio > 0 ? { ratio: o.ratio } : {}), ...(video && !video.startsWith('blob:') ? { video } : {}) };
     }
     case 'comment': {
       const thread = (Array.isArray(o.thread) ? o.thread : [])

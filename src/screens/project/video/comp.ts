@@ -33,6 +33,15 @@ export const findClip = (c: Composition, id: string | null | undefined): { track
 };
 /** the clip a track shows at a moment */
 export const clipAt = (t: Track, at: number): Clip | undefined => t.clips.find((c) => at >= c.start && at < endOf(c));
+/** the clip a track really shows (or sounds) at a moment: a hidden track and a clip switched off show nothing */
+export const liveAt = (t: Track, at: number): Clip | undefined => { if (t.hidden) return undefined; const c = clipAt(t, at); return c && !c.off ? c : undefined; };
+/** the moments where the cut changes: the edges of the clips of the main track */
+export const cutsOf = (c: Composition): number[] => {
+  const t = mainTrack(c);
+  const out = new Set<number>([0, lenOf(c)]);
+  t?.clips.forEach((x) => { out.add(r2(x.start)); out.add(r2(endOf(x))); });
+  return [...out].sort((a, b) => a - b);
+};
 
 const copy = (c: Composition): Composition => ({ tracks: c.tracks.map((t) => ({ ...t, clips: t.clips.map((x) => ({ ...x })) })) });
 /** tracks in their order, without the ones that hold nothing */
@@ -236,6 +245,23 @@ export function patchClip(comp: Composition, id: string, patch: Partial<Clip>): 
   const hit = findClip(c, id); if (!hit) return comp;
   Object.assign(hit.clip, patch);
   return c;
+}
+export function patchTrack(comp: Composition, id: string, patch: Partial<Pick<Track, 'hidden' | 'locked'>>): Composition {
+  const c = copy(comp);
+  const t = c.tracks.find((x) => x.id === id); if (!t) return comp;
+  Object.assign(t, patch);
+  return c;
+}
+/** The same clip once more, right behind itself. On the cut what follows moves right; elsewhere it takes the next
+    free place. */
+export function dupClip(comp: Composition, id: string): { comp: Composition; id: string } | null {
+  const c = copy(comp);
+  const hit = findClip(c, id); if (!hit) return null;
+  const { track, clip } = hit;
+  const twin: Clip = { ...clip, id: cid(), start: r2(endOf(clip)), tr: undefined };
+  track.clips.push(twin);
+  settle(track, twin.id);
+  return { comp: tidy(c), id: twin.id };
 }
 
 /* ---------- gaps ---------- */

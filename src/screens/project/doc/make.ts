@@ -22,6 +22,7 @@ export function ratioOf(kind: GenKind, aspect?: Aspect): number {
   if (aspect === '1:1') return 1;
   if (aspect === '4:5') return 4 / 5;
   if (aspect === '9:16') return 9 / 16;
+  if (aspect) { const [w, h] = aspect.split(':').map(Number); if (w > 0 && h > 0) return w / h; }
   return kind === 'image' ? 1 : 9 / 16;
 }
 

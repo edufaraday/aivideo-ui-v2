@@ -473,31 +473,3 @@ function NewTask({ board, col, people, onClose }: { board: Board; col: BoardColu
     </form>
   );
 }
-
-/* ====================================================================================================
-   inside a project: where it stands as a task
-   ==================================================================================================== */
-
-/** The chip beside a project's name when the project is a task: its column, one click from another. */
-export function TaskChip({ project: p }: { project: Project }) {
-  const s = useAppState();
-  const board = sel.board(s, p.task?.boardId);
-  if (!p.task || !board) return null;
-  const col = board.columns.find((c) => c.id === p.task!.col);
-  return (
-    <Menu
-      width={230}
-      items={[
-        { header: board.name },
-        ...board.columns.map((c) => ({ label: c.name, checked: c.id === p.task!.col, onSelect: () => actions.moveTask(p.id, board.id, c.id) })),
-        'sep',
-        { label: 'Open the board', icon: 'board', onSelect: () => navigate(routes.tasks(board.id)) },
-      ]}
-      trigger={(m) => (
-        <button type="button" className={`ptb-ver bd-chip${col?.done ? ' is-done' : ''}`} {...m} aria-label={`A task on ${board.name}: ${col?.name}. Change`} title={`A task on ${board.name}`}>
-          <Icon name="board" size={14} /><span>{col?.name ?? 'Task'}</span><Icon name="chevronDown" size={12} />
-        </button>
-      )}
-    />
-  );
-}

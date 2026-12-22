@@ -40,12 +40,12 @@ export function Home() {
     composerRef.current?.focus({ preventScroll: true });
   }, []);
 
-  // On a computer Home opens with the caret in the field, and a letter pressed anywhere on the page is a word for
-  // it: you land and you type. A phone waits for a tap, so the keyboard does not cover the page on arrival.
+  // On a computer a letter pressed anywhere on Home is a word for the console: you land and you type, and the
+  // console turns on as the first letter arrives. It is not entered on arrival, so that entering it is something
+  // that happens. A phone waits for a tap.
   useEffect(() => {
     if (!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches || window.innerWidth <= 760) return;
     const free = () => !document.activeElement || document.activeElement === document.body;
-    if (free() && !window.location.hash) composerRef.current?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1 || e.key === ' ') return;
       if (!free() || document.querySelector('.menu, [role="dialog"], .cmdk')) return;

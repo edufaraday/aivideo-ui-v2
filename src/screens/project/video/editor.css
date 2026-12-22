@@ -1,5 +1,5 @@
 /* The Editor (Editor.tsx): the frame in the middle, Play under it, the timeline's bar at the foot. */
-.ed-stage { grid-template-rows: 0 minmax(0, 1fr) 0 auto; padding-bottom: 0; }
+.ed-stage { grid-template-rows: 0 minmax(0, 1fr); padding-bottom: 0; }
 
 /* The frame is in the middle of the window, and stays there. The Media Panel floats over the left of the stage and
    the chat stands on the right; whichever needs more room, the stage keeps that much free on BOTH sides of the
@@ -8,8 +8,8 @@
 .ed-area {
   --ed-m: 28px; --ed-need: 0px; --ed-side: 0px;
   --ed-x: min(max(var(--ed-need), var(--ed-side)), calc((100cqw + var(--ed-side)) / 2 - var(--ed-m) - 150px));
-  display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; justify-items: center;
-  padding: 20px calc(var(--ed-m) + max(0px, var(--ed-x) - var(--ed-side))) 6px calc(var(--ed-m) + max(0px, var(--ed-x)));
+  display: grid; grid-template-rows: minmax(0, 1fr); justify-items: center;
+  padding: 20px calc(var(--ed-m) + max(0px, var(--ed-x) - var(--ed-side))) 14px calc(var(--ed-m) + max(0px, var(--ed-x)));
   transition: padding var(--t-med) var(--ease-out);
 }
 .ed-stage.ed-media > .ed-area { --ed-need: calc(var(--ad-w, 392px) + 68px); }
@@ -38,26 +38,12 @@
 .ed-blank:hover { color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2), 0 30px 80px -30px rgb(0 0 0 / .7); }
 .ed-blank:hover .vv-start-plus { background: var(--ink); color: var(--bg); transform: scale(1.04); }
 
-/* Play, the time and the line: under the frame, centred with it */
-.ed-tr-c { width: min(100%, 560px); justify-content: center; }
-.ed-tr-c .ib:disabled { opacity: .3; pointer-events: none; }
-.ed-scrub { position: relative; flex: 1; min-width: 60px; height: 28px; cursor: pointer; touch-action: none; border-radius: 6px; }
-.ed-scrub::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3px; translate: 0 -50%; border-radius: 2px; background: var(--surface-3); }
-.ed-scrub-f { position: absolute; left: 0; right: 0; top: 50%; height: 3px; translate: 0 -50%; border-radius: 2px; background: var(--ink); transform-origin: left center; }
-.ed-scrub-k { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--ink); opacity: 0; transition: opacity var(--t-fast) var(--ease); }
-.ed-scrub:hover .ed-scrub-k, .ed-scrub:focus-visible .ed-scrub-k { opacity: 1; }
-.ed-scrub:focus-visible { outline: 2px solid var(--line-2); outline-offset: 2px; }
-
 /* the island's second button: the pencil. It draws on the frame itself, at once. */
 .ed-pen { position: relative; display: grid; place-items: center; }
 /* the pencil is out: the frame takes lines, and the line under it takes the words */
 .ed-frame.is-pen { cursor: crosshair; box-shadow: 0 0 0 1.5px var(--yellow), 0 30px 90px rgb(0 0 0 / .55); }
 /* how many comments are open, on the tool that opens them */
 .ed-pen-n { position: absolute; top: -9px; right: -11px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--yellow); color: #15130a; font: 700 10px/15px var(--font-ui); font-style: normal; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--surface); }
-.ed-mark { position: absolute; z-index: 1; top: 50%; width: 9px; height: 9px; margin: -6.5px 0 0 -6.5px; padding: 0; border: 2px solid var(--bg); border-radius: 50%; background: var(--mute); box-sizing: content-box; cursor: pointer; transition: transform var(--t-fast) var(--ease); }
-.ed-mark.is-open { background: var(--yellow); }
-.ed-mark:hover, .ed-mark.is-on { transform: scale(1.3); }
-.ed-mark.is-on { background: var(--pink); }
 /* the foot of the Comments face of the side panel: words, at the moment on screen */
 .ed-cfield { flex: none; display: flex; align-items: center; gap: 4px; height: 44px; margin: 8px 14px 14px; padding: 0 6px 0 10px; border-radius: 22px; background: var(--surface); }
 .ed-cfield-t { flex: none; margin-right: 6px; }
@@ -144,14 +130,3 @@ button.ed-render.is-due:hover { background: var(--ink-2); color: var(--bg); }
 .ed-render.is-busy { color: var(--ink-2); }
 .ed-spin { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--line-2); border-top-color: var(--ink); animation: ed-spin .8s linear infinite; }
 @keyframes ed-spin { to { transform: rotate(360deg); } }
-
-/* The foot of the Editor while the timeline is closed: no strip and no line. Three quiet controls stand on the stage
-   itself, at the corners where the open timeline keeps them: Timeline and which one on the left, the render on the
-   right. Words, not boxes; the only filled thing is a render that is due. */
-.tk.is-closed { height: auto; grid-template-rows: auto; animation: none; border-top: 0; background: none; }
-/* on the line of the chat's field beside it, so the foot of the window reads as one line */
-.tk.is-closed .tk-bar { height: 58px; padding: 0 20px 14px 14px; border-bottom: 0; gap: 4px; }
-.tk.is-closed .ed-render { height: 30px; border-radius: 9px; }
-.tk.is-closed button.ed-render:not(.is-due):hover { background: var(--surface); }
-/* a render that cannot be made yet is a quiet word, not a grey block */
-.ed-render.is-due:disabled { background: none; color: var(--faint); opacity: 1; }

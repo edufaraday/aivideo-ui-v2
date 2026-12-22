@@ -9,7 +9,7 @@ import { Icon } from '@/ui/Icon';
 import { FormatPreview } from '@/formats/FormatPreview';
 import { prefersReducedMotion, startFromFormat } from '@/formats/model';
 
-const RATIO: Record<Aspect, number> = { '9:16': 9 / 16, '16:9': 16 / 9, '1:1': 1, '4:5': 4 / 5 };
+const RATIO: Record<Aspect, number> = { '9:16': 9 / 16, '16:9': 16 / 9, '1:1': 1, '4:5': 4 / 5, '4:3': 4 / 3, '3:4': 3 / 4, '21:9': 21 / 9 };
 const len = (sec?: number) => (!sec ? 'Still' : sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`);
 
 export function Templates() {

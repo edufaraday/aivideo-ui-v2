@@ -1,4 +1,5 @@
 /* App-wide events that don't belong in the store. */
+import type { Aspect } from '@/data/types';
 export const OPEN_CMDK = 'aivideo:cmdk';
 export const openCommandK = () => window.dispatchEvent(new CustomEvent(OPEN_CMDK));
 
@@ -22,5 +23,14 @@ export const addToTimeline = (item: TimelineAdd) => window.dispatchEvent(new Cus
 /** The media panel, opened on the Doc, puts things in the page: the page listens and places them where the caret
     last was (or at its end). */
 export const DOC_ADD = 'aivideo:doc-add';
-export type DocAdd = { id: string; kind: 'video' | 'image' | 'audio'; src: string; poster?: string; name: string; duration?: number; aspect?: '9:16' | '16:9' | '1:1' | '4:5' };
+export type DocAdd = { id: string; kind: 'video' | 'image' | 'audio'; src: string; poster?: string; name: string; duration?: number; aspect?: Aspect };
 export const addToDoc = (items: DocAdd[]) => window.dispatchEvent(new CustomEvent<DocAdd[]>(DOC_ADD, { detail: items }));
+
+/** Words put into the chat's field from somewhere else (a clip's menu): the field takes them and the keys. */
+export const AVA_WRITE = 'aivideo:ava-write';
+export const writeToAva = (text: string) => window.dispatchEvent(new CustomEvent<{ text: string }>(AVA_WRITE, { detail: { text } }));
+
+/** The Media Panel's console is set up from somewhere else (a clip's "Continue this shot"): the panel opens on it. */
+export const PROMPT_SEED = 'aivideo:prompt-seed';
+export type PromptSeed = { kind: 'video' | 'image'; prompt?: string; first?: { id: string; name: string; thumb: string } };
+export const seedPrompt = (seed: PromptSeed) => window.dispatchEvent(new CustomEvent<PromptSeed>(PROMPT_SEED, { detail: seed }));

@@ -349,7 +349,7 @@ export function arrive(ctx: ArriveCtx) {
 
   /* ---------- 860–1300: the timeline strip rises into place, last (with the timeline under it, when it is open) ---------- */
   const rise = { transform: `translateY(${ED.strip.rise}px)` };
-  [ctx.q('.vv-stage > .vv-tlsec'), ctx.q('.vv-stage > .vv-tl-wrap')].forEach((el) => {
+  [ctx.q('.vv-stage > .vv-tlsec'), ctx.q('.vv-stage > .vv-tl-wrap'), ctx.q('.prj-floor')].forEach((el) => {
     if (!el) return;
     tl.from(el, { transform: rise.transform }, { at: ED.strip.at, duration: ED.strip.duration, easing: E.ENTER });
     tl.from(el, { opacity: 0 }, { at: ED.strip.at, duration: 360, easing: E.SOFT });

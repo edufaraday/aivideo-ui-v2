@@ -1,5 +1,5 @@
 /* Small shared parts. Prefer these over one-off markup so every screen looks like the same product. */
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Person, Project } from '@/data/types';
 import { fmtTime, sel, useAppState } from '@/data/store';
@@ -53,13 +53,13 @@ export function Timecode({ t, tEnd, onClick, label }: { t: number; tEnd?: number
 }
 
 export function AspectIcon({ aspect }: { aspect: string }) {
-  return <Icon name={aspect === '9:16' || aspect === '4:5' ? 'phone' : aspect === '1:1' ? 'square' : 'landscape'} />;
+  return <Icon name={aspect === '9:16' || aspect === '4:5' || aspect === '3:4' ? 'phone' : aspect === '1:1' ? 'square' : 'landscape'} />;
 }
 
 /* ---------- poster: shows any aspect inside a 16:10 card without cropping 9:16 work to nothing ---------- */
 export function Poster({ src, aspect, alt = '', hoverVideo, className, style }: { src: string; aspect?: string; alt?: string; hoverVideo?: string; className?: string; style?: CSSProperties }) {
   const [play, setPlay] = useState(false);
-  const tall = aspect === '9:16' || aspect === '4:5';
+  const tall = aspect === '9:16' || aspect === '4:5' || aspect === '3:4';
   return (
     <div
       className={`media poster${className ? ' ' + className : ''}`}
@@ -88,41 +88,71 @@ export function Poster({ src, aspect, alt = '', hoverVideo, className, style }: 
 }
 
 /* ---------- menus ---------- */
-type MenuItem =
-  | { label: string; icon?: string; hint?: string; checked?: boolean; onSelect: () => void; danger?: boolean; disabled?: boolean }
+export type MenuItem =
+  | { label: string; icon?: string; /** a drawn mark in place of an icon */ glyph?: ReactNode; hint?: string; checked?: boolean; onSelect: () => void; danger?: boolean; disabled?: boolean }
   /** a line that opens a list of its own in the same menu (one level): the menu stays short, the list is one press away */
-  | { label: string; icon?: string; hint?: string; items: MenuItem[]; disabled?: boolean }
+  | { label: string; icon?: string; hint?: string; items: MenuItem[]; disabled?: boolean; /** its list is a choice among things that exist: it can be searched */ search?: boolean | string }
   | { header: string }
   | 'sep';
 
 /** A popover menu anchored to a trigger. <Menu trigger={(open, props) => <button {...props}/>} items={[...]} /> */
-export function Menu({ items, trigger, align = 'start', placement = 'bottom', width }: {
+export function Menu({ items, trigger, align = 'start', placement = 'bottom', width, search, at, onClose }: {
   items: MenuItem[];
-  trigger: (props: { onClick: () => void; 'aria-haspopup': 'menu'; 'aria-expanded': boolean; ref: (el: HTMLElement | null) => void }) => ReactNode;
+  /** A menu asked for at a place (a right click): it is open while `at` is a point, and `onClose` puts it away.
+      It needs no trigger. */
+  at?: { x: number; y: number } | null;
+  onClose?: () => void;
+  /** The menu chooses among things that exist (boards, folders, timelines): a field at its top finds one by name.
+      Any list longer than eight lines gets the field by itself. A string is the field's own words. */
+  search?: boolean | string;
+  trigger?: (props: { onClick: () => void; 'aria-haspopup': 'menu'; 'aria-expanded': boolean; ref: (el: HTMLElement | null) => void }) => ReactNode;
   align?: 'start' | 'end';
   placement?: 'bottom' | 'top';
   width?: number;
 }) {
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const placed = at !== undefined;
+  const open = placed ? !!at : own;
+  const shut = useRef(onClose);
+  shut.current = onClose;
+  const setOpen = useCallback((v: boolean | ((o: boolean) => boolean)) => {
+    if (placed) { if (v === false) shut.current?.(); } else setOwn(v);
+  }, [placed]);
   /** the line whose own list is showing, by its label */
   const [inside, setInside] = useState<string | null>(null);
   const anchor = useRef<HTMLElement | null>(null);
   const menu = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const sub = inside ? items.find((it): it is Extract<MenuItem, { items: MenuItem[] }> => typeof it === 'object' && 'items' in it && it.label === inside) : undefined;
-  const shown = sub ? sub.items : items;
+  const all = sub ? sub.items : items;
+  const [q, setQ] = useState('');
+  useEffect(() => { setQ(''); }, [open, inside]);
+  const asks = sub ? sub.search : search;
+  // `false` says it out loud: these lines are actions, not things to find
+  const searchable = asks !== false && (!!asks || all.filter((it) => typeof it === 'object' && 'label' in it).length > 8);
+  const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const shown = searchable && q.trim() ? all.filter((it) => typeof it === 'object' && 'label' in it && fold(it.label).includes(fold(q.trim()))) : all;
   useEffect(() => { if (!open) setInside(null); }, [open]);
   // a list that opens or closes inside the menu: the first line of what is now showing takes the keys
   const step = useRef(false);
   useEffect(() => {
     if (!open || !step.current) return;
     step.current = false;
-    menu.current?.querySelector<HTMLElement>(inside ? '.menu-i:not(.menu-back):not([disabled])' : `.menu-i[data-sub="${CSS.escape(String(back.current ?? ''))}"]`)?.focus();
+    menu.current?.querySelector<HTMLElement>(inside ? '.menu-q input, .menu-i:not(.menu-back):not([disabled])' : `.menu-i[data-sub="${CSS.escape(String(back.current ?? ''))}"]`)?.focus();
   }, [inside, open]);
   const back = useRef<string | null>(null);
 
   useLayoutEffect(() => {
-    if (!open || !anchor.current) return;
+    if (!open) return;
+    if (at) {
+      const mw = menu.current?.offsetWidth ?? width ?? 240;
+      const mh = menu.current?.offsetHeight ?? 200;
+      const left = Math.max(8, Math.min(at.x, window.innerWidth - mw - 8));
+      const top = at.y + mh > window.innerHeight - 8 ? Math.max(8, at.y - mh) : at.y;
+      setPos({ left, top });
+      return;
+    }
+    if (!anchor.current) return;
     const r = anchor.current.getBoundingClientRect();
     const mw = menu.current?.offsetWidth ?? width ?? 240;
     const mh = menu.current?.offsetHeight ?? 200;
@@ -132,7 +162,7 @@ export function Menu({ items, trigger, align = 'start', placement = 'bottom', wi
     if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 6);
     if (top < 8) top = r.bottom + 6;
     setPos({ left, top });
-  }, [open, align, placement, width, inside]);
+  }, [open, align, placement, width, inside, at?.x, at?.y]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!open) return;
@@ -144,12 +174,18 @@ export function Menu({ items, trigger, align = 'start', placement = 'bottom', wi
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setOpen(false); anchor.current?.focus(); } };
     document.addEventListener('pointerdown', close);
     window.addEventListener('keydown', key, true);
-    window.setTimeout(() => menu.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus(), 0);
+    window.setTimeout(() => menu.current?.querySelector<HTMLElement>('.menu-q input, button:not([disabled])')?.focus(), 0);
     return () => { document.removeEventListener('pointerdown', close); window.removeEventListener('keydown', key, true); };
-  }, [open]);
+  }, [open, setOpen]);
 
   const leave = () => { step.current = true; back.current = inside; setInside(null); };
   const onKey = (e: React.KeyboardEvent) => {
+    const field = menu.current?.querySelector<HTMLInputElement>('.menu-q input');
+    const typing = !!field && document.activeElement === field;
+    // a letter pressed anywhere in a menu that can be searched is a letter for its field
+    if (field && !typing && e.key.length === 1 && e.key !== ' ' && !e.metaKey && !e.ctrlKey && !e.altKey) { field.focus(); return; }
+    if (typing && e.key === 'Enter') { e.preventDefault(); menu.current?.querySelector<HTMLElement>('.menu-i:not(.menu-back):not([disabled])')?.click(); return; }
+    if (typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && q) return;
     if (e.key === 'ArrowLeft' && inside) { e.preventDefault(); leave(); return; }
     if (e.key === 'ArrowRight' && !inside) {
       const into = (document.activeElement as HTMLElement | null)?.dataset.sub;
@@ -160,20 +196,29 @@ export function Menu({ items, trigger, align = 'start', placement = 'bottom', wi
     e.preventDefault();
     const btns = [...(menu.current?.querySelectorAll<HTMLElement>('button:not([disabled])') ?? [])];
     const i = btns.indexOf(document.activeElement as HTMLElement);
+    // from the first line, up is the field again
+    if (field && e.key === 'ArrowUp' && i <= 0) { field.focus(); return; }
     btns[(i + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length]?.focus();
   };
 
   return (
     <>
-      {trigger({ onClick: () => setOpen((o) => !o), 'aria-haspopup': 'menu', 'aria-expanded': open, ref: (el) => { anchor.current = el; } })}
+      {trigger ? trigger({ onClick: () => setOpen((o) => !o), 'aria-haspopup': 'menu', 'aria-expanded': open, ref: (el) => { anchor.current = el; } }) : null}
       {open
         ? createPortal(
-            <div className={`menu${sub ? ' is-in' : ''}`} role="menu" ref={menu} onKeyDown={onKey} style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, width }}>
+            <div className={`menu${sub ? ' is-in' : ''}`} role="menu" ref={menu} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, width }}>
               {sub ? (
                 <button type="button" className="menu-i menu-back" onClick={leave} aria-label={`Back from ${sub.label}`}>
                   <Icon name="chevronLeft" /><span className="ellipsis">{sub.label}</span>
                 </button>
               ) : null}
+              {searchable ? (
+                <label className="menu-q">
+                  <Icon name="search" size={14} />
+                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={typeof asks === 'string' ? asks : 'Search'} aria-label={typeof asks === 'string' ? asks : 'Search'} spellCheck={false} autoComplete="off" />
+                </label>
+              ) : null}
+              {searchable && q.trim() && !shown.length ? <div className="menu-none">Nothing called “{q.trim()}”</div> : null}
               {shown.map((it, i) =>
                 it === 'sep' ? <hr key={i} /> : 'header' in it ? <div key={i} className="menu-h">{it.header}</div> : 'items' in it ? (
                   <button
@@ -195,7 +240,7 @@ export function Menu({ items, trigger, align = 'start', placement = 'bottom', wi
                     style={it.danger ? { color: 'var(--pink-2)' } : undefined}
                     onClick={() => { setOpen(false); it.onSelect(); }}
                   >
-                    {it.icon ? <Icon name={it.icon} /> : null}
+                    {it.glyph ?? (it.icon ? <Icon name={it.icon} /> : null)}
                     <span className="ellipsis">{it.label}</span>
                     {it.hint ? <small>{it.hint}</small> : null}
                   </button>

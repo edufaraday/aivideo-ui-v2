@@ -55,7 +55,7 @@ export function makerOf(s: State, by: string): Maker {
 
 /* ---------- shape ---------- */
 /** height ÷ width */
-export const ratioOf = (a: Aspect) => (a === '9:16' ? 16 / 9 : a === '16:9' ? 9 / 16 : a === '4:5' ? 5 / 4 : 1);
+export const ratioOf = (a: Aspect) => (a === '9:16' ? 16 / 9 : a === '16:9' ? 9 / 16 : a === '4:5' ? 5 / 4 : a === '4:3' ? 3 / 4 : a === '3:4' ? 4 / 3 : a === '21:9' ? 9 / 21 : 1);
 /** images always come back square; video keeps the shape it was asked for */
 export const mediaRatio = (g: Pick<Generation, 'kind' | 'aspect'>) => (g.kind === 'image' ? 1 : ratioOf(g.aspect));
 

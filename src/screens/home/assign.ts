@@ -129,3 +129,29 @@ export function withLibrary(page: Page, things: LibraryItem[]): Page {
   }
   return { ...page, blocks };
 }
+
+/** The same for anything else the sentence pointed at (a project, a board, a folder, a conversation): its name
+    becomes the way to it where it stands in the words, or it gets the line of its own. */
+export function withRefs(page: Page, refs: { name: string; link: string }[]): Page {
+  if (!refs.length) return page;
+  const blocks = page.blocks.map((b) => ({ ...b }));
+  const loose: string[] = [];
+  refs.forEach((ref) => {
+    const name = new RegExp(`(^|[^\\p{L}\\p{N}])${rx(docHtml(ref.name))}(?![\\p{L}\\p{N}])`, 'iu');
+    const placed = blocks.some((b) => {
+      if (b.type === 'media' || b.type === 'frame') return false;
+      const parts = b.html.split(/(<a [^>]*>.*?<\/a>)/);
+      const at = parts.findIndex((part, i) => i % 2 === 0 && name.test(part));
+      if (at < 0) return false;
+      parts[at] = parts[at].replace(name, (_m, lead: string) => `${lead}${ref.link}`);
+      b.html = parts.join('');
+      return true;
+    });
+    if (!placed) loose.push(ref.link);
+  });
+  if (loose.length) {
+    const at = blocks.findIndex((b) => b.type !== 'p');
+    blocks.splice(at < 0 ? blocks.length : at, 0, { type: 'p', html: `With ${list(loose)}.` });
+  }
+  return { ...page, blocks };
+}

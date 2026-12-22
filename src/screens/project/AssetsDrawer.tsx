@@ -9,6 +9,7 @@ import { useAppState } from '@/data/store';
 import type { Project } from '@/data/types';
 import { useLocation } from '@/app/router';
 import { Icon } from '@/ui/Icon';
+import { PROMPT_SEED, type PromptSeed } from '@/shell/events';
 import { stopAudio } from './playground/audio';
 import { usePhone } from './playground/model';
 import { CANVAS_TABS, TABS, TabIcon, type TabKey } from './media/icons';
@@ -115,6 +116,16 @@ export function AssetsDrawer({ project, open, onToggle, floating = false, tabsHe
     if (promptApi.current) requestAnimationFrame(() => promptApi.current?.prefill(x));
     else pendingPrompt.current = x;
   }, [setTab]);
+  /* the console is set up from somewhere else: a clip's "Continue this shot" hands over the frame the next shot
+     starts on (whoever asks has opened the panel) */
+  useEffect(() => {
+    const seed = (e: Event) => {
+      const d = (e as CustomEvent<PromptSeed>).detail;
+      openPrompt({ kind: d.kind, prompt: d.prompt, first: d.first ? { ...d.first, type: 'image' } : undefined });
+    };
+    window.addEventListener(PROMPT_SEED, seed);
+    return () => window.removeEventListener(PROMPT_SEED, seed);
+  }, [openPrompt]);
   useEffect(() => {
     if (open && tab === 'media' && pendingPrompt.current && promptApi.current) {
       const x = pendingPrompt.current;

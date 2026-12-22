@@ -16,6 +16,7 @@
   background-size: 24px 24px;
   user-select: none; -webkit-user-select: none; touch-action: none; cursor: default;
 }
+.ck2-vp.no-grid { background-image: none; }
 .ck2-vp:focus-visible { box-shadow: inset 0 0 0 2px var(--pink); }
 .ck2-vp.t-hand { cursor: grab; }
 .ck2-vp.t-hand .ck2-world { pointer-events: none; }
@@ -309,12 +310,59 @@
 }
 
 /* ---------- zoom pill ---------- */
-.ck2-zoom {
-  position: absolute; z-index: 20; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 2px; padding: 4px;
-  border-radius: var(--r-pill);
+/* everything at the bottom right is one row: the host's controls (a search, Present), then the view */
+.ck2-dock {
+  position: absolute; z-index: 20; right: 16px; bottom: 16px; left: 16px; display: flex; align-items: flex-end; justify-content: flex-end; gap: 8px;
+  pointer-events: none;
   transform: translate(calc(-1 * var(--ck2-right, 0px)), calc(-1 * var(--ck2-lift, 0px)));
   transition: transform var(--t-med) var(--ease);
 }
+.ck2-dock > * { pointer-events: auto; }
+.ck2-zoom { position: relative; flex: none; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: var(--r-pill); }
+.ck2-zsep { flex: none; width: 1px; height: 16px; margin: 0 3px; background: var(--line-2); }
+.ck2-zb[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+
+/* the gear's four switches: a small glass card that stands on the pill */
+.ck2-set-w { position: relative; display: flex; }
+.ck2-set {
+  position: absolute; right: -4px; bottom: calc(100% + 12px); width: 232px; padding: 6px; border-radius: 16px;
+  background: var(--menu-bg, var(--bg-raise)); border: 1px solid var(--line-2); box-shadow: var(--shadow-float, var(--shadow-2));
+  transform-origin: 85% 100%; animation: ck2-set-in 180ms var(--ease-out);
+}
+.ck2-set-r { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 38px; padding: 0 8px 0 10px; border-radius: 10px; color: var(--ink-2); font: 500 13.5px/1 var(--font-ui); cursor: pointer; }
+.ck2-set-r:hover { background: var(--surface); color: var(--ink); }
+@keyframes ck2-set-in { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+
+/* ---------- smart guides: the line two things share while one of them is moved ---------- */
+.ck2-guide { position: absolute; z-index: 5; display: block; background: var(--pink); pointer-events: none; }
+.ck2-guide[hidden] { display: none; }
+.ck2-guide.is-v { width: calc(1px / var(--ck-z)); margin-left: calc(-.5px / var(--ck-z)); }
+.ck2-guide.is-h { height: calc(1px / var(--ck-z)); margin-top: calc(-.5px / var(--ck-z)); }
+
+/* ---------- the others on the board: a pointer in their colour, with their name ---------- */
+.ck2-peers { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 6; pointer-events: none; }
+.ck2-peer {
+  position: absolute; left: 0; top: 0; display: block; width: max-content; transform-origin: 0 0; scale: calc(1 / var(--ck-z));
+  transition: translate 1400ms cubic-bezier(.3, .05, .15, 1); animation: ck2-fade 400ms var(--ease);
+}
+.ck2-peer svg { display: block; width: 16px; height: 18px; max-width: none; overflow: visible; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .45)); }
+.ck2-peer path { fill: var(--peer); stroke: rgb(0 0 0 / .6); stroke-width: 1; stroke-linejoin: round; }
+.ck2-peer b {
+  position: absolute; left: 13px; top: 15px; height: 20px; padding: 0 8px; border-radius: 4px 10px 10px 10px;
+  background: var(--peer); color: var(--peer-ink); font: 600 11.5px/20px var(--font-ui); white-space: nowrap; box-shadow: 0 1px 4px rgb(0 0 0 / .4);
+}
+@media (prefers-reduced-motion: reduce) { .ck2-peer { transition: none; } }
+
+/* ---------- a clip on the board: its still, and the film over it while it plays ---------- */
+.ck2-clip { position: absolute; inset: 0; display: block; pointer-events: none; }
+.ck2-clip video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 240ms var(--ease); }
+.ck2-clip video[data-live] { opacity: 1; }
+.ck2-clip-m {
+  position: absolute; left: 8px; bottom: 8px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: rgb(0 0 0 / .55); color: #fff; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  transition: opacity var(--t-fast) var(--ease);
+}
+.ck2-clip[data-on] .ck2-clip-m { opacity: 0; }
 .ck2-zb {
   display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
   background: none; color: var(--ink-2);

@@ -152,14 +152,6 @@
 .bd-pick-b[aria-pressed="true"] { background: var(--surface-3); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .bd-form .bd-dlg-p { margin: 0; }
 
-/* in a project's bar: where the project stands as a task */
-.bd-chip { gap: 6px; padding: 0 8px 0 9px; font-weight: 500; }
-.bd-chip > .ic:first-child { color: var(--mute); }
-.bd-chip > .ic:last-child { color: var(--faint); }
-.bd-chip.is-done { color: var(--mute); }
-@media (max-width: 1360px) { .ptb-l .bd-chip > span { max-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
-@media (max-width: 1120px) { .ptb-l .bd-chip > span, .ptb-l .bd-chip > .ic:last-child { display: none; } .ptb-l .bd-chip { padding: 0 8px; } }
-
 @media (max-width: 760px) {
   .bd-in { padding: 0 var(--gut) 40px; gap: 32px; }
   .bd-in > .bd-top { padding-top: 12px; }

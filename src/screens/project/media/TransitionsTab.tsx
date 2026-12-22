@@ -1,11 +1,12 @@
-/* Transitions: each tile shows the move between two real frames of this project. At rest a tile holds the
-   middle of its move, so the grid reads at a glance; hover (or keyboard focus) plays it. Reduced motion: still. */
-import { useMemo } from 'react';
-import { sel, useAppState } from '@/data/store';
+/* Transitions: each tile shows the move from reference frame A to reference frame B (refs.ts), the same two in
+   every tile, so the move is the only thing that differs. At rest a tile holds the middle of its move, so the grid
+   reads at a glance; hover (or keyboard focus) plays it. Reduced motion: still. */
 import { Icon } from '@/ui/Icon';
 import { colsStyle } from './frame';
 import { place } from './place';
+import { REF } from './refs';
 import type { TabProps } from './shared';
+import './previews.css';
 
 type Fx = { id: string; name: string; extra?: 'blur' | 'dip-black' | 'dip-white' };
 const SECTIONS: { title: string; items: Fx[] }[] = [
@@ -51,25 +52,8 @@ const SECTIONS: { title: string; items: Fx[] }[] = [
   },
 ];
 
-const FALLBACK = ['/media/poster/money_v3.jpg', '/media/poster/host.jpg'];
-
-export function TransitionsTab({ project: p, where, cols }: TabProps) {
-  const s = useAppState();
-  /* two different frames from this project: the latest cut, then a take, a direction or a Library picture */
-  const [a, b] = useMemo(() => {
-    const pool = [
-      sel.latest(s, p.id, where.tl ?? undefined)?.poster,
-      p.poster,
-      ...sel.generations(s, p.id).filter((g) => g.status === 'ready' && g.kind !== 'audio').map((g) => g.poster ?? (g.kind === 'image' ? g.src : undefined)),
-      ...sel.directions(s, p.id).flatMap((d) => d.images),
-      ...sel.versions(s, p.id).map((v) => v.poster),
-      ...sel.library(s, undefined, p.workspaceId).filter((i) => i.usedIn.includes(p.id)).flatMap((i) => i.images),
-    ].filter((x): x is string => !!x);
-    const first = pool[0] ?? FALLBACK[0];
-    const second = pool.find((x) => x !== first) ?? FALLBACK.find((x) => x !== first) ?? FALLBACK[1];
-    return [first, second];
-  }, [s, p.id, p.poster, p.workspaceId, where.tl]);
-
+export function TransitionsTab({ where, cols }: TabProps) {
+  const a = REF.a, b = REF.b;
   return (
     <div className="md-pane">
       {SECTIONS.map((sec) => (

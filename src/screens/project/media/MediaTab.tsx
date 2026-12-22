@@ -8,7 +8,7 @@
    holds, and the path above leads back out (folders.ts). The top of Media shows the folders and what is in none. */
 import {
   memo, useCallback, useEffect, useMemo, useRef, useState,
-  type DragEvent, type KeyboardEvent as RKeyboardEvent, type MouseEvent as RMouseEvent, type MutableRefObject, type PointerEvent as RPointerEvent, type RefObject,
+  type CSSProperties, type DragEvent, type KeyboardEvent as RKeyboardEvent, type MouseEvent as RMouseEvent, type MutableRefObject, type PointerEvent as RPointerEvent, type RefObject,
 } from 'react';
 import { actions, fmtTime, getState, sel, update, useAppState } from '@/data/store';
 import type { Generation, GenKind, Project } from '@/data/types';
@@ -34,6 +34,7 @@ const addTo = () => (window.location.pathname.endsWith('/doc') ? 'the page' : 't
 import { PromptBox } from './PromptBox';
 import { NewFolderIcon } from './icons';
 import { LS, type PromptApi } from './shared';
+import '@/ui/folder.css';
 
 type KindFilter = 'all' | 'video' | 'image' | 'audio';
 type View = 'grid' | 'list';
@@ -387,7 +388,6 @@ export function MediaTab({ project: p, where, cols, apiRef, uploadRef }: {
   const peekIn = (f: string) => all.filter((a) => within(a, f) && stillOf(a)).slice(0, 3);
   const nothingAtAll = !all.length && !making.length && !folders.length;
   const folderEmpty = folder !== null && !shown.length && !pend.length && !subs.length && !deep && !naming;
-  const pickable = all.filter((a) => a.kind !== 'audio' && stillOf(a));
   const kindLabel = KINDS.find((k) => k.value === kind)?.label ?? 'All';
   /** what was looked for was looked for in everything below: the heading says where */
   const deepLabel = !deep ? null : folder ? `${needle ? 'Found' : kindLabel} in ${nameOf(folder)}` : folders.length ? `${needle ? 'Found' : kindLabel} in every folder` : null;
@@ -562,31 +562,38 @@ export function MediaTab({ project: p, where, cols, apiRef, uploadRef }: {
                   onDragEnd={() => { carriedFolder.current = null; setOverFolder(null); }}
                   {...folderDrop(f)}
                 >
-                  <span className="md-fold-box">
-                    <span className="md-fold-n mono">{n}</span>
-                    {peek.length ? (
-                      <span className="md-fold-peek" aria-hidden="true">
-                        {peek.map((a) => <img key={a.id} src={stillOf(a)} alt="" loading="lazy" decoding="async" draggable={false} />)}
-                      </span>
-                    ) : null}
+                  {/* the folder object the Library and Projects use (src/ui/folder.css), at the panel's size: what is
+                      inside stands in it, its name and how much it holds are on the pocket */}
+                  <span className={`lf-folder is-mini n${peek.length}${overFolder === f ? ' is-over' : ''}`}>
+                    <span className="lf-folder-back" aria-hidden="true" />
+                    <span className="lf-sheets" aria-hidden="true">
+                      {peek.map((a, i) => <span key={a.id} className="lf-sheet" style={{ '--i': i } as CSSProperties}><img src={stillOf(a)} alt="" loading="lazy" decoding="async" draggable={false} /></span>)}
+                    </span>
+                    <span className="lf-folder-front">
+                      <b className="ellipsis">{name}</b>
+                      <span className="lf-folder-m ellipsis">{n}{kids ? ` · ${kids} ${kids === 1 ? 'folder' : 'folders'}` : ''}</span>
+                    </span>
                   </span>
-                  <span className="md-fold-name ellipsis">{name}</span>
                 </button>
               );
             })}
             {naming ? (
               <form className="md-fold md-fold-new" onSubmit={(e) => { e.preventDefault(); createFolder(new FormData(e.currentTarget).get('name') as string | null); }}>
-                <span className="md-fold-box"><NewFolderIcon size={16} /></span>
-                <input
-                  name="name"
-                  className="md-fold-in"
-                  autoFocus
-                  maxLength={40}
-                  placeholder="Folder name"
-                  aria-label="New folder name"
-                  onBlur={(e) => createFolder(e.currentTarget.value)}
-                  onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); namingOpen.current = false; setNaming(false); } }}
-                />
+                <span className="lf-folder is-mini is-new n0">
+                  <span className="lf-folder-back" aria-hidden="true" />
+                  <span className="lf-folder-front">
+                    <input
+                      name="name"
+                      className="md-fold-in"
+                      autoFocus
+                      maxLength={40}
+                      placeholder="Folder name"
+                      aria-label="New folder name"
+                      onBlur={(e) => createFolder(e.currentTarget.value)}
+                      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); namingOpen.current = false; setNaming(false); } }}
+                    />
+                  </span>
+                </span>
               </form>
             ) : null}
           </div>
@@ -708,7 +715,7 @@ export function MediaTab({ project: p, where, cols, apiRef, uploadRef }: {
         </div>
       ) : null}
 
-      <PromptBox project={p} folder={target} apiRef={apiRef} onSubmitted={onSubmitted} pickable={pickable} />
+      <PromptBox project={p} folder={target} apiRef={apiRef} onSubmitted={onSubmitted} assets={all} folders={folders} folderOf={folderOf} />
       <p id="md-tile-hint" className="vh">Space selects, Enter adds it to the timeline, arrow keys move between items. Drag it to the timeline, the canvas or a folder.</p>
     </div>
   );

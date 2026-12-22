@@ -136,11 +136,12 @@ export const isFileDrag = (e: DragEvent<HTMLElement>) => e.dataTransfer.types.in
 /** height ÷ width of a tile: images are square, clips keep their shape */
 export function tileRatio(kind: 'video' | 'image' | 'audio', aspect?: Aspect): number {
   if (kind === 'image') return 1;
-  switch (aspect) {
-    case '16:9': return 9 / 16;
-    case '1:1': return 1;
-    case '4:5': return 5 / 4;
-    default: return 16 / 9;
-  }
+  const [w, h] = sidesOf(aspect);
+  return h / w;
 }
-export const ratioCss = (kind: 'video' | 'image' | 'audio', aspect?: Aspect) => (kind === 'image' ? '1 / 1' : aspect === '16:9' ? '16 / 9' : aspect === '1:1' ? '1 / 1' : aspect === '4:5' ? '4 / 5' : '9 / 16');
+/** the two sides of a shape, as written ("21:9" is 21 and 9); 9 and 16 when there is none */
+export const sidesOf = (aspect?: Aspect): [number, number] => {
+  const [w, h] = (aspect ?? '9:16').split(':').map(Number);
+  return w > 0 && h > 0 ? [w, h] : [9, 16];
+};
+export const ratioCss = (kind: 'video' | 'image' | 'audio', aspect?: Aspect) => { const [w, h] = kind === 'image' ? [1, 1] : sidesOf(aspect); return `${w} / ${h}`; };

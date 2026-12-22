@@ -9,7 +9,7 @@
    plays it through the same few members of a <video> that the player uses. */
 import { useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type RefObject, type SyntheticEvent } from 'react';
 import type { Clip, Composition } from '@/data/types';
-import { clipAt, endOf, lenOf, tracksOf } from './comp';
+import { endOf, lenOf, liveAt, tracksOf } from './comp';
 import { Clock, useClock } from './clock';
 import './stage.css';
 
@@ -73,22 +73,22 @@ export function CompStage({ comp, clock, ghost }: { comp: Composition; clock: Cl
   const at = len > 0 ? Math.min(t, len - 0.01) : 0;
   const media = tracksOf(comp, 'media');
   const main = media[media.length - 1];
-  const cur = main ? clipAt(main, at) : undefined;
+  const cur = main ? liveAt(main, at) : undefined;
   // the next footage of the cut that comes from another file: loaded and waiting
-  const next = main?.clips.find((c) => c.kind === 'video' && !!c.src && c.start >= (cur ? endOf(cur) - 0.01 : at) && c.src !== cur?.src);
+  const next = main && !main.hidden ? main.clips.find((c) => c.kind === 'video' && !c.off && !!c.src && c.start >= (cur ? endOf(cur) - 0.01 : at) && c.src !== cur?.src) : undefined;
   const fadeOf = (c: Clip) => (c.tr ? Math.min(1, Math.max(0.02, (at - c.start) / 0.45)) : 1);
   return (
     <div className="cs">
       {[...media].reverse().map((tr) => {
-        const clip = clipAt(tr, at);
+        const clip = liveAt(tr, at);
         const wait = tr === main && next ? <Footage key={`${tr.id}:${next.src}`} clip={next} run={run} on={false} fade={1} /> : null;
         if (!clip) return wait;
         if (clip.kind === 'video' && clip.src) return [<Footage key={`${tr.id}:${clip.src}`} clip={clip} run={run} on fade={fadeOf(clip)} />, wait];
         if (clip.src) return [<img key={clip.id} className="cs-layer" src={clip.src} alt="" draggable={false} style={{ opacity: fadeOf(clip) }} />, wait];
         return [<div key={clip.id} className="cs-layer cs-blank"><span>{clip.label}</span></div>, wait];
       })}
-      {[...tracksOf(comp, 'text')].reverse().map((tr) => { const c = clipAt(tr, at); return c ? <Words key={c.id} clip={c} t={at} /> : null; })}
-      {tracksOf(comp, 'audio').map((tr) => { const c = clipAt(tr, at); return c?.src ? <Sound key={`${tr.id}:${c.src}`} clip={c} run={run} /> : null; })}
+      {[...tracksOf(comp, 'text')].reverse().map((tr) => { const c = liveAt(tr, at); return c ? <Words key={c.id} clip={c} t={at} /> : null; })}
+      {tracksOf(comp, 'audio').map((tr) => { const c = liveAt(tr, at); return c?.src ? <Sound key={`${tr.id}:${c.src}`} clip={c} run={run} /> : null; })}
       {ghost ? (
         <div className="cs-ghost">
           {ghost.still ? <img src={ghost.still} alt="" draggable={false} /> : null}

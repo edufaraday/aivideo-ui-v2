@@ -108,6 +108,7 @@
 .cv-sq { position: relative; display: grid; place-items: center; flex: none; overflow: hidden; border-radius: var(--r-media); background: var(--surface-2); }
 .cv-sq img { display: block; max-width: none; border-radius: 6px; object-fit: contain; -webkit-user-drag: none; box-shadow: 0 1px 2px rgb(0 0 0 / .18); }
 .cv-sq img.is-unsized { object-fit: contain; box-shadow: none; border-radius: 0; }
+.cv-sq-m { position: relative; display: block; flex: none; overflow: hidden; border-radius: 6px; }
 .cv-sq-ic { display: grid; place-items: center; color: var(--mute); }
 .cv-sq-ic .ic { width: 30px; height: 30px; }
 
@@ -160,38 +161,48 @@
   pointer-events: none; transition: left var(--t-med) var(--ease);
 }
 .cv-bar > * { pointer-events: auto; }
-.cv-bar > .btn { flex: none; height: 40px; background: var(--bg-raise); box-shadow: inset 0 0 0 1px var(--line), var(--shadow-1); }
-.cv-bar > .btn:hover { background: var(--surface-2); }
 
-/* ---------- search (/): the Library canvas's field, flat; the list of what it found drops under it ---------- */
-/* in the row it is the first to give way: down to its icon when the task beside it needs the room */
-.cv-search-w { position: relative; flex: 0 1000 280px; min-width: 42px; margin-left: auto; container-type: inline-size; }
-.cv-search-w:focus-within, .cv-search-w.is-open { flex-shrink: 0; }
-@container (max-width: 130px) { .cv-search kbd { display: none; } .cv-search { padding-right: 0; cursor: pointer; } }
-.cv-search {
-  display: flex; align-items: center; gap: 8px; width: 100%; height: 40px; padding: 0 8px 0 13px; overflow: hidden;
-  border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--bg-raise); box-shadow: var(--shadow-1);
-  color: var(--mute); cursor: text; transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), width var(--t-fast) var(--ease);
+/* ---------- bottom right, with the view controls: Search and Present in one glass pill (the kit draws the view) ---------- */
+.cv-dock {
+  position: relative; display: flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; padding: 4px; border-radius: var(--r-pill);
+  background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid var(--line); box-shadow: var(--shadow-1);
+  transition: border-color var(--t-fast) var(--ease);
 }
-.cv-search:focus-within { border-color: var(--ink-2); box-shadow: 0 0 0 3px var(--pink-soft), var(--shadow-1); }
-.cv-search .ic { width: 16px; height: 16px; flex: none; }
-.cv-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; color: var(--ink); font: 400 14px/1 var(--font-ui); }
+.cv-dock:has(.cv-search input:focus) { border-color: var(--line-2); }
+.cv-dock-b {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; height: 28px; padding: 0 11px 0 8px; border: 0; border-radius: var(--r-pill);
+  background: none; color: var(--ink-2); font: 500 12.5px/1 var(--font-ui); white-space: nowrap;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.cv-dock-b .ic { width: 16px; height: 16px; flex: none; }
+.cv-dock-b:hover { background: var(--surface-2); color: var(--ink); }
+
+/* Search: a mark that opens into a field in place. The pill grows to the left; nothing beside it moves. */
+.cv-search { position: relative; display: flex; align-items: center; flex: 0 1 auto; min-width: 28px; width: 28px; height: 28px; border-radius: var(--r-pill); transition: width 300ms var(--ease-out), background var(--t-fast) var(--ease); }
+.cv-search.is-open { width: 264px; background: var(--surface); }
+.cv-search-b { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-2); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.cv-search-b .ic { width: 16px; height: 16px; }
+.cv-search:not(.is-open) .cv-search-b:hover { background: var(--surface-2); color: var(--ink); }
+.cv-search.is-open .cv-search-b { color: var(--mute); cursor: text; }
+.cv-search input { flex: 1 1 0; min-width: 0; width: 0; height: 28px; padding: 0; border: 0; background: none; outline: none; color: var(--ink); font: 400 13.5px/1 var(--font-ui); opacity: 0; transition: opacity 200ms var(--ease) 60ms; }
+.cv-search:not(.is-open) input { pointer-events: none; transition: none; }
+.cv-search.is-open input { opacity: 1; padding-right: 10px; }
 .cv-search input::placeholder { color: var(--faint); }
 .cv-search input::-webkit-search-cancel-button { display: none; }
-.cv-search kbd { flex: none; margin-right: 2px; }
-.cv-search-x { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--mute); }
+.cv-search-n { flex: none; padding: 0 6px 0 2px; color: var(--mute); font-size: 11.5px; animation: ck2-fade var(--t-fast) var(--ease); }
+.cv-search-x { display: grid; place-items: center; flex: none; width: 22px; height: 22px; margin-right: 3px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); animation: ck2-fade var(--t-med) var(--ease); }
 .cv-search-x:hover { background: var(--surface-3); color: var(--ink); }
+@media (max-width: 640px) { .cv-search.is-open { width: min(52vw, 220px); } .cv-dock.is-searching .cv-dock-b span, .cv-dock-b span { display: none; } .cv-dock-b { padding: 0 6px; } }
+@media (prefers-reduced-motion: reduce) { .cv-search { transition: none; } }
 
+/* what it found stands on the field, the best match first */
 .cv-results {
-  position: absolute; right: 0; top: calc(100% + 8px); width: 380px; max-width: calc(100vw - 32px); padding: 6px;
-  border-radius: 14px; background: var(--bg-raise); border: 1px solid var(--line-2); box-shadow: var(--shadow-2);
-  animation: pop var(--t-fast) var(--ease);
+  position: absolute; left: -5px; bottom: calc(100% + 14px); width: 380px; max-width: calc(100vw - 32px); padding: 6px;
+  border-radius: 16px; background: var(--menu-bg, var(--bg-raise)); border: 1px solid var(--line-2); box-shadow: var(--shadow-float, var(--shadow-2));
+  transform-origin: 20% 100%; animation: ck2-set-in 180ms var(--ease-out);
 }
-.cv-results ul { margin: 0; padding: 0; list-style: none; max-height: min(56vh, 440px); overflow-y: auto; overscroll-behavior: contain; }
-.cv-results-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 6px 10px 6px; font-size: 12px; color: var(--mute); }
-.cv-results-h > span:first-child { font-weight: 600; letter-spacing: .06em; text-transform: uppercase; font-size: 11px; }
-.cv-results-k { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
-.cv-results-k kbd { min-width: 18px; height: 18px; font-size: 10.5px; }
+.cv-results ul { margin: 0; padding: 0; list-style: none; max-height: min(50vh, 400px); overflow-y: auto; overscroll-behavior: contain; }
 .cv-result {
   display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px;
   min-height: 48px; padding: 6px 10px 6px 6px; border-radius: 9px; cursor: pointer; color: var(--ink);
@@ -206,7 +217,6 @@
 .cv-result-k { font-size: 11.5px; color: var(--faint); white-space: nowrap; }
 .cv-results mark { background: none; color: var(--ink); font-weight: 650; box-shadow: inset 0 -1px 0 currentColor; }
 .cv-results-more, .cv-results-none { margin: 0; padding: 8px 10px 6px; font-size: 12.5px; line-height: 1.45; color: var(--mute); }
-.cv-results-more { border-top: 1px solid var(--line); margin-top: 4px; }
 .cv-results-none { padding: 10px; }
 
 /* what doesn't match fades (the rules come from the search itself); this eases it */
@@ -225,8 +235,6 @@
 }
 @media (prefers-reduced-motion: reduce) { .cv-pulse { animation-duration: 1.2s; transform: none; } }
 
-@media (max-width: 1080px) { .cv-search-w { flex-basis: 220px; } }
-@media (max-width: 900px) { .cv-search-w { flex-basis: 180px; } .cv-search kbd { display: none; } }
 
 
 /* ====================================================================================================

@@ -1,41 +1,46 @@
 /* The console. Everything starts here, and nothing has to be set up first.
 
-   It has two parts, and they are the two things a person brings: the bay on the left takes the material (footage,
-   pictures, sound, documents: a press opens the files, a drop anywhere on Home lands in it, a paste too), and the
-   field beside it takes the words. What was brought stands in a tray over the words, as pictures of itself.
-   Enter asks AVA: it reads what was said and opens the project in the view that suits it; footage alone opens in
-   the Editor. The three names under the console open a project in that view at once, blank or with what is already
-   here. "@Marco … by Friday" gives the work to Marco: the sentence is the form (see assign.ts).
-   For a client the console is a brief to the studio. */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react';
+   At rest it is one quiet slab of glass under the greeting. Stepping up to it turns it on: light comes up behind
+   it from where it was touched, the rest of Home steps back, and under it a few sentences appear that are made
+   from this person's own work. From there it is one sentence away from anything:
+
+   - words, and what they mean is shown while they are typed: the place they will open (a conversation, the Doc, the
+     Canvas, the Editor) follows the sentence, and the words that decided it carry a fine line. A press on one of
+     the four pins it.
+   - material: files are dropped anywhere on Home, pasted, or picked; they lie on a tray over the words.
+   - what already exists: "/" opens one searchable window on every project, board, Library thing, conversation and
+     folder (ui/RefPicker). What is picked lies on the tray too, and where its name stands in the sentence it
+     lights up. A name typed by hand is offered the same way (Tab links it).
+   - people: "@Marco … by Friday" gives the work to Marco: the sentence is the form (assign.ts).
+
+   Enter asks AVA. The Flow (src/flow) takes the slab from there. For a client the console is a brief to the studio. */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { actions, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
-import type { LibraryItem, TrayItem } from '@/data/types';
+import { actions, fmtDue, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
+import type { LibraryItem, Ref } from '@/data/types';
 import { navigate, routes } from '@/app/router';
 import { viewPath, type ProjectView } from '@/app/open';
-import { ClaudeGlyph, Icon } from '@/ui/Icon';
+import { Icon, type IconName } from '@/ui/Icon';
 import { NavIcon } from '@/ui/NavIcon';
-import { Menu } from '@/ui/parts';
-import { MiniFrame } from '@/ui/MiniFrame';
+import { Avatar } from '@/ui/parts';
 import { toast } from '@/ui/toast';
-import { AtMenu, atKey, atMatch, atQuery, type AtOption, type AtState } from '@/ui/AtMenu';
-import { buildPrompt, openInClaude, TARGETS } from '@/claude/handoff';
+import { AtMenu, atKey, atMatch, atQuery, sameName, type AtOption, type AtState } from '@/ui/AtMenu';
+import { RefPicker, type RefPickerClose } from '@/ui/RefPicker';
+import { namesIn, refInfo, refKey, refLink, searchRefs, type RefInfo } from '@/data/refs';
 import { flowBusy, registerDashboard, startFlow, useFlow, type StartOpts } from '@/flow/flow';
+import { analyze } from '@/flow/intent';
 import { avaSend } from '@/ava/engine';
 import { titleFrom, wantsProject, type Intent } from './intents';
-import { pageFrom, withLibrary } from './assign';
-import { LibraryPicker, type PickerClose } from './LibraryPicker';
-import { libraryAt } from '@/screens/library/at';
+import { pageFrom, withLibrary, withRefs } from './assign';
+import { startsFor, type Start } from './starts';
+import { DEST, DestGlyph, HandGlyph, KeyGlyph, type Dest } from './glyphs';
 
-type Dest = 'aivideo' | 'code' | 'chat';
 type Attached = { id: string; name: string; type: string; file?: File; /** a picture of itself, for the tray: an image or a clip */ url?: string };
-type PickerState = { via: 'plus' | 'button' | 'at'; at?: number };
-type MenuItems = Parameters<typeof Menu>[0]['items'];
+type Mark = { start: number; end: number; c: 'r' | 'w' | 'k' };
 
-const DEST_KEY = 'aivideo.home.dest';
 const DRAFT_KEY = 'aivideo.home.draft';
-const LINE = 26; // px, matches .hm-ta line-height
-const MAX_LINES = 4;
+const LINE = 28; // px, matches .hm-ta line-height
+const MAX_LINES = 5;
 
 function readLS(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -47,33 +52,27 @@ function writeLS(key: string, value: string | null) {
   } catch { /* private mode: the draft just isn't kept */ }
 }
 
-const fileIcon = (type: string) => (type.startsWith('image/') ? 'image' : type.startsWith('video/') ? 'film' : type.startsWith('audio/') ? 'wave' : 'doc');
+const fileIcon = (type: string): IconName => (type.startsWith('image/') ? 'image' : type.startsWith('video/') ? 'film' : type.startsWith('audio/') ? 'wave' : 'doc');
 const extOf = (name: string) => (/\.([a-z0-9]{1,5})$/i.exec(name)?.[1] ?? '').toUpperCase();
+const reduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/** The bay's mark: a hand of frames, the front one asking for more. Drawn for this console; the two behind open
-    wider when the pointer comes, and widest while something is being carried over the page. */
-const FanGlyph = () => (
-  <svg className="hm-fan" viewBox="0 0 32 32" aria-hidden="true">
-    <defs>
-      <mask id="hm-fan-m" maskUnits="userSpaceOnUse" x="-8" y="-8" width="48" height="48">
-        <rect x="-8" y="-8" width="48" height="48" fill="#fff" />
-        <rect x="8.9" y="5.4" width="14.2" height="20.2" rx="4.4" fill="#000" />
-      </mask>
-    </defs>
-    <g mask="url(#hm-fan-m)">
-      <rect className="hm-fan-l" x="10.5" y="7" width="11" height="17" rx="3" />
-      <rect className="hm-fan-r" x="10.5" y="7" width="11" height="17" rx="3" />
-    </g>
-    <rect className="hm-fan-f" x="10.5" y="7" width="11" height="17" rx="3" />
-    <path className="hm-fan-p" d="M16 12.4v6.2M12.9 15.5h6.2" />
-  </svg>
-);
-
-/** Reports its open state to the parent; lets the hero pause while one of the composer's menus is open. */
-function OpenSpy({ open, onChange }: { open: boolean; onChange: (open: boolean) => void }) {
-  useEffect(() => { onChange(open); }, [open, onChange]);
-  useEffect(() => () => onChange(false), [onChange]);
-  return null;
+/** the sentence cut where something in it is recognised: a thing on the tray, a person, a word that decided the place */
+function cut(text: string, marks: Mark[]): { t: string; c?: Mark['c'] }[] {
+  const rank = { r: 0, w: 1, k: 2 } as const;
+  const kept: Mark[] = [];
+  [...marks].sort((a, b) => rank[a.c] - rank[b.c] || a.start - b.start).forEach((m) => {
+    if (m.end > m.start && !kept.some((k) => m.start < k.end && m.end > k.start)) kept.push(m);
+  });
+  kept.sort((a, b) => a.start - b.start);
+  const out: { t: string; c?: Mark['c'] }[] = [];
+  let at = 0;
+  kept.forEach((m) => {
+    if (m.start > at) out.push({ t: text.slice(at, m.start) });
+    out.push({ t: text.slice(m.start, m.end), c: m.c });
+    at = m.end;
+  });
+  if (at < text.length) out.push({ t: text.slice(at) });
+  return out;
 }
 
 export function Composer({ intent, inputRef, onBusy, onStep }: {
@@ -84,59 +83,127 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
 }) {
   const s = useAppState();
   const client = s.viewer.role !== 'studio';
+  const me = sel.me(s);
   const [text, setText] = useState(() => readLS(DRAFT_KEY) ?? '');
-  const [refs, setRefs] = useState<string[]>([]);
+  const [refs, setRefs] = useState<Ref[]>([]);
   const [files, setFiles] = useState<Attached[]>([]);
   const [focused, setFocused] = useState(false);
-  const [destOpen, setDestOpen] = useState(false);
-  const [destUnderOpen, setDestUnderOpen] = useState(false);
-  const [picker, setPicker] = useState<PickerState | null>(null);
-  const [destPref, setDestPref] = useState(() => readLS(DEST_KEY));
+  /** the picker is open; `at` is where in the sentence the name it returns goes */
+  const [picker, setPicker] = useState<{ at: number } | null>(null);
+  /** the place it opens, when it was chosen by hand */
+  const [pin, setPin] = useState<Dest | null>(null);
   const [dropping, setDropping] = useState(false);
   const [at, setAt] = useState<AtState | null>(null);
+  const [sug, setSug] = useState(-1);
+  /** where the light starts from, and how many times it has been lit (each time is drawn afresh) */
+  const [ignite, setIgnite] = useState({ n: 0, x: 0.5, y: 0.5 });
   // The Flow (src/flow): from Enter until the project has settled the field is locked, with its words still in it
   const flow = useFlow();
   const locked = flow.phase === 'letgo' || flow.phase === 'assemble';
   const fileRef = useRef<HTMLInputElement>(null);
-  const plusRef = useRef<HTMLElement | null>(null);
-  const atRef = useRef<HTMLButtonElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const conRef = useRef<HTMLDivElement>(null);
+  const auraRef = useRef<HTMLSpanElement>(null);
+  const mirrorRef = useRef<HTMLDivElement>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  /** where the caret goes back to when the picker closes (it moves on as names are written) */
+  const caretBack = useRef<number | undefined>(undefined);
 
-  // AIVideo unless this person chose to start in Claude; then whichever Claude they use
-  // v2: a project always starts in AIVideo (no Claude destination)
-  const dest = 'aivideo' as Dest;
-  void destPref;
-  const destLabel = dest === 'aivideo' ? 'AIVideo' : TARGETS.find((t) => t.value === dest)?.label ?? 'Claude';
-  const library = sel.library(s);
-  const refItems = refs.map((id) => sel.libraryItem(s, id)).filter((i): i is LibraryItem => !!i && i.workspaceId === s.workspaceId);
-  // words, or footage alone: either is enough to begin
-  const canSend = text.trim().length > 0 || files.length > 0;
-  const busy = focused || canSend || refItems.length > 0 || destOpen || destUnderOpen || !!picker;
+  const infos = useMemo(() => refs.map((r) => refInfo(s, r)).filter((i): i is RefInfo => !!i), [refs, s]);
+  const body = text.trim();
+  const hasFootage = files.some((f) => f.type.startsWith('video/'));
+  const page = useMemo(() => pageFrom(s, body, files), [s, body, files]);
+  const due = page.assignee ? fmtDue(page.blocks.find((b) => b.type === 'task')?.due) : null;
+  const analysis = useMemo(() => analyze(body, { hasFootage, heroIntent: intent }), [body, hasFootage, intent]);
+  // where the sentence would open if it were sent now: read from it, unless a place was chosen by hand
+  const read: Dest | null = !body ? (files.length ? 'editor' : null)
+    : page.assignee ? 'doc'
+    : wantsProject(body, { files: files.length > 0, assignee: false }) ? analysis.view : 'chat';
+  const dest: Dest | null = client ? null : pin ?? read;
+  // words, or material alone, or a place chosen for a blank start: any of them is enough to begin
+  const canSend = body.length > 0 || files.length > 0 || (!!pin && pin !== 'chat');
+  const lit = focused || !!picker;
+  const busy = lit || canSend || refs.length > 0;
 
   useEffect(() => { onBusy(busy); }, [busy, onBusy]);
   useEffect(() => { writeLS(DRAFT_KEY, text ? text : null); }, [text]);
 
-  // grow from one line to four, then scroll
+  /* ---------- the light ---------- */
+  // the rest of Home steps back while the console is on
+  useEffect(() => {
+    const pageEl = formRef.current?.closest<HTMLElement>('.hm-page');
+    pageEl?.toggleAttribute('data-lit', lit);
+    return () => { pageEl?.removeAttribute('data-lit'); };
+  }, [lit]);
+  // it comes up from where the console was touched (from the middle when a key did it)
+  const wasLit = useRef(false);
+  useEffect(() => {
+    if (lit && !wasLit.current) {
+      const r = formRef.current?.getBoundingClientRect();
+      const p = touch.current;
+      setIgnite((g) => ({ n: g.n + 1, x: r && p ? (p.x - r.left) / r.width : 0.5, y: r && p ? (p.y - r.top) / r.height : 0.5 }));
+    }
+    if (!lit) touch.current = null;
+    wasLit.current = lit;
+  }, [lit]);
+  // a glint on the slab's edge follows the pointer across the stage
+  useEffect(() => {
+    const con = conRef.current;
+    const stage = con?.closest<HTMLElement>('.hm-stage');
+    if (!con || !stage || !window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) return;
+    let raf = 0;
+    const move = (e: PointerEvent) => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const r = formRef.current?.getBoundingClientRect();
+        if (!r) return;
+        con.style.setProperty('--lx', `${e.clientX - r.left}px`);
+        con.style.setProperty('--ly', `${e.clientY - r.top}px`);
+      });
+    };
+    stage.addEventListener('pointermove', move);
+    return () => { stage.removeEventListener('pointermove', move); if (raf) cancelAnimationFrame(raf); };
+  }, []);
+  // every keystroke is felt in the light for a moment
+  const beat = useCallback(() => {
+    if (reduced()) return;
+    auraRef.current?.animate([{ opacity: 0.82 }, { opacity: 0.6 }], { duration: 720, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+  }, []);
+
+  // grow from one line to five, then scroll
   useLayoutEffect(() => {
     const el = inputRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    const max = LINE * MAX_LINES + 24;
+    const max = LINE * MAX_LINES;
     el.style.height = `${Math.min(el.scrollHeight, max)}px`;
     el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
-  }, [text, intent.id, inputRef]);
+    if (mirrorRef.current) mirrorRef.current.style.transform = `translateY(${-el.scrollTop}px)`;
+  }, [text, intent.id, inputRef, lit]);
 
+  // the caret is put where it belongs in the same frame the words change, so a key pressed right after lands there
+  const caretNext = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const c = caretNext.current;
+    const el = inputRef.current;
+    if (c === null || !el || document.activeElement !== el) return;
+    caretNext.current = null;
+    el.setSelectionRange(c, c);
+  }, [text, inputRef]);
   const focusInput = (caret?: number) => {
+    if (caret !== undefined) caretNext.current = caret;
     window.setTimeout(() => {
       const el = inputRef.current;
       if (!el) return;
-      el.focus();
-      if (caret !== undefined) el.setSelectionRange(caret, caret);
+      el.focus({ preventScroll: true });
+      // only if the frame above has not already put it there: a late caret would jump back over what was typed since
+      const c = caretNext.current;
+      if (c !== null) { caretNext.current = null; el.setSelectionRange(c, c); }
     }, 0);
   };
 
-  const toggleRef = (id: string) => setRefs((r) => (r.includes(id) ? r.filter((x) => x !== id) : [...r, id]));
-
+  /* ---------- what is brought ---------- */
   const addFiles = (list: FileList | File[] | null) => {
     if (!list?.length) return;
     setFiles((cur) => {
@@ -155,12 +222,12 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   filesRef.current = files;
   useEffect(() => () => { filesRef.current.forEach((f) => { if (f.url) URL.revokeObjectURL(f.url); }); }, []);
 
-  // files dropped anywhere on Home land in the field
+  // files dropped anywhere on Home land on the tray
   const addRef = useRef(addFiles);
   addRef.current = addFiles;
   useEffect(() => {
-    const page = formRef.current?.closest<HTMLElement>('.hm-page');
-    if (!page) return;
+    const pageEl = formRef.current?.closest<HTMLElement>('.hm-page');
+    if (!pageEl) return;
     let depth = 0;
     const has = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
     const enter = (e: DragEvent) => { if (has(e)) { depth++; setDropping(true); } };
@@ -171,74 +238,132 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
       e.preventDefault();
       depth = 0;
       setDropping(false);
+      touch.current = { x: e.clientX, y: e.clientY };
       addRef.current(e.dataTransfer?.files ?? null);
-      inputRef.current?.focus();
+      inputRef.current?.focus({ preventScroll: true });
     };
-    page.addEventListener('dragenter', enter);
-    page.addEventListener('dragover', over);
-    page.addEventListener('dragleave', leave);
-    page.addEventListener('drop', drop);
+    pageEl.addEventListener('dragenter', enter);
+    pageEl.addEventListener('dragover', over);
+    pageEl.addEventListener('dragleave', leave);
+    pageEl.addEventListener('drop', drop);
     return () => {
-      page.removeEventListener('dragenter', enter);
-      page.removeEventListener('dragover', over);
-      page.removeEventListener('dragleave', leave);
-      page.removeEventListener('drop', drop);
+      pageEl.removeEventListener('dragenter', enter);
+      pageEl.removeEventListener('dragover', over);
+      pageEl.removeEventListener('dragleave', leave);
+      pageEl.removeEventListener('drop', drop);
     };
   }, [inputRef]);
 
-  // "@": the people this can be given to, and the Library things it should use
-  const me = sel.me(s);
+  /* ---------- "/": what already exists ---------- */
+  const keys = refs.map(refKey);
+  const openPicker = (caret?: number) => {
+    const at = caret ?? inputRef.current?.selectionStart ?? text.length;
+    caretBack.current = at;
+    setAt(null);
+    setPicker({ at });
+  };
+  const pickRef = (info: RefInfo) => {
+    const p = picker;
+    if (keys.includes(info.key)) { setRefs((r) => r.filter((x) => refKey(x) !== info.key)); return; }
+    setRefs((r) => [...r, info.ref]);
+    if (!p) return;
+    // its name is written where the caret was, so the sentence says what it is for
+    const lead = p.at > 0 && !/\s/.test(text[p.at - 1] ?? ' ') ? ' ' : '';
+    const ins = `${lead}${info.name} `;
+    setText(text.slice(0, p.at) + ins + text.slice(p.at).replace(/^ /, ''));
+    caretBack.current = p.at + ins.length;
+    setPicker({ at: p.at + ins.length });
+    beat();
+  };
+  const closePicker = (how: RefPickerClose) => {
+    void how;
+    setPicker(null);
+    focusInput(caretBack.current);
+  };
+  const dropRef = (key: string) => setRefs((r) => r.filter((x) => refKey(x) !== key));
+
+  // a name typed by hand that something answers to: offered, and Tab links it
+  const offer = useMemo<RefInfo | null>(() => {
+    if (client || body.length < 4) return null;
+    const known = searchRefs(s, '', 'project', { max: 200 }).items
+      .concat(searchRefs(s, '', 'board').items, searchRefs(s, '', 'folder').items, searchRefs(s, '', 'thing', { max: 400 }).items)
+      .filter((i) => i.name.length >= 5 && !keys.includes(i.key));
+    // a longer name that is already on the tray keeps its words: "Jordan, kitchen interview" does not offer "Jordan"
+    return namesIn(text, [...infos, ...known]).find((m) => !keys.includes(m.info.key))?.info ?? null;
+  }, [client, body, text, s, infos, keys.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ---------- "@": who it is for ---------- */
+  const team = useMemo(() => s.people.filter((x) => x.org === 'studio' && x.id !== me.id && x.id !== 'claude' && x.id !== 'ava'), [s.people, me.id]);
   const atOptions = useMemo<AtOption[]>(() => {
     if (!at) return [];
-    const people: AtOption[] = s.people
-      .filter((x) => x.org === 'studio' && x.id !== me.id && atMatch(at.query, x.name))
-      .map((x) => ({ id: x.id, label: x.short, hint: x.title, person: x, group: 'Give it to' }));
-    return [...people, ...libraryAt(s, at.query, { max: at.query ? 6 : 4 }).filter((o) => !refs.includes(o.id))];
-  }, [at, s, me.id, refs]);
+    return team.filter((x) => atMatch(at.query, x.name)).map((x) => ({ id: x.id, label: x.short, hint: x.title, person: x, group: 'Give it to' }));
+  }, [at, team]);
   const pickAt = (o: AtOption) => {
     if (!at) return;
-    if (!o.person) {
-      // a Library thing: its name stays in the sentence, and the thing itself rides along as a chip
-      const ins = `${o.label} `;
-      const next = text.slice(0, at.start) + ins + text.slice(at.start + 1 + at.query.length).replace(/^ /, '');
-      setText(next);
-      setAt(null);
-      setRefs((r) => (r.includes(o.id) ? r : [...r, o.id]));
-      focusInput(at.start + ins.length);
-      return;
-    }
     const ins = `@${o.label} `;
-    const next = text.slice(0, at.start) + ins + text.slice(at.start + 1 + at.query.length).replace(/^ /, '');
-    setText(next);
+    setText(text.slice(0, at.start) + ins + text.slice(at.start + 1 + at.query.length).replace(/^ /, ''));
     setAt(null);
     focusInput(at.start + ins.length);
   };
+  const typeAt = () => {
+    const el = inputRef.current;
+    const caret = el?.selectionStart ?? text.length;
+    const lead = caret > 0 && !/\s/.test(text[caret - 1] ?? ' ') ? ' ' : '';
+    setText(text.slice(0, caret) + `${lead}@` + text.slice(caret));
+    setAt({ start: caret + lead.length, query: '', i: 0 });
+    focusInput(caret + lead.length + 1);
+  };
 
-  const openPicker = (via: PickerState['via'], at?: number) => setPicker({ via, at });
-
-  const closePicker = (how: PickerClose) => {
-    const p = picker;
-    setPicker(null);
-    // the picker's input unmounts without a blur event, so read where focus actually ended up
-    window.setTimeout(() => setFocused(!!formRef.current?.contains(document.activeElement)), 30);
-    if (!p) return;
-    if (p.via === 'at' && p.at !== undefined) {
-      const at = p.at;
-      const drop = how.picked || how.backspace;
-      if (drop) setText((t) => (t[at] === '@' ? t.slice(0, at) + t.slice(at + 1) : t));
-      if (how.refocus || how.picked) focusInput(drop ? at : at + 1);
-      return;
+  /* ---------- the sentence, as it is read ---------- */
+  const marks = useMemo<Mark[]>(() => {
+    const out: Mark[] = namesIn(text, infos).map((m) => ({ start: m.start, end: m.end, c: 'r' as const }));
+    for (const m of text.matchAll(/(^|[\s(])@([\p{L}]+)/gu)) {
+      if (team.some((x) => sameName(x.short, m[2]))) out.push({ start: (m.index ?? 0) + m[1].length, end: (m.index ?? 0) + m[0].length, c: 'w' });
     }
-    if (how.picked) focusInput();
-    else if (how.refocus) (p.via === 'plus' ? plusRef.current : atRef.current)?.focus();
+    // the words that decided where it opens, while AVA is the one deciding
+    if (!pin && read && read !== 'chat' && !page.assignee) {
+      const lead = text.length - text.trimStart().length;
+      analysis.matches.forEach(([a, b]) => out.push({ start: a + lead, end: b + lead, c: 'k' }));
+    }
+    return out;
+  }, [text, infos, team, pin, read, page.assignee, analysis]);
+  const pieces = useMemo(() => cut(text, marks), [text, marks]);
+  // they show for a moment each time the place changes, as the needle moves; then the sentence is plain again
+  const [why, setWhy] = useState(false);
+  const readWas = useRef<Dest | null>(null);
+  useEffect(() => {
+    if (read === readWas.current) return;
+    readWas.current = read;
+    if (!read || read === 'chat' || pin) { setWhy(false); return; }
+    setWhy(true);
+    const id = window.setTimeout(() => setWhy(false), 1500);
+    return () => window.clearTimeout(id);
+  }, [read, pin]);
+
+  /* ---------- starts: what the console offers when it is on and empty ---------- */
+  const starts = useMemo(() => (client ? [] : startsFor(s)), [client, s]);
+  const offering = lit && !picker && !at && !locked && !body && !files.length && !refs.length && starts.length > 0;
+  useEffect(() => { if (!offering) setSug(-1); }, [offering]);
+  const takeStart = (st: Start) => {
+    if (st.kind === 'continue' && st.to) { navigate(st.to); return; }
+    setText(st.text);
+    setRefs((cur) => [...cur, ...st.refs.filter((r) => !cur.some((c) => refKey(c) === refKey(r)))]);
+    setPin(null);
+    beat();
+    focusInput(st.text.length);
   };
 
   const onChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     const v = e.target.value;
     const caret = e.target.selectionStart ?? v.length;
-    const typedAt = v.length === text.length + 1 && v[caret - 1] === '@' && (caret === 1 || /\s/.test(v[caret - 2] ?? ''));
+    // "/" at the start of a word is not a character: it opens the window on everything that exists
+    if (!client && v.length === text.length + 1 && v[caret - 1] === '/' && (caret === 1 || /\s/.test(v[caret - 2] ?? ''))) {
+      setText(v.slice(0, caret - 1) + v.slice(caret));
+      openPicker(caret - 1);
+      return;
+    }
     setText(v);
-    void typedAt;
+    beat();
     const q = client ? null : atQuery(v, caret);
     setAt(q ? { ...q, i: 0 } : null);
   };
@@ -246,10 +371,27 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) return;
     if (atKey(e, at, atOptions, setAt, pickAt)) return;
+    if (offering && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      setSug((i) => (e.key === 'ArrowDown' ? (i + 1) % starts.length : i <= 0 ? -1 : i - 1));
+      return;
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
+      if (offering && sug >= 0) { takeStart(starts[sug]); return; }
       // motion lab: hold Option to watch the flow at quarter speed
       void submit(e.altKey ? { slow: 4 } : undefined);
+      return;
+    }
+    if (e.key === 'Tab' && !e.shiftKey && offer) {
+      e.preventDefault();
+      setRefs((r) => [...r, offer.ref]);
+      beat();
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (sug >= 0) { e.preventDefault(); setSug(-1); return; }
+      e.currentTarget.blur();
       return;
     }
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !text && !e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
@@ -261,89 +403,78 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const reset = () => {
     setText('');
     setRefs([]);
+    setPin(null);
     files.forEach((f) => { if (f.url) URL.revokeObjectURL(f.url); });
     setFiles([]);
     writeLS(DRAFT_KEY, null);
   };
 
   async function submit(lab?: Pick<StartOpts, 'slow' | 'hold' | 'view' | 'lab'>) {
-    const body = text.trim();
     if (flowBusy()) return;
-    // footage and no words: it opens in the Editor, where footage goes
-    if (!body) { if (files.length && !client) start('editor'); return; }
+    const view: ProjectView | undefined = pin && pin !== 'chat' ? pin : undefined;
+    // material and no words opens in the Editor, where material goes; a place and no words opens it blank
+    if (!body) { if (!client && (files.length || view)) start(view ?? 'editor'); return; }
     const st = getState();
-    const lib = refItems;
-    const me = sel.me(st);
+    const things = infos.filter((i) => i.ref.kind === 'thing').map((i) => sel.libraryItem(st, i.ref.id)).filter((i): i is LibraryItem => !!i);
+    const others = infos.filter((i) => i.ref.kind !== 'thing');
     // what the message becomes on the project's page; a name in it ("@Marco … by Friday") makes it their task
-    const page = withLibrary(pageFrom(st, body, files), lib);
-    const title = page.title ?? titleFrom(body, intent.label);
+    const made = withRefs(withLibrary(pageFrom(st, body, files), things), others.map((i) => ({ name: i.name, link: refLink(i) })));
+    const title = made.title ?? titleFrom(body, intent.label);
     const extra: string[] = [];
-    if (lib.length) extra.push(`From the Library: ${lib.map((i) => `${i.name} (${KIND_LABEL[i.kind].one.toLowerCase()})`).join(', ')}.`);
-    if (files.length) extra.push(`Files ${me.short} has for this: ${files.map((f) => f.name).join(', ')}.`);
-    const poster = lib.find((i) => i.images[0])?.images[0] ?? '';
+    if (things.length) extra.push(`From the Library: ${things.map((i) => `${i.name} (${KIND_LABEL[i.kind].one.toLowerCase()})`).join(', ')}.`);
+    if (others.length) extra.push(`With ${others.map((i) => `${i.name} (${i.kind.toLowerCase()})`).join(', ')}.`);
+    if (files.length) extra.push(`Files ${sel.me(st).short} has for this: ${files.map((f) => f.name).join(', ')}.`);
+    const poster = things.find((i) => i.images[0])?.images[0] ?? '';
     const brief = [body, ...extra].join('\n\n');
 
     // A question, or something for AVA to do somewhere in the product, needs no project: it is a conversation, kept
     // under Chats, and it can become a project later. Only a sentence that clearly asks for something to be made
-    // (or brings files, or hands work to someone) starts the project.
-    if (!client && dest === 'aivideo' && !lab && !wantsProject(body, { files: files.length > 0, assignee: !!page.assignee })) {
+    // (or brings files, or hands work to someone) starts the project. A pinned place decides either way.
+    const talk = pin ? pin === 'chat' : !wantsProject(body, { files: files.length > 0, assignee: !!made.assignee });
+    if (!client && !lab && talk) {
       const id = actions.createTalk({ title: titleFrom(body, 'New chat') });
       reset();
       navigate(routes.talk(id));
-      avaSend(id, [body, ...lib.map((i) => `${i.kind === 'skill' ? '/' : '@'}[${i.name}]`)].join(' '));
+      avaSend(id, [body, ...things.map((i) => `${i.kind === 'skill' ? '/' : '@'}[${i.name}]`)].join(' '));
       return;
     }
 
-    // The studio's way in is the Flow (MOTION.md): AVA reads the prompt, picks the view that suits it (Editor, Canvas
-    // or Playground), and the dashboard becomes that view around the words just typed. The flow creates the project
-    // itself; the field keeps its words until it has settled (Esc brings everything back).
-    if (!client && dest === 'aivideo') {
+    // The studio's way in is the Flow (MOTION.md): AVA reads the prompt, picks the view that suits it, and the
+    // dashboard becomes that view around the words just typed. The flow creates the project itself; the field keeps
+    // its words until it has settled (Esc brings everything back).
+    if (!client) {
       const started = startFlow({
-        prompt: body, files, heroIntent: intent, brief, poster, blocks: page.blocks, members: page.members,
-        // work given to someone opens on the page that holds their task
-        ...(page.assignee ? { view: 'doc' as const, title } : null),
+        prompt: body, files, heroIntent: intent, brief, poster, blocks: made.blocks, members: made.members, refs,
+        // work given to someone opens on the page that holds their task; a pinned place is where it opens
+        ...(made.assignee ? { view: 'doc' as const, title } : view ? { view } : null),
         ...lab, onSettle: () => writeLS(DRAFT_KEY, null),
       });
       if (started) return;
     }
 
-    const id = actions.createProject({ title, kind: intent.kind, aspect: intent.aspect, brief, canvas: intent.canvas, poster, blocks: client ? undefined : page.blocks, members: page.members });
+    const id = actions.createProject({ title, kind: intent.kind, aspect: intent.aspect, brief, canvas: intent.canvas, poster, blocks: client ? undefined : made.blocks, members: made.members, refs });
     reset();
-
     if (client) {
       toast('Sent to AIVideo Studio. They’ll reply in the project.');
       navigate(routes.project(id));
       return;
     }
-    if (dest === 'aivideo') {
-      navigate(intent.canvas ? routes.canvas(id) : routes.project(id));
-      toast('Project created');
-      return;
-    }
-    const items: TrayItem[] = [{ kind: 'project', id }, ...lib.map((i) => ({ kind: 'library' as const, id: i.id }))];
-    const ask = `New project from AIVideo Home: “${title}”. The brief is below. ${intent.canvas ? 'Put the first directions on its canvas' : 'Deliver the first version into it'} so the team can review it in AIVideo.`;
-    const prompt = buildPrompt(getState(), items, ask);
-    toast(`Opening ${destLabel} with the brief. Claude will deliver into ${window.location.host}/p/${id}`, {
-      action: { label: 'Open project', run: () => navigate(intent.canvas ? routes.canvas(id) : routes.project(id)) },
-      ms: 8000,
-    });
-    await openInClaude(dest, prompt);
-    actions.setWorking(id, { by: 'claude', via: `${me.short}’s ${destLabel}`, what: intent.canvas ? 'Drafting the first directions' : 'Making the first cut', since: new Date().toISOString() });
+    navigate(view ? viewPath(id, view) : intent.canvas ? routes.canvas(id) : routes.project(id));
+    toast('Project created');
   }
 
-  /** Doc, Canvas or Editor: a project in that view, now. Blank, or holding what is already in the field. */
+  /** Doc, Canvas or Editor with no sentence: a project in that view, now. Blank, or holding what is on the tray. */
   function start(view: ProjectView) {
     if (flowBusy()) return;
-    const body = text.trim();
     const st = getState();
-    // here the title is known before the page is written, so the page starts after it
+    const things = infos.filter((i) => i.ref.kind === 'thing').map((i) => sel.libraryItem(st, i.ref.id)).filter((i): i is LibraryItem => !!i);
     const named = body ? titleFrom(body, 'Untitled') : 'Untitled';
-    const page = withLibrary(pageFrom(st, body, files, named), refItems);
-    const title = page.title ?? named;
-    const blocks = page.blocks.length ? page.blocks : undefined;
-    const started = startFlow({ prompt: body, files, view, plain: true, title, brief: body, blocks, members: page.members, onSettle: () => writeLS(DRAFT_KEY, null) });
+    const made = withLibrary(pageFrom(st, body, files, named), things);
+    const title = made.title ?? named;
+    const blocks = made.blocks.length ? made.blocks : undefined;
+    const started = startFlow({ prompt: body, files, view, plain: true, title, brief: body, blocks, members: made.members, refs, onSettle: () => writeLS(DRAFT_KEY, null) });
     if (started) return;
-    const id = actions.createProject({ title, kind: 'ad', brief: body, canvas: view === 'canvas', blocks, members: page.members });
+    const id = actions.createProject({ title, kind: 'ad', brief: body, canvas: view === 'canvas', blocks, members: made.members, refs });
     reset();
     navigate(viewPath(id, view));
   }
@@ -364,145 +495,160 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const [line, setLine] = useState<{ now: string; was?: string }>({ now: ph });
   useEffect(() => { setLine((l) => (l.now === ph ? l : { now: ph, was: l.now })); }, [ph]);
 
-  const pickDest = (d: Dest) => {
-    if (d === 'aivideo') {
-      setDestPref('aivideo');
-      writeLS(DEST_KEY, 'aivideo');
-      return;
-    }
-    setDestPref('claude');
-    writeLS(DEST_KEY, 'claude');
-    actions.setClaudeTarget(d);
-  };
-  const destItems: MenuItems = [
-    { header: 'Make it in' },
-    { label: 'AIVideo', checked: dest === 'aivideo', onSelect: () => pickDest('aivideo') },
-    ...TARGETS.filter((t): t is typeof t & { value: 'code' | 'chat' } => t.value === 'code' || t.value === 'chat')
-      .map((t) => ({ label: t.label, checked: dest === t.value, onSelect: () => pickDest(t.value) })),
-  ];
-
-  const sendLabel = client ? 'Send brief to AIVideo Studio' : dest === 'aivideo' ? (text.trim() ? 'Send' : files.length ? 'Open in the Editor' : 'Send') : `Open in ${destLabel}`;
-  const attached = refItems.length + files.length;
-
-  const destination = (where: 'pill' | 'under') =>
-    client ? (
-      <span className={`hm-to hm-to-${where}`}>To AIVideo Studio</span>
-    ) : (
-      <Menu
-        align={where === 'pill' ? 'end' : 'start'}
-        width={220}
-        items={destItems}
-        trigger={(p) => (
-          <>
-            <button type="button" className={`btn line sm hm-dest hm-dest-${where}`} {...p} aria-label={`Make it in ${destLabel}`}>
-              {dest !== 'aivideo' ? <ClaudeGlyph size={14} className="claude-mark" /> : null}
-              <span className="hm-dest-in">{where === 'under' ? 'Make it in ' : 'In '}</span>{destLabel}
-              <Icon name="chevronDown" size={14} />
-            </button>
-            <OpenSpy open={p['aria-expanded']} onChange={where === 'pill' ? setDestOpen : setDestUnderOpen} />
-          </>
-        )}
-      />
-    );
+  const into = DEST.find((d) => d.id === dest);
+  const sendLabel = client ? 'Send brief to AIVideo Studio'
+    : !body && (files.length || (pin && pin !== 'chat')) ? `Open ${files.length ? 'it in' : 'a blank project in'} ${DEST.find((d) => d.id === (pin && pin !== 'chat' ? pin : 'editor'))?.into}`
+    : into ? `Send, opens in ${into.into}` : 'Send';
+  const onTray = infos.length + files.length;
+  const di = dest ? DEST.findIndex((d) => d.id === dest) : -1;
 
   return (
-    <>
+    <div
+      ref={conRef}
+      className="hm-con"
+      data-lit={lit || undefined}
+      data-live={canSend || onTray > 0 || undefined}
+      data-drop={dropping || undefined}
+      data-dest={dest ?? undefined}
+    >
+      {/* the light: behind the slab, and under it on the floor */}
+      <span ref={auraRef} className="hm-aura" aria-hidden="true" />
+      <span className="hm-floor" aria-hidden="true" />
+
       <form
         ref={formRef}
-        className={`hm-comp${dropping ? ' hm-drop' : ''}${attached ? ' has-tray' : ''}`}
-        aria-label={client ? 'Brief for AIVideo Studio' : 'Start a project'}
+        className={`hm-comp${dropping ? ' hm-drop' : ''}${onTray ? ' has-tray' : ''}${locked ? ' is-locked' : ''}`}
+        aria-label={client ? 'Brief for AIVideo Studio' : 'Start something'}
         onSubmit={(e) => { e.preventDefault(); void submit(); }}
+        onPointerDownCapture={(e) => { touch.current = { x: e.clientX, y: e.clientY }; }}
+        onPointerDown={(e) => {
+          // a press on the glass itself is a press on the field
+          const t = e.target as HTMLElement;
+          if (t.closest('button, textarea, input, a')) return;
+          e.preventDefault();
+          inputRef.current?.focus({ preventScroll: true });
+        }}
         onFocus={() => setFocused(true)}
         onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
       >
-        {/* the bay: what you bring goes in here */}
-        <button
-          type="button"
-          className="hm-bay"
-          ref={(el) => { plusRef.current = el; }}
-          disabled={locked}
-          aria-label="Upload footage, images, sound or documents"
-          title="Footage, images, sound, documents"
-          onClick={() => fileRef.current?.click()}
-        >
-          <svg className="hm-bay-o" viewBox="0 0 84 84" aria-hidden="true"><rect x="1" y="1" width="82" height="82" rx="19" pathLength="300" /></svg>
-          <FanGlyph />
-          <span className="hm-bay-t">{dropping ? 'Drop' : 'Upload'}</span>
-        </button>
+        <i className="hm-edge" aria-hidden="true" />
+        <i className="hm-clip" aria-hidden="true">{ignite.n ? <i key={ignite.n} className="hm-ignite" style={{ left: `${ignite.x * 100}%`, top: `${ignite.y * 100}%` } as CSSProperties} /> : null}</i>
 
-        <div className="hm-side">
-          {attached ? (
-            <ul className="hm-tray" aria-label="Attached">
-              {refItems.map((it) => (
-                <li key={it.id} className="hm-th" data-id={it.id} title={`${KIND_LABEL[it.kind].one}: ${it.name}`}>
-                  {it.images[0] ? <img src={it.images[0]} alt="" draggable={false} /> : <span className="hm-th-k"><Icon name={KIND_LABEL[it.kind].icon} size={17} /></span>}
-                  <button type="button" className="hm-th-x" aria-label={`Remove ${it.name}`} onClick={() => { toggleRef(it.id); focusInput(); }}><Icon name="close" size={11} /></button>
-                </li>
-              ))}
-              {files.map((f) => (
-                <li key={f.id} className="hm-th" title={f.name}>
+        {onTray ? (
+          <ul className="hm-tray" aria-label="On the table">
+            {infos.map((it) => (
+              <li key={it.key} className="hm-card" data-kind={it.ref.kind} data-tip={`${it.kind}${it.where ? `, ${it.where}` : ''}`}>
+                <span className="hm-card-m">{it.image ? <img src={it.image} alt="" draggable={false} /> : <Icon name={it.icon} size={16} />}</span>
+                <span className="hm-card-t"><b className="ellipsis">{it.name}</b><span>{it.kind}</span></span>
+                <button type="button" className="hm-card-x" aria-label={`Remove ${it.name}`} onClick={() => { dropRef(it.key); focusInput(); }}><Icon name="close" size={11} /></button>
+              </li>
+            ))}
+            {files.map((f) => (
+              <li key={f.id} className="hm-card is-file" data-tip={f.name}>
+                <span className="hm-card-m">
                   {f.url && f.type.startsWith('video/') ? <video src={`${f.url}#t=0.1`} muted playsInline preload="metadata" />
                     : f.url ? <img src={f.url} alt="" draggable={false} />
-                    : <span className="hm-th-k"><Icon name={fileIcon(f.type)} size={17} />{extOf(f.name) ? <i>{extOf(f.name)}</i> : null}</span>}
-                  {f.type.startsWith('video/') ? <span className="hm-th-v" aria-hidden="true"><Icon name="play" size={9} /></span> : null}
-                  <button type="button" className="hm-th-x" aria-label={`Remove ${f.name}`} onClick={() => { dropFile(f.id); focusInput(); }}><Icon name="close" size={11} /></button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+                    : <Icon name={fileIcon(f.type)} size={16} />}
+                </span>
+                <span className="hm-card-t"><b className="ellipsis">{f.name.replace(/\.[a-z0-9]{1,5}$/i, '')}</b><span>{extOf(f.name) || 'File'}</span></span>
+                <button type="button" className="hm-card-x" aria-label={`Remove ${f.name}`} onClick={() => { dropFile(f.id); focusInput(); }}><Icon name="close" size={11} /></button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
 
-          <div className="hm-field">
-            <textarea
-              ref={inputRef}
-              className="hm-ta"
-              rows={1}
-              value={text}
-              onChange={onChange}
-              onKeyDown={onKeyDown}
-              onPaste={(e) => {
-                // a picture or a file on the clipboard lands in the tray
-                const got = [...e.clipboardData.files];
-                if (!got.length) return;
-                e.preventDefault();
-                addFiles(got);
-              }}
-              onBlur={() => setAt(null)}
-              readOnly={locked}
-              placeholder={ph}
-              aria-label={client ? 'Your brief for AIVideo Studio' : `Describe it: ${intent.label.toLowerCase()}`}
-              aria-describedby="hm-comp-hint"
-              spellCheck
-            />
-            {/* the placeholder, drawn so one idea can leave as the next arrives */}
-            {!text ? (
-              <span className="hm-ph" aria-hidden="true">
-                {line.was ? <span key={`was ${line.was}`} className="hm-ph-l is-out" onAnimationEnd={() => setLine((l) => ({ now: l.now }))}>{line.was}</span> : null}
-                <span key={line.now} className="hm-ph-l">{line.now}</span>
-              </span>
-            ) : null}
-            <span id="hm-comp-hint" className="vh">Enter to send, Shift and Enter for a new line. Type @ to give it to someone or to use something from the Library. Paste or drop files to attach them. With the field empty, left and right arrows change the idea.</span>
-          </div>
+        <div className="hm-field">
+          {/* the same words, drawn under the caret, with what was recognised in them lit */}
+          <div className="hm-mirror" aria-hidden="true"><div ref={mirrorRef} data-why={why || undefined}>{pieces.map((p, i) => (p.c ? <mark key={i} className={`hm-m-${p.c}`}>{p.t}</mark> : <span key={i}>{p.t}</span>))}{'\u200b'}</div></div>
+          <textarea
+            ref={inputRef}
+            className="hm-ta"
+            rows={1}
+            value={text}
+            onChange={onChange}
+            onKeyDown={onKeyDown}
+            onScroll={(e) => { if (mirrorRef.current) mirrorRef.current.style.transform = `translateY(${-e.currentTarget.scrollTop}px)`; }}
+            onPaste={(e) => {
+              // a picture or a file on the clipboard lands on the tray
+              const got = [...e.clipboardData.files];
+              if (!got.length) return;
+              e.preventDefault();
+              addFiles(got);
+            }}
+            onBlur={() => setAt(null)}
+            readOnly={locked}
+            placeholder={ph}
+            aria-label={client ? 'Your brief for AIVideo Studio' : 'Say what you want to make'}
+            aria-describedby="hm-comp-hint"
+            spellCheck
+          />
+          {/* the placeholder, drawn so one idea can leave as the next arrives */}
+          {!text ? (
+            <span className="hm-ph" aria-hidden="true">
+              {line.was ? <span key={`was ${line.was}`} className="hm-ph-l is-out" onAnimationEnd={() => setLine((l) => ({ now: l.now }))}>{line.was}</span> : null}
+              <span key={line.now} className="hm-ph-l">{line.now}</span>
+            </span>
+          ) : null}
+          <span id="hm-comp-hint" className="vh">Enter to send, Shift and Enter for a new line. Type a slash to bring in a project, a board or something from the Library, and @ to give the work to someone. Paste or drop files to attach them. With the field empty, the down arrow walks the suggestions.</span>
         </div>
 
-        {/* v2: no Library button, no destination picker; the Library comes with @ */}
-        <button
-          ref={atRef}
-          hidden
-          type="button"
-          className="btn ghost sm hm-at"
-          aria-label="Reference something from the Library"
-          aria-expanded={!!picker}
-          aria-haspopup="dialog"
-          onClick={() => (picker ? closePicker({ picked: false, refocus: false }) : openPicker('button'))}
-        >
-          <span className="hm-at-sym" aria-hidden="true">@</span>
-          <span className="hm-at-t">Library</span>
-        </button>
-        <button type="submit" className="ib pri lg hm-send" disabled={!canSend} aria-label={sendLabel} title={`${sendLabel}  ↵`}>
-          <Icon name="arrowUp" />
-          {/* AVA's mark, in the arrow's place while AVA reads the prompt (a track of the Flow; hidden otherwise) */}
-          <span className="hm-send-spark" aria-hidden="true"><NavIcon name="ava" active size={22} /></span>
-        </button>
+        <div className="hm-bar">
+          <button type="button" className="hm-tool hm-add" disabled={locked} onClick={() => fileRef.current?.click()} aria-label="Add footage, images, sound or documents" data-tip="Footage, images, sound, documents">
+            <HandGlyph /><span>{dropping ? 'Drop' : 'Add'}</span>
+          </button>
+          {!client ? (
+            <>
+              <button type="button" className="hm-tool hm-ref" disabled={locked} aria-haspopup="dialog" aria-expanded={!!picker} onClick={() => (picker ? closePicker({}) : openPicker())} aria-label="Reference a project, a board or the Library" data-tip="A project, a board, the Library  /">
+                <KeyGlyph k="/" /><span>Reference</span>
+              </button>
+              <button type="button" className="hm-tool hm-who" disabled={locked} onPointerDown={(e) => e.preventDefault()} onClick={typeAt} aria-label="Give it to someone" data-tip="Give it to someone  @">
+                <KeyGlyph k="@" /><span>Assign</span>
+              </button>
+            </>
+          ) : null}
+          <span className="hm-bar-gap" />
+
+          {/* what was understood, as it is understood */}
+          {offer && !picker ? (
+            <button type="button" className="hm-read hm-link" onPointerDown={(e) => e.preventDefault()} onClick={() => { setRefs((r) => [...r, offer.ref]); beat(); }} data-tip={`Bring ${offer.name} along  ⇥`}>
+              <Icon name="link" size={13} /><span className="ellipsis">{offer.name}</span><kbd>⇥</kbd>
+            </button>
+          ) : null}
+          {page.assignee ? (
+            <span className="hm-read hm-read-who" data-tip={`Becomes ${page.assignee.short}’s task`}>
+              <Avatar person={page.assignee} size="xs" /><span>{page.assignee.short}</span>{due ? <i>{due.label}</i> : null}
+            </span>
+          ) : null}
+
+          {!client ? (
+            <div className="hm-dest" role="radiogroup" aria-label="Opens in" data-pin={pin ? '' : undefined} style={{ ['--i' as string]: di } as CSSProperties}>
+              <i className="hm-dest-on" aria-hidden="true" hidden={di < 0} />
+              {DEST.map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={dest === d.id}
+                  aria-label={d.label}
+                  className="hm-dest-b"
+                  disabled={locked}
+                  data-tip={pin === d.id ? 'Let the words decide' : `Open in ${d.into}`}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onClick={() => setPin((cur) => (cur === d.id ? null : d.id))}
+                >
+                  <DestGlyph id={d.id} />
+                </button>
+              ))}
+              <span className="hm-dest-l" aria-hidden="true"><span key={into?.id ?? 'auto'} className={into ? undefined : 'is-auto'}>{into ? into.label : 'Auto'}</span></span>
+            </div>
+          ) : <span className="hm-to">To AIVideo Studio</span>}
+
+          <button type="submit" className="ib pri lg hm-send" disabled={!canSend} aria-label={sendLabel} data-tip={`${sendLabel}  ↵`}>
+            <Icon name="arrowUp" />
+            {/* AVA's mark, in the arrow's place while AVA reads the prompt (a track of the Flow; hidden otherwise) */}
+            <span className="hm-send-spark" aria-hidden="true"><NavIcon name="ava" active size={22} /></span>
+          </button>
+        </div>
 
         <input
           ref={fileRef}
@@ -513,39 +659,47 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
           aria-hidden="true"
           onChange={(e) => { addFiles(e.target.files); e.target.value = ''; focusInput(); }}
         />
-
-        {picker ? (
-          <LibraryPicker
-            anchor={(picker.via === 'plus' ? plusRef.current : atRef.current) ?? atRef.current ?? document.body}
-            ignore={atRef.current}
-            items={library}
-            suggested={intent.shelf}
-            selected={refs}
-            onToggle={toggleRef}
-            onClose={closePicker}
-          />
-        ) : null}
         {at ? <AtMenu anchor={formRef.current} options={atOptions} index={at.i} onIndex={(i) => setAt({ ...at, i })} onPick={pickAt} /> : null}
       </form>
 
-      {!client ? (
-        <div className="hm-start" role="group" aria-label="Start in">
-          {/* the three frames of a project, as three ways to start one: paper, wall, screen */}
-          {([['doc', 'Doc'], ['canvas', 'Canvas'], ['editor', 'Editor']] as const).map(([view, label]) => (
-            <button
-              key={view}
-              type="button"
-              className="hm-start-b"
-              data-view={view}
-              disabled={locked}
-              title={canSend ? `Open this in the ${label}` : `Open a blank ${label}`}
-              onClick={() => start(view)}
-            >
-              <MiniFrame view={view} />{label}
-            </button>
+      {picker ? <RefPicker anchor={formRef.current} width={formRef.current?.offsetWidth} picked={keys} onPick={pickRef} onClose={closePicker} /> : null}
+
+      {/* a few sentences made from this person's own work */}
+      {offering ? (
+        <ul className="hm-sug" aria-label="Suggestions">
+          {starts.map((st, i) => (
+            <li key={st.id}>
+              <button
+                type="button"
+                className="hm-sug-b"
+                data-kind={st.kind}
+                aria-selected={i === sug}
+                tabIndex={-1}
+                style={{ ['--n' as string]: i } as CSSProperties}
+                onPointerDown={(e) => e.preventDefault()}
+                onPointerMove={() => { if (sug !== i) setSug(i); }}
+                onPointerLeave={() => setSug(-1)}
+                onClick={() => takeStart(st)}
+              >
+                <span className="hm-sug-m">{st.image ? <img src={st.image} alt="" draggable={false} /> : <DestGlyph id={st.dest} />}</span>
+                <span className="hm-sug-t ellipsis">
+                  {st.kind === 'continue' ? <><i>Continue</i> <b>{st.text}</b></> : <StartText st={st} names={st.refs.map((r) => refInfo(s, r)?.name ?? '')} />}
+                </span>
+                <span className="hm-sug-r">{st.kind === 'continue' ? st.note : DEST.find((d) => d.id === st.dest)?.label}</span>
+                <Icon name={st.kind === 'continue' ? 'arrowRight' : 'arrowUp'} size={14} className="hm-sug-go" />
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : null}
-    </>
+    </div>
   );
+}
+
+/** a start's sentence with the names of what it points at set in ink */
+function StartText({ st, names }: { st: Start; names: string[] }) {
+  const name = names.find((n) => n && st.text.includes(n));
+  if (!name) return <>{st.text}</>;
+  const at = st.text.indexOf(name);
+  return <>{st.text.slice(0, at)}<b>{name}</b>{st.text.slice(at + name.length)}</>;
 }

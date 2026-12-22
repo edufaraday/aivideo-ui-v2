@@ -7,17 +7,25 @@
    Every series here is a sample (data/metrics.ts), and the widget says so. */
 import { useState } from 'react';
 import { actions, docText, fmtDue, sel, useAppState } from '@/data/store';
-import type { Board, Project } from '@/data/types';
-import { change, dayLabels, figure, fmtMetric, METRICS, series, type MetricId } from '@/data/metrics';
+import type { Board, IntegrationId, Project } from '@/data/types';
+import { byPerson, change, dayLabels, figure, fmtMetric, METRICS, series, type MetricId } from '@/data/metrics';
+import { integration } from '@/data/integrations';
+import { IntegrationMark } from '@/ui/IntegrationMark';
 import { Link, routes } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { NavIcon } from '@/ui/NavIcon';
 import { Avatar } from '@/ui/parts';
 import { DayChart, Parts, stageColor } from './Chart';
-import { dayName, daysBack, type Draft } from './model';
+import { dayName, daysBack, nameOf, type Draft } from './model';
+import { needsOf } from './generate';
 
 export function WidgetView({ w, demo }: { w: Draft; demo?: boolean }) {
+  const s = useAppState();
+  /* nothing is shown from a source that is not connected: the widget says what it needs, and waits */
+  const needs = needsOf(s, w);
+  if (needs.length) return <Waiting w={w} needs={needs} />;
   if (w.kind === 'metric') return <Metric w={w} />;
+  if (w.kind === 'rank') return <RankW w={w} />;
   if (w.kind === 'board') return <BoardW w={w} demo={demo} />;
   if (w.kind === 'next') return <NextW w={w} demo={demo} />;
   return <AdsW w={w} demo={demo} />;
@@ -67,7 +75,7 @@ function Metric({ w }: { w: Draft }) {
   const letters = dayLabels(days);
   const said = (id: MetricId) => `${METRICS[id].label}, one value a day for the last ${days} days`;
   const chart = (id: MetricId, values: number[], height: number, labels?: boolean) => (
-    <DayChart id={id} values={values} active={active} onActive={setActive} height={height} labels={labels ? letters : undefined} name={said(id)} />
+    <DayChart id={id} values={values} active={active} onActive={setActive} height={height} labels={labels ? letters : undefined} name={said(id)} line={w.form === 'line'} />
   );
   const best = va.indexOf(Math.max(...va));
 
@@ -107,6 +115,69 @@ function Metric({ w }: { w: Draft }) {
         <tbody>
           {dates.map((d, i) => <tr key={i}><th scope="row">{dayName(d)}</th><td>{fmtMetric(a, va[i])}</td>{b && vb ? <td>{fmtMetric(b, vb[i])}</td> : null}</tr>)}
         </tbody>
+      </table>
+    </>
+  );
+}
+
+/* ---------- waiting for its source ---------- */
+
+/** A widget whose numbers come from something nobody connected yet. It keeps its place and its name, shows the
+    shape it will take, and offers the one press that fills it. */
+function Waiting({ w, needs }: { w: Draft; needs: IntegrationId[] }) {
+  const s = useAppState();
+  const [busy, setBusy] = useState(false);
+  const i = integration(needs[0]);
+  const connect = () => { setBusy(true); window.setTimeout(() => actions.connect(i.id, i.account), 1100); };
+  const ghost = [0.42, 0.6, 0.5, 0.78, 0.66, 0.9, 0.72, 0.58, 0.82, 0.7, 0.95, 0.76];
+  return (
+    <div className={`wg-col1 wg-wait${busy ? ' is-busy' : ''}`}>
+      <span className="wg-label">{nameOf(s, w)}</span>
+      {w.size !== 's' ? <div className="wg-ghost" aria-hidden="true">{ghost.slice(0, w.size === 'l' ? 12 : 12).map((h, k) => <i key={k} style={{ height: `${h * 100}%` }} />)}</div> : null}
+      <div className="wg-need">
+        <span className="wg-need-m"><IntegrationMark id={i.id} size={16} /></span>
+        <span className="wg-need-t ellipsis">{busy ? `Connecting ${i.name}` : `Needs ${i.name}`}</span>
+        <button type="button" className="wg-need-b" onClick={connect} disabled={busy} draggable={false}>Connect</button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- who made how much of it ---------- */
+
+function RankW({ w }: { w: Draft }) {
+  const s = useAppState();
+  const id = w.metric ?? 'delivered';
+  const days = w.days ?? 7;
+  const people = s.people.filter((x) => x.org === 'studio' && x.id !== 'claude' && x.id !== 'ava');
+  const vals = byPerson(id, days, s.workspaceId, people.map((x) => x.id));
+  const rows = people.map((p, k) => ({ p, v: vals[k] })).sort((a, b) => b.v - a.v);
+  const max = Math.max(1, ...vals);
+  const total = vals.reduce((a, b) => a + b, 0);
+  const shown = rows.slice(0, w.size === 'l' ? 7 : w.size === 'm' ? 4 : 1);
+  return (
+    <>
+      <div className={`wg-col1 wg-rank is-${w.size}`}>
+        <div className="wg-stat">
+          <span className="wg-label">{METRICS[id].label} by person</span>
+          {w.size === 'm' ? null : <span className="wg-value">{fmtMetric(id, total)}</span>}
+          {w.size === 'm' ? null : <span className="wg-sub">Last {days} days</span>}
+        </div>
+        <ul className="wg-ranks">
+          {shown.map(({ p, v }, k) => (
+            <li key={p.id}>
+              <Avatar person={p} size="xs" />
+              <span className="wg-rank-n ellipsis">{p.short}</span>
+              <i className="wg-rank-bar"><i style={{ width: `${Math.max(2, (v / max) * 100)}%`, animationDelay: `${k * 60}ms` }} /></i>
+              <b>{fmtMetric(id, v)}</b>
+            </li>
+          ))}
+        </ul>
+        {w.size === 'm' ? <span className="wg-tag">{days} days</span> : null}
+      </div>
+      <table className="wg-sr">
+        <caption>{METRICS[id].label} by person, the last {days} days (sample numbers)</caption>
+        <tbody>{rows.map(({ p, v }) => <tr key={p.id}><th scope="row">{p.name}</th><td>{fmtMetric(id, v)}</td></tr>)}</tbody>
       </table>
     </>
   );
