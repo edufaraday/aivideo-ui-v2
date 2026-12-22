@@ -47,6 +47,15 @@
 
 .ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ic.fill { fill: currentColor; stroke: none; }
+/* New chat (ava/glyphs.tsx): the spark is AVA's, and it turns once when the pointer arrives */
+.ic.nc { overflow: visible; }
+.ib.sm .ic.nc, .ib .ic.nc { width: 19px; height: 19px; }
+.nc-s { fill: var(--ava); stroke: none; transform-box: fill-box; transform-origin: center; transition: transform 520ms var(--spring), fill var(--t-fast) var(--ease); }
+:disabled > .nc .nc-s { fill: currentColor; }
+@media (hover: hover) {
+  :is(button, a):hover:not(:disabled) > .nc .nc-s { transform: rotate(90deg) scale(1.16); }
+}
+:is(button, a):active:not(:disabled) > .nc .nc-s { transform: rotate(90deg) scale(.9); transition-duration: 120ms; }
 
 .link { border: 0; background: none; padding: 0; color: var(--mute); font-weight: 500; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; }
 .link:hover { color: var(--ink); }
@@ -183,6 +192,14 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 .menu-i[aria-checked="true"]::after { content: "✓"; margin-left: auto; color: var(--pink); font-weight: 700; }
 .menu-i:has(small)[aria-checked="true"]::after { margin-left: 10px; }
 .menu hr { margin: 6px 4px; }
+/* a line with a list of its own, and the way back from it */
+.menu-i .ic.menu-go { width: 15px; height: 15px; margin: 0 -3px 0 auto; color: var(--faint); }
+.menu-i small + .ic.menu-go { margin-left: 4px; }
+.menu-i.menu-back { margin-bottom: 4px; color: var(--mute); font-size: 12.5px; font-weight: 600; }
+.menu-i.menu-back .ic { width: 15px; height: 15px; margin-left: -2px; }
+.menu.is-in > .menu-i:not(.menu-back), .menu.is-in > hr, .menu.is-in > .menu-h { animation: menu-in var(--t-fast) var(--ease-out); }
+@keyframes menu-in { from { opacity: 0; transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .menu.is-in > * { animation: none !important; } }
 
 .scrim { position: fixed; inset: 0; z-index: 150; background: var(--scrim); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); animation: fade var(--t-med) var(--ease); }
 .dialog {

@@ -14,7 +14,7 @@ import { Menu } from '@/ui/parts';
 import { Chat } from '@/ava/Chat';
 import { projectChats } from '@/ava/chats';
 import { placeNow } from '@/ava/engine';
-import { ComposeGlyph } from '@/ava/glyphs';
+import { NewChatGlyph } from '@/ava/glyphs';
 import { side, useSide } from './side';
 import './side.css';
 
@@ -57,7 +57,7 @@ export function ChatHead({ projectId }: { projectId: string }) {
         />
       ) : <h2 className="side-word is-on ellipsis">{cur?.title}</h2>}
       <span className="spacer" />
-      <button type="button" className="ib sm" onClick={() => actions.newChat(projectId)} disabled={!cur || cur.empty} aria-label="New chat" title="New chat"><ComposeGlyph /></button>
+      <button type="button" className="ib sm" onClick={() => actions.newChat(projectId)} disabled={!cur || cur.empty} aria-label="New chat" title="New chat"><NewChatGlyph /></button>
     </header>
   );
 }
@@ -108,7 +108,7 @@ export function AvaSide() {
             trigger={(p) => <button type="button" className="ib sm" aria-label="Earlier chats" title="Earlier chats" {...p}><Icon name="history" /></button>}
           />
         ) : null}
-        <button type="button" className="ib sm" onClick={() => side.setTalk(null)} disabled={!talk} aria-label="New chat" title="New chat"><ComposeGlyph /></button>
+        <button type="button" className="ib sm" onClick={() => side.setTalk(null)} disabled={!talk} aria-label="New chat" title="New chat"><NewChatGlyph /></button>
         {talk ? <button type="button" className="ib sm" onClick={() => navigate(routes.talk(talk.id))} aria-label="Open this chat as a page" title="Open as a page"><Icon name="expand" /></button> : null}
         <button type="button" className="ib sm" onClick={() => side.setFree(false)} aria-label="Close AVA" title={'Close  ⌘J'}><Icon name="close" /></button>
       </header>

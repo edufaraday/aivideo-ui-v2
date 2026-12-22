@@ -23,6 +23,10 @@ const P: Record<string, string> = {
   home: 'M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z',
   projects: 'M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM4 9h16M8 5v4M12 5v4M16 5v4',
   library: 'M5 4.5h3.5v15H5zM10.5 4.5H14v15h-3.5zM16 5.3l3.2-.8 3 14.4-3.2.8z',
+  /* three bars: results, numbers */
+  chart: 'M6 19v-6M12 19V5M18 19v-9',
+  /* one of several: the mark of a chooser */
+  selector: 'M8.5 9.5 12 6l3.5 3.5M8.5 14.5 12 18l3.5-3.5',
   chevronDown: 'M6.5 9.5 12 15l5.5-5.5',
   chevronUp: 'M6.5 14.5 12 9l5.5 5.5',
   chevronRight: 'M9.5 6.5 15 12l-5.5 5.5',

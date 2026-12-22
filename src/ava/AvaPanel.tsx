@@ -10,7 +10,7 @@ import { side, useSide } from '@/shell/side';
 import { placeNow, projectIdFromPath } from './engine';
 import { projectChats } from './chats';
 import { Chat } from './Chat';
-import { ComposeGlyph } from './glyphs';
+import { NewChatGlyph } from './glyphs';
 import './ava.css';
 
 const PHONE = '(max-width: 760px)';
@@ -184,7 +184,7 @@ export function AvaPanel() {
           ) : <h2 className="side-word is-on ellipsis">{project ? cur?.title ?? 'New chat' : talk?.title ?? 'New chat'}</h2>}
           <span className="spacer" />
           <button type="button" className="ib sm" onClick={newChat} disabled={fresh} aria-label="New chat" title="New chat">
-            <ComposeGlyph />
+            <NewChatGlyph />
           </button>
           <button type="button" className="ib sm" onClick={() => closeDock()} aria-label="Close the chat" title="Close">
             <Icon name="close" />

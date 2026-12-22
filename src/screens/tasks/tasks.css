@@ -71,7 +71,7 @@
 /* One grid for every board. A column is always --bd-col wide and a card always the same size, whatever the board and
    however many columns it has: a board with more columns than fit scrolls sideways, it never squeezes or stretches them.
    Inside a card the same three tracks hold who has it, the day and the to-dos, so they line up from card to card. */
-.bd-cols { --bd-col: 276px; --bd-pad: 8px; flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 8px; padding: 6px calc(var(--gut) - var(--bd-pad)) 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.bd-cols { --bd-col: 276px; --bd-pad: 8px; flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 8px; padding: 6px 12px 0 calc(var(--gut) - var(--bd-pad)); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; }
 .bd-col { flex: 0 0 var(--bd-col); width: var(--bd-col); min-width: 0; display: flex; flex-direction: column; min-height: 0; border-radius: 18px; transition: background var(--t-fast) var(--ease); }
 .bd-col.is-over { background: color-mix(in srgb, var(--ink) 3.5%, transparent); }
 .bd-col-h { flex: none; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 calc(var(--bd-pad) + 2px); }
@@ -79,7 +79,10 @@
 .bd-col-in { flex: 1; min-width: 0; height: 28px; padding: 0 8px; margin-left: -8px; border: 0; border-radius: 8px; background: var(--surface-2); color: var(--ink); font: 550 13.5px/1 var(--font-ui); outline: 2px solid var(--pink); outline-offset: -2px; }
 .bd-col-b { color: var(--faint); opacity: 0; transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
 .bd-col:hover .bd-col-b, .bd-col-b:focus-visible, .bd-col-b[aria-expanded="true"] { opacity: 1; }
-.bd-list { flex: 1; min-height: 80px; display: flex; flex-direction: column; gap: 8px; padding: 2px var(--bd-pad) 40px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* a column scrolls up and down only: a sideways move over it belongs to the board (ui/sideways.ts) */
+.bd-list { flex: 1; min-height: 80px; display: flex; flex-direction: column; gap: 8px; padding: 2px var(--bd-pad) 40px; overflow: hidden auto; overscroll-behavior: auto contain; scrollbar-width: none; }
+.bd-cols.is-panning { cursor: grabbing; user-select: none; }
+.bd-cols.is-panning * { cursor: grabbing !important; }
 .bd-list::-webkit-scrollbar { display: none; }
 .bd-slot { position: relative; display: grid; gap: 8px; }
 /* where the card will land */

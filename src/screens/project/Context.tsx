@@ -4,22 +4,24 @@
    renders did as ads. AVA and Claude keep it in mind in everything they make here. It lives beside the work, not
    in it: the project's three-dot menu opens it, and it closes again.
 
-   A folder keeps the same three parts for all the projects in it. A project in a folder uses the folder's context
-   on top of its own, so what a series, a client or a campaign needs is said once. The folder's context also lists
-   what each of its projects has learned, and one press makes any of it the whole folder's.
+   A folder keeps the same for all the projects in it. A project in a folder uses the folder's context on top of
+   its own, so what a series, a client or a campaign needs is said once.
 
-   Three parts, in the order of how often they are touched:
-   - Instructions: how this should be made, in the person's own words.
-   - Memory: single things worth remembering, each with where it came from. One that came from a client's comment
-     opens the render it was written on.
-   - Sources: what feeds the memory by itself. Comments on renders today; ad results once that connection exists
-     (the numbers shown for it are samples). */
+   One calm page, read from the top like a note (the tenth pass):
+   - Instructions: how this should be made, in the person's own words. No box: it is the first paragraph.
+   - Remembered: single things, one line each. The mark at the start of a line says where it came from (a client's
+     comment opens the render it was written on); hover gives forget, and in a project "use in the whole folder".
+     The last line of the list is where a new one is typed.
+   - Suggested: what could be remembered with one press, from the sources switched on beside the word: clients'
+     comments, and ad results once that connection exists (its numbers are samples).
+   - A folder ends with one closed line, "From its projects": what each project learned by itself, and one press
+     makes any of it the whole folder's. */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { actions, fmtAgo, getState, sel, useAppState } from '@/data/store';
+import { actions, fmtAgoLong, getState, sel, useAppState } from '@/data/store';
 import type { ContextEntry, Folder, Note, Project, ProjectContext, State, Version } from '@/data/types';
 import { navigate, routes } from '@/app/router';
 import { Icon } from '@/ui/Icon';
-import { Sheet, Switch } from '@/ui/parts';
+import { Sheet } from '@/ui/parts';
 import { toast } from '@/ui/toast';
 import './context.css';
 
@@ -59,9 +61,10 @@ function adRows(s: State, p: Project, max = 4): AdRow[] {
   const hash = (x: string) => [...x].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
   return s.versions.filter((v) => v.projectId === p.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, max).map((v) => {
     const h = hash(v.id);
-    return { v, name: renderName(s, v), hook: 22 + (h % 19), hold: 8 + ((h >> 5) % 11), ctr: Math.round((0.9 + ((h >> 9) % 14) / 10) * 10) / 10 };
+    return { v, name: renderName(s, v), hook: 22 + (h % 19), hold: 8 + ((h >>> 5) % 11), ctr: Math.round((0.9 + ((h >>> 9) % 14) / 10) * 10) / 10 };
   });
 }
+const bestOf = (rows: AdRow[]) => (rows.length ? [...rows].sort((a, b) => b.hook - a.hook)[0] : undefined);
 
 /* ====================================================================================================
    the parts both share
@@ -76,101 +79,138 @@ function Instructions({ id, open, placeholder, label }: { id: string; open: bool
   const keep = () => { if (instRef.current !== (getState().context?.[id]?.instructions ?? '')) actions.setContextInstructions(id, instRef.current.trim()); };
   useEffect(() => { if (!open) return; return keep; }, [open, id]); // eslint-disable-line react-hooks/exhaustive-deps
   const area = useRef<HTMLTextAreaElement | null>(null);
-  useEffect(() => { const el = area.current; if (!el) return; el.style.height = 'auto'; el.style.height = `${Math.max(76, el.scrollHeight)}px`; }, [inst, open]);
-  return <textarea ref={area} className="ctx-inst" value={inst} onChange={(e) => setInst(e.target.value)} onBlur={keep} placeholder={placeholder} aria-label={label} spellCheck />;
+  useEffect(() => { const el = area.current; if (!el) return; el.style.height = 'auto'; el.style.height = `${Math.max(48, el.scrollHeight)}px`; }, [inst, open]);
+  return <textarea ref={area} className="cx-inst" rows={2} value={inst} onChange={(e) => setInst(e.target.value)} onBlur={keep} placeholder={placeholder} aria-label={label} spellCheck />;
 }
 
-function AddLine({ onAdd, placeholder, label }: { onAdd: (text: string) => void; placeholder: string; label: string }) {
+/** the last line of the list: type, Enter, and it is remembered */
+function AddLine({ onAdd, label }: { onAdd: (text: string) => void; label: string }) {
   const [draft, setDraft] = useState('');
   return (
-    <form className="ctx-add" onSubmit={(e) => { e.preventDefault(); if (!draft.trim()) return; onAdd(draft); setDraft(''); }}>
-      <Icon name="plus" size={16} />
-      <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={placeholder} aria-label={label} />
-      {draft.trim() ? <button type="submit" className="btn xs ink">Remember</button> : null}
-    </form>
+    <li className="cx-row cx-add">
+      <form onSubmit={(e) => { e.preventDefault(); if (!draft.trim()) return; onAdd(draft); setDraft(''); }}>
+        <span className="cx-mark" aria-hidden="true"><Icon name="plus" size={15} /></span>
+        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add something to remember" aria-label={label} />
+        {draft.trim() ? <kbd>↵</kbd> : null}
+      </form>
+    </li>
   );
 }
 
-/** One remembered thing: where it came from, when, and the words. `holder` is the project or the folder that keeps it. */
-function Entry({ holder, e, openAt, where, action }: { holder: string; e: ContextEntry; openAt: (versionId: string, noteId?: string) => void; /** the project it was learned in, said by a folder */ where?: string; action?: ReactNode }) {
+const MARK: Record<ContextEntry['source'], string> = { notes: 'note', ads: 'chart', ava: 'sparkle', you: 'user' };
+
+/** One remembered thing: where it came from (the mark), the words, and on hover what can be done with it.
+    `holder` is the project or the folder that keeps it. */
+function Kept({ holder, e, openAt, where, share }: {
+  holder: string; e: ContextEntry; openAt: (versionId: string, noteId?: string) => void;
+  /** the project it was learned in, said by a folder */ where?: string;
+  /** a project's line can be made its whole folder's */ share?: { label: string; run: () => void };
+}) {
   const s = useAppState();
   const [editing, setEditing] = useState(false);
   const v = e.versionId ? sel.version(s, e.versionId) : undefined;
   const who = e.by ? (e.by === s.viewer.personId ? 'You' : sel.person(s, e.by).short) : '';
-  const tail = where ? ` · ${where}` : '';
+  const from = e.source === 'notes' ? (v ? `${who ? `${who}, on ` : 'On '}${renderName(s, v)}` : who ? `${who}, in a comment` : 'From a comment')
+    : e.source === 'ads' ? 'Meta Ads'
+    : e.source === 'ava' ? 'AVA noticed'
+    : who === 'You' ? 'You added this' : `Added by ${who || 'the studio'}`;
+  const tip = `${from}${where ? ` · ${where}` : ''} · ${fmtAgoLong(e.at)}`;
   const remove = () => {
     const d = actions.removeContext(holder, e.id);
     if (d) toast('Forgotten', { action: { label: 'Undo', run: () => actions.restoreContext(holder, d) } });
   };
   return (
-    <li className={`ctx-e is-${e.source}`}>
-      <div className="ctx-e-h">
-        {e.source === 'notes' ? (
-          v ? <button type="button" className="ctx-from" onClick={() => openAt(v.id, e.noteId)} title="Open the render this was said on"><Icon name="note" size={14} /><span className="ellipsis">{who ? `${who}, on ` : 'On '}{renderName(s, v)}{tail}</span><Icon name="chevronRight" size={12} /></button>
-            : <span className="ctx-from"><Icon name="note" size={14} /><span className="ellipsis">{who ? `${who}, in a comment` : 'From a comment'}{tail}</span></span>
-        ) : e.source === 'ads' ? (
-          <span className="ctx-from"><Icon name="filter" size={14} /><span className="ellipsis">Meta Ads{tail}</span></span>
-        ) : e.source === 'ava' ? (
-          <span className="ctx-from"><Icon name="star" size={14} /><span className="ellipsis">AVA noticed{tail}</span></span>
-        ) : (
-          <span className="ctx-from"><Icon name="user" size={14} /><span className="ellipsis">{who === 'You' ? 'You added this' : `Added by ${who || 'the studio'}`}{tail}</span></span>
-        )}
-        <time dateTime={e.at}>{fmtAgo(e.at)}</time>
-        {action}
-        <button type="button" className="ib sm ctx-x" onClick={remove} aria-label="Forget this" title="Forget this"><Icon name="close" /></button>
-      </div>
+    <li className={`cx-row is-${e.source}`}>
+      {v ? <button type="button" className="cx-mark" onClick={() => openAt(v.id, e.noteId)} aria-label={`${tip}. Open the render`} title={tip}><Icon name={MARK[e.source]} size={15} /></button>
+        : <span className="cx-mark" title={tip}><Icon name={MARK[e.source]} size={15} /></span>}
       {editing ? (
         <EditEntry text={e.text} onDone={(t) => { if (t !== null) actions.editContext(holder, e.id, t); setEditing(false); }} />
       ) : (
-        <p className="ctx-t" onClick={() => setEditing(true)} title="Click to edit">{e.text}</p>
+        <p className="cx-t" onClick={() => setEditing(true)}>{e.text}</p>
       )}
+      <span className="cx-acts">
+        {share ? <button type="button" className="ib sm" onClick={share.run} aria-label={share.label} title={share.label}><Icon name="folder" /></button> : null}
+        <button type="button" className="ib sm" onClick={remove} aria-label="Forget" title="Forget"><Icon name="close" /></button>
+      </span>
     </li>
   );
 }
 
-/** what clients said on renders and is not remembered yet: offered, never added by itself */
-function Offers({ notes, title, onRemember, openAt, where }: { notes: Note[]; title: string; onRemember: (n: Note) => void; openAt: (versionId: string, noteId?: string) => void; /** the project a comment was made in, said by a folder */ where?: (n: Note) => string | undefined }) {
-  const s = useAppState();
-  if (!notes.length) return null;
+/** Something that could be remembered: the whole line is the press. */
+function Offer({ text, from, icon, onKeep, onOpen, children }: { text: string; from: string; icon: string; onKeep: () => void; onOpen?: () => void; children?: ReactNode }) {
   return (
-    <div className="ctx-offers">
-      <h4>{title}</h4>
-      {notes.map((n) => {
-        const v = sel.version(s, n.versionId);
-        return (
-          <div key={n.id} className="ctx-o">
-            <div>
-              <p className="ctx-o-t">{n.body}</p>
-              <button type="button" className="ctx-from" onClick={() => openAt(n.versionId, n.id)}><span className="ellipsis">{sel.person(s, n.authorId).short}{v ? `, on ${renderName(s, v)}` : ''}{where?.(n) ? ` · ${where(n)}` : ''}</span><Icon name="chevronRight" size={12} /></button>
-            </div>
-            <button type="button" className="btn xs" onClick={() => onRemember(n)}>Remember</button>
-          </div>
-        );
-      })}
-    </div>
+    <li className="cx-row is-offer">
+      <button type="button" className="cx-offer" onClick={onKeep} title="Remember">
+        <span className="cx-mark" aria-hidden="true"><Icon name="plus" size={15} /></span>
+        <span className="cx-t">{text}</span>
+      </button>
+      <span className="cx-acts">
+        {children}
+        {onOpen ? <button type="button" className="ib sm" onClick={onOpen} aria-label={`${from}. Open the render`} title={from}><Icon name={icon} /></button> : null}
+      </span>
+    </li>
   );
 }
 
-function AdsTable({ rows, first, openAt, onRemember }: { rows: AdRow[]; first: string; openAt: (versionId: string) => void; onRemember: (best: AdRow) => void }) {
-  const best = rows.length ? [...rows].sort((a, b) => b.hook - a.hook)[0] : undefined;
+function AdsTable({ rows, openAt }: { rows: AdRow[]; openAt: (versionId: string) => void }) {
+  const best = bestOf(rows);
   return (
-    <div className="ctx-ads">
+    <li className="cx-ads">
       <table>
-        <thead><tr><th>{first}</th><th>Hook</th><th>Hold</th><th>CTR</th></tr></thead>
+        <thead><tr><th>Render</th><th>Hook</th><th>Hold</th><th>CTR</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.v.id} className={r === best ? 'is-best' : ''}>
-              <td><button type="button" className="ctx-from" onClick={() => openAt(r.v.id)}><span className="ellipsis">{r.name}</span></button></td>
+              <td><button type="button" onClick={() => openAt(r.v.id)}><span className="ellipsis">{r.name}</span></button></td>
               <td>{r.hook}%</td><td>{r.hold}%</td><td>{r.ctr}%</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <div className="ctx-ads-f">
-        <span />
-        {best ? <button type="button" className="btn xs" onClick={() => onRemember(best)}>Remember the best</button> : null}
+    </li>
+  );
+}
+
+/** Suggested: what could be remembered, and beside the word the sources it comes from. */
+function Suggested({ id, c, notes, ads, adText, where, openAt, keepNote, keepAd }: {
+  id: string; c: ProjectContext; notes: Note[]; ads: AdRow[]; adText: (best: AdRow, n: number) => string;
+  where?: (n: Note) => string | undefined; openAt: (versionId?: string, noteId?: string) => void;
+  keepNote: (n: Note) => string | null | undefined | void; keepAd: (best: AdRow, text: string) => string | null | undefined | void;
+}) {
+  const s = useAppState();
+  const [numbers, setNumbers] = useState(false);
+  const best = bestOf(ads);
+  const adLine = best ? adText(best, ads.length) : '';
+  const adKept = !!best && c.entries.some((e) => e.source === 'ads' && e.text === adLine);
+  const undo = (entry: string | null | undefined | void) => {
+    if (!entry) return;
+    toast('Remembered', { action: { label: 'Undo', run: () => { actions.removeContext(id, entry); } } });
+  };
+  return (
+    <section className="cx-s">
+      <div className="cx-l">
+        <h3 className="label">Suggested</h3>
+        <span className="cx-srcs" role="group" aria-label="Suggest from">
+          <button type="button" className="cx-chip" aria-pressed={c.fromNotes} onClick={() => actions.setContextSource(id, 'fromNotes', !c.fromNotes)} title={c.fromNotes ? 'Stop suggesting from clients’ comments' : 'Suggest from clients’ comments and drawings'}><Icon name="note" size={14} />Comments</button>
+          <button type="button" className="cx-chip" aria-pressed={c.ads} onClick={() => actions.setContextSource(id, 'ads', !c.ads)} title={c.ads ? 'Stop suggesting from Meta Ads results' : 'Suggest from Meta Ads results'}><Icon name="chart" size={14} />Meta Ads</button>
+        </span>
       </div>
-    </div>
+      {notes.length || (best && !adKept) ? (
+        <ul className="cx-list">
+          {notes.map((n) => {
+            const v = sel.version(s, n.versionId);
+            const from = `${sel.person(s, n.authorId).short}${v ? `, on ${renderName(s, v)}` : ''}${where?.(n) ? ` · ${where(n)}` : ''}`;
+            return <Offer key={n.id} text={n.body} from={from} icon="note" onKeep={() => undo(keepNote(n))} onOpen={v ? () => openAt(n.versionId, n.id) : undefined} />;
+          })}
+          {best && !adKept ? (
+            <Offer text={adLine} from={`Meta Ads · ${best.name}`} icon="chart" onKeep={() => undo(keepAd(best, adLine))}>
+              <button type="button" className="ib sm cx-num" aria-expanded={numbers} onClick={() => setNumbers((x) => !x)} aria-label="The numbers" title={numbers ? 'Hide the numbers' : 'The numbers'}><Icon name="chevronDown" /></button>
+            </Offer>
+          ) : null}
+          {best && !adKept && numbers ? <AdsTable rows={ads} openAt={(vid) => openAt(vid)} /> : null}
+        </ul>
+      ) : null}
+    </section>
   );
 }
 
@@ -202,88 +242,51 @@ export function ContextSheet({ project: p, open, onClose, onOpenRender }: { proj
 
   const ads = c.ads ? adRows(s, p) : [];
   const openAt = (versionId?: string, noteId?: string) => { if (!versionId || !sel.version(s, versionId)) return; onClose(); onOpenRender(versionId, noteId); };
+  const fc = folder ? contextCount(s, folder.id) : 0;
+  /* oldest first: a new line lands just above the place it was typed */
+  const kept = [...c.entries].reverse();
 
   return (
-    <Sheet open={open} onClose={onClose} label="Project context" className="ctx" width={620}>
-      <header className="ctx-h">
+    <Sheet open={open} onClose={onClose} label="Project context" className="cx" width={680}>
+      <header className="cx-h">
         <div>
-          <b>Project context</b>
+          <b className="ellipsis">{p.title}</b>
+          <span className="cx-sub">
+            Context
+            {folder ? (
+              <button type="button" className="cx-up" onClick={() => { onClose(); openFolderContext(folder.id); }} title={`Open the context of ${folder.name}`}>
+                <Icon name="folder" size={14} /><span className="ellipsis">with {folder.name}</span>{fc ? <i>{fc}</i> : null}<Icon name="chevronRight" size={12} />
+              </button>
+            ) : null}
+          </span>
         </div>
         <button type="button" className="ib" onClick={onClose} aria-label="Close" title="Close  Esc"><Icon name="close" /></button>
       </header>
 
-      <div className="ctx-b">
-        {folder ? <FromFolder folder={folder} onOpen={() => { onClose(); openFolderContext(folder.id); }} /> : null}
-
-        <section className="ctx-s">
+      <div className="cx-b">
+        <section className="cx-s">
           <h3 className="label">Instructions</h3>
           <Instructions id={p.id} open={open} placeholder={folder ? 'How this project should be made, beyond what its folder already says.' : 'How this project should be made: the audience, the tone, what never to do.'} label="Instructions for this project" />
         </section>
 
-        <section className="ctx-s">
-          <h3 className="label">Memory{c.entries.length ? <span>{c.entries.length}</span> : null}</h3>
-          <AddLine onAdd={(text) => actions.addContext(p.id, { text, source: 'you' })} placeholder="Add something worth remembering" label="Add to this project’s memory" />
-          {c.entries.length ? (
-            <ul className="ctx-list">
-              {c.entries.map((e) => (
-                <Entry key={e.id} holder={p.id} e={e} openAt={openAt} action={folder ? (
-                  <button type="button" className="ib sm ctx-up" onClick={() => shareWithFolder(p.id, e, folder)} aria-label={`Share with the folder ${folder.name}`} title={`Share with the folder: every project in ${folder.name} will use it`}><Icon name="folder" /></button>
-                ) : null} />
-              ))}
-            </ul>
-          ) : (
-            <p className="ctx-none">Nothing yet.</p>
-          )}
-          <Offers notes={offers} title="From clients’ comments" openAt={openAt} onRemember={(n) => actions.addContext(p.id, { text: n.body, source: 'notes', versionId: n.versionId, noteId: n.id, by: n.authorId })} />
+        <section className="cx-s">
+          <h3 className="label">Remembered{c.entries.length ? <span>{c.entries.length}</span> : null}</h3>
+          <ul className="cx-list">
+            {kept.map((e) => (
+              <Kept key={e.id} holder={p.id} e={e} openAt={openAt} share={folder ? { label: `Use in every project of ${folder.name}`, run: () => shareWithFolder(p.id, e, folder) } : undefined} />
+            ))}
+            <AddLine onAdd={(text) => actions.addContext(p.id, { text, source: 'you' })} label="Add to what this project remembers" />
+          </ul>
         </section>
 
-        <section className="ctx-s">
-          <h3 className="label">Sources</h3>
-          <div className="ctx-src">
-            <Icon name="note" size={18} />
-            <div><b>Clients’ comments and drawings</b></div>
-            <Switch checked={c.fromNotes} onChange={(on) => actions.setContextSource(p.id, 'fromNotes', on)} label="Offer clients’ comments" />
-          </div>
-          <div className="ctx-src">
-            <Icon name="filter" size={18} />
-            <div><b>Meta Ads results</b></div>
-            <Switch checked={c.ads} onChange={(on) => actions.setContextSource(p.id, 'ads', on)} label="Use Meta Ads results" />
-          </div>
-          {c.ads ? (
-            ads.length ? (
-              <AdsTable rows={ads} first="Render" openAt={(id) => openAt(id)} onRemember={(best) => actions.addContext(p.id, { text: `${best.name} keeps ${best.hook}% of viewers past three seconds, the best of ${ads.length} renders (sample numbers).`, source: 'ads', versionId: best.v.id })} />
-            ) : <p className="ctx-none">No results yet.</p>
-          ) : null}
-        </section>
+        <Suggested
+          id={p.id} c={c} notes={offers} ads={ads} openAt={openAt}
+          adText={(best, n) => `${best.name} keeps ${best.hook}% of viewers past three seconds, the best of ${n} renders (sample numbers).`}
+          keepNote={(n) => actions.addContext(p.id, { text: n.body, source: 'notes', versionId: n.versionId, noteId: n.id, by: n.authorId })}
+          keepAd={(best, text) => actions.addContext(p.id, { text, source: 'ads', versionId: best.v.id })}
+        />
       </div>
     </Sheet>
-  );
-}
-
-/** At the top of a project's context: what its folder already knows. It opens the folder's context, where it is changed. */
-function FromFolder({ folder, onOpen }: { folder: Folder; onOpen: () => void }) {
-  const s = useAppState();
-  const c = ctxOf(s, folder.id);
-  const n = projectsIn(s, folder.id).length;
-  const inst = c.instructions.trim();
-  const has = !!inst || c.entries.length > 0;
-  return (
-    <section className={`ctx-ff${has ? '' : ' is-empty'}`} aria-label={`From the folder ${folder.name}`}>
-      <button type="button" className="ctx-ff-h" onClick={onOpen} title="Open the folder’s context">
-        <Icon name="folder" size={18} />
-        <span>
-          <b className="ellipsis">From the folder {folder.name}</b>
-        </span>
-        <Icon name="chevronRight" size={14} />
-      </button>
-      {inst ? <p className="ctx-ff-i">{inst}</p> : null}
-      {c.entries.length ? (
-        <ul className="ctx-ff-l">
-          {c.entries.slice(0, 3).map((e) => <li key={e.id}>{e.text}</li>)}
-          {c.entries.length > 3 ? <li className="is-more">and {c.entries.length - 3} more</li> : null}
-        </ul>
-      ) : null}
-    </section>
   );
 }
 
@@ -294,6 +297,7 @@ function FromFolder({ folder, onOpen }: { folder: Folder; onOpen: () => void }) 
 export function FolderContextSheet({ folder: f, open, onClose }: { folder: Folder; open: boolean; onClose: () => void }) {
   const s = useAppState();
   const c = ctxOf(s, f.id);
+  const [theirs, setTheirs] = useState(false);
   const projects = useMemo(() => projectsIn(s, f.id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [s.projects, f.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const title = (id?: string) => (id ? sel.project(s, id)?.title : undefined);
   /** a render lives in its project: going to it leaves this page */
@@ -319,80 +323,60 @@ export function FolderContextSheet({ folder: f, open, onClose }: { folder: Folde
     ? projects.flatMap((p) => adRows(s, p, 2).map((r) => ({ ...r, name: `${p.title} ${r.name}` }))).sort((a, b) => b.hook - a.hook).slice(0, 4)
     : []), [c.ads, projects, s.versions]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const learned = projects.map((p) => ({ p, pc: ctxOf(s, p.id) })).filter((x) => x.pc.instructions.trim() || x.pc.entries.length);
+  const learned = projects.map((p) => ({ p, pc: ctxOf(s, p.id) })).filter((x) => x.pc.entries.length);
+  const learnedN = learned.reduce((n, x) => n + x.pc.entries.length, 0);
 
   return (
-    <Sheet open={open} onClose={onClose} label="Folder context" className="ctx" width={620}>
-      <header className="ctx-h">
+    <Sheet open={open} onClose={onClose} label="Folder context" className="cx" width={680}>
+      <header className="cx-h">
         <div>
-          <b>Folder context</b>
+          <b className="ellipsis">{f.name}</b>
+          <span className="cx-sub">Context for {projects.length === 1 ? 'its project' : `its ${projects.length} projects`}</span>
         </div>
         <button type="button" className="ib" onClick={onClose} aria-label="Close" title="Close  Esc"><Icon name="close" /></button>
       </header>
 
-      <div className="ctx-b">
-        <section className="ctx-s">
+      <div className="cx-b">
+        <section className="cx-s">
           <h3 className="label">Instructions</h3>
           <Instructions id={f.id} open={open} placeholder="How everything in this folder should be made: the client, the audience, the tone, what never to do." label="Instructions for every project in this folder" />
         </section>
 
-        <section className="ctx-s">
-          <h3 className="label">Memory{c.entries.length ? <span>{c.entries.length}</span> : null}</h3>
-          <AddLine onAdd={(text) => actions.addContext(f.id, { text, source: 'you' })} placeholder="Add something every project here should remember" label="Add to this folder’s memory" />
-          {c.entries.length ? (
-            <ul className="ctx-list">
-              {c.entries.map((e) => <Entry key={e.id} holder={f.id} e={e} openAt={openAt} where={title(e.projectId)} />)}
-            </ul>
-          ) : (
-            <p className="ctx-none">Nothing yet.</p>
-          )}
-          <Offers notes={offers} title="From clients’ comments" openAt={openAt} where={(n) => title(n.projectId)} onRemember={(n) => actions.addContext(f.id, { text: n.body, source: 'notes', versionId: n.versionId, noteId: n.id, by: n.authorId, projectId: n.projectId })} />
+        <section className="cx-s">
+          <h3 className="label">Remembered{c.entries.length ? <span>{c.entries.length}</span> : null}</h3>
+          <ul className="cx-list">
+            {[...c.entries].reverse().map((e) => <Kept key={e.id} holder={f.id} e={e} openAt={openAt} where={title(e.projectId)} />)}
+            <AddLine onAdd={(text) => actions.addContext(f.id, { text, source: 'you' })} label="Add to what this folder remembers" />
+          </ul>
         </section>
+
+        <Suggested
+          id={f.id} c={c} notes={offers} ads={ads} openAt={openAt} where={(n) => title(n.projectId)}
+          adText={(best) => `${best.name} keeps ${best.hook}% of viewers past three seconds, the best in this folder (sample numbers).`}
+          keepNote={(n) => actions.addContext(f.id, { text: n.body, source: 'notes', versionId: n.versionId, noteId: n.id, by: n.authorId, projectId: n.projectId })}
+          keepAd={(best, text) => actions.addContext(f.id, { text, source: 'ads', versionId: best.v.id, projectId: best.v.projectId })}
+        />
 
         {learned.length ? (
-          <section className="ctx-s">
-            <h3 className="label">In its projects</h3>
-            {learned.map(({ p, pc }) => (
-              <div key={p.id} className="ctx-p">
-                <button type="button" className="ctx-p-h" onClick={() => { onClose(); navigate(routes.doc(p.id)); }} title="Open this project">
+          <section className="cx-s cx-theirs">
+            <button type="button" className="cx-fold" aria-expanded={theirs} onClick={() => setTheirs((x) => !x)}>
+              <Icon name="chevronRight" size={14} /><span className="label">From its projects</span><span className="cx-n">{learnedN}</span>
+            </button>
+            {theirs ? learned.map(({ p, pc }) => (
+              <div key={p.id} className="cx-p">
+                <button type="button" className="cx-p-h" onClick={() => { onClose(); navigate(routes.doc(p.id)); }} title="Open this project">
                   {p.poster ? <img src={p.poster} alt="" loading="lazy" decoding="async" /> : <i aria-hidden="true" />}
-                  <b className="ellipsis">{p.title}</b>
-                  <span>{pc.entries.length ? `${pc.entries.length} remembered` : 'Instructions'}</span>
-                  <Icon name="chevronRight" size={12} />
+                  <span className="ellipsis">{p.title}</span>
                 </button>
-                {pc.instructions.trim() ? <p className="ctx-p-i">{pc.instructions}</p> : null}
-                {pc.entries.length ? (
-                  <ul className="ctx-list">
-                    {pc.entries.map((e) => (
-                      <Entry key={e.id} holder={p.id} e={e} openAt={openAt} action={
-                        <button type="button" className="btn xs ctx-share" onClick={() => shareWithFolder(p.id, e, f)} title={`Every project in ${f.name} will use it`}>Share with folder</button>
-                      } />
-                    ))}
-                  </ul>
-                ) : null}
+                <ul className="cx-list">
+                  {pc.entries.map((e) => (
+                    <Kept key={e.id} holder={p.id} e={e} openAt={openAt} share={{ label: `Use in every project of ${f.name}`, run: () => shareWithFolder(p.id, e, f) }} />
+                  ))}
+                </ul>
               </div>
-            ))}
+            )) : null}
           </section>
         ) : null}
-
-        <section className="ctx-s">
-          <h3 className="label">Sources</h3>
-          <div className="ctx-src">
-            <Icon name="note" size={18} />
-            <div><b>Clients’ comments and drawings</b></div>
-            <Switch checked={c.fromNotes} onChange={(on) => actions.setContextSource(f.id, 'fromNotes', on)} label="Offer clients’ comments" />
-          </div>
-          <div className="ctx-src">
-            <Icon name="filter" size={18} />
-            <div><b>Meta Ads results</b></div>
-            <Switch checked={c.ads} onChange={(on) => actions.setContextSource(f.id, 'ads', on)} label="Use Meta Ads results" />
-          </div>
-          {c.ads ? (
-            ads.length ? (
-              <AdsTable rows={ads} first="Render" openAt={(id) => openAt(id)} onRemember={(best) => actions.addContext(f.id, { text: `${best.name} keeps ${best.hook}% of viewers past three seconds, the best in this folder (sample numbers).`, source: 'ads', versionId: best.v.id, projectId: best.v.projectId })} />
-            ) : <p className="ctx-none">No results yet.</p>
-          ) : null}
-        </section>
       </div>
     </Sheet>
   );
@@ -417,7 +401,8 @@ function EditEntry({ text, onDone }: { text: string; onDone: (text: string | nul
   return (
     <textarea
       ref={ref}
-      className="ctx-edit"
+      className="cx-edit"
+      rows={1}
       defaultValue={text}
       aria-label="Edit what is remembered"
       onInput={(e) => { const el = e.currentTarget; el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; }}

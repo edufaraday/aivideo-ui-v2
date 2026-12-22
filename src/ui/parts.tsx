@@ -90,6 +90,8 @@ export function Poster({ src, aspect, alt = '', hoverVideo, className, style }: 
 /* ---------- menus ---------- */
 type MenuItem =
   | { label: string; icon?: string; hint?: string; checked?: boolean; onSelect: () => void; danger?: boolean; disabled?: boolean }
+  /** a line that opens a list of its own in the same menu (one level): the menu stays short, the list is one press away */
+  | { label: string; icon?: string; hint?: string; items: MenuItem[]; disabled?: boolean }
   | { header: string }
   | 'sep';
 
@@ -102,9 +104,22 @@ export function Menu({ items, trigger, align = 'start', placement = 'bottom', wi
   width?: number;
 }) {
   const [open, setOpen] = useState(false);
+  /** the line whose own list is showing, by its label */
+  const [inside, setInside] = useState<string | null>(null);
   const anchor = useRef<HTMLElement | null>(null);
   const menu = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const sub = inside ? items.find((it): it is Extract<MenuItem, { items: MenuItem[] }> => typeof it === 'object' && 'items' in it && it.label === inside) : undefined;
+  const shown = sub ? sub.items : items;
+  useEffect(() => { if (!open) setInside(null); }, [open]);
+  // a list that opens or closes inside the menu: the first line of what is now showing takes the keys
+  const step = useRef(false);
+  useEffect(() => {
+    if (!open || !step.current) return;
+    step.current = false;
+    menu.current?.querySelector<HTMLElement>(inside ? '.menu-i:not(.menu-back):not([disabled])' : `.menu-i[data-sub="${CSS.escape(String(back.current ?? ''))}"]`)?.focus();
+  }, [inside, open]);
+  const back = useRef<string | null>(null);
 
   useLayoutEffect(() => {
     if (!open || !anchor.current) return;
@@ -117,7 +132,7 @@ export function Menu({ items, trigger, align = 'start', placement = 'bottom', wi
     if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 6);
     if (top < 8) top = r.bottom + 6;
     setPos({ left, top });
-  }, [open, align, placement, width]);
+  }, [open, align, placement, width, inside]);
 
   useEffect(() => {
     if (!open) return;
@@ -133,7 +148,14 @@ export function Menu({ items, trigger, align = 'start', placement = 'bottom', wi
     return () => { document.removeEventListener('pointerdown', close); window.removeEventListener('keydown', key, true); };
   }, [open]);
 
+  const leave = () => { step.current = true; back.current = inside; setInside(null); };
   const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowLeft' && inside) { e.preventDefault(); leave(); return; }
+    if (e.key === 'ArrowRight' && !inside) {
+      const into = (document.activeElement as HTMLElement | null)?.dataset.sub;
+      if (into) { e.preventDefault(); step.current = true; setInside(into); }
+      return;
+    }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
     const btns = [...(menu.current?.querySelectorAll<HTMLElement>('button:not([disabled])') ?? [])];
@@ -146,11 +168,26 @@ export function Menu({ items, trigger, align = 'start', placement = 'bottom', wi
       {trigger({ onClick: () => setOpen((o) => !o), 'aria-haspopup': 'menu', 'aria-expanded': open, ref: (el) => { anchor.current = el; } })}
       {open
         ? createPortal(
-            <div className="menu" role="menu" ref={menu} onKeyDown={onKey} style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, width }}>
-              {items.map((it, i) =>
-                it === 'sep' ? <hr key={i} /> : 'header' in it ? <div key={i} className="menu-h">{it.header}</div> : (
+            <div className={`menu${sub ? ' is-in' : ''}`} role="menu" ref={menu} onKeyDown={onKey} style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, width }}>
+              {sub ? (
+                <button type="button" className="menu-i menu-back" onClick={leave} aria-label={`Back from ${sub.label}`}>
+                  <Icon name="chevronLeft" /><span className="ellipsis">{sub.label}</span>
+                </button>
+              ) : null}
+              {shown.map((it, i) =>
+                it === 'sep' ? <hr key={i} /> : 'header' in it ? <div key={i} className="menu-h">{it.header}</div> : 'items' in it ? (
                   <button
-                    key={i}
+                    key={`${inside ?? ''}${i}`} type="button" className="menu-i" role="menuitem" aria-haspopup="menu" data-sub={it.label} disabled={it.disabled}
+                    onClick={() => { step.current = true; setInside(it.label); }}
+                  >
+                    {it.icon ? <Icon name={it.icon} /> : null}
+                    <span className="ellipsis">{it.label}</span>
+                    {it.hint ? <small>{it.hint}</small> : null}
+                    <Icon name="chevronRight" className="menu-go" />
+                  </button>
+                ) : (
+                  <button
+                    key={`${inside ?? ''}${i}`}
                     className="menu-i"
                     role={it.checked !== undefined ? 'menuitemradio' : 'menuitem'}
                     aria-checked={it.checked}

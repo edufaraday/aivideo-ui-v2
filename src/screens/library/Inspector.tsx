@@ -280,14 +280,14 @@ function Preview({ item, studio }: { item: LibraryItem; studio: boolean }) {
   );
 }
 
-function BigSwatches({ item }: { item: LibraryItem }) {
+export function BigSwatches({ item }: { item: LibraryItem }) {
   return (
     <div className="lb-insp-sec">
-      <div className="lb-insp-sec-h"><h3 className="label">Colours</h3><span className="lb-meta">Each one copies its hex</span></div>
+      <div className="lb-insp-sec-h"><h3 className="label">Colours</h3></div>
       <ul className="lb-swb-list">
         {(item.colors ?? []).map((c) => (
           <li key={c.hex + c.name}>
-            <button type="button" className="lb-swb" onClick={() => void copyText(c.hex, `Copied ${c.name} ${c.hex.toUpperCase()}`)} aria-label={`Copy ${c.name}, ${c.hex}`}>
+            <button type="button" className="lb-swb" onClick={() => void copyText(c.hex, `Copied ${c.name} ${c.hex.toUpperCase()}`)} aria-label={`Copy ${c.name}, ${c.hex}`} title={`Copy ${c.hex.toUpperCase()}`}>
               <span className="lb-swb-c" style={{ background: c.hex }} />
               <span className="lb-swb-t"><b className="ellipsis">{c.name}</b><code className="mono">{c.hex.toUpperCase()}</code></span>
             </button>
@@ -298,7 +298,7 @@ function BigSwatches({ item }: { item: LibraryItem }) {
   );
 }
 
-function Specimens({ item }: { item: LibraryItem }) {
+export function Specimens({ item }: { item: LibraryItem }) {
   return (
     <div className="lb-insp-sec">
       <h3 className="label">Type</h3>
@@ -364,7 +364,7 @@ function Reads({ item, studio }: { item: LibraryItem; studio: boolean }) {
   );
 }
 
-function Tags({ item, studio }: { item: LibraryItem; studio: boolean }) {
+export function Tags({ item, studio }: { item: LibraryItem; studio: boolean }) {
   const [draft, setDraft] = useState('');
   const add = (value: string) => {
     const t = value.trim();
@@ -442,7 +442,7 @@ function UsedIn({ item, studio }: { item: LibraryItem; studio: boolean }) {
    voice studio
    ==================================================================================================== */
 
-function VoiceStudio({ item, studio }: { item: LibraryItem; studio: boolean }) {
+export function VoiceStudio({ item, studio }: { item: LibraryItem; studio: boolean }) {
   const s = useAppState();
   const settings = item.voice?.settings ?? DEFAULT_SETTINGS;
   const takes = item.voice?.takes ?? [];
@@ -537,8 +537,8 @@ function VoiceStudio({ item, studio }: { item: LibraryItem; studio: boolean }) {
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); generate(); } }}
           />
           <div className="lb-say-row">
-            <span className="lb-meta">{busy ? 'Generating a take…' : words ? `${words} ${words === 1 ? 'word' : 'words'} · about ${Math.max(1, Math.round(words / 2.5))} s` : `${modKey()}Enter to generate`}</span>
-            <button type="button" className="btn pri sm" onClick={generate} disabled={!text.trim() || !!busy}>
+            <span className="lb-meta">{busy ? 'Generating a take…' : words ? `${words} ${words === 1 ? 'word' : 'words'} · about ${Math.max(1, Math.round(words / 2.5))} s` : ''}</span>
+            <button type="button" className="btn pri sm" onClick={generate} disabled={!text.trim() || !!busy} title={`Generate  ${modKey() === '⌘' ? '⌘' : 'Ctrl '}↵`}>
               <Icon name="sparkle" />{busy ? 'Generating…' : 'Generate'}
             </button>
           </div>
@@ -584,7 +584,7 @@ function TakeRow({ itemId, take, who }: { itemId: string; take: VoiceTake; who: 
    skill editor
    ==================================================================================================== */
 
-function SkillEditor({ item, studio }: { item: LibraryItem; studio: boolean }) {
+export function SkillEditor({ item, studio }: { item: LibraryItem; studio: boolean }) {
   const trigId = useId();
   const bodyId = useId();
   const sk = item.skill ?? { trigger: '', body: '' };

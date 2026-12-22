@@ -223,8 +223,9 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, inline, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId]);
   // the side panel says Notes (and how many are open) while this video is on screen
-  useEffect(() => { if (!inline) side.setNotes(true, openCount); }, [inline, openCount]);
-  useEffect(() => () => side.setNotes(false, 0), []);
+  const offer = useRef(Symbol('video')).current;
+  useEffect(() => { side.offerNotes(offer, inline ? null : openCount); }, [offer, inline, openCount]);
+  useEffect(() => () => side.offerNotes(offer, null), [offer]);
 
   /* playback: one state for the whole view */
   const mainRef = useRef<HTMLVideoElement | null>(null);

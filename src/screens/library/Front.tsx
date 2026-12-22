@@ -310,7 +310,7 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
       </div>
       {overKey === `front:${key}` ? <div className="lf-dropframe" aria-hidden="true" /> : null}
       {studio ? <PickBar /> : null}
-      {itemId ? <ItemPanel itemId={itemId} onClose={close} /> : null}
+      {itemId ? <ItemPanel itemId={itemId} onClose={close} onOpen={open} /> : null}
       {making ? <MakeSheet making={making} onChange={setMaking} onDone={made} /> : null}
       <NameFolder open={!!naming} scope={scope} inside={naming?.section ? sections.find((x) => x.id === naming.section)?.title : undefined} onClose={() => setNaming(null)} onCreate={newFolder} />
       <AddRenderDialog open={adding} onClose={() => setAdding(false)} scope={scope} />

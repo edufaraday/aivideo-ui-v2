@@ -236,19 +236,6 @@
   .ck2-isl-hr { margin: 2px auto; }
 }
 
-/* a label beside an island button, on hover and on keyboard focus */
-.ck2-tip {
-  position: absolute; z-index: 3; left: calc(100% + 12px); top: 50%;
-  display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px; border-radius: var(--r-pill);
-  background: var(--ink); color: var(--bg); font: 500 12px/1 var(--font-ui); white-space: nowrap; pointer-events: none;
-  opacity: 0; transform: translate(-4px, -50%); transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
-}
-.ck2-tip kbd { min-width: 18px; height: 18px; background: color-mix(in srgb, var(--bg) 22%, transparent); color: inherit; opacity: .75; }
-.ck2-ib:focus-visible .ck2-tip { opacity: 1; transform: translate(0, -50%); }
-@media (hover: hover) {
-  .ck2-ib:hover .ck2-tip { opacity: 1; transform: translate(0, -50%); transition-delay: 250ms; }
-}
-
 /* ---------- popovers beside the island: the app's Menu ---------- */
 .ck2-pop {
   position: fixed; z-index: 200; min-width: 220px; max-width: min(300px, calc(100vw - 16px)); max-height: calc(100dvh - 16px);

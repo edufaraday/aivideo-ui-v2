@@ -379,7 +379,7 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
       </div>
       {over === pageKey ? <div className="lf-dropframe" aria-hidden="true" /> : null}
       {studio ? <PickBar /> : null}
-      {itemId ? <ItemPanel itemId={itemId} onClose={close} /> : null}
+      {itemId ? <ItemPanel itemId={itemId} onClose={close} onOpen={open} /> : null}
       {making ? <MakeSheet making={making} onChange={setMaking} onDone={made} /> : null}
       {dialogs}
       <AddRenderDialog open={!!adding} onClose={() => setAdding(null)} libraryId={lib.id} sectionId={adding?.section} scope={scopeOf(lib)} />

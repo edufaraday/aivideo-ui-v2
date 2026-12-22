@@ -44,7 +44,8 @@
 .rh-row:hover .rh-m time, .rh-row:focus-within .rh-m time { opacity: 0; }
 @media (hover: none) { .rh-dl { display: none; } }
 /* in its own window the list has the window's width */
-.rh-dlg { margin: -6px -10px -8px; max-height: min(60dvh, 560px); overflow-y: auto; }
+/* every render in view while the window has the room; only a long history scrolls */
+.rh-dlg { margin: -6px -10px -8px; max-height: calc(100dvh - 136px); overflow-y: auto; }
 .rh-dlg .rh-list { padding: 0; overflow: visible; }
 
 /* ---------- the viewer ---------- */

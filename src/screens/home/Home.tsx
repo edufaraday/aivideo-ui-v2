@@ -22,6 +22,7 @@ import { Learn } from './Learn';
 import { Widgets } from './widgets/Widgets';
 import { Customize, partsOf, type PartId } from './Customize';
 import { DesktopLine } from './DesktopLine';
+import { useRowEdges } from '@/ui/sideways';
 import './home.css';
 
 export function Home() {
@@ -90,21 +91,26 @@ function RecentProjects({ onStart }: { onStart: () => void }) {
   // the order you opened them in, then everything else by when it last changed
   const rank = (id: string) => { const i = s.recent.indexOf(id); return i < 0 ? 999 : i; };
   const top = [...all].sort((a, b) => rank(a.id) - rank(b.id) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, SHOWN);
+  // the row runs past the edge: two arrows turn it, for a mouse whose wheel only goes up and down
+  const row = useRef<HTMLUListElement>(null);
+  const { edge, measure, page } = useRowEdges(row, top.length);
 
   return (
     <section className="hm-sec hm-projects" aria-labelledby="hm-projects-h">
       <div className="hm-sec-h">
         <h2 id="hm-projects-h" className="hm-h">Recent projects</h2>
+        {!(edge.start && edge.end) ? (
+          <span className="tpl-nav">
+            <button type="button" className="ib sm" disabled={edge.start} onClick={() => page(-1)} aria-label="Earlier projects" title="Earlier"><Icon name="chevronLeft" /></button>
+            <button type="button" className="ib sm" disabled={edge.end} onClick={() => page(1)} aria-label="More projects" title="More"><Icon name="chevronRight" /></button>
+          </span>
+        ) : null}
         {all.length ? <Link to={routes.projects()} className="hm-more">All projects<Icon name="arrowRight" size={14} /></Link> : null}
       </div>
 
       {top.length ? (
-        <ul
-          className="hm-cards"
-          // the right-edge fade goes once there is nothing more to scroll to
-          ref={(el) => { if (el) el.toggleAttribute('data-end', el.scrollLeft + el.clientWidth >= el.scrollWidth - 4); }}
-          onScroll={(e) => { const el = e.currentTarget; el.toggleAttribute('data-end', el.scrollLeft + el.clientWidth >= el.scrollWidth - 4); }}
-        >
+        // the right-edge fade goes once there is nothing more to scroll to
+        <ul className="hm-cards" ref={row} onScroll={measure} data-end={edge.end ? '' : undefined}>
           {top.map((p) => <li key={p.id}><ProjectCard project={p} showPin={false} /></li>)}
           {top.length < 4 ? (
             <li>

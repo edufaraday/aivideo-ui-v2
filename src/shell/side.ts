@@ -49,6 +49,9 @@ function saved(): Pick<Side, 'open' | 'tab' | 'free' | 'talk'> {
 }
 
 let state: Side = { ...saved(), back: false, notes: false, count: 0, host: null, nav: false };
+/** Who has comments to show right now: the Editor with a cut on screen, a video's own page. Each speaks for itself,
+    so one of them leaving (a render closed over the Editor) never takes the other's comments away. */
+const offers = new Map<symbol, number>();
 const subs = new Set<() => void>();
 
 function set(patch: Partial<Side>) {
@@ -78,10 +81,15 @@ export const side = {
   },
   /** the comments go: the conversation comes back if it was there before them */
   leaveNotes: () => { if (state.tab === 'notes') set({ tab: 'chat', open: state.back, back: false }); },
-  setNotes: (notes: boolean, count = 0) => {
-    // the cut left the screen with its comments up
-    if (!notes && state.tab === 'notes') set({ notes, count, tab: 'chat', open: state.back, back: false });
-    else set({ notes, count });
+  /** A screen with a cut on it says its comments can be shown here, and how many are open; null takes that back.
+      `who` is that screen's own token, so it can only take back what it gave. */
+  offerNotes: (who: symbol, count: number | null) => {
+    if (count === null) offers.delete(who); else offers.set(who, count);
+    const notes = offers.size > 0;
+    const open = notes ? [...offers.values()][offers.size - 1] : 0;
+    // the last cut left the screen with its comments up
+    if (!notes && state.tab === 'notes') set({ notes, count: 0, tab: 'chat', open: state.back, back: false });
+    else set({ notes, count: open });
   },
   setHost: (host: HTMLElement | null) => set({ host }),
   setNav: (nav: boolean) => set({ nav }),

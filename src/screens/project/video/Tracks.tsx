@@ -96,7 +96,8 @@ export const Tracks = memo(function Tracks({ open, onToggle, lead, tail, comp, c
   // fitted: the whole timeline is in view, with a little room after it. Zoomed in, the body scrolls sideways.
   const fit = Math.max(4, (w - HEAD - 28) / Math.max(8, len * 1.1));
   const pps = fit * ZOOMS[zoom];
-  const laneW = Math.max(w - HEAD, Math.ceil(len * pps) + TAIL);
+  // fitted, the lane is exactly its room (the fit already leaves a tenth after the end); zoomed in, it runs on past the end
+  const laneW = Math.max(w - HEAD, Math.ceil(len * pps) + (ZOOMS[zoom] > 1 ? TAIL : 0));
   const step = STEPS.find((x) => x * pps >= 64) ?? 300;
   const ticks = useMemo(() => { const out: number[] = []; for (let t = 0; t * pps < laneW; t += step) out.push(t); return out; }, [pps, laneW, step]);
 
@@ -244,10 +245,13 @@ export const Tracks = memo(function Tracks({ open, onToggle, lead, tail, comp, c
   return (
     <div className={`tk${open ? '' : ' is-closed'}`} style={style} onDragEnter={open ? over : undefined} onDragOver={open ? over : undefined} onDragLeave={open ? leave : undefined} onDrop={open ? drop : undefined}>
       <div className="tk-bar" role="toolbar" aria-label="Timeline">
-        <button type="button" className="tk-toggle" aria-expanded={open} aria-controls={open ? 'vv-timeline' : undefined} onClick={onToggle} title={open ? 'Hide the timeline  T' : 'Show the timeline  T'}>
-          <Icon name="chevronUp" className="tk-toggle-c" /><span>Timeline</span>
-        </button>
-        {lead}
+        {/* one control: the timeline itself (open it, put it away), and after the slash which timeline this is */}
+        <div className="tk-ctl">
+          <button type="button" className="tk-toggle" aria-expanded={open} aria-controls={open ? 'vv-timeline' : undefined} onClick={onToggle} title={open ? 'Hide the timeline  T' : 'Show the timeline  T'}>
+            <DockGlyph /><span>Timeline</span>
+          </button>
+          {lead ? <><i className="tk-ctl-sep" aria-hidden="true" />{lead}</> : null}
+        </div>
         {open ? (
           <>
             <i className="tk-sep" aria-hidden="true" />
@@ -302,6 +306,17 @@ export const Tracks = memo(function Tracks({ open, onToggle, lead, tail, comp, c
 });
 
 /** The line that shows where the frame is. It moves on every frame, so it is a component of its own. */
+/** A small picture of the window: its frame, and the timeline at its foot. A line while the timeline is put away,
+    a raised block while it is open (the block rises and settles with it: editor.css, .tk-dock). */
+function DockGlyph() {
+  return (
+    <svg className="ic tk-dock" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3.75" y="5" width="16.5" height="14" rx="3.4" />
+      <rect className="tk-dock-s" x="6.9" y="10.9" width="10.2" height="5" rx="1.3" />
+    </svg>
+  );
+}
+
 function Playhead({ clock, pps }: { clock: Clock; pps: number }) {
   const t = useClock(clock, (c) => c.t);
   return <div className="tk-playhead" style={{ transform: `translateX(${HEAD + t * pps}px)` }} aria-hidden="true"><i /></div>;

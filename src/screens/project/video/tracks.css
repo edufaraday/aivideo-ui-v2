@@ -8,7 +8,9 @@
 
 /* one row of controls, always in the same place */
 .tk-bar { display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 20px 0 14px; border-bottom: 1px solid var(--line); min-width: 0; }
-.tk-bar .ib:disabled, .tk-act:disabled { opacity: .3; pointer-events: none; }
+/* an action that cannot be taken now still says what it is: the pointer reaches it, so its tooltip shows */
+.tk-bar .ib:disabled, .tk-act:disabled { opacity: .3; cursor: default; }
+.tk-bar .ib:disabled:hover, .tk-act:disabled:hover { background: none; color: inherit; }
 .tk-sep { flex: none; width: 1px; height: 16px; margin: 0 8px; background: var(--line-2); }
 .tk-act {
   display: inline-flex; align-items: center; gap: 6px; flex: none; height: 28px; padding: 0 10px 0 8px; border: 0; border-radius: 8px;
@@ -35,7 +37,8 @@
   color: var(--faint); background: var(--bg);
 }
 .tk-head b { font: 600 9.5px/1 var(--font-mono); }
-.tk-ruler-lane { position: relative; flex: 1; cursor: ew-resize; border-bottom: 1px solid var(--line); touch-action: none; }
+/* the last number of the ruler is cut at the lane's end: it must not make the timeline a few pixels wider than its room */
+.tk-ruler-lane { position: relative; flex: 1; overflow: hidden; cursor: ew-resize; border-bottom: 1px solid var(--line); touch-action: none; }
 .tk-tick { position: absolute; top: 6px; height: 12px; padding-left: 5px; border-left: 1px solid var(--line-2); font-size: 10px; line-height: 12px; color: var(--faint); pointer-events: none; }
 .tk-row { display: flex; margin-top: 4px; }
 .tk-row:first-of-type { margin-top: 6px; }

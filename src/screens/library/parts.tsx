@@ -1,16 +1,17 @@
 /* What the Library's front page and a folder share (prefix lf-): a grid of things, the panel a thing opens in, the
    sheet a new thing is made in, the four things a folder is filled with, and the words Personal and Team. */
-import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Library, LibraryItem, LibraryKind } from '@/data/types';
 import { actions, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
 import { openChat } from '@/shell/side';
 import { Icon } from '@/ui/Icon';
 import { Avatar, Menu, Sheet } from '@/ui/parts';
-import { toast } from '@/ui/toast';
+import { copyText, toast } from '@/ui/toast';
 import { waveBars } from './audio';
 import { PHONE, useMedia } from './bits';
 import { CreateSheet, draftHasContent, newDraft, oneWord, type Draft, type DraftPatch } from './Create';
 import { InspectorBody } from './Inspector';
+import { ItemViewer } from './Viewer';
 import { arrived, carryThings, pick, pickClick, useCarry, useFresh, usePicked } from './dnd';
 import { fromFiles } from './intake';
 import { kindsFor } from './model';
@@ -32,37 +33,39 @@ export const SPACE: Record<Scope, { name: string; who: string; icon: string }> =
 /* ---------- a grid of things ---------- */
 
 /** What can be done to a thing without opening it: file it somewhere else, hand it to the team, take it back. */
-function thingMenu(item: LibraryItem, onOpen: (id: string) => void): MenuItems {
+function thingMenu(item: LibraryItem, onOpen: (id: string) => void, opened = false, /** after it is deleted */ onGone?: () => void): MenuItems {
   const s = getState();
   const here = sel.libraryById(s, item.libraryId);
   const scope: Scope = here ? scopeOf(here) : 'team';
   const team = everyFolderIn(s, 'team').filter((l) => l.id !== here?.id);
   const mine = everyFolderIn(s, 'mine').filter((l) => l.id !== here?.id);
   const render = item.renderId ? sel.version(s, item.renderId) : undefined;
-  const out: MenuItems = [{ label: render ? 'Open the render' : 'Open', icon: render ? 'render' : KIND_LABEL[item.kind].icon, onSelect: () => onOpen(item.id) }];
+  // opened in the viewer already: no "Open", and its ID can be copied
+  const out: MenuItems = opened ? [] : [{ label: render ? 'Open the render' : 'Open', icon: render ? 'render' : KIND_LABEL[item.kind].icon, onSelect: () => onOpen(item.id) }];
   // a render knows the project it came from
   if (render) out.push({ label: 'Open its project', icon: 'film', onSelect: () => navigate(routes.project(render.projectId, { tl: sel.timelines(s, render.projectId)[0]?.id === render.timelineId ? undefined : render.timelineId })) });
   // a plain picture or clip can become a character, a product or a style; a sound can become a voice
   const casts = item.kind === 'file' && !item.renderId ? kindsFor(item).filter((k) => k === 'character' || k === 'product' || k === 'style' || k === 'voice') : [];
-  if (casts.length) {
-    out.push('sep', { header: 'Make it a' });
-    casts.forEach((k) => out.push({ label: KIND_LABEL[k].one, icon: KIND_LABEL[k].icon, onSelect: () => castThing(item.id, k) }));
-  }
+  // each long list is one line that opens it, so the menu stays a handful of lines
+  out.push('sep');
+  if (casts.length) out.push({ label: 'Make it a', icon: 'sparkle', items: casts.map((k) => ({ label: KIND_LABEL[k].one, icon: KIND_LABEL[k].icon, onSelect: () => castThing(item.id, k) })) });
   if (scope === 'mine') {
-    if (team.length) out.push('sep', { header: 'Share with the team, in' }, ...team.map((l) => ({ label: folderLabel(s, l), icon: 'users', onSelect: () => shareThing(item.id, l.id) })));
-    if (mine.length) out.push('sep', { header: 'Move to' }, ...mine.map((l) => ({ label: folderLabel(s, l), icon: 'folder', onSelect: () => moveThing(item.id, l.id) })));
+    if (team.length) out.push({ label: 'Share with the team', icon: 'users', items: team.map((l) => ({ label: folderLabel(s, l), icon: 'folder', onSelect: () => shareThing(item.id, l.id) })) });
+    if (mine.length) out.push({ label: 'Move to', icon: 'folder', items: mine.map((l) => ({ label: folderLabel(s, l), icon: 'folder', onSelect: () => moveThing(item.id, l.id) })) });
   } else {
-    if (team.length) out.push('sep', { header: 'Move to' }, ...team.map((l) => ({ label: folderLabel(s, l), icon: 'folder', onSelect: () => moveThing(item.id, l.id) })));
-    out.push('sep', { label: 'Keep a copy in Personal', icon: 'lock', onSelect: () => {
+    if (team.length) out.push({ label: 'Move to', icon: 'folder', items: team.map((l) => ({ label: folderLabel(s, l), icon: 'folder', onSelect: () => moveThing(item.id, l.id) })) });
+    out.push({ label: 'Keep a copy in Personal', icon: 'lock', onSelect: () => {
       const { id: _id, ...rest } = structuredClone(item);
       const lib = actions.myLibrary();
       const id = actions.addLibraryItem({ ...rest, usedIn: [], libraryId: lib, sectionId: groupFor(lib, item.kind) });
       toast(`A copy of ${item.name} is in Personal`, { action: { label: 'Undo', run: () => actions.deleteLibraryItem(id) } });
     } });
   }
+  if (opened) out.push({ label: 'Copy ID', icon: 'copy', onSelect: () => void copyText(item.id, 'Copied the ID') });
   // a render taken out of a folder is still the project's: only its place here goes
-  out.push('sep', { label: render ? 'Remove from this folder' : 'Delete', icon: 'trash', danger: true, onSelect: () => deleteThing(item) });
-  return out;
+  out.push('sep', { label: render ? 'Remove from this folder' : 'Delete', icon: 'trash', danger: true, onSelect: () => deleteThing(item, onGone) });
+  // no rule at the top, and never two in a row
+  return out.filter((it, i) => it !== 'sep' || (i > 0 && out[i - 1] !== 'sep'));
 }
 
 export function ThingGrid({ items, selectedId, showBy, onOpen, lead, dim }: {
@@ -173,10 +176,11 @@ export function Bars({ seed, n = 24 }: { seed: string; n?: number }) {
 
 /* ---------- the panel a thing opens in ---------- */
 
-export function ItemPanel({ itemId, onClose }: { itemId: string; onClose: () => void }) {
+export function ItemPanel({ itemId, onClose, onOpen }: { itemId: string; onClose: () => void; /** open another thing in its place: left and right walk the page */ onOpen?: (id: string) => void }) {
   const s = useAppState();
   const phone = useMedia(PHONE);
   const item = sel.libraryItem(s, itemId);
+  const here = !!item && item.workspaceId === s.workspaceId;
   const label = item ? `${item.name}, ${KIND_LABEL[item.kind].one.toLowerCase()}` : 'Library item';
   // Esc closes it, unless something of its own (a menu, a field) is taking the key
   useEffect(() => {
@@ -190,17 +194,25 @@ export function ItemPanel({ itemId, onClose }: { itemId: string; onClose: () => 
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
-  const body = (
-    <InspectorBody
-      itemId={itemId}
-      onClose={onClose}
-      onMoveKind={castThing}
-      onMoveTo={(id, lib, sec) => moveThing(id, lib, sec)}
-      onDelete={(it) => deleteThing(it, onClose)}
-      onAskAva={openChat}
-    />
+  /* the things on the page behind, in the order they are shown there (a render opens as a render, so it is not one) */
+  const [order, setOrder] = useState<string[]>([]);
+  useEffect(() => {
+    const seen = [...new Set([...document.querySelectorAll<HTMLElement>('.lf-thing[data-thing]:not(.is-render)')].map((el) => el.dataset.thing ?? ''))].filter(Boolean);
+    setOrder(seen.includes(itemId) ? seen : []);
+  }, [itemId, s.library]);
+
+  if (!item || !here) {
+    return (
+      <Sheet open onClose={onClose} label={label} className="lb-insp-sheet" width={phone ? undefined : 520}>
+        <InspectorBody itemId={itemId} onClose={onClose} onMoveKind={castThing} onMoveTo={(id, lib, sec) => moveThing(id, lib, sec)} onDelete={(it) => deleteThing(it, onClose)} onAskAva={openChat} />
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet open onClose={onClose} label={label} className="lv lb-insp-sheet">
+      <ItemViewer item={item} siblings={order} onStep={onOpen} onClose={onClose} onAskAva={openChat} onMoveKind={castThing} menu={thingMenu(item, () => {}, true, onClose)} />
+    </Sheet>
   );
-  return <Sheet open onClose={onClose} label={label} className="lb-insp-sheet" width={phone ? undefined : item?.kind === 'skill' ? 720 : 580}>{body}</Sheet>;
 }
 
 /* ---------- making something new ---------- */

@@ -72,25 +72,44 @@
 .cm-btn[aria-pressed="true"] { background: var(--surface-2); }
 @media (max-width: 1240px) { .ptb-l .cm-btn { font-size: 0; gap: 4px; } .ptb-l .cm-btn span { font-size: 13px; } }
 
-/* the timeline's bar: Timeline, which timeline, and Render */
-.tk-toggle {
-  display: inline-flex; align-items: center; gap: 6px; flex: none; height: 28px; padding: 0 10px 0 6px; border: 0; border-radius: 8px;
-  background: none; color: var(--ink-2); font: 600 12.5px/1 var(--font-ui);
+/* The timeline's bar. One control stands first: Timeline (open it, put it away) and, after the slash, which
+   timeline this is. One object, two halves; each half lights by itself. Opening is the first and the stronger half. */
+.tk-ctl {
+  position: relative; display: inline-flex; align-items: center; flex: none; min-width: 0; height: 32px; padding: 2px; border-radius: 11px;
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
 }
-.tk-toggle:hover { background: var(--surface-2); color: var(--ink); }
-.tk-toggle-c { width: 16px; height: 16px; transition: transform var(--t-med) var(--ease-out); }
-.tk-toggle[aria-expanded="true"] .tk-toggle-c { transform: rotate(180deg); }
-
-.ed-tls { position: relative; flex: none; min-width: 0; margin-left: 2px; }
-.ed-tl {
-  display: inline-flex; align-items: center; gap: 7px; max-width: 300px; height: 28px; padding: 0 8px 0 9px; border: 0; border-radius: 8px;
-  background: none; color: var(--ink-2); font: 600 12.5px/1 var(--font-ui);
+.tk-toggle {
+  display: inline-flex; align-items: center; gap: 7px; flex: none; height: 28px; padding: 0 9px 0 7px; border: 0; border-radius: 9px 5px 5px 9px;
+  background: none; color: var(--ink); font: 600 12.5px/1 var(--font-ui);
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
-.ed-tl > .ic:first-child { width: 14px; height: 14px; color: var(--mute); }
-.ed-tl small { flex: none; font-size: 11px; font-weight: 500; color: var(--faint); }
+.tk-toggle:only-child { border-radius: 9px; }
+.tk-toggle:hover { background: var(--surface-3); }
+/* the little window: a line at its foot, a raised block while the timeline is open */
+.tk-dock { width: 17px; height: 17px; stroke-width: 1.6; color: var(--ink-2); overflow: visible; }
+.tk-dock-s {
+  fill: currentColor; stroke: none; transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(.3);
+  transition: transform var(--t-med) var(--spring);
+}
+.tk-toggle[aria-expanded="true"] .tk-dock { color: var(--ink); }
+.tk-toggle[aria-expanded="true"] .tk-dock-s { transform: none; }
+@media (hover: hover) {
+  .tk-toggle[aria-expanded="false"]:hover .tk-dock-s { transform: scaleY(.62); }
+  .tk-toggle[aria-expanded="true"]:hover .tk-dock-s { transform: scaleY(.66); }
+}
+.tk-ctl-sep { flex: none; width: 1px; height: 14px; margin: 0 4px; border-radius: 1px; background: var(--line-2); transform: rotate(18deg); }
+
+.ed-tls { display: flex; flex: none; min-width: 0; }
+.ed-tl {
+  display: inline-flex; align-items: center; gap: 3px; max-width: 232px; height: 28px; padding: 0 5px 0 8px; border: 0; border-radius: 5px 9px 9px 5px;
+  background: none; color: var(--mute); font: 500 12.5px/1 var(--font-ui);
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.ed-tl > .ellipsis { line-height: 16px; }
 .ed-tl-c { width: 14px; height: 14px; color: var(--mute); }
-.ed-tl:hover, .ed-tl[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+.ed-tl .ed-tl-c { color: var(--faint); transition: color var(--t-fast) var(--ease); }
+.ed-tl:hover, .ed-tl[aria-expanded="true"] { background: var(--surface-3); color: var(--ink); }
+.ed-tl:hover .ed-tl-c, .ed-tl[aria-expanded="true"] .ed-tl-c { color: var(--ink-2); }
 .ed-tls-pop {
   position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 30; width: 300px; max-height: min(420px, 60dvh); display: grid; grid-template-rows: minmax(0, 1fr) auto;
   border-radius: 14px; background: var(--menu-bg); backdrop-filter: blur(24px) saturate(1.4); box-shadow: var(--shadow-float);
@@ -132,8 +151,7 @@ button.ed-render.is-due:hover { background: var(--ink-2); color: var(--bg); }
 .tk.is-closed { height: auto; grid-template-rows: auto; animation: none; border-top: 0; background: none; }
 /* on the line of the chat's field beside it, so the foot of the window reads as one line */
 .tk.is-closed .tk-bar { height: 58px; padding: 0 20px 14px 14px; border-bottom: 0; gap: 4px; }
-.tk.is-closed .tk-toggle, .tk.is-closed .ed-tl, .tk.is-closed .ed-render { height: 30px; border-radius: 9px; }
-.tk.is-closed .ed-tl:hover, .tk.is-closed .ed-tl[aria-expanded="true"], .tk.is-closed .tk-toggle:hover { background: var(--surface); color: var(--ink); }
+.tk.is-closed .ed-render { height: 30px; border-radius: 9px; }
 .tk.is-closed button.ed-render:not(.is-due):hover { background: var(--surface); }
 /* a render that cannot be made yet is a quiet word, not a grey block */
 .ed-render.is-due:disabled { background: none; color: var(--faint); opacity: 1; }

@@ -19,6 +19,55 @@ become the next cut. AIVideo owns that loop and makes every part of it readable 
 
 Everything in the product serves one of three verbs: **look**, **say**, **hand off**.
 
+## Nothing in the way (December, tenth pass)
+
+The brief: two controls at the foot of the Editor that are one thought, tooltips and a New chat mark that were
+nobody's design, a pencil that stopped answering, boards that would not move sideways, a context page that read like
+a settings form, a footage preview that scrolled in a window with room to spare, and a first field that did not ask
+for anything. And one sentence over all of it: these should have been found without being told. So the round has two
+halves: the list, and a review of every screen with a ruler instead of an eye.
+
+- **One control for the timeline** (`video/Tracks.tsx` `.tk-ctl`). "Timeline / Main lesson": the first half is the
+  larger action and opens or closes the timeline (T); the second half, after a slash and set quieter, names the
+  timeline on screen and is the way to the others. One object, two targets, the hierarchy carried by weight alone.
+- **One tooltip** (`ui/tooltip.ts`, `ui/tooltip.css`). Every control in the product is named by the same dark slip:
+  the words, then each key in its own cap. It waits for the pointer to rest and then travels with it along a row
+  without waiting again; it sits beside what it names (under the top bars, beside a canvas's tools, above the rest),
+  never leaves the window, never shows on touch, and goes at a press, a key or a scroll. A greyed-out action still
+  says what it is. The browser's own slip is never seen.
+- **A mark of our own for New chat** (`ava/glyphs.tsx` `NewChatGlyph`). A speech frame left open at its corner,
+  where AVA's four-point spark sits in pink: a conversation that has not been written yet, and whose it is. It is
+  the only colour in the panel's head.
+- **Comments always answer** (`shell/side.ts` `offerNotes`). The pencil was switched off for everyone when any render
+  viewer closed. Each thing that can show comments now holds its own claim on them, and letting go of one never
+  takes another's. Which conversation is open has no part in it.
+- **A board moves as one thing** (`ui/sideways.ts`). A sideways swipe, Shift and the wheel, or a drag on its empty
+  parts move the board wherever the pointer is; up and down stays with the column under it. Four columns and the
+  place for a fifth fit a 1440 window exactly.
+- **Context is one calm page** (`screens/project/Context.tsx`). What you told it (the instructions), what it
+  remembers, and what it could remember (from comments, from the ad account), in that order and in one column.
+  Where a line came from is a small mark with a tooltip; a remembered comment's mark opens the render at that
+  moment. A line is added by typing it, a suggested one is kept by one press, and shared with the folder by one more. A
+  project's page says in its head which folder's context comes with it; a folder's page folds what its projects know
+  into one last line. The Sources section is gone: the things themselves say where they are from.
+- **A thing from the Library, opened** (`screens/library/Viewer.tsx`). The footage takes the room at its own shape,
+  as large as the window allows; a narrow rail says what it is (name, where it lives, the words AVA reads, where it
+  is used) and offers one action. Everything else is six lines behind three dots, and a line that needs a choice
+  opens its list in the same menu (`ui/parts.tsx`: a menu can hold one list inside a
+  line, anywhere in the product). The clip's controls come with the pointer. Left and right walk the section, Space
+  plays, Esc closes. Nothing scrolls, for a clip, a picture, a sound, a document, a voice, a skill or a brand.
+- **The console** (`screens/home/Composer.tsx`). Home's field has two parts because a person brings two things: a
+  bay for the material and a field for the words. The bay is drawn (a hand of frames that fans out under the
+  pointer), says "Upload", and takes a press, a drop anywhere on the page or a paste. What was brought stands in a
+  tray as pictures of itself. While files are over the page the whole console turns to them. Footage with no words
+  is a complete request: Enter opens it in the Editor.
+- **The review** (throwaway scripts measured twelve screens, some twenty dialogs and the phone at two window sizes
+  for anything that scrolls or runs past its box). It found, and this pass fixes: the board twenty pixels too wide,
+  the open timeline a few pixels wider than its room, the renders list scrolling for forty pixels, Home's row of
+  projects with no way along it for a mouse, a small picture blown up soft, and disabled actions that could not be
+  asked what they are. The rule that came out of it: **a surface may scroll only when it is a list of the person's
+  own things; a tool never does.**
+
 ## Less on the surface (December, ninth pass)
 
 The brief: the project's bar is crowded, timelines have a hierarchy nobody needs, starting a project takes a

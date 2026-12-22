@@ -166,8 +166,9 @@ export function Editor({ project: p }: { project: Project }) {
   useEffect(() => { setStrokes([]); setSeen(null); }, [tlId]);
   useEffect(() => { if (!pen) setStrokes([]); }, [pen]);
   // while the Editor is up the side panel can hold the comments of this cut
-  useEffect(() => { panel.setNotes(true, openCount); }, [openCount]);
-  useEffect(() => () => panel.setNotes(false, 0), []);
+  const me = useRef(Symbol('editor')).current;
+  useEffect(() => { panel.offerNotes(me, openCount); }, [me, openCount]);
+  useEffect(() => () => panel.offerNotes(me, null), [me]);
   const selectNote = useCallback((id: string) => {
     const n = getState().notes.find((x) => x.id === id);
     if (!n) return;
@@ -366,7 +367,7 @@ export function Editor({ project: p }: { project: Project }) {
           <Transport clock={clock} disabled={blank} marks={comments} seen={seen} onMark={selectNote} />
         </div>
         <div className="vv-tools">
-          <div className="ck2-isl vv-isl" role="toolbar" aria-label="Editor tools" aria-orientation="vertical">
+          <div className="ck2-isl vv-isl" role="toolbar" aria-label="Editor tools" aria-orientation="vertical" data-tip-side="right">
             <IslandButton
               label={mediaOpen ? 'Close media' : 'Media'} hotkey="A" icon="plus" primary pressed={mediaOpen} expanded={mediaOpen}
               controls={mediaOpen ? mediaPanelId(p.id) : undefined} className="ck2-plus" onClick={toggleMedia}
@@ -560,9 +561,9 @@ function TimelineMenu({ project: p, current }: { project: Project; current: Time
 
   return (
     <div className="ed-tls" ref={root}>
-      <button type="button" className="ed-tl" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="The timelines of this project">
-        <Icon name="stack" /><span className="ellipsis">{current.name}</span>
-        <Icon name="chevronUp" className="ed-tl-c" />
+      <button type="button" className="ed-tl" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={`${current.name}. Timelines`} title={open ? undefined : 'Timelines'}>
+        <span className="ellipsis">{current.name}</span>
+        <Icon name="selector" className="ed-tl-c" />
       </button>
       {open ? (
         <div className="ed-tls-pop" role="dialog" aria-label="Timelines">

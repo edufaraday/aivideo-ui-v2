@@ -1,9 +1,12 @@
-/* The one field. Everything starts here, and nothing has to be set up first.
+/* The console. Everything starts here, and nothing has to be set up first.
 
-   Enter asks AVA: it reads what was said and opens the project in the view that suits it. The three names under the
-   field open a project in that view at once, blank or with what is already in the field. Files dropped anywhere on
-   Home travel with it. "@Marco … by Friday" gives the work to Marco: the sentence is the form (see assign.ts).
-   For a client the field is a brief to the studio. */
+   It has two parts, and they are the two things a person brings: the bay on the left takes the material (footage,
+   pictures, sound, documents: a press opens the files, a drop anywhere on Home lands in it, a paste too), and the
+   field beside it takes the words. What was brought stands in a tray over the words, as pictures of itself.
+   Enter asks AVA: it reads what was said and opens the project in the view that suits it; footage alone opens in
+   the Editor. The three names under the console open a project in that view at once, blank or with what is already
+   here. "@Marco … by Friday" gives the work to Marco: the sentence is the form (see assign.ts).
+   For a client the console is a brief to the studio. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { actions, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
@@ -25,13 +28,13 @@ import { LibraryPicker, type PickerClose } from './LibraryPicker';
 import { libraryAt } from '@/screens/library/at';
 
 type Dest = 'aivideo' | 'code' | 'chat';
-type Attached = { id: string; name: string; type: string; file?: File };
+type Attached = { id: string; name: string; type: string; file?: File; /** a picture of itself, for the tray: an image or a clip */ url?: string };
 type PickerState = { via: 'plus' | 'button' | 'at'; at?: number };
 type MenuItems = Parameters<typeof Menu>[0]['items'];
 
 const DEST_KEY = 'aivideo.home.dest';
 const DRAFT_KEY = 'aivideo.home.draft';
-const LINE = 24; // px, matches .hm-ta line-height
+const LINE = 26; // px, matches .hm-ta line-height
 const MAX_LINES = 4;
 
 function readLS(key: string): string | null {
@@ -44,7 +47,27 @@ function writeLS(key: string, value: string | null) {
   } catch { /* private mode: the draft just isn't kept */ }
 }
 
-const fileIcon = (type: string) => (type.startsWith('image/') ? 'image' : type.startsWith('video/') ? 'film' : type.startsWith('audio/') ? 'audio' : 'attach');
+const fileIcon = (type: string) => (type.startsWith('image/') ? 'image' : type.startsWith('video/') ? 'film' : type.startsWith('audio/') ? 'wave' : 'doc');
+const extOf = (name: string) => (/\.([a-z0-9]{1,5})$/i.exec(name)?.[1] ?? '').toUpperCase();
+
+/** The bay's mark: a hand of frames, the front one asking for more. Drawn for this console; the two behind open
+    wider when the pointer comes, and widest while something is being carried over the page. */
+const FanGlyph = () => (
+  <svg className="hm-fan" viewBox="0 0 32 32" aria-hidden="true">
+    <defs>
+      <mask id="hm-fan-m" maskUnits="userSpaceOnUse" x="-8" y="-8" width="48" height="48">
+        <rect x="-8" y="-8" width="48" height="48" fill="#fff" />
+        <rect x="8.9" y="5.4" width="14.2" height="20.2" rx="4.4" fill="#000" />
+      </mask>
+    </defs>
+    <g mask="url(#hm-fan-m)">
+      <rect className="hm-fan-l" x="10.5" y="7" width="11" height="17" rx="3" />
+      <rect className="hm-fan-r" x="10.5" y="7" width="11" height="17" rx="3" />
+    </g>
+    <rect className="hm-fan-f" x="10.5" y="7" width="11" height="17" rx="3" />
+    <path className="hm-fan-p" d="M16 12.4v6.2M12.9 15.5h6.2" />
+  </svg>
+);
 
 /** Reports its open state to the parent; lets the hero pause while one of the composer's menus is open. */
 function OpenSpy({ open, onChange }: { open: boolean; onChange: (open: boolean) => void }) {
@@ -65,7 +88,6 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const [refs, setRefs] = useState<string[]>([]);
   const [files, setFiles] = useState<Attached[]>([]);
   const [focused, setFocused] = useState(false);
-  const [plusOpen, setPlusOpen] = useState(false);
   const [destOpen, setDestOpen] = useState(false);
   const [destUnderOpen, setDestUnderOpen] = useState(false);
   const [picker, setPicker] = useState<PickerState | null>(null);
@@ -87,8 +109,9 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const destLabel = dest === 'aivideo' ? 'AIVideo' : TARGETS.find((t) => t.value === dest)?.label ?? 'Claude';
   const library = sel.library(s);
   const refItems = refs.map((id) => sel.libraryItem(s, id)).filter((i): i is LibraryItem => !!i && i.workspaceId === s.workspaceId);
-  const canSend = text.trim().length > 0;
-  const busy = focused || canSend || refItems.length > 0 || files.length > 0 || plusOpen || destOpen || destUnderOpen || !!picker;
+  // words, or footage alone: either is enough to begin
+  const canSend = text.trim().length > 0 || files.length > 0;
+  const busy = focused || canSend || refItems.length > 0 || destOpen || destUnderOpen || !!picker;
 
   useEffect(() => { onBusy(busy); }, [busy, onBusy]);
   useEffect(() => { writeLS(DRAFT_KEY, text ? text : null); }, [text]);
@@ -98,7 +121,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     const el = inputRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    const max = LINE * MAX_LINES + 20;
+    const max = LINE * MAX_LINES + 24;
     el.style.height = `${Math.min(el.scrollHeight, max)}px`;
     el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
   }, [text, intent.id, inputRef]);
@@ -116,9 +139,21 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
 
   const addFiles = (list: FileList | File[] | null) => {
     if (!list?.length) return;
-    const next = [...list].map((f): Attached => ({ id: `${f.name}-${f.size}-${f.lastModified}`, name: f.name, type: f.type, file: f }));
-    setFiles((cur) => [...cur, ...next.filter((n) => !cur.some((c) => c.id === n.id))]);
+    setFiles((cur) => {
+      const fresh = [...list].filter((f) => !cur.some((c) => c.id === `${f.name}-${f.size}-${f.lastModified}`));
+      // a picture or a clip shows itself in the tray
+      return [...cur, ...fresh.map((f): Attached => ({ id: `${f.name}-${f.size}-${f.lastModified}`, name: f.name, type: f.type, file: f, url: /^(image|video)\//.test(f.type) ? URL.createObjectURL(f) : undefined }))];
+    });
   };
+  const dropFile = (id: string) => setFiles((cur) => {
+    const gone = cur.find((x) => x.id === id);
+    if (gone?.url) URL.revokeObjectURL(gone.url);
+    return cur.filter((x) => x.id !== id);
+  });
+  // the pictures made for the tray are let go when Home is left
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  useEffect(() => () => { filesRef.current.forEach((f) => { if (f.url) URL.revokeObjectURL(f.url); }); }, []);
 
   // files dropped anywhere on Home land in the field
   const addRef = useRef(addFiles);
@@ -226,13 +261,16 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const reset = () => {
     setText('');
     setRefs([]);
+    files.forEach((f) => { if (f.url) URL.revokeObjectURL(f.url); });
     setFiles([]);
     writeLS(DRAFT_KEY, null);
   };
 
   async function submit(lab?: Pick<StartOpts, 'slow' | 'hold' | 'view' | 'lab'>) {
     const body = text.trim();
-    if (!body || flowBusy()) return;
+    if (flowBusy()) return;
+    // footage and no words: it opens in the Editor, where footage goes
+    if (!body) { if (files.length && !client) start('editor'); return; }
     const st = getState();
     const lib = refItems;
     const me = sel.me(st);
@@ -321,10 +359,10 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     return () => registerDashboard(null);
   }, []);
 
-  const shelf = sel.library(s, intent.shelf).slice(0, 6);
-  const plusItems: MenuItems = [
-    { label: 'Upload a file', icon: 'upload', onSelect: () => fileRef.current?.click() },
-  ];
+  // what the empty field says: one idea after another, and while something is carried over the page, where it goes
+  const ph = dropping ? 'Drop it anywhere' : intent.placeholder(s);
+  const [line, setLine] = useState<{ now: string; was?: string }>({ now: ph });
+  useEffect(() => { setLine((l) => (l.now === ph ? l : { now: ph, was: l.now })); }, [ph]);
 
   const pickDest = (d: Dest) => {
     if (d === 'aivideo') {
@@ -343,7 +381,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
       .map((t) => ({ label: t.label, checked: dest === t.value, onSelect: () => pickDest(t.value) })),
   ];
 
-  const sendLabel = client ? 'Send brief to AIVideo Studio' : dest === 'aivideo' ? 'Create the project' : `Open in ${destLabel}`;
+  const sendLabel = client ? 'Send brief to AIVideo Studio' : dest === 'aivideo' ? (text.trim() ? 'Send' : files.length ? 'Open in the Editor' : 'Send') : `Open in ${destLabel}`;
   const attached = refItems.length + files.length;
 
   const destination = (where: 'pill' | 'under') =>
@@ -371,101 +409,100 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     <>
       <form
         ref={formRef}
-        className={`hm-comp${dropping ? ' hm-drop' : ''}`}
+        className={`hm-comp${dropping ? ' hm-drop' : ''}${attached ? ' has-tray' : ''}`}
         aria-label={client ? 'Brief for AIVideo Studio' : 'Start a project'}
         onSubmit={(e) => { e.preventDefault(); void submit(); }}
         onFocus={() => setFocused(true)}
         onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
       >
-        {attached ? (
-          <ul className="hm-refs" aria-label="Attached">
-            {refItems.map((it) => (
-              <li key={it.id} className="chip hm-ref" data-id={it.id} title={`${KIND_LABEL[it.kind].one}: ${it.name}`}>
-                <span className="hm-ref-th" aria-hidden="true">
-                  {it.images[0] ? <img src={it.images[0]} alt="" /> : <Icon name={KIND_LABEL[it.kind].icon} size={12} />}
-                </span>
-                <span className="ellipsis">{it.name}</span>
-                <button type="button" className="hm-ref-x" aria-label={`Remove ${it.name}`} onClick={() => { toggleRef(it.id); focusInput(); }}>
-                  <Icon name="close" size={12} />
-                </button>
-              </li>
-            ))}
-            {files.map((f) => (
-              <li key={f.id} className="chip hm-ref" title={f.name}>
-                <span className="hm-ref-th" aria-hidden="true"><Icon name={fileIcon(f.type)} size={12} /></span>
-                <span className="ellipsis">{f.name}</span>
-                <button type="button" className="hm-ref-x" aria-label={`Remove ${f.name}`} onClick={() => { setFiles((cur) => cur.filter((x) => x.id !== f.id)); focusInput(); }}>
-                  <Icon name="close" size={12} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        {/* the bay: what you bring goes in here */}
+        <button
+          type="button"
+          className="hm-bay"
+          ref={(el) => { plusRef.current = el; }}
+          disabled={locked}
+          aria-label="Upload footage, images, sound or documents"
+          title="Footage, images, sound, documents"
+          onClick={() => fileRef.current?.click()}
+        >
+          <svg className="hm-bay-o" viewBox="0 0 84 84" aria-hidden="true"><rect x="1" y="1" width="82" height="82" rx="19" pathLength="300" /></svg>
+          <FanGlyph />
+          <span className="hm-bay-t">{dropping ? 'Drop' : 'Upload'}</span>
+        </button>
 
-        <div className="hm-row">
-          <Menu
-            width={260}
-            items={plusItems}
-            trigger={(p) => (
-              <>
-                <button
-                  type="button"
-                  className="ib hm-plus"
-                  aria-label="Upload a file"
-                  title="Upload a file"
-                  onClick={p.onClick}
-                  aria-haspopup={p['aria-haspopup']}
-                  aria-expanded={p['aria-expanded']}
-                  ref={(el) => { p.ref(el); plusRef.current = el; }}
-                >
-                  <Icon name="plus" />
-                </button>
-                <OpenSpy open={p['aria-expanded']} onChange={setPlusOpen} />
-              </>
-            )}
-          />
+        <div className="hm-side">
+          {attached ? (
+            <ul className="hm-tray" aria-label="Attached">
+              {refItems.map((it) => (
+                <li key={it.id} className="hm-th" data-id={it.id} title={`${KIND_LABEL[it.kind].one}: ${it.name}`}>
+                  {it.images[0] ? <img src={it.images[0]} alt="" draggable={false} /> : <span className="hm-th-k"><Icon name={KIND_LABEL[it.kind].icon} size={17} /></span>}
+                  <button type="button" className="hm-th-x" aria-label={`Remove ${it.name}`} onClick={() => { toggleRef(it.id); focusInput(); }}><Icon name="close" size={11} /></button>
+                </li>
+              ))}
+              {files.map((f) => (
+                <li key={f.id} className="hm-th" title={f.name}>
+                  {f.url && f.type.startsWith('video/') ? <video src={`${f.url}#t=0.1`} muted playsInline preload="metadata" />
+                    : f.url ? <img src={f.url} alt="" draggable={false} />
+                    : <span className="hm-th-k"><Icon name={fileIcon(f.type)} size={17} />{extOf(f.name) ? <i>{extOf(f.name)}</i> : null}</span>}
+                  {f.type.startsWith('video/') ? <span className="hm-th-v" aria-hidden="true"><Icon name="play" size={9} /></span> : null}
+                  <button type="button" className="hm-th-x" aria-label={`Remove ${f.name}`} onClick={() => { dropFile(f.id); focusInput(); }}><Icon name="close" size={11} /></button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
 
-          <textarea
-            ref={inputRef}
-            className="hm-ta"
-            rows={1}
-            value={text}
-            onChange={onChange}
-            onKeyDown={onKeyDown}
-            onBlur={() => setAt(null)}
-            readOnly={locked}
-            placeholder={intent.placeholder(s)}
-            aria-label={client ? 'Your brief for AIVideo Studio' : `Describe it: ${intent.label.toLowerCase()}`}
-            aria-describedby="hm-comp-hint"
-            spellCheck
-          />
-          <span id="hm-comp-hint" className="vh">Enter to send, Shift and Enter for a new line. Type @ to give it to someone or to use something from the Library. With the field empty, left and right arrows change the idea.</span>
-
-          <div className="hm-tools">
-            {/* v2: no Library, no destination picker */}
-            <button
-              ref={atRef}
-              hidden
-              type="button"
-              className="btn ghost sm hm-at"
-              aria-label="Reference something from the Library"
-              aria-expanded={!!picker}
-              aria-haspopup="dialog"
-              title="Reference the Library (or type @)"
-              onClick={() => (picker ? closePicker({ picked: false, refocus: false }) : openPicker('button'))}
-            >
-              <span className="hm-at-sym" aria-hidden="true">@</span>
-              <span className="hm-at-t">Library</span>
-            </button>
-
-
-            <button type="submit" className="ib pri lg hm-send" disabled={!canSend} aria-label={sendLabel} title={sendLabel}>
-              <Icon name="arrowUp" />
-              {/* AVA's mark, in the arrow's place while AVA reads the prompt (a track of the Flow; hidden otherwise) */}
-              <span className="hm-send-spark" aria-hidden="true"><NavIcon name="ava" active size={22} /></span>
-            </button>
+          <div className="hm-field">
+            <textarea
+              ref={inputRef}
+              className="hm-ta"
+              rows={1}
+              value={text}
+              onChange={onChange}
+              onKeyDown={onKeyDown}
+              onPaste={(e) => {
+                // a picture or a file on the clipboard lands in the tray
+                const got = [...e.clipboardData.files];
+                if (!got.length) return;
+                e.preventDefault();
+                addFiles(got);
+              }}
+              onBlur={() => setAt(null)}
+              readOnly={locked}
+              placeholder={ph}
+              aria-label={client ? 'Your brief for AIVideo Studio' : `Describe it: ${intent.label.toLowerCase()}`}
+              aria-describedby="hm-comp-hint"
+              spellCheck
+            />
+            {/* the placeholder, drawn so one idea can leave as the next arrives */}
+            {!text ? (
+              <span className="hm-ph" aria-hidden="true">
+                {line.was ? <span key={`was ${line.was}`} className="hm-ph-l is-out" onAnimationEnd={() => setLine((l) => ({ now: l.now }))}>{line.was}</span> : null}
+                <span key={line.now} className="hm-ph-l">{line.now}</span>
+              </span>
+            ) : null}
+            <span id="hm-comp-hint" className="vh">Enter to send, Shift and Enter for a new line. Type @ to give it to someone or to use something from the Library. Paste or drop files to attach them. With the field empty, left and right arrows change the idea.</span>
           </div>
         </div>
+
+        {/* v2: no Library button, no destination picker; the Library comes with @ */}
+        <button
+          ref={atRef}
+          hidden
+          type="button"
+          className="btn ghost sm hm-at"
+          aria-label="Reference something from the Library"
+          aria-expanded={!!picker}
+          aria-haspopup="dialog"
+          onClick={() => (picker ? closePicker({ picked: false, refocus: false }) : openPicker('button'))}
+        >
+          <span className="hm-at-sym" aria-hidden="true">@</span>
+          <span className="hm-at-t">Library</span>
+        </button>
+        <button type="submit" className="ib pri lg hm-send" disabled={!canSend} aria-label={sendLabel} title={`${sendLabel}  ↵`}>
+          <Icon name="arrowUp" />
+          {/* AVA's mark, in the arrow's place while AVA reads the prompt (a track of the Flow; hidden otherwise) */}
+          <span className="hm-send-spark" aria-hidden="true"><NavIcon name="ava" active size={22} /></span>
+        </button>
 
         <input
           ref={fileRef}
@@ -501,7 +538,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
               className="hm-start-b"
               data-view={view}
               disabled={locked}
-              title={canSend || files.length ? `Open this in the ${label}` : `Open a blank ${label}`}
+              title={canSend ? `Open this in the ${label}` : `Open a blank ${label}`}
               onClick={() => start(view)}
             >
               <MiniFrame view={view} />{label}

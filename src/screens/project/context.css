@@ -1,119 +1,126 @@
-/* Context (prefix ctx-): a centered pop-up, opened from a project's or a folder's three-dot menu. Three quiet parts:
-   instructions, memory, sources. A folder's also lists what its projects know; a project's starts with its folder's. */
-.sheet.ctx { grid-template-rows: auto minmax(0, 1fr); }
-.ctx-h { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 16px 12px 26px; }
-.ctx-h > div { display: grid; gap: 5px; min-width: 0; }
-.ctx-h b { font: 600 18px/1.2 var(--font-ui); letter-spacing: -.015em; }
-.ctx-h span { color: var(--mute); font-size: 13.5px; line-height: 1.4; }
-.ctx-b { overflow-y: auto; overscroll-behavior: contain; padding: 4px 26px 28px; display: grid; align-content: start; gap: 28px; }
-.ctx-s { display: grid; gap: 10px; min-width: 0; }
-.ctx-s > .label { display: flex; align-items: center; gap: 8px; margin: 0; }
-.ctx-s > .label span { color: var(--faint); letter-spacing: 0; font-variant-numeric: tabular-nums; }
-
-.ctx-inst, .ctx-edit {
-  width: 100%; resize: none; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink);
-  font: 400 14.5px/1.5 var(--font-ui); padding: 14px 16px; overflow: hidden;
+/* Context (prefix cx-): a centered pop-up, opened from a project's three-dot menu or a folder's Context chip.
+   One calm page read from the top like a note: the instructions as its first paragraph, then single lines. No boxes;
+   one left edge; a line lights when the pointer is on it and only then shows what can be done with it. */
+.sheet.cx { grid-template-rows: auto minmax(0, 1fr); }
+.cx-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 22px 18px 4px 30px; }
+.cx-h > div { display: grid; gap: 4px; min-width: 0; }
+.cx-h b { font: 600 20px/1.25 var(--font-ui); letter-spacing: -.02em; }
+.cx-sub { display: flex; align-items: center; gap: 10px; min-height: 26px; min-width: 0; color: var(--mute); font-size: 13.5px; white-space: nowrap; }
+/* a project in a folder: its folder's context is one press away */
+.cx-up {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 26px; padding: 0 6px 0 8px; border: 0; border-radius: 8px;
+  background: var(--surface); color: var(--ink-2); font: 500 12.5px/1 var(--font-ui);
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
-.ctx-inst::placeholder { color: var(--faint); }
-.ctx-inst:focus, .ctx-edit:focus { outline: none; background: var(--surface-2); }
+.cx-up .ic { flex: none; color: var(--mute); }
+.cx-up i { font-style: normal; color: var(--mute); font-variant-numeric: tabular-nums; }
+.cx-up:hover { background: var(--surface-2); color: var(--ink); }
 
-.ctx-add { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 8px 0 14px; border-radius: 14px; background: var(--surface); color: var(--mute); }
-.ctx-add:focus-within { background: var(--surface-2); }
-.ctx-add input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: 400 14.5px/1 var(--font-ui); outline: none; }
-.ctx-add input::placeholder { color: var(--faint); }
+.cx-b { overflow-y: auto; overscroll-behavior: contain; padding: 16px 30px 30px; display: grid; align-content: start; gap: 24px; }
+/* when it grows past the window (a fold opened), the lines slip under the head softly */
+.cx-b { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px); mask-image: linear-gradient(to bottom, transparent, #000 14px); }
+.cx-s { display: grid; gap: 8px; min-width: 0; }
+.cx-s .label { display: flex; align-items: center; gap: 8px; margin: 0; }
+.cx-s .label span { color: var(--faint); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 
-.ctx-list { list-style: none; margin: 2px 0 0; padding: 0; display: grid; }
-.ctx-e { display: grid; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.ctx-e:last-child { border-bottom: 0; }
-.ctx-e-h { display: flex; align-items: center; gap: 8px; min-height: 24px; color: var(--mute); font-size: 12.5px; }
-.ctx-e-h time { margin-left: auto; color: var(--faint); font-variant-numeric: tabular-nums; }
-.ctx-x { opacity: 0; margin-right: -6px; }
-.ctx-e:hover .ctx-x, .ctx-x:focus-visible { opacity: 1; }
-@media (hover: none) { .ctx-x { opacity: 1; } }
-.ctx-from { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: var(--mute); font: 500 12.5px/1.2 var(--font-ui); text-align: left; }
-button.ctx-from:hover { color: var(--ink); }
-.ctx-from .ic:last-child:not(:first-child) { color: var(--faint); margin-left: -3px; }
-.ctx-e.is-notes .ctx-from > .ic:first-child { color: var(--yellow); }
-:root[data-theme="light"] .ctx-e.is-notes .ctx-from > .ic:first-child { color: #b8860b; }
-.ctx-e.is-ava .ctx-from > .ic:first-child { color: var(--ava); }
-.ctx-t { margin: 0; color: var(--ink); font-size: 14.5px; line-height: 1.5; cursor: text; border-radius: 6px; }
-.ctx-edit { padding: 8px 10px; margin: 0 -10px; width: calc(100% + 20px); border-radius: 10px; }
-.ctx-none { margin: 2px 0 0; color: var(--mute); font-size: 13.5px; line-height: 1.5; }
-
-.ctx-offers { display: grid; gap: 2px; margin-top: 6px; padding: 14px 16px 8px; border-radius: 16px; background: var(--surface); }
-.ctx-offers h4 { margin: 0 0 2px; font: 500 12.5px/1.2 var(--font-ui); color: var(--mute); }
-.ctx-o { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.ctx-o:last-child { border-bottom: 0; }
-.ctx-o > div { display: grid; gap: 5px; min-width: 0; }
-.ctx-o-t { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ctx-o .btn { flex: none; background: var(--surface-3); }
-
-.ctx-src { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px 0; }
-.ctx-src > .ic { color: var(--mute); }
-.ctx-src > div { display: grid; gap: 3px; }
-.ctx-src b { font: 500 14px/1.25 var(--font-ui); }
-.ctx-src span { color: var(--mute); font-size: 12.5px; line-height: 1.4; }
-.ctx-ads { border-radius: 16px; background: var(--surface); padding: 6px 16px 12px; }
-.ctx-ads table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-.ctx-ads th { text-align: right; font: 500 11.5px/1 var(--font-ui); color: var(--faint); padding: 10px 0 8px; }
-.ctx-ads th:first-child, .ctx-ads td:first-child { text-align: left; }
-.ctx-ads td { text-align: right; padding: 8px 0; border-top: 1px solid var(--line); color: var(--ink-2); }
-.ctx-ads td .ctx-from { color: var(--ink); font-size: 13px; }
-.ctx-ads tr.is-best td:nth-child(2) { color: var(--ink); font-weight: 600; }
-.ctx-ads-f { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12px; }
-.ctx-ads-f .btn { flex: none; background: var(--surface-3); }
-
-/* ---------- sharing: one press makes something a project remembers the whole folder's ---------- */
-.ctx-from > .ic { flex: none; }
-.ctx-e-h time { flex: none; }
-.ctx-up, .ctx-share { flex: none; opacity: 0; }
-.ctx-share { background: var(--surface-3); }
-.ctx-e:hover .ctx-up, .ctx-up:focus-visible, .ctx-e:hover .ctx-share, .ctx-share:focus-visible { opacity: 1; }
-@media (hover: none) { .ctx-up, .ctx-share { opacity: 1; } }
-
-/* ---------- at the top of a project's context: what its folder already knows ---------- */
-.ctx-ff { display: grid; gap: 10px; min-width: 0; padding: 6px 6px 16px; border-radius: 18px; background: var(--surface); }
-.ctx-ff.is-empty { padding-bottom: 6px; }
-.ctx-ff-h {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 10px 12px;
-  border: 0; border-radius: 13px; background: none; color: var(--mute); text-align: left; font: inherit; cursor: pointer;
-  transition: background var(--t-fast) var(--ease), color var(--t-fast);
+/* the instructions: the page's first paragraph. A field only while the caret is in it. */
+.cx-inst {
+  width: calc(100% + 24px); margin: -4px -12px -6px; padding: 8px 12px; resize: none; border: 0; border-radius: 12px; overflow: hidden;
+  background: none; color: var(--ink); font: 400 15.5px/1.55 var(--font-ui); transition: background var(--t-fast) var(--ease);
 }
-.ctx-ff-h:hover { background: var(--surface-2); color: var(--ink); }
-.ctx-ff-h:focus-visible { outline: 2px solid var(--pink); outline-offset: 1px; }
-.ctx-ff-h > span { display: grid; gap: 2px; min-width: 0; }
-.ctx-ff-h b { font: 600 14px/1.3 var(--font-ui); color: var(--ink); }
-.ctx-ff-h small { font-size: 12.5px; line-height: 1.4; color: var(--mute); }
-.ctx-ff-i, .ctx-ff-l { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.5; }
-.ctx-ff-i { padding: 0 16px 0 42px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.ctx-ff-l { list-style: none; display: grid; gap: 6px; padding: 0 16px 0 42px; }
-.ctx-ff-l li { position: relative; padding-left: 14px; }
-.ctx-ff-l li > * { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ctx-ff-l li::before { content: ""; position: absolute; left: 1px; top: .62em; width: 4px; height: 4px; border-radius: 50%; background: var(--faint); }
-.ctx-ff-l li.is-more { color: var(--faint); }
-.ctx-ff-l li.is-more::before { display: none; }
+.cx-inst::placeholder { color: var(--faint); }
+.cx-inst:hover { background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.cx-inst:focus { outline: none; background: var(--surface); }
 
-/* ---------- in a folder's context: what each of its projects knows by itself ---------- */
-.ctx-p { display: grid; gap: 4px; min-width: 0; padding: 6px 16px 4px 6px; border-radius: 18px; background: var(--surface); }
-.ctx-p + .ctx-p { margin-top: -2px; }
-.ctx-p-h {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; width: 100%; padding: 8px 10px 8px 8px;
-  border: 0; border-radius: 12px; background: none; color: var(--mute); text-align: left; font: inherit; cursor: pointer;
-  transition: background var(--t-fast) var(--ease), color var(--t-fast);
+/* one line: the mark (where it came from), the words, and on hover what can be done */
+.cx-list { list-style: none; margin: 0 -10px; padding: 0; display: grid; }
+.cx-row {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: start; column-gap: 12px; min-height: 38px;
+  padding: 7px 6px 7px 8px; border-radius: 12px; transition: background var(--t-fast) var(--ease);
 }
-.ctx-p-h:hover { background: var(--surface-2); color: var(--ink); }
-.ctx-p-h:focus-visible { outline: 2px solid var(--pink); outline-offset: 1px; }
-.ctx-p-h img, .ctx-p-h i { display: block; width: 28px; height: 28px; border-radius: 8px; object-fit: cover; background: var(--surface-3); }
-.ctx-p-h b { font: 600 14px/1.3 var(--font-ui); color: var(--ink); }
-.ctx-p-h span { font-size: 12.5px; color: var(--mute); white-space: nowrap; }
-.ctx-p-i { margin: 0 0 6px; padding-left: 46px; color: var(--mute); font-size: 13.5px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ctx-p .ctx-list { margin: 0; padding-left: 46px; }
-.ctx-p .ctx-e { padding: 10px 0; }
-.ctx-p .ctx-e:first-child { border-top: 1px solid var(--line); }
-.ctx-p .ctx-t { color: var(--ink-2); font-size: 14px; }
+.cx-row:hover, .cx-row:focus-within { background: var(--surface); }
+.cx-mark {
+  display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -2px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--faint);
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+button.cx-mark:hover { background: var(--surface-3); }
+.cx-row.is-notes > .cx-mark { color: var(--yellow); }
+.cx-row.is-ava > .cx-mark { color: var(--ava); }
+.cx-row.is-ads > .cx-mark { color: var(--ink-2); }
+.cx-t { min-width: 0; margin: 0; padding: 1px 0; color: var(--ink); font-size: 14.5px; line-height: 22px; overflow-wrap: anywhere; cursor: text; }
+.cx-acts { display: flex; align-items: center; height: 24px; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.cx-row:hover .cx-acts, .cx-row:focus-within .cx-acts { opacity: 1; }
+.cx-acts .ib.sm { width: 26px; height: 24px; border-radius: 8px; color: var(--mute); }
+.cx-acts .ib.sm:hover { color: var(--ink); background: var(--surface-3); }
+@media (hover: none) { .cx-acts { opacity: 1; } }
+.cx-edit {
+  width: calc(100% + 12px); margin: 0 -6px; padding: 1px 6px; resize: none; border: 0; border-radius: 8px; overflow: hidden; outline: none;
+  background: var(--surface-3); color: var(--ink); font: 400 14.5px/22px var(--font-ui);
+}
 
-/* the word in the project's bar */
-.ctx-btn { gap: 6px; padding: 0 10px; font-weight: 500; }
-.ctx-btn .ic { color: var(--mute); }
-.ctx-btn span { color: var(--mute); font-variant-numeric: tabular-nums; }
-@media (max-width: 1240px) { .ptb-l .rh-btn, .ptb-l .ctx-btn { font-size: 0; gap: 4px; } .ptb-l .rh-btn .rh-n, .ptb-l .ctx-btn span { font-size: 13px; } }
+/* the list's last line: a new one is typed here */
+.cx-add form { display: contents; }
+.cx-add input { min-width: 0; height: 24px; padding: 0; border: 0; outline: none; background: none; color: var(--ink); font: 400 14.5px/22px var(--font-ui); }
+.cx-add input::placeholder { color: var(--faint); }
+.cx-add:focus-within > form > .cx-mark { color: var(--ink-2); }
+.cx-add kbd { align-self: center; margin-right: 4px; }
+
+/* Suggested: the word, and beside it the sources it listens to */
+.cx-l { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; }
+.cx-srcs { display: inline-flex; gap: 6px; }
+.cx-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border: 0; border-radius: var(--r-pill);
+  background: none; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--mute); font: 500 12.5px/1 var(--font-ui);
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.cx-chip .ic { color: var(--faint); transition: color var(--t-fast) var(--ease); }
+.cx-chip:hover { color: var(--ink); }
+.cx-chip[aria-pressed="true"] { background: var(--surface-2); box-shadow: none; color: var(--ink); }
+.cx-chip[aria-pressed="true"] .ic { color: var(--ink-2); }
+/* something that could be remembered: the whole line is the press */
+.cx-row.is-offer { grid-template-columns: minmax(0, 1fr) auto; }
+.cx-offer {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px; align-items: start; min-width: 0; padding: 0; border: 0;
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.cx-offer .cx-mark { width: 20px; height: 20px; margin: 2px 0; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-2); }
+.cx-offer .cx-t { color: var(--mute); cursor: pointer; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; transition: color var(--t-fast) var(--ease); }
+.cx-offer:hover .cx-t, .cx-offer:focus-visible .cx-t { color: var(--ink); }
+.cx-offer:hover .cx-mark, .cx-offer:focus-visible .cx-mark { background: var(--ink); box-shadow: none; color: var(--bg); }
+.cx-offer:focus-visible { outline: none; }
+.cx-num .ic { transition: transform var(--t-fast) var(--ease); }
+.cx-num[aria-expanded="true"] .ic { transform: rotate(180deg); }
+.cx-ads { padding: 0 8px 8px 40px; }
+.cx-ads table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cx-ads th { text-align: right; font: 500 11.5px/1 var(--font-ui); color: var(--faint); padding: 8px 0; }
+.cx-ads th:first-child, .cx-ads td:first-child { text-align: left; }
+.cx-ads td { text-align: right; padding: 7px 0; border-top: 1px solid var(--line); color: var(--ink-2); }
+.cx-ads td button { display: inline-flex; max-width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: 500 13px/1.2 var(--font-ui); }
+.cx-ads td button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cx-ads tr.is-best td:nth-child(2) { color: var(--ink); font-weight: 600; }
+
+/* a folder's last line, closed until asked: what its projects learned by themselves */
+.cx-theirs { gap: 2px; margin-top: -4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.cx-fold {
+  display: flex; align-items: center; gap: 8px; width: calc(100% + 20px); min-height: 34px; margin: 0 -10px; padding: 0 10px; border: 0; border-radius: 12px;
+  background: none; color: var(--mute); text-align: left; cursor: pointer; transition: background var(--t-fast) var(--ease);
+}
+.cx-fold:hover { background: var(--surface); }
+.cx-fold > .ic { color: var(--faint); transition: transform var(--t-fast) var(--ease); }
+.cx-fold[aria-expanded="true"] > .ic { transform: rotate(90deg); }
+.cx-n { color: var(--faint); font: 600 11px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.cx-p { display: grid; gap: 2px; padding-top: 8px; animation: cx-in var(--t-fast) var(--ease-out); }
+@keyframes cx-in { from { opacity: 0; transform: translateY(-3px); } }
+.cx-p-h {
+  display: inline-flex; align-items: center; gap: 10px; justify-self: start; max-width: 100%; height: 30px; padding: 0 8px 0 0; border: 0; border-radius: 8px;
+  background: none; color: var(--ink-2); font: 600 13px/1 var(--font-ui);
+}
+.cx-p-h img, .cx-p-h i { display: block; flex: none; width: 22px; height: 22px; border-radius: 6px; object-fit: cover; background: var(--surface-3); }
+.cx-p-h:hover { color: var(--ink); }
+.cx-p .cx-t { color: var(--ink-2); }
+
+@media (max-width: 760px) {
+  .cx-h { padding: 18px 10px 2px 20px; }
+  .cx-b { padding: 12px 20px 24px; gap: 22px; }
+  .cx-l { flex-wrap: wrap; }
+}

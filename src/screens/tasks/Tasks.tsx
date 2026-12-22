@@ -9,6 +9,7 @@
 
    /tasks is what is yours across every board, and the boards themselves. /tasks/:id is one board. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
+import { useSideways } from '@/ui/sideways';
 import { actions, dayFromNow, docText, fmtDue, getState, sel, useAppState } from '@/data/store';
 import type { Aspect, Board, BoardColumn, Person, Project } from '@/data/types';
 import { Link, navigate, routes } from '@/app/router';
@@ -150,6 +151,8 @@ export function BoardScreen({ id }: { id: string }) {
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ col: string; index: number } | null>(null);
   const [form, setForm] = useState(false);
+  const cols = useRef<HTMLDivElement | null>(null);
+  useSideways(cols);
   const all = useMemo(() => (board ? sel.cards(s, board.id) : []), [s.projects, board?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setWho(null); setAdding(null); }, [id]);
 
@@ -240,7 +243,7 @@ export function BoardScreen({ id }: { id: string }) {
         <button type="button" className="btn sm ink" onClick={() => setForm(true)}><Icon name="plus" />New task</button>
       </header>
 
-      <div className={`bd-cols${drag ? ' is-dragging' : ''}`}>
+      <div className={`bd-cols${drag ? ' is-dragging' : ''}`} ref={cols}>
         {board.columns.map((col) => {
           const cards = shown.filter((p) => p.task!.col === col.id);
           const line = over?.col === col.id ? over.index : -1;

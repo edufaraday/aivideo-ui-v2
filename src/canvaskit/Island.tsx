@@ -64,11 +64,11 @@ export function IslandButton({ label, hotkey, icon, pressed, expanded, haspopup,
       aria-expanded={haspopup ? !!expanded : undefined}
       aria-keyshortcuts={hotkey && hotkey.length === 1 ? hotkey : undefined}
       aria-controls={controls}
+      data-tip={expanded ? undefined : hotkey ? `${label}  ${hotkey}` : label}
       onPointerDown={keepCanvasFocus}
       onClick={onClick}
     >
       {typeof icon === 'string' ? <CkIcon name={icon} /> : icon}
-      {expanded ? null : <span className="ck2-tip" aria-hidden="true">{label}{hotkey ? <kbd>{hotkey}</kbd> : null}</span>}
     </button>
   );
 }
@@ -204,7 +204,7 @@ export function Island({
   const pickAdd = (fn: () => void) => () => { add.setOpen(false); fn(); };
 
   return (
-    <div className="ck2-isl" role="toolbar" aria-label="Canvas tools" aria-orientation="vertical">
+    <div className="ck2-isl" role="toolbar" aria-label="Canvas tools" aria-orientation="vertical" data-tip-side="right">
       <IslandButton label="Select" hotkey="V" icon="select" pressed={tool === 'select'} onClick={() => onTool('select')} />
       <IslandButton label="Hand" hotkey="H" icon="hand" pressed={tool === 'hand'} onClick={() => onTool('hand')} />
       <hr className="ck2-isl-hr" />
