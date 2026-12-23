@@ -134,7 +134,7 @@ export function KindDialog({ section, items, open, onClose, onApply }: {
       ? `1 thing here becomes ${k === 'brand' ? 'a' : /^[aeiou]/.test(one) ? 'an' : 'a'} ${one}. You can undo it.`
       : changing
         ? `${changing === items.length ? 'All ' : ''}${things(changing)} here become ${kindWord(k, 2)}. You can undo it.`
-        : items.length ? `Everything here is already ${kindWord(k, 2)}.` : `New things here will be ${kindWord(k, 2)}.`;
+        : items.length ? `Everything here is already ${kindWord(k, 2)}.` : `New items here will be ${kindWord(k, 2)}.`;
   return (
     <Dialog
       open={open}

@@ -96,20 +96,11 @@ export function longTalk(ago: (min: number) => string): { talk: Talk; msgs: AvaM
       { id: 'ltf_plan', name: 'Media plan.xlsx', kind: 'sheet', note: '3 sheets', at: 'lt_09' },
       { id: 'ltf_read', name: 'Narrator read.mp3', kind: 'audio', note: '0:14', src: `${M}/audio/narrator.mp3`, at: 'lt_20' },
     ],
-    chapters: [
-      { at: 'lt_01', title: 'Finding the idea' }, { at: 'lt_09', title: 'The script' }, { at: 'lt_14', title: 'Storyboard' },
-      { at: 'lt_20', title: 'Hook tests' }, { at: 'lt_26', title: 'First cuts' }, { at: 'lt_32', title: 'The client round' },
-    ],
     texts: {
       lt_05: { title: 'Three ways in', kind: 'concept' },
       lt_11: { title: 'Script, first draft', kind: 'script' },
       lt_13: { title: 'Script, 15 seconds', kind: 'script' },
       lt_39: { title: 'Brief: paid social', kind: 'brief' },
-    },
-    used: {
-      lt_34: ['source:slack:#client-feedback'],
-      lt_37: ['source:slack:#client-feedback', 'shared'],
-      lt_39: ['org', 'project:prj_spring_goal', 'folder:fld_gl_ads', 'summary'],
     },
     summary: { upTo: 'lt_13', was: 61_000, now: 7_400 },
   };

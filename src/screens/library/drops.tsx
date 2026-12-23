@@ -11,7 +11,7 @@ import type { LibraryItem } from '@/data/types';
 import { getState, sel } from '@/data/store';
 import { Icon } from '@/ui/Icon';
 
-const things = (n: number) => `${n} ${n === 1 ? 'thing' : 'things'}`;
+const things = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
 
 export type Carry = { what: 'things'; ids: string[] } | { what: 'folder'; id: string };
 type What = 'files' | 'things' | 'folder';

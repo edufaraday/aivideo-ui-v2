@@ -3,14 +3,14 @@
    People open it for one of a few reasons: to see what it knows before they ask it for something, to find the
    line behind something it did, to teach it (a rule, a brand book), to see what changed and who changed it, or
    to connect a place where the work is talked about. So the window opens on a picture of all of that (Overview),
-   and three more views go as deep as each reason needs: every line, searchable and editable where it stands
-   (Knowledge); where it comes from and how that is managed (Sources); and every change with who, when and what it
-   said before (History).
+   and two more views go as deep as each reason needs: every line, searchable and editable where it stands
+   (Knowledge), and where it comes from and how that is managed (Sources).
 
-   The head says where you are (Organization › folder › project), finds a line among thousands, and adds: a rule
-   written by hand, a document, a connection. A file dropped anywhere on the window is read as a document. What a
-   line points at, and each connection, opens as a page inside the window with Back at its head, so the place in
-   the list is never lost. */
+   The head says where you are (Organization › folder › project), finds a line among thousands, and holds the one
+   Add: a rule written by hand, a document, a connection. Nothing else on the window asks to be added to. A file
+   dropped anywhere on it is read as a document. What a line points at, each connection, and the record of every
+   change (History, reached from "Recently") open as a page inside the window with Back at its head, so the place
+   in the list is never lost. */
 import { useEffect, useMemo, useRef, useState, type DragEvent as RDragEvent } from 'react';
 import { actions, sel, useAppState } from '@/data/store';
 import type { IntegrationId } from '@/data/types';
@@ -40,8 +40,9 @@ export interface BrainProps {
   /** open on one of its views, or on one connection */
   start?: { tab?: BrainTab; int?: IntegrationId };
 }
-type Pane = { kind: 'peek'; id: string } | { kind: 'int'; id: IntegrationId } | null;
-const TABS: { id: BrainTab; name: string }[] = [{ id: 'overview', name: 'Overview' }, { id: 'knowledge', name: 'Knowledge' }, { id: 'sources', name: 'Sources' }, { id: 'history', name: 'History' }];
+type View = Exclude<BrainTab, 'history'>;
+type Pane = { kind: 'peek'; id: string } | { kind: 'int'; id: IntegrationId } | { kind: 'history' } | null;
+const TABS: { id: View; name: string }[] = [{ id: 'overview', name: 'Overview' }, { id: 'knowledge', name: 'Knowledge' }, { id: 'sources', name: 'Sources' }];
 
 const sizeText = (bytes: number) => (bytes > 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 /** what reading a document leaves behind: what it is, and the lines kept from it */
@@ -58,12 +59,12 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
   const s = useAppState();
   const key = levelKey(s, level);
   const orgKey = sel.orgKey(s);
-  const [tab, setTab] = useState<BrainTab>(start?.tab ?? (start?.int ? 'sources' : 'overview'));
+  const [tab, setTab] = useState<View>(start?.tab === 'history' ? 'overview' : start?.tab ?? (start?.int ? 'sources' : 'overview'));
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<ListFilter>(NO_FILTER);
   const [open, setOpen] = useState<string | null>(null);
   const [more, setMore] = useState<Record<string, number>>({});
-  const [pane, setPane] = useState<Pane>(start?.int ? { kind: 'int', id: start.int } : null);
+  const [pane, setPane] = useState<Pane>(start?.int ? { kind: 'int', id: start.int } : start?.tab === 'history' ? { kind: 'history' } : null);
   /** a rule is being written by hand */
   const [writing, setWriting] = useState(false);
   const [draft, setDraft] = useState('');
@@ -155,7 +156,7 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
   const finish = (r: Reading) => {
     const { about, lines } = learnFrom(r.name);
     actions.readContextFile(r.key, r.id, about, lines);
-    toast(`${lines.length} things kept from ${r.name}`, { action: { label: 'See them', run: () => list({ origin: 'docs', doc: r.name, scope: r.key }) } });
+    toast(`${lines.length} things learned from ${r.name}`, { action: { label: 'Show', run: () => list({ origin: 'docs', doc: r.name, scope: r.key }) } });
   };
   const busy = reading.length > 0;
   useEffect(() => {
@@ -176,13 +177,13 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
   const removeDoc = (d: SourceDoc) => {
     if (d.file) {
       const out = actions.removeContextFile(d.key, d.id);
-      if (out) toast(`${d.name} taken out`, { action: { label: 'Undo', run: () => actions.restoreContextFile(d.key, out) } });
+      if (out) toast(`Removed ${d.name}`, { action: { label: 'Undo', run: () => actions.restoreContextFile(d.key, out) } });
       return;
     }
     const what = `doc:${d.key}:${d.name}`;
     flag(what, true);
     actions.noteContext({ kind: 'forgot', key: d.key, name: d.name, n: d.n, entryId: what });
-    toast(`${d.name} taken out`, { action: { label: 'Undo', run: () => { flag(what, false); actions.unnoteContext('forgot', what); } } });
+    toast(`Removed ${d.name}`, { action: { label: 'Undo', run: () => { flag(what, false); actions.unnoteContext('forgot', what); } } });
   };
   const hasFiles = (e: RDragEvent) => [...e.dataTransfer.types].includes('Files');
   const depth = useRef(0);
@@ -191,11 +192,11 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
   const restore = (c: Change) => {
     if (c.kind === 'changed' && c.before) {
       const f = c.factId ? all.find((x) => x.id === c.factId) : c.live?.entryId ? all.find((x) => x.real?.entryId === c.live!.entryId) : undefined;
-      if (f) save(f, c.before, 'Put back'); else { actions.restoreLine(c.key, c.before); toast('Put back'); }
+      if (f) save(f, c.before, 'Restored'); else { actions.restoreLine(c.key, c.before); toast('Restored'); }
     } else if (c.kind === 'removed' && c.text) {
       if (c.live?.entryId?.startsWith('k_')) { flag(`k:${c.live.entryId}`, false); actions.noteContext({ kind: 'restored', key: c.key, text: c.text, entryId: c.live.entryId }); }
       else actions.restoreLine(c.key, c.text);
-      toast('Put back');
+      toast('Restored');
     } else if (c.kind === 'disconnected' && c.integration) { actions.connect(c.integration, integration(c.integration).account); toast(`${integration(c.integration).name} connected`); }
     flag(`rs:${c.id}`, true);
   };
@@ -211,7 +212,7 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
   ];
   const adds: MenuItem[] = [
     { label: 'Write a rule', icon: 'edit' as IconName, onSelect: write },
-    { label: 'Give it a document', icon: 'upload' as IconName, onSelect: () => fileRef.current?.click() },
+    { label: 'Upload a document', icon: 'upload' as IconName, onSelect: () => fileRef.current?.click() },
     { label: 'Connect a source', icon: 'link' as IconName, onSelect: () => { setPane(null); setTab('sources'); } },
   ];
   const peek = pane?.kind === 'peek' ? all.find((f) => f.id === pane.id) : undefined;
@@ -262,8 +263,7 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
         {tab === 'overview' ? (
           <Overview
             s={s} level={level} all={all} changes={changes} onLevel={onLevel} onList={list}
-            onTab={(t) => setTab(t)} onUpload={() => fileRef.current?.click()} onWrite={write}
-            onConnect={(id) => { setTab('sources'); if (id) setPane({ kind: 'int', id }); }} onReview={review} onRemove={remove}
+            onTab={(t) => (t === 'history' ? setPane({ kind: 'history' }) : setTab(t))} onReview={review} onRemove={remove}
           />
         ) : tab === 'knowledge' ? (
           <>
@@ -271,7 +271,7 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
               <div className="bn-write">
                 <G d={D.pen} size={18} />
                 <input
-                  autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={`What should AVA keep in mind for ${where}?`} aria-label="Write a rule"
+                  autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={`A rule AVA always follows for ${where}`} aria-label="Write a rule"
                   onKeyDown={(e) => { if (e.key === 'Enter' && draft.trim()) { e.preventDefault(); add(draft); } }}
                 />
                 <button type="button" className="btn sm ink" disabled={!draft.trim()} onClick={() => add(draft)}>Add</button>
@@ -283,24 +283,24 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
               onAdd={() => add(q)} onSave={save} onRemove={remove} onShare={share} onReview={review} onPeek={(f) => setPane({ kind: 'peek', id: f.id })} onLevel={onLevel}
             />
           </>
-        ) : tab === 'sources' ? (
-          <Sources s={s} level={level} all={all} q={q} reading={reading} onUpload={() => fileRef.current?.click()} onList={list} onInt={(id) => setPane({ kind: 'int', id })} onRemoveDoc={removeDoc} />
         ) : (
-          <History s={s} level={level} all={all} changes={changes} q={q} onOpen={(id) => list({ open: id })} onRestore={restore} />
+          <Sources s={s} level={level} all={all} q={q} reading={reading} onUpload={() => fileRef.current?.click()} onList={list} onInt={(id) => setPane({ kind: 'int', id })} onRemoveDoc={removeDoc} />
         )}
       </div>
 
       {pane && (
-        <div className="bn-pane" role="region" aria-label={pane.kind === 'int' ? integration(pane.id).name : 'Source'}>
+        <div className="bn-pane" role="region" aria-label={pane.kind === 'int' ? integration(pane.id).name : pane.kind === 'history' ? 'History' : 'Source'}>
           <header className="bn-pane-h">
             <button type="button" className="bn-back" onClick={() => setPane(null)}><Icon name={'arrowLeft' as IconName} size={16} /><span>Back</span></button>
-            <b>{pane.kind === 'int' ? 'Sources' : peek ? sourceTitle(s, peek) : ''}</b>
+            <b>{pane.kind === 'int' ? 'Sources' : pane.kind === 'history' ? 'History' : peek ? sourceTitle(s, peek) : ''}</b>
           </header>
-          {pane.kind === 'int' ? <IntegrationPane s={s} id={pane.id} level={level} all={all} onList={list} onUse={use} /> : peek ? <Peek s={s} f={peek} all={all} /> : null}
+          {pane.kind === 'int' ? <IntegrationPane s={s} id={pane.id} level={level} all={all} onList={list} onUse={use} />
+            : pane.kind === 'history' ? <div className="bn-pane-b"><History s={s} level={level} all={all} changes={changes} q="" onOpen={(id) => list({ open: id })} onRestore={restore} /></div>
+            : peek ? <Peek s={s} f={peek} all={all} /> : null}
         </div>
       )}
 
-      {dropping && <div className="bn-drop" aria-hidden="true"><span><G d={D.drop} size={28} /><b>Drop to give it to {where}</b></span></div>}
+      {dropping && <div className="bn-drop" aria-hidden="true"><span><G d={D.drop} size={28} /><b>Drop to add it to {where}</b></span></div>}
       <input ref={fileRef} type="file" hidden multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.key,.txt,.md,.rtf,.csv,.pages" onChange={(e) => { give([...(e.target.files ?? [])].map((f) => ({ name: f.name, size: f.size }))); e.target.value = ''; }} />
     </div>
   );

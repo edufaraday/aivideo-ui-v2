@@ -97,7 +97,7 @@
 .lf-kind-waves > span:nth-child(3) .lf-dot { background: var(--pink); }
 .lf-bars { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; height: 100%; }
 .lf-bars i { flex: 1; min-width: 1px; max-width: 4px; border-radius: 2px; background: var(--ink-2); opacity: .55; }
-.lf-kind-none { display: grid; place-items: center; height: 100%; border-radius: 12px; border: 1px dashed var(--line-2); color: var(--faint); }
+.lf-kind-none { display: grid; place-items: center; height: 100%; border-radius: 12px; background: rgb(255 255 255 / .035); color: var(--faint); }
 
 /* ---------- folders: the folder object itself is shared (src/ui/folder.css) ---------- */
 .lf-folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 28px 20px; padding-top: 8px; }
@@ -128,10 +128,10 @@
 .lf-making { position: absolute; z-index: 3; left: 0; right: 0; top: 0; aspect-ratio: 1; display: grid; place-items: center; font-size: 12.5px; color: var(--ava, var(--ink-2)); pointer-events: none; }
 @keyframes lf-shimmer { to { background-position: -220% 0; } }
 .lf-newtile { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; background: none; color: var(--mute); font: inherit; text-align: left; cursor: pointer; }
-.lf-newtile-sq { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: var(--r-media); border: 1px dashed var(--line-2); transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.lf-newtile-sq { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: var(--r-media); background: rgb(255 255 255 / .035); transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
 .lf-newtile-l { padding: 9px 2px 0; font-size: 14px; font-weight: 500; line-height: 1.3; }
 .lf-newtile:hover { color: var(--ink); }
-.lf-newtile:hover .lf-newtile-sq { border-color: var(--ink-2); background: var(--surface); }
+.lf-newtile:hover .lf-newtile-sq { background: rgb(255 255 255 / .07); }
 .lf-newtile:focus-visible .lf-newtile-sq { outline: 2px solid var(--pink); outline-offset: 2px; }
 
 /* ---------- the panel a thing opens in, the sheet a thing is made in ---------- */
@@ -205,7 +205,7 @@
 .lf-group-h .ib { opacity: 0; transition: opacity var(--t-fast) var(--ease); }
 .lf-group:hover .lf-group-h .ib, .lf-group-h .ib:focus-visible, .lf-group-h .ib[aria-expanded="true"] { opacity: 1; }
 .lf-group-h .lb-sh-tin { font: inherit; }
-.lf-group-empty { margin: 0; padding: 18px 16px; border-radius: var(--r-media); border: 1px dashed var(--line-2); font-size: 13.5px; color: var(--mute); }
+.lf-group-empty { margin: 0; padding: 18px 16px; border-radius: var(--r-media); background: rgb(255 255 255 / .035); font-size: 13.5px; color: var(--mute); }
 .lf-addgroup { justify-self: start; }
 
 /* the list: one line a thing */
@@ -329,7 +329,7 @@
 .lar-dest:hover { background: var(--surface-3); }
 .lar-cols { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 12px; height: min(420px, 52dvh); min-height: 0; }
 .lar-projects, .lar-renders { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; min-width: 0; border-radius: 16px; background: var(--surface); overflow: hidden; }
-.lar-search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; color: var(--mute); border-bottom: 1px solid var(--line); }
+.lar-search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; color: var(--mute); }
 .lar-search input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--ink); font: 400 13.5px/1 var(--font-ui); }
 .lar-search input::placeholder { color: var(--faint); }
 .lar-plist, .lar-rlist { overflow-y: auto; overscroll-behavior: contain; padding: 6px; scrollbar-width: thin; }
@@ -340,7 +340,7 @@
 .lar-ppic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .lar-pf { color: var(--mute); }
 .lar-pc { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
-.lar-rh { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 40px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--line); }
+.lar-rh { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 40px; padding: 0 8px 0 14px; }
 .lar-rh b { font: 600 13.5px/1.2 var(--font-ui); min-width: 0; }
 .lar-g h4 { margin: 10px 8px 4px; font: 500 12px/1.2 var(--font-ui); color: var(--mute); }
 .lar-g:first-child h4 { margin-top: 6px; }
@@ -425,7 +425,7 @@
   box-shadow: var(--shadow-float), inset 0 0 0 1px var(--line-2); animation: lf-bar var(--t-med) var(--ease-out) both; white-space: nowrap;
 }
 .lf-pickbar b { padding: 0 10px 0 4px; font: 600 14px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
-.lf-pickbar-sep { width: 1px; height: 20px; margin: 0 4px; background: var(--line-2); }
+.lf-pickbar-sep { width: 8px; height: 20px; }
 @keyframes lf-bar { from { opacity: 0; translate: -50% 10px; } to { opacity: 1; translate: -50% 0; } }
 
 /* the box drawn over empty space */

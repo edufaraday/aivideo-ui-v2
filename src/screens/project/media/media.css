@@ -24,7 +24,7 @@
 .md-none { color: var(--mute); font-size: 13px; }
 .md-inline { color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
 .md-empty {
-  display: grid; justify-items: center; gap: 8px; padding: 32px 16px; border: 1px dashed var(--line-2); border-radius: 14px;
+  display: grid; justify-items: center; gap: 8px; padding: 32px 16px; background: rgb(255 255 255 / .035); border-radius: 14px;
   color: var(--mute); font-size: 13px; text-align: center; text-wrap: pretty;
 }
 .md-empty b { color: var(--ink); font-size: 14px; font-weight: 600; }
@@ -293,7 +293,7 @@
 
 /* selection */
 .md-sel {
-  display: flex; align-items: center; gap: 4px; min-height: 48px; padding: 6px 8px 6px 14px; border-top: 1px solid var(--line);
+  display: flex; align-items: center; gap: 4px; min-height: 48px; padding: 6px 8px 6px 14px;
   animation: md-up var(--t-fast) var(--ease);
 }
 .md-sel-n { font-size: 13px; font-weight: 600; white-space: nowrap; }
@@ -484,7 +484,7 @@
 .md-cap-done { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--ink-2); font-size: 12.5px; animation: md-fade var(--t-med) var(--ease); }
 .md-spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: md-spin .8s linear infinite; }
 
-.md-lines { display: grid; gap: 8px; margin: 2px -6px 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.md-lines { display: grid; gap: 8px; margin: 2px -6px 0; padding-top: 6px; }
 .md-lines-l { display: grid; gap: 1px; max-height: 340px; padding: 0 2px 0 0; overflow-y: auto; overscroll-behavior: contain; }
 .md-line { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 4px; padding-left: 6px; }
 .md-line-t { color: var(--mute); font-size: 11px; }

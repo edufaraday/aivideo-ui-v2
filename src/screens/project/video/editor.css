@@ -113,7 +113,7 @@
 .ed-tls-row:hover .ed-tls-more, .ed-tls-more:focus-visible, .ed-tls-more[aria-expanded="true"] { opacity: 1; }
 .ed-tls-in { flex: 1; min-width: 0; height: 34px; margin: 4px 4px 4px 30px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--surface-3); color: var(--ink); font: 550 13.5px var(--font-ui); }
 .ed-tls-in:focus { outline: none; box-shadow: 0 0 0 2px var(--line-2); }
-.ed-tls-new { display: flex; align-items: center; gap: 8px; margin: 0 6px 6px; padding: 9px 10px; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 9px 9px; background: none; color: var(--ink-2); font: 550 13px var(--font-ui); }
+.ed-tls-new { display: flex; align-items: center; gap: 8px; margin: 0 6px 6px; padding: 9px 10px; border: 0; border-radius: 9px; background: none; color: var(--ink-2); font: 550 13px var(--font-ui); }
 .ed-tls-new:hover { color: var(--ink); background: rgb(255 255 255 / .05); }
 
 .ed-render {

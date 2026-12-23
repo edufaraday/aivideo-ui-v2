@@ -62,7 +62,7 @@
 .pr-like .pr-n { color: var(--mute); font-variant-numeric: tabular-nums; font-weight: 500; }
 
 /* comments */
-.pr-comments { display: grid; gap: 16px; padding-top: 22px; border-top: 1px solid var(--line); }
+.pr-comments { display: grid; gap: 16px; padding-top: 10px; }
 .pr-comments-h { display: flex; align-items: center; gap: 8px; }
 .pr-clist { display: grid; gap: 16px; }
 .pr-c { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; }
@@ -290,14 +290,14 @@
 /* comments: a bottom sheet sized to the thread (the shared .sheet is already a bottom sheet on phones) */
 .pr-sheet.sheet { display: flex; flex-direction: column; max-height: min(82dvh, 720px); }
 @media (max-width: 760px) { .pr-sheet.sheet { top: auto; } }
-.pr-sheet-h { position: relative; display: flex; align-items: center; gap: 12px; padding: 20px 10px 12px 20px; border-bottom: 1px solid var(--line); }
+.pr-sheet-h { position: relative; display: flex; align-items: center; gap: 12px; padding: 20px 10px 12px 20px; }
 .pr-sheet-grip { position: absolute; top: 8px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line-2); }
 .pr-sheet-t { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .pr-sheet-t h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
 .pr-sheet-t > span { font-size: 13px; color: var(--mute); }
 .pr-sheet-b { flex: 1 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px; }
 .pr-sheet-empty { color: var(--mute); font-size: 14px; line-height: 1.5; }
-.pr-sheet-f { padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
+.pr-sheet-f { padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); }
 .pr-sheet-f .pr-compose .input { height: 44px; font-size: 16px; }
 .pr-sheet-f .pr-compose .ib { width: 44px; height: 44px; }
 

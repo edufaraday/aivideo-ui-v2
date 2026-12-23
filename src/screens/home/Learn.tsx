@@ -82,7 +82,7 @@ const LESSONS: Lesson[] = [
     picture: () => <span className="vg vg-board" aria-hidden="true"><i className="c c1"><b /><b /></i><i className="c c2"><b /></i><i className="c c3"><b /><b /></i><i className="mv" /></span>,
   },
   {
-    id: 'library', title: 'Keep it all in reach', min: 2, hue: 'peri',
+    id: 'library', title: 'Organize the Library', min: 2, hue: 'peri',
     promise: 'Drop files into the Library, drag them between folders, and let AVA sort a pile into sections.',
     steps: ['Drop files from your computer anywhere in a folder.', 'Drag things onto a folder or a section. Hold ⌘ to pick several.', 'With a pile in front of you, ask AVA: “Organize everything in this folder”.'],
     go: { label: 'Open the Library', to: () => routes.library() },

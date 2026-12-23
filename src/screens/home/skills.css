@@ -1,28 +1,21 @@
-/* Skills, seen as what they make (prefix sk-). Written with SkillShelf.tsx.
+/* Skills, seen as what they make (prefix sk-). Written with SkillPanel.tsx.
 
-   The shelf and the stage hang under Home's console on the same glass. A skill's picture (sk-face) is the result
-   itself: a video, a board of frames, a page. Nothing here is pink: the console's send is the one primary action. */
+   One panel hangs under Home's console on the same glass: the skills by name on the left, the one in hand beside
+   them (its preview, then its name, what it is for and what comes out). A skill's picture (sk-face) is the result
+   itself: a video, a set of pictures, a board of frames, a page. The frame that shows it holds any proportion.
+   No rules are drawn between the parts: the list, the preview and the words are told apart by space alone.
+   Nothing here is pink: the console's send is the one primary action. */
 
-/* ---------- the glass both stand on ---------- */
-.sk-shelf, .sk-stage {
-  position: absolute; z-index: 2; left: 0; right: 0; top: calc(100% + 14px); border-radius: 22px;
+/* ---------- the glass ---------- */
+.sk-panel {
+  --sk-h: clamp(284px, calc(100dvh - 520px), 328px);
+  position: absolute; z-index: 2; left: 0; right: 0; top: calc(100% + 14px); display: grid; grid-template-columns: 194px minmax(0, 1fr); gap: 10px; padding: 10px; border-radius: 22px;
   background: rgb(19 19 22 / .92);
   -webkit-backdrop-filter: blur(28px) saturate(160%); backdrop-filter: blur(28px) saturate(160%);
   box-shadow: 0 0 0 1px rgb(255 255 255 / .06) inset, 0 1px 0 rgb(255 255 255 / .05) inset, 0 30px 80px rgb(0 0 0 / .55);
   transform-origin: 50% 0; animation: sk-in 420ms var(--ease-out) both;
 }
 @keyframes sk-in { from { opacity: 0; transform: translateY(-10px) scale(.985); } }
-/* a pressed card: its picture is already there and grows, so the glass and the words come in around it */
-.sk-stage[data-grow] { animation-name: sk-glass; }
-.sk-stage[data-grow] .sk-about { animation: sk-about 440ms var(--ease-out) 80ms both; }
-@keyframes sk-glass {
-  from {
-    background-color: rgb(19 19 22 / 0);
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0) inset, 0 1px 0 rgb(255 255 255 / 0) inset, 0 30px 80px rgb(0 0 0 / 0);
-    -webkit-backdrop-filter: blur(0) saturate(100%); backdrop-filter: blur(0) saturate(100%);
-  }
-}
-@keyframes sk-about { from { opacity: 0; transform: translateX(-10px); } }
 
 /* ---------- the picture of a skill ---------- */
 .sk-face { position: absolute; inset: 0; display: block; overflow: hidden; background: var(--surface-2); }
@@ -30,6 +23,13 @@
 .sk-face.is-video > img, .sk-face.is-video > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sk-face.is-video > video { opacity: 0; transition: opacity 260ms var(--ease); }
 .sk-face.is-video[data-on] > video { opacity: 1; }
+
+/* a set of pictures: side by side, as they are compared */
+.sk-face.is-images { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: #131315; }
+.sk-face.is-images img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.sk-face.is-images[data-play] img { animation: sk-fr-in 460ms var(--ease-out) backwards; animation-delay: calc(var(--n) * 60ms); }
+.sk-face.is-images.is-big { grid-template-columns: repeat(3, 1fr); gap: 5px; background: none; }
+.sk-face.is-images.is-big img { border-radius: 6px; }
 
 /* a board: frames in order on the dotted ground, each over its line */
 .sk-face.is-board {
@@ -44,12 +44,10 @@
 .sk-fr-b i + i { width: 58%; background: rgb(255 255 255 / .14); }
 .sk-face.is-board[data-play] .sk-fr { animation: sk-fr-in 460ms var(--ease-out) backwards; animation-delay: calc(var(--n) * 70ms); }
 @keyframes sk-fr-in { from { opacity: 0; transform: translateY(7px) scale(.95); } }
-/* large: all of them, numbered, with the words */
-.sk-face.is-board.is-big { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px 10px; align-content: stretch; padding: 14px; background-size: 16px 16px, auto; }
-.is-big .sk-fr { grid-template-rows: minmax(0, 1fr) auto; gap: 6px; }
-.is-big .sk-fr-m { aspect-ratio: auto; border-radius: 8px; }
-.is-big .sk-fr-m > i { position: absolute; left: 5px; top: 5px; display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 5px; background: rgb(0 0 0 / .55); color: #fff; font: 600 10px/1 var(--font-ui); font-style: normal; font-variant-numeric: tabular-nums; }
-.sk-fr-l { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; height: 28px; font: 400 11px/14px var(--font-ui); color: var(--ink-2); text-align: left; }
+/* large: all of them in order, numbered, each at the format's own proportions */
+.sk-face.is-board.is-big { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 8px; align-content: center; padding: 12px; background-size: 16px 16px, auto; }
+.is-big .sk-fr-m { aspect-ratio: var(--ar, 9 / 16); border-radius: 6px; }
+.is-big .sk-fr-m > i { position: absolute; left: 4px; top: 4px; display: grid; place-items: center; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 5px; background: rgb(0 0 0 / .55); color: #fff; font: 600 9.5px/1 var(--font-ui); font-style: normal; font-variant-numeric: tabular-nums; }
 
 /* a page: a sheet of paper, lit by itself */
 .sk-face.is-page { background: #151517; }
@@ -79,57 +77,38 @@
 .is-big .sk-pg-f i { font-size: 11px; line-height: 1.2; }
 .is-big .sk-pg-d { gap: 8px; height: 64px; }
 .is-big .sk-pg-d i { border-radius: 3px 3px 0 0; }
-.is-big .sk-pg-w { gap: 0; margin-top: 2px; }
-.is-big .sk-pg-w span { display: block; padding: 7px 0; border-top: 1px solid var(--paper-line); font: 400 12.5px/1.35 var(--font-ui); color: var(--paper-ink-2); }
+.is-big .sk-pg-w { gap: 9px; margin-top: 6px; }
+.is-big .sk-pg-w span { display: block; font: 400 12px/1.35 var(--font-ui); color: var(--paper-ink-2); }
 
-/* ---------- the shelf ---------- */
-.sk-shelf { padding: 4px 0 14px; }
-.sk-shelf-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 34px; padding: 0 16px 0 18px; }
-.sk-shelf-h > span { font: 600 10.5px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+/* ---------- the list: every skill by name, its result small beside it ---------- */
+.sk-list { display: flex; flex-direction: column; min-width: 0; height: var(--sk-h); }
+.sk-list-h { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 32px; padding: 0 8px 6px 10px; }
+.sk-list-h > span { font: 600 13px/1 var(--font-ui); letter-spacing: -.005em; color: var(--ink); }
 .sk-all { display: inline-flex; align-items: center; gap: 4px; font: 450 12.5px/1 var(--font-ui); color: var(--mute); text-decoration: none; }
 .sk-all:hover { color: var(--ink); }
 .sk-all .ic { transition: transform var(--t-fast) var(--ease); }
 .sk-all:hover .ic { transform: translateX(2px); }
-.sk-row {
-  --fl: 0px; --fr: 44px;
-  display: flex; gap: 10px; padding: 3px 12px 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding: 0 12px; scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
+/* more skills than fit: the list runs on under its lower edge, which fades */
+.sk-items { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 14px; -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), transparent); mask-image: linear-gradient(#000 calc(100% - 22px), transparent); }
+.sk-items::-webkit-scrollbar { display: none; }
+.sk-item {
+  flex: none; display: flex; align-items: center; width: 100%; min-height: 34px; padding: 7px 10px; border: 0; border-radius: 10px; background: none; color: var(--ink-2);
+  font: 450 13.5px/1.3 var(--font-ui); text-align: left; cursor: pointer; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
-.sk-row::-webkit-scrollbar { display: none; }
-.sk-row:not([data-start]) { --fl: 36px; }
-.sk-row[data-end] { --fr: 0px; }
-/* five whole and the next one showing: there is more */
-.sk-card {
-  flex: 0 0 calc((100% - 86px) / 5); min-width: 0; display: grid; gap: 9px; align-content: start; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; scroll-snap-align: start;
-  animation: sk-card-in 520ms var(--ease-out) backwards; animation-delay: calc(60ms + var(--n) * 45ms);
-  transition: opacity 260ms var(--ease);
-}
-@keyframes sk-card-in { from { opacity: 0; transform: translateY(10px); } }
-.sk-card-m {
-  position: relative; display: block; aspect-ratio: 9 / 16; overflow: hidden; border-radius: 14px; background: var(--surface-2);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / .07); transition: box-shadow 200ms var(--ease), transform 320ms var(--ease-out);
-}
-.sk-card[aria-selected="true"] .sk-card-m { box-shadow: 0 0 0 1.5px rgb(255 255 255 / .86), 0 14px 30px -12px rgb(0 0 0 / .8); transform: translateY(-2px); }
-.sk-card:active .sk-card-m { transform: scale(.975); transition-duration: 90ms; }
-.sk-row:has(.sk-card[aria-selected="true"]) .sk-card:not([aria-selected="true"]) { opacity: .62; }
-.sk-len {
-  position: absolute; right: 6px; bottom: 6px; padding: 3px 5px; border-radius: 6px; background: rgb(0 0 0 / .58); color: #fff;
-  font: 550 10.5px/1 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: .01em;
-}
-.sk-card-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding: 0 2px; font: 400 12.5px/16px var(--font-ui); color: var(--ink); }
-.sk-card-t b { font-weight: 550; letter-spacing: -.003em; }
-.sk-card-t i { margin-left: 5px; font: 500 10.5px/1 var(--font-ui); font-style: normal; color: var(--faint); }
+.sk-item:hover { color: var(--ink); }
+.sk-item[aria-selected="true"] { background: rgb(255 255 255 / .07); color: var(--ink); }
+.sk-item[data-taken] { background: rgb(255 255 255 / .12); font-weight: 550; }
+.sk-item-t { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
-/* ---------- the stage ---------- */
-.sk-stage {
-  --sk-h: clamp(300px, calc(100dvh - 470px), 440px);
-  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; padding: 12px;
-}
-.sk-pic { position: relative; height: var(--sk-h); border-radius: 14px; overflow: hidden; will-change: transform; }
-.sk-stage[data-kind="video"] .sk-pic { aspect-ratio: 9 / 16; }
-.sk-stage[data-kind="board"] .sk-pic { width: 392px; max-width: 56cqw; box-shadow: 0 0 0 1px rgb(255 255 255 / .06); }
-.sk-stage[data-kind="page"] .sk-pic { aspect-ratio: 4 / 5; box-shadow: 0 0 0 1px rgb(255 255 255 / .06); }
+/* ---------- the one in hand: its preview, then what it is ---------- */
+.sk-detail { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 22px; min-width: 0; }
+/* the frame: one size for every skill; what it shows sits inside at its own proportions, on its own light */
+.sk-frame { position: relative; height: var(--sk-h); border-radius: 14px; overflow: hidden; background: #0d0d0f; container-type: size; display: grid; place-items: center; isolation: isolate; }
+.sk-amb { position: absolute; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; filter: blur(26px) saturate(120%); opacity: .34; z-index: -1; pointer-events: none; }
+.sk-fit { position: relative; width: min(100cqw, calc(100cqh * var(--ar))); aspect-ratio: var(--ar); overflow: hidden; transition: width 320ms var(--ease-out); }
+.sk-detail[data-kind="images"] .sk-fit { --block: calc(var(--ar) * 3 / 2); width: min(100cqw - 24px, calc((100cqh - 24px) * var(--block))); aspect-ratio: var(--block); overflow: visible; }
+.sk-detail[data-kind="board"] .sk-fit, .sk-detail[data-kind="page"] .sk-fit { width: 100cqw; height: 100cqh; aspect-ratio: auto; }
+.sk-detail[data-kind="board"] .sk-amb, .sk-detail[data-kind="page"] .sk-amb { display: none; }
 .sk-player { position: absolute; inset: 0; background: #000; isolation: isolate; }
 .sk-player > video, .sk-player-p { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sk-player-b { position: absolute; inset: 0; display: grid; place-items: center; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
@@ -152,87 +131,76 @@
 .sk-snd { pointer-events: auto; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: rgb(255 255 255 / .82); cursor: pointer; }
 .sk-snd:hover { color: #fff; background: rgb(255 255 255 / .14); }
 
-.sk-about { display: flex; flex-direction: column; min-width: 0; height: var(--sk-h); padding: 6px 6px 2px 0; }
-.sk-about-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.sk-name { margin: 2px 0 0; font: 600 19px/1.22 var(--font-ui); letter-spacing: -.014em; color: var(--ink); text-wrap: balance; }
-.sk-name i { margin-left: 8px; font: 500 11.5px/1 var(--font-ui); font-style: normal; letter-spacing: .01em; color: var(--faint); white-space: nowrap; }
-.sk-back { flex: none; margin: -3px -2px 0 0; color: var(--mute); }
-.sk-makes { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 6px 0 0; font: 400 14px/1.45 var(--font-ui); color: var(--ink-2); }
-/* what comes out, part by part: the one playing is marked, a press goes there */
+.sk-about { display: flex; flex-direction: column; min-width: 0; height: var(--sk-h); padding: 6px 6px 4px 0; }
+.sk-name { margin: 0; font: 600 18px/1.24 var(--font-ui); letter-spacing: -.014em; color: var(--ink); text-wrap: balance; }
+.sk-name i { margin-left: 7px; font: 500 11.5px/1 var(--font-ui); font-style: normal; letter-spacing: .01em; color: var(--faint); white-space: nowrap; }
+.sk-makes { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 6px 0 0; font: 400 13.5px/1.45 var(--font-ui); color: var(--ink-2); }
+/* what comes out, part by part: the one playing is marked, a press goes there, and a part can be left out where it stands */
 .sk-parts { display: grid; gap: 1px; margin: 12px 0 0 -8px; padding: 0; list-style: none; }
-.sk-parts button {
-  display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; width: 100%; height: 28px; padding: 0 10px 0 8px; border: 0; border-radius: 9px;
-  background: none; color: var(--ink-2); font: 450 13.5px/1 var(--font-ui); text-align: left; cursor: pointer;
-  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+.sk-parts li { position: relative; display: flex; }
+.sk-part {
+  flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; min-height: 27px; padding: 5px 28px 5px 8px; border: 0; border-radius: 9px;
+  background: none; color: var(--ink-2); font: 450 13.5px/1.25 var(--font-ui); text-align: left; cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
 }
-.sk-parts time { font: 500 11.5px/1 var(--font-mono); color: var(--faint); font-variant-numeric: tabular-nums; transition: color var(--t-fast) var(--ease); }
-.sk-parts button:hover { background: rgb(255 255 255 / .05); color: var(--ink); }
-.sk-parts button[aria-current] { background: rgb(255 255 255 / .07); color: var(--ink); font-weight: 550; }
-.sk-parts button[aria-current] time { color: var(--ink-2); }
+.sk-part time { width: 38px; font: 500 11.5px/1 var(--font-mono); color: var(--faint); font-variant-numeric: tabular-nums; transition: color var(--t-fast) var(--ease); }
+.sk-parts li:hover .sk-part:not(:disabled) { background: rgb(255 255 255 / .05); color: var(--ink); }
+.sk-part[aria-current] { background: rgb(255 255 255 / .07); color: var(--ink); font-weight: 550; }
+.sk-part[aria-current] time { color: var(--ink-2); }
+.sk-parts li[data-off] .sk-part { color: var(--faint); cursor: default; }
+.sk-parts li[data-off] .sk-part span { text-decoration: line-through; text-decoration-color: rgb(255 255 255 / .28); }
+.sk-part-x { position: absolute; right: 3px; top: 3px; display: grid; place-items: center; width: 21px; height: 21px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--mute); opacity: 0; cursor: pointer; transition: opacity var(--t-fast) var(--ease), background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.sk-parts li:hover .sk-part-x, .sk-parts li[data-off] .sk-part-x { opacity: 1; }
+.sk-part-x:hover { background: rgb(255 255 255 / .1); color: var(--ink); }
 /* a board or a page has no clock: what the skill does, in its own steps */
 .sk-steps { display: grid; gap: 7px; margin: 14px 0 0; padding: 0; list-style: none; }
 .sk-steps li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: baseline; font: 400 13px/1.4 var(--font-ui); color: var(--ink-2); }
 .sk-steps i { font: 500 11.5px/1 var(--font-mono); font-style: normal; color: var(--faint); }
-.sk-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
-.sk-facts li { height: 24px; padding: 0 9px; border-radius: 999px; box-shadow: 0 0 0 1px rgb(255 255 255 / .09) inset; font: 500 12px/24px var(--font-ui); color: var(--ink-2); white-space: nowrap; }
-.sk-facts li.is-time { padding: 0 2px 0 4px; box-shadow: none; color: var(--mute); font-weight: 450; }
-.sk-about-gap { flex: 1; min-height: 10px; }
-.sk-lab { font: 600 10.5px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
-.sk-try-row { display: flex; gap: 6px; margin-top: 8px; min-width: 0; }
-.sk-try-c {
-  display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 34px; padding: 0 11px 0 4px; border: 0; border-radius: 11px;
-  background: rgb(255 255 255 / .05); box-shadow: 0 0 0 1px rgb(255 255 255 / .06) inset; color: var(--ink-2); font: 500 12.5px/1 var(--font-ui); cursor: pointer;
-  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform 200ms var(--ease-out);
+.sk-about-gap { flex: 1; min-height: 8px; }
+/* format and length: two words that open */
+.sk-tune { display: flex; flex-wrap: wrap; gap: 6px; }
+.sk-tune-b {
+  display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px 0 11px; border: 0; border-radius: 9px; background: rgb(255 255 255 / .06); color: var(--ink-2);
+  font: 500 12.5px/1 var(--font-ui); font-variant-numeric: tabular-nums; cursor: pointer; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
-.sk-try-c:not(:has(img)) { padding-left: 11px; }
-.sk-try-c img { flex: none; width: 26px; height: 26px; border-radius: 8px; object-fit: cover; }
-.sk-try-c:hover { background: rgb(255 255 255 / .09); color: var(--ink); }
-.sk-try-c:active { transform: scale(.97); }
-.sk-try-c[aria-pressed="true"] { background: rgb(255 255 255 / .14); box-shadow: 0 0 0 1px rgb(255 255 255 / .3) inset; color: var(--ink); }
-.sk-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
-.sk-meta { display: inline-flex; align-items: center; gap: 7px; min-width: 0; font: 400 12.5px/1 var(--font-ui); color: var(--mute); white-space: nowrap; }
-/* quiet on purpose: the pink one is the console's own, right above */
-.sk-run {
-  flex: none; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 9px 0 14px; border: 0; border-radius: 999px;
-  background: none; box-shadow: 0 0 0 1px rgb(255 255 255 / .22) inset; color: var(--ink); font: 550 13px/1 var(--font-ui); cursor: pointer;
-  transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform 200ms var(--ease-out);
-}
-.sk-run kbd { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 6px; background: rgb(255 255 255 / .1); color: var(--mute); font: 550 11px/1 var(--font-ui); }
-.sk-run:hover { background: rgb(255 255 255 / .08); box-shadow: 0 0 0 1px rgb(255 255 255 / .4) inset; }
-.sk-run:active { transform: scale(.96); }
-.sk-run:disabled { opacity: .4; pointer-events: none; }
-.sk-from { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin-top: 10px; font: 400 12.5px/1.2 var(--font-ui); color: var(--mute); text-decoration: none; }
-.sk-from:hover { color: var(--ink); }
-.sk-from .ic { flex: none; transition: transform var(--t-fast) var(--ease); }
-.sk-from:hover .ic { transform: translateX(2px); }
-
-/* a low window: the list of parts and the picture stay, the small print goes */
+.sk-tune-b .ic { color: var(--mute); }
+.sk-tune-b:hover, .sk-tune-b[aria-expanded="true"] { background: rgb(255 255 255 / .11); color: var(--ink); }
+.sk-tune-b[data-changed] { background: rgb(255 255 255 / .16); color: var(--ink); }
+/* a low window: the description shortens, the parts close up */
 @media (max-height: 820px) {
-  .sk-stage { --sk-h: clamp(300px, calc(100dvh - 420px), 440px); }
-  .sk-facts, .sk-from { display: none; }
+  .sk-makes { -webkit-line-clamp: 2; }
   .sk-parts { margin-top: 8px; }
-  .sk-parts button { height: 26px; }
-  .sk-foot { margin-top: 10px; }
+  .sk-part { min-height: 25px; padding-top: 4px; padding-bottom: 4px; }
 }
 
-@media (max-width: 760px) {
-  .sk-card { flex-basis: 116px; }
-  .sk-stage { grid-template-columns: minmax(0, 1fr); gap: 14px; --sk-h: 300px; }
-  .sk-pic { justify-self: center; }
-  .sk-stage[data-kind="board"] .sk-pic { width: 100%; max-width: none; height: 340px; }
+/* no room for three columns: the names lie in a row, the preview stands over the words */
+@media (max-width: 860px) {
+  .sk-panel { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .sk-list { height: auto; }
+  .sk-list-h { padding-bottom: 6px; }
+  .sk-items { flex-direction: row; gap: 4px; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; }
+  .sk-item { width: auto; min-height: 34px; padding: 0 12px; white-space: nowrap; background: rgb(255 255 255 / .04); }
+  .sk-items { padding-bottom: 2px; -webkit-mask-image: none; mask-image: none; }
+  .sk-detail { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: 16px; }
+  .sk-frame, .sk-about { height: 268px; }
+}
+@media (max-width: 560px) {
+  .sk-detail { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .sk-frame { height: 232px; }
   .sk-about { height: auto; padding: 0 4px 4px; }
-  .sk-facts, .sk-from { display: flex; }
-  .sk-from { display: inline-flex; }
-  .sk-try-row { flex-wrap: wrap; }
+  .sk-about-gap { min-height: 14px; }
+  /* a phone has no room under the console for all of it: the panel scrolls inside itself, clear of the tab bar */
+  .sk-panel { max-height: calc(100dvh - 440px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .sk-frame { height: 200px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sk-shelf, .sk-stage, .sk-stage .sk-about, .sk-card, .sk-face.is-board[data-play] .sk-fr, .sk-face.is-page[data-play] .sk-pg-d i { animation: none; }
-  .sk-card-m { transition: none; }
+  .sk-panel, .sk-face.is-board[data-play] .sk-fr, .sk-face.is-images[data-play] img, .sk-face.is-page[data-play] .sk-pg-d i { animation: none; }
+  .sk-fit { transition: none; }
 }
 
-/* a finger leaves no pointer behind: nothing stays lit after a tap */
+/* a finger leaves no pointer behind: nothing stays lit after a tap, and what can be left out shows its mark */
 @media (hover: none) {
-  .sk-parts button:not([aria-current]):hover { background: none; color: var(--ink-2); }
-  .sk-try-c:not([aria-pressed="true"]):hover { background: rgb(255 255 255 / .05); color: var(--ink-2); }
+  .sk-parts li:hover .sk-part:not([aria-current]) { background: none; color: var(--ink-2); }
+  .sk-part-x { opacity: 1; }
 }

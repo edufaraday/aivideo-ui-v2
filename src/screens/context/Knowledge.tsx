@@ -158,7 +158,7 @@ function Row({ s, f, q, here, open, past, onToggle, onSave, onRemove, onShare, o
                   {c.by && <Avatar person={sel.person(s, c.by)} size="xs" />}
                   <p>{diffWords(c.before!, c.text ?? f.text).map((x, i) => (x.k === 'same' ? x.t : x.k === 'del' ? <del key={i}>{x.t}</del> : <ins key={i}>{x.t}</ins>))}</p>
                   <time>{c.by ? `${sel.person(s, c.by).short}, ` : ''}{fmtAgo(c.at)}</time>
-                  <button type="button" className="ib sm" aria-label="Put the earlier wording back" data-tip="Put the earlier wording back" onClick={() => onSave(c.before!)}><G d={D.back} /></button>
+                  <button type="button" className="ib sm" aria-label="Restore the previous wording" data-tip="Restore the previous wording" onClick={() => onSave(c.before!)}><G d={D.back} /></button>
                 </li>
               ))}
             </ul>
@@ -201,11 +201,11 @@ export function Peek({ s, f, all }: { s: State; f: Fact; all: Fact[] }) {
       ) : f.origin === 'docs' ? (
         <div className="bn-doc">
           <span className="bn-doc-f"><Icon name={'doc' as IconName} size={22} /></span>
-          <div><b>{f.src.doc}</b><span>{num(same.length)} lines kept from it here</span></div>
+          <div><b>{f.src.doc}</b><span>{num(same.length)} things learned from it here</span></div>
         </div>
       ) : said}
       <div className="bn-kept">
-        <span>Kept as</span>
+        <span>Saved as</span>
         {(same.length ? same : [f]).map((x) => <p key={x.id} className={x.id === f.id ? 'is-on' : ''}>{x.text}</p>)}
       </div>
     </div>

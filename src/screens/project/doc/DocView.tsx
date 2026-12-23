@@ -52,9 +52,9 @@ type Pick =
 type Picker = { via: 'slash' | 'at'; blockId: string; query: string; x: number; y: number; i: number };
 
 /* what "/" offers, in three short groups: make something here, write, bring in what exists */
-const MAKE = 'Make here';
+const MAKE = 'Generate';
 const WRITE = 'Write';
-const BRING = 'Bring in';
+const BRING = 'Insert';
 const KINDS: Pick[] = [
   { kind: 'make', make: 'image', label: 'Image', icon: 'image', keys: 'image picture photo generate make visual concept', group: MAKE },
   { kind: 'make', make: 'video', label: 'Video', icon: 'film', keys: 'video clip shot generate make footage', group: MAKE },
@@ -171,7 +171,7 @@ function TaskMeta({ p, b, ro }: { p: Project; b: DocBlock; ro: boolean }) {
             ...(who ? ['sep' as const, { label: 'Nobody', onSelect: () => actions.docPatch(p.id, b.id, { assigneeId: undefined }) }] : []),
           ]}
           trigger={(t) => (
-            <button type="button" className={`dv-who${who ? '' : ' none'}`} {...t} aria-label={who ? `For ${who.name}. Change` : 'Give it to someone'} title={who ? who.name : 'Give it to someone (or type @)'}>
+            <button type="button" className={`dv-who${who ? '' : ' none'}`} {...t} aria-label={who ? `For ${who.name}. Change` : 'Assign to someone'} title={who ? who.name : 'Assign to someone (or type @)'}>
               {who ? <><Avatar person={who} size="xs" />{who.short}</> : <Icon name="user" size={15} />}
             </button>
           )}

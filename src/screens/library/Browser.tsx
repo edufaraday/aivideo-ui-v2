@@ -518,7 +518,7 @@ function Preview({ s, list, id, all }: { s: State; list: Asset[]; id: string; al
             items={[
               { label: 'Copy link', icon: 'link', onSelect: () => void copyText(window.location.href, 'Link copied') },
               ...(a.href ? [{ label: a.made === 'Saved' ? 'Open on its canvas' : 'Open in the Editor', icon: 'external', onSelect: () => navigate(a.href!) }] : []),
-              ...(studio && a.made !== 'Saved' && a.thumb && (a.type === 'image' || a.type === 'video') ? [{ label: 'Keep as a reference', icon: 'library', onSelect: () => keepInLibrary({ src: a.thumb!, name: a.name.split(',')[0], projectId: a.projectId ?? '', prompt: a.prompt, video: a.type === 'video' ? a.src : undefined }) }] : []),
+              ...(studio && a.made !== 'Saved' && a.thumb && (a.type === 'image' || a.type === 'video') ? [{ label: 'Save as a reference', icon: 'library', onSelect: () => keepInLibrary({ src: a.thumb!, name: a.name.split(',')[0], projectId: a.projectId ?? '', prompt: a.prompt, video: a.type === 'video' ? a.src : undefined }) }] : []),
               ...(studio && a.made !== 'Saved' && a.made !== 'Rendered' ? ['sep' as const, { label: 'Remove from the Library', icon: 'trash', danger: true, onSelect: () => remove([a], close) }] : []),
             ]}
             trigger={(tr) => <button type="button" className="ib sm" {...tr} aria-label="More"><Icon name="more" size={16} /></button>}

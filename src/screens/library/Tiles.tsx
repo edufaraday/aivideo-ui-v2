@@ -11,8 +11,8 @@ import { copyText } from '@/ui/toast';
 import { toggleAudio, useAudioPlaying, useAudioProgress } from './audio';
 import { Markdown, updatedShort, usedInText, Waveform } from './bits';
 import { isSessionItem } from './intake';
-import { skillOf } from '@/screens/home/skills';
-import { SkillPicture } from '@/screens/home/SkillShelf';
+import { ratioValue, skillOf } from '@/screens/home/skills';
+import { SkillPicture } from '@/screens/home/SkillPanel';
 
 /* ---------- small visuals ---------- */
 
@@ -181,7 +181,7 @@ function Square({ item, hover }: { item: LibraryItem; hover?: boolean }) {
       const run = skillOf(item);
       if (run) {
         return (
-          <div className="lb-tv lb-tv-sk" data-kind={run.show.kind}>
+          <div className="lb-tv lb-tv-sk" data-kind={run.show.kind} style={{ '--ar': ratioValue(run.show.ratio) } as CSSProperties}>
             <SkillPicture sk={run} play={hover} />
             {run.show.seconds ? <span className="lb-tv-clip" aria-hidden="true"><Icon name="play" size={11} /></span> : null}
           </div>

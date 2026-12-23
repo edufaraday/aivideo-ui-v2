@@ -17,7 +17,7 @@ import { toast } from '@/ui/toast';
 import { Chat } from '@/ava/Chat';
 import { promoteTalk } from '@/ava/engine';
 import { isPhone, side } from '@/shell/side';
-import { MindRing, TalkPanel, TalkRail, useMemory } from './Panel';
+import { ContextRing, TalkPanel, useMemory } from './Panel';
 import './talk.css';
 
 /** A conversation becomes a project, and you are taken to its page with the conversation beside it. */
@@ -40,8 +40,9 @@ export function TalkScreen({ id }: { id: string }) {
   const became = talk?.projectId && sel.project(s, talk.projectId) ? talk.projectId : undefined;
   const make = query.get('make') === 'project';
 
-  /* The right side: what the conversation holds. It is there by itself once there is something to hold, beside the
-     conversation where there is room, over it where there is not, and from below on a phone. */
+  /* The right side: the chat's context and what came of it. It is there by itself once there is something to show,
+     beside the conversation where there is room, over it where there is not, and from below on a phone. Hidden, it
+     leaves nothing behind: the ring in the bar brings it back. */
   const memory = useMemory(s, talk, msgs);
   const root = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<'side' | 'over' | 'sheet'>('side');
@@ -110,7 +111,7 @@ export function TalkScreen({ id }: { id: string }) {
         {lib ? <button type="button" className="talk-place" onClick={() => navigate(routes.library(lib.id))}><Icon name="folder" size={13} />{lib.name}</button> : null}
         {board ? <button type="button" className="talk-place" onClick={() => navigate(`/tasks/${board.id}`)}><Icon name="board" size={13} />{board.name}</button> : null}
         <span className="spacer" />
-        {talk && msgs.length ? <MindRing pct={memory.mind.pct} on={open} onClick={() => fold(!open)} /> : null}
+        {talk && msgs.length ? <ContextRing pct={memory.mind.pct} on={open} onClick={() => fold(!open)} /> : null}
         {talk && msgs.length ? (
           <button type="button" className="btn sm line talk-make" onClick={() => makeProject(talk.id)} title="Give this conversation a Doc, a Canvas and an Editor. The conversation comes along.">
             <NavIcon name="projects" size={16} />Make it a project
@@ -135,7 +136,6 @@ export function TalkScreen({ id }: { id: string }) {
         <Chat talkId={talk?.id ?? null} onTalk={(tid) => navigate(routes.talk(tid), { replace: true })} autoFocus />
         {talk && open && mode !== 'side' ? <div className="tp-veil" onClick={() => fold(false)} aria-hidden="true" /> : null}
         {talk && open ? <TalkPanel key={talk.id} talk={talk} msgs={msgs} memory={memory} onFold={() => fold(false)} /> : null}
-        {talk && !open && memory.has && mode !== 'sheet' ? <TalkRail memory={memory} onOpen={() => fold(true)} /> : null}
       </div>
     </div>
   );

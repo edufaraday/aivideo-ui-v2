@@ -215,7 +215,7 @@
 .ck2-left { position: absolute; z-index: 20; left: 16px; top: 50%; translate: 0 -50%; display: flex; flex-direction: column; gap: 10px; }
 /* above the Layers panel beside it, so its tooltips are never covered */
 .ck2-isl { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border-radius: var(--r-pill); }
-.ck2-isl-hr { flex: none; width: 20px; margin: 4px auto; border: 0; border-top: 1px solid var(--line-2); }
+.ck2-isl-hr { flex: none; width: 20px; height: 0; margin: 5px auto; border: 0; }
 .ck2-ib {
   position: relative; display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0;
   border-radius: 50%; background: transparent; color: var(--ink-2);
@@ -320,7 +320,7 @@
 }
 .ck2-dock > * { pointer-events: auto; }
 .ck2-zoom { position: relative; flex: none; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: var(--r-pill); }
-.ck2-zsep { flex: none; width: 1px; height: 16px; margin: 0 3px; background: var(--line-2); }
+.ck2-zsep { flex: none; width: 7px; height: 16px; }
 .ck2-zb[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
 
 /* the gear's four switches: a small glass card that stands on the pill */
@@ -398,7 +398,7 @@
 .ck2-tbb[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 11%, transparent); color: var(--ink); }
 .ck2-tbb.is-wide { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 13px; font-weight: 600; }
 .ck2-tbb.is-danger:hover { color: var(--pink-2); }
-.ck2-tb-sep { flex: none; width: 1px; height: 18px; margin: 0 4px; background: var(--line-2); }
+.ck2-tb-sep { flex: none; width: 9px; height: 18px; }
 .ck2-sw {
   flex: none; width: 22px; height: 22px; margin: 0 3px; padding: 0; border: 0; border-radius: 50%;
   background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2);
@@ -426,7 +426,7 @@
 .ck2-msg-h b { font-weight: 600; }
 .ck2-msg-h span { font-size: 12px; color: var(--mute); }
 .ck2-msg-t { font-size: 14px; line-height: 1.45; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-.ck2-thread-f { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: end; padding: 8px 8px 8px 14px; border-top: 1px solid var(--line); }
+.ck2-thread-f { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: end; padding: 8px 8px 8px 14px; }
 .ck2-thread-f .av { margin-bottom: 6px; }
 .ck2-thread-in {
   width: 100%; min-height: 32px; max-height: 120px; padding: 6px 0; border: 0; outline: none; resize: none; overflow-y: auto;

@@ -122,8 +122,9 @@
 .pj-list { container-type: inline-size; min-width: 0; }
 .pj-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .pj-table th { text-align: left; font-weight: 600; }
-.pj-table thead th { padding: 0 10px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pj-table td { height: 62px; padding: 0 10px; vertical-align: middle; box-shadow: inset 0 1px 0 var(--line); transition: background var(--t-fast) var(--ease); }
+.pj-table thead th { padding: 0 10px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* rows are told apart by their picture and their height: no rules between them */
+.pj-table td { height: 60px; padding: 0 10px; vertical-align: middle; transition: background var(--t-fast) var(--ease); }
 .pj-table td.pj-c-act { padding-right: 6px; }
 
 /* column widths (the header row sets them in a fixed layout); Project takes the rest */
@@ -139,8 +140,6 @@
 
 .pj-row { cursor: pointer; }
 .pj-row:hover td { background: var(--surface); }
-.pj-row:hover td, .pj-row:hover + .pj-row td,
-.pj-row:focus-visible td, .pj-row:focus-visible + .pj-row td { box-shadow: none; }
 .pj-row:hover td:first-child, .pj-row:focus-visible td:first-child { border-radius: 12px 0 0 12px; }
 .pj-row:hover td:last-child, .pj-row:focus-visible td:last-child { border-radius: 0 12px 12px 0; }
 /* keyboard focus: the same rounded shape as hover, ringed. Drawn on the cells, since outlines on <tr> are unreliable. */

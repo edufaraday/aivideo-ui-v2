@@ -84,7 +84,7 @@
 .wg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding-right: 44px; }
 .wg-count { color: var(--mute); font: 500 12.5px/16px var(--font-ui); font-variant-numeric: tabular-nums; }
 .wg-rows { display: grid; gap: 1px; align-content: start; margin: 0 -8px; padding: 0; list-style: none; min-height: 0; overflow: hidden; }
-.wg-board.is-l .wg-rows { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.wg-board.is-l .wg-rows { margin-top: 10px; }
 .wg-row-li { position: relative; display: flex; align-items: center; min-width: 0; }
 .wg-row { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; height: 34px; padding: 0 8px; border-radius: 9px; color: var(--ink); font: 400 13.5px/1 var(--font-ui); text-decoration: none; transition: background var(--t-fast) var(--ease); }
 a.wg-row:hover { background: var(--surface-2); }
@@ -112,7 +112,7 @@ a.wg-next1:hover { color: var(--ink); }
 .wg[data-size="l"] .wg-kpis.n3 .wg-value { font-size: 26px; line-height: 32px; }
 
 /* nothing yet */
-.wg-empty { display: flex; align-items: center; gap: 16px; width: 100%; padding: 22px 24px; border: 1.5px dashed var(--line-2); border-radius: 22px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.wg-empty { display: flex; align-items: center; gap: 16px; width: 100%; padding: 22px 24px; border: 0; border-radius: 22px; background: rgb(255 255 255 / .035); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
 .wg-empty:hover { border-color: var(--ink-2); background: var(--surface); }
 .wg-empty-i { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); color: var(--ink); }
 .wg-empty-b { display: grid; gap: 2px; min-width: 0; }
@@ -178,7 +178,7 @@ a.wg-next1:hover { color: var(--ink); }
 
 /* ---------- the maker (prefix wm-): one field, and the widget takes shape under it ---------- */
 .sheet.wm { grid-template-rows: auto minmax(0, 1fr) auto; }
-.wm-say { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; column-gap: 14px; padding: 22px 18px 18px 24px; border-bottom: 1px solid var(--line); cursor: text; }
+.wm-say { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; column-gap: 14px; padding: 22px 18px 18px 24px; cursor: text; }
 .wm-say-i { display: grid; place-items: center; height: 30px; color: var(--ava); }
 .wm-say textarea { min-width: 0; max-height: 120px; padding: 0; resize: none; border: 0; background: none; color: var(--ink); font: 400 20px/30px var(--font-ui); letter-spacing: -.012em; caret-color: var(--pink); }
 .wm-say textarea::placeholder { color: var(--faint); }

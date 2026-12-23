@@ -46,9 +46,9 @@ export function KeepHost() {
     <Dialog
       open={!!k}
       onClose={close}
-      title="Keep in the Library"
+      title="Save to Library"
       width={440}
-      footer={<button type="submit" form={formId} className="btn ink" disabled={!ok}>Keep</button>}
+      footer={<button type="submit" form={formId} className="btn ink" disabled={!ok}>Save</button>}
     >
       {k ? <KeepForm k={k} formId={formId} onValid={setOk} onDone={close} /> : null}
     </Dialog>

@@ -23,7 +23,7 @@
   color: var(--mute); font: 550 10.5px/1 var(--font-ui); letter-spacing: .02em;
 }
 
-.rp-scopes { display: flex; gap: 2px; padding: 0 10px 8px; overflow-x: auto; scrollbar-width: none; box-shadow: 0 1px 0 var(--line); }
+.rp-scopes { display: flex; gap: 2px; padding: 0 10px 8px; overflow-x: auto; scrollbar-width: none; }
 .rp-scope {
   display: inline-flex; align-items: baseline; gap: 6px; flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: 8px;
   background: none; color: var(--mute); font: 550 12.5px/28px var(--font-ui);
@@ -125,7 +125,7 @@
 .rp-talk p { margin: 0; max-width: 92%; padding: 7px 10px; border-radius: 12px; background: rgb(255 255 255 / .07); color: var(--ink-2); font: 450 11.5px/1.35 var(--font-ui); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .rp-talk p.is-me { justify-self: end; background: rgb(255 255 255 / .13); color: var(--ink); }
 
-.rp-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px 9px 16px; box-shadow: 0 -1px 0 var(--line); color: var(--mute); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.rp-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px 10px 16px; color: var(--mute); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 620px) {
   .rp-body { grid-template-columns: minmax(0, 1fr); }
@@ -164,13 +164,13 @@
 .rp-feed b i { margin-left: 7px; font-style: normal; font-weight: 400; color: var(--faint); }
 .rp-ads { display: grid; gap: 2px; }
 .rp-ad { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 0; }
-.rp-ad + .rp-ad { border-top: 1px solid var(--line); }
+
 .rp-ad img, .rp-ad > i { width: 34px; height: 46px; border-radius: 6px; object-fit: cover; background: var(--surface-3); }
 .rp-ad span { min-width: 0; display: grid; gap: 3px; }
 .rp-ad b { font: 500 12.5px/1.3 var(--font-ui); color: var(--ink); }
 .rp-ad em { font: 400 11.5px/1.3 var(--font-ui); font-style: normal; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rp-ad strong { font: 550 13px/1 var(--font-ui); color: var(--ink); font-variant-numeric: tabular-nums; }
 
-/* a skill that can be run: what it makes, playing (SkillShelf's picture) */
-.rp-pre-m.is-skill { position: relative; align-self: stretch; height: auto; min-height: 250px; padding: 0; overflow: hidden; background: #0e0e10; }
-.rp-pre-m.is-skill[data-kind="video"] .sk-face { left: 50%; right: auto; width: auto; height: 100%; aspect-ratio: 9 / 16; transform: translateX(-50%); }
+/* a skill that can be run: what it makes, playing, at its own proportions (SkillPanel's picture) */
+.rp-pre-m.is-skill { position: relative; align-self: stretch; height: auto; min-height: 250px; padding: 0; overflow: hidden; background: #0e0e10; container-type: size; }
+.rp-pre-m.is-skill[data-kind="video"] .sk-face { inset: auto; left: 50%; top: 50%; width: min(100cqw, calc(100cqh * var(--ar, .5625))); height: auto; aspect-ratio: var(--ar, 9 / 16); transform: translate(-50%, -50%); }

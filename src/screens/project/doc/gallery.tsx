@@ -207,7 +207,7 @@ export function GalleryBlock({ project, block, ro, focus, onMade, onCancel }: {
       items={[
         ...(x.kind === 'image' ? [{ label: 'Animate', icon: 'film', onSelect: () => animateThese([x]) }] : []),
         { label: 'Add to the timeline', icon: 'timeline', onSelect: () => toTimeline([x]) },
-        ...(x.kind !== 'audio' && x.still ? [{ label: 'Keep in the Library', icon: 'library', onSelect: () => keepInLibrary({ src: x.still ?? x.src, name: (x.it.text ?? x.name).split(/[.,:]/)[0].slice(0, 40), projectId: project.id, prompt: x.name, video: x.kind === 'video' ? x.src : undefined, generationId: x.genId }) }] : []),
+        ...(x.kind !== 'audio' && x.still ? [{ label: 'Save to Library', icon: 'library', onSelect: () => keepInLibrary({ src: x.still ?? x.src, name: (x.it.text ?? x.name).split(/[.,:]/)[0].slice(0, 40), projectId: project.id, prompt: x.name, video: x.kind === 'video' ? x.src : undefined, generationId: x.genId }) }] : []),
         'sep' as const,
         { label: 'Remove from the page', icon: 'trash', onSelect: () => remove(x.it.id) },
       ]}

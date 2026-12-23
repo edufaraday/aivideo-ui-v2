@@ -594,17 +594,13 @@ export interface Talk {
   draft?: { title: string; kind: ProjectKind; aspect: Aspect; brief: string };
   /** it became this project: the conversation lives on in that project's chat */
   projectId?: string;
-  /** what is connected to it: AVA holds these in mind while it answers here */
+  /** the chat's context: what was added to it, which AVA reads while it answers here */
   context?: Ref[];
   /** documents and sound that were brought into it (pictures and footage ride on the line that brought them): `at` is that line */
   files?: { id: string; name: string; kind: 'doc' | 'sheet' | 'audio'; note?: string; src?: string; at: string }[];
-  /** its stretches of work, where one was given a name: `at` is the line it begins with */
-  chapters?: { at: string; title: string }[];
   /** writing that was made in it: the answer that holds it, and what it is */
   texts?: Record<string, { title: string; kind: 'script' | 'brief' | 'concept' }>;
-  /** what each answer held in mind (keys of the things), by the answer's id */
-  used?: Record<string, string[]>;
-  /** the oldest stretch, once it was put in fewer words to make room: up to which line, and the tokens before and after */
+  /** the oldest part, once it was summarized to make room: up to which line, and the tokens before and after */
   summary?: { upTo: string; was: number; now: number };
 }
 /** A board: columns of cards. A card is a project placed on the board (Project.task), so a task and the project

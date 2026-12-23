@@ -407,7 +407,7 @@ function Card({ project: p, board, people, dragging, onDrag }: { project: Projec
             ...(t.assigneeId ? ['sep' as const, { label: 'Nobody yet', onSelect: () => actions.setTask(p.id, { assigneeId: undefined }) }] : []),
           ]}
           trigger={(m) => (
-            <button type="button" className="bd-who" {...m} aria-label={who ? `${who.short} has it. Change` : 'Give it to someone'} title={who ? `${who.name} has it` : 'Give it to someone'}>
+            <button type="button" className="bd-who" {...m} aria-label={who ? `${who.short} has it. Change` : 'Assign to someone'} title={who ? `${who.name} has it` : 'Assign to someone'}>
               {who ? <><Avatar person={who} size="xs" /><span>{who.id === s.viewer.personId ? 'You' : who.short}</span></> : <><span className="bd-nobody" aria-hidden="true"><Icon name="user" size={12} /></span><span>Assign</span></>}
             </button>
           )}

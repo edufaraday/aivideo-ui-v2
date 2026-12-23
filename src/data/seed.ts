@@ -6,7 +6,7 @@ import { longTalk } from './seedTalk';
 const M = '/media';
 /** The shape of the saved demo. The seed and the store read the same number, so a saved demo is either
     current or replaced by a fresh one; bump it when the seed changes in a way saved demos should pick up. */
-export const STATE_VERSION = 21;
+export const STATE_VERSION = 22;
 
 export const media = {
   video: (n: string) => `${M}/video/${n}.mp4`,
@@ -466,6 +466,23 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
 1. Transcribe the footage and mark the strongest lines.
 2. Keep three moments that stand on their own.
 3. Cut them to 30 seconds with captions and a title card.` }, board: { x: 1540, y: 1700, w: 280 } }),
+    lib({ id: 'lib_sk_wide', kind: 'skill', name: 'Side-by-side ad for YouTube v1', tags: ['run', 'editor'], by: 'marco', updatedAt: ago(3 * D),
+      images: [media.wide('duet.jpg')], video: media.wide('duet.mp4'), usedIn: ['prj_hub_launch'],
+      description: 'Two people answer one question at once, cut for a wide screen.',
+      skill: { trigger: 'A product that a parent and a kid see differently.', body: `# Side-by-side ad for YouTube
+
+1. Write the one question both people answer.
+2. Generate the two takes with characters from the Library.
+3. Cut them side by side, 16:9, so the answers land together.
+4. Close on the end card, then ask for comments.` }, board: { x: 1840, y: 1700, w: 280 } }),
+    lib({ id: 'lib_sk_statics', kind: 'skill', name: 'Static ads in three styles v2', tags: ['run', 'canvas'], by: 'ana', updatedAt: ago(2 * D + 6 * H),
+      images: ['ai_collage1.jpg', 'ai_glossy1.jpg', 'ai_hub1.jpg', 'ai_collage2.jpg', 'ai_glossy2.jpg', 'ai_hub2.jpg'].map((f) => media.img(f)), usedIn: ['prj_holiday'],
+      description: 'One offer as six static ads in three visual directions, side by side.',
+      skill: { trigger: 'An offer that needs static ads to test.', body: `# Static ads in three styles
+
+1. Pull the claim, the price and the offer from the page.
+2. Design the ad in three directions: paper collage, glossy, photograph.
+3. Lay two of each on the Canvas, side by side, to compare.` }, board: { x: 1540, y: 1990, w: 280 } }),
     lib({ id: 'lib_sk_recap', kind: 'skill', name: 'Weekly performance recap v1', tags: ['run', 'doc'], by: 'eduardo', updatedAt: ago(6 * D),
       description: 'One page on what was made, reviewed and shipped this week.',
       skill: { trigger: 'The end of a week.', body: `# Weekly performance recap
@@ -1032,8 +1049,10 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     home: { eduardo: homeOf(), sofia: homeOf(), marco: homeOf(), ana: homeOf() },
     // Slack and Meta Ads are connected; Discord is not, so connecting one can be tried
     skillRuns: {
-      lib_sk_vsl: { n: 9, at: ago(2 * H), by: 'eduardo' }, lib_sk_lessonvid: { n: 31, at: ago(22 * H), by: 'eduardo' }, lib_sk_ugc: { n: 14, at: ago(2 * D), by: 'ana' },
-      lib_sk_story: { n: 22, at: ago(3 * D), by: 'eduardo' }, lib_sk_recap: { n: 6, at: ago(5 * D), by: 'eduardo' }, lib_sk_teaser: { n: 4, at: ago(6 * D), by: 'marco' },
+      // the ones run last come first, and the first few are of different shapes: vertical, pictures, wide, a board, a page
+      lib_sk_vsl: { n: 9, at: ago(2 * H), by: 'eduardo' }, lib_sk_statics: { n: 17, at: ago(7 * H), by: 'ana' }, lib_sk_wide: { n: 5, at: ago(20 * H), by: 'marco' },
+      lib_sk_story: { n: 22, at: ago(26 * H), by: 'eduardo' }, lib_sk_recap: { n: 6, at: ago(2 * D), by: 'eduardo' }, lib_sk_lessonvid: { n: 31, at: ago(3 * D), by: 'eduardo' },
+      lib_sk_ugc: { n: 14, at: ago(4 * D), by: 'ana' }, lib_sk_teaser: { n: 4, at: ago(6 * D), by: 'marco' },
     },
     connections: [{ id: 'slack', at: ago(26 * D), by: 'eduardo', account: 'Studio workspace' }, { id: 'meta', at: ago(19 * D), by: 'sofia', account: 'Greenlight on Meta' }],
   };

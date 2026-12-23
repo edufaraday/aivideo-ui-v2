@@ -432,7 +432,7 @@ function Canvas({ project }: { project: Project }) {
           const o = pics[0];
           const a = assetOf(o);
           const g = a?.kept ? st.generations.find((x) => x.id === a.id) : undefined;
-          items.push({ label: 'Keep in the Library', icon: 'library', onSelect: () => keepInLibrary({ src: o.src, name: o.name || a?.name || 'Untitled', projectId: project.id, prompt: g?.prompt, video: a?.kind === 'video' ? a.src : undefined, generationId: g?.id }) });
+          items.push({ label: 'Save to Library', icon: 'library', onSelect: () => keepInLibrary({ src: o.src, name: o.name || a?.name || 'Untitled', projectId: project.id, prompt: g?.prompt, video: a?.kind === 'video' ? a.src : undefined, generationId: g?.id }) });
         }
       }
     }
@@ -660,8 +660,8 @@ function Canvas({ project }: { project: Project }) {
               {studio ? (
                 <div className="cv-starts">
                   <StartCard tone="ava" icon="sparkle" title="Generate an image" onClick={startPrompt} />
-                  <StartCard icon="assets" title="Bring in media" onClick={() => setAssetsOpen(true)} />
-                  <StartCard icon="frame" title="Frame out a scene" onClick={() => stage.current?.setTool('frame')} />
+                  <StartCard icon="assets" title="Add media" onClick={() => setAssetsOpen(true)} />
+                  <StartCard icon="frame" title="Add a frame" onClick={() => stage.current?.setTool('frame')} />
                   <StartCard tone="note" icon="note" title="Jot a note" onClick={() => stage.current?.setTool('sticky')} />
                 </div>
               ) : null}

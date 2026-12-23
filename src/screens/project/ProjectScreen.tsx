@@ -3,7 +3,7 @@
    The top bar is shared so the project always feels like one place. It holds what belongs to the whole project,
    whichever view is up: its render history (every render of every timeline, each with its own notes), its
    context (what the project has learned), Download and Share, and AVA, whose panel is on the right. */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { actions, fmtAgoLong, getState, sel, useAppState } from '@/data/store';
 import type { Project } from '@/data/types';
 import { lastPlace, Link, navigate, routes, setQuery, useLocation } from '@/app/router';
@@ -19,7 +19,7 @@ import { side, useSide } from '@/shell/side';
 import { openSaveFormat } from '@/shell/events';
 import { usePhone } from '@/ava/AvaPanel';
 import { MiniFrame } from '@/ui/MiniFrame';
-import { slideTo } from '@/app/slide';
+import { swapTo } from '@/app/slide';
 import { VideoView } from './video/VideoView';
 import { Editor } from './video/Editor';
 import { RendersDialog, openRender, openRenders } from './renders';
@@ -112,12 +112,30 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
   const back = studio ? lastPlace() : '/';
   // what the Canvas frame shows when small: the directions on the board, else the cuts pinned to it
   const boardPics = [...dirs.map((d) => d.images[0]), ...sel.versions(s, p.id).map((x) => x.poster)].filter(Boolean).slice(0, 3);
-  /** the three frames stand side by side (Doc, Canvas, Editor): going to one slides the room that way */
+  /** Doc, Canvas, Editor: the press is answered here at once (the mark glides to it), then the view changes */
+  const [going, setGoing] = useState<'doc' | 'canvas' | 'video' | null>(null);
+  useEffect(() => { setGoing(null); }, [view]);
+  const at = going ?? view;
   const go = (to: 'doc' | 'canvas' | 'video') => {
-    if (to === view) return;
-    const order = { doc: 0, canvas: 1, video: 2, present: 1 } as const;
-    slideTo(to === 'doc' ? routes.doc(p.id) : to === 'canvas' ? routes.canvas(p.id) : routes.project(p.id), order[to] > order[view] ? 'fwd' : 'back');
+    if (to === at) return;
+    setGoing(to);
+    swapTo(to === 'doc' ? routes.doc(p.id) : to === 'canvas' ? routes.canvas(p.id) : routes.project(p.id));
   };
+  // the mark under the view that is open: one shape that moves, measured from the name it rests under
+  const tabs = useRef<HTMLDivElement>(null);
+  const [mark, setMark] = useState<{ x: number; w: number; ready: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const box = tabs.current;
+    if (!box) return;
+    const measure = () => {
+      const on = box.querySelector<HTMLElement>('.ptb-tab[aria-pressed="true"]');
+      setMark((m) => (on ? (m && m.x === on.offsetLeft && m.w === on.offsetWidth ? m : { x: on.offsetLeft, w: on.offsetWidth, ready: !!m }) : null));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [at, studio, dirs.length]);
 
   useEffect(() => {
     if (!studio) return;
@@ -162,12 +180,13 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
 
       <div className="ptb-c">
         {/* the three frames of the project, as they are right now: the page, the board, the latest cut */}
-        <div className="ptb-tabs" role="tablist" aria-label="View">
-          <button role="tab" className="ptb-tab" data-view="doc" aria-pressed={view === 'doc'} aria-selected={view === 'doc'} onClick={() => go('doc')}>
+        <div className="ptb-tabs" role="tablist" aria-label="View" ref={tabs}>
+          {mark ? <span className="ptb-mark" aria-hidden="true" data-ready={mark.ready || undefined} style={{ width: mark.w, transform: `translateX(${mark.x}px)` }} /> : null}
+          <button role="tab" className="ptb-tab" data-view="doc" aria-pressed={at === 'doc'} aria-selected={at === 'doc'} onClick={() => go('doc')}>
             <MiniFrame view="doc" lines={Math.min(4, Math.max(2, (doc?.blocks.length ?? 0) - 1))} /><span>Doc</span>
           </button>
           {studio ? (
-            <button role="tab" className="ptb-tab" data-view="canvas" aria-pressed={view === 'canvas'} aria-selected={view === 'canvas'} onClick={() => go('canvas')}>
+            <button role="tab" className="ptb-tab" data-view="canvas" aria-pressed={at === 'canvas'} aria-selected={at === 'canvas'} onClick={() => go('canvas')}>
               <MiniFrame view="canvas" images={boardPics} /><span>Canvas</span>
             </button>
           ) : !studio && dirs.length ? (
@@ -175,7 +194,7 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
               <MiniFrame view="canvas" images={boardPics} /><span>Directions</span>
             </button>
           ) : null}
-          <button role="tab" className="ptb-tab" data-view="editor" aria-pressed={view === 'video'} aria-selected={view === 'video'} onClick={() => go('video')}>
+          <button role="tab" className="ptb-tab" data-view="editor" aria-pressed={at === 'video'} aria-selected={at === 'video'} onClick={() => go('video')}>
             <MiniFrame view="editor" poster={latest?.poster || p.poster || undefined} /><span>{studio ? 'Editor' : 'Video'}</span>
           </button>
         </div>

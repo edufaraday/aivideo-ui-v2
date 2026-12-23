@@ -295,7 +295,7 @@ function Cut({ p, m, i }: { p: Extract<AvaPart, { k: 'cut' }>; m: AvaMessage; i:
   const la = lenOf(p.before), lb = lenOf(p.after);
   const patch = (undone: boolean) => actions.avaPatch(thread, m.id, { parts: (m.parts ?? []).map((x, n) => (n === i && x.k === 'cut' ? { ...x, undone } : x)) });
   const undo = () => {
-    if (!stands) { toast('The timeline has changed since. Take it back in the Editor with ⌘Z.'); return; }
+    if (!stands) { toast('The timeline has changed since. Undo it in the Editor with ⌘Z.'); return; }
     stopStretch();
     commitOutside(p.tl, p.after, p.before);
     patch(true);

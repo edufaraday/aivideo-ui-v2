@@ -1777,7 +1777,7 @@ export const actions = {
     });
     return id;
   },
-  /** a project, a board, a folder, something from the Library, another conversation or a connected source is held in mind here */
+  /** a project, a board, a folder, something from the Library, another conversation or a connected source is added to the chat's context */
   talkConnect(id: string, ref: Ref) {
     update((s) => {
       const t = s.talks.find((x) => x.id === id);
@@ -1787,10 +1787,6 @@ export const actions = {
   },
   talkDisconnect(id: string, ref: Ref) {
     update((s) => { const t = s.talks.find((x) => x.id === id); if (t) t.context = (t.context ?? []).filter((r) => !(r.kind === ref.kind && r.id === ref.id)); });
-  },
-  /** an answer was given: what it held in mind is kept with it */
-  talkUsed(id: string, msgId: string, keys: string[]) {
-    update((s) => { const t = s.talks.find((x) => x.id === id); if (t && !t.used?.[msgId]) t.used = { ...(t.used ?? {}), [msgId]: keys }; });
   },
   renameTalk(id: string, title: string) { update((s) => { const t = s.talks.find((x) => x.id === id); if (t && title.trim()) t.title = title.trim(); }); },
   setTalkDraft(id: string, draft: Talk['draft']) { update((s) => { const t = s.talks.find((x) => x.id === id); if (t) t.draft = draft; }); },

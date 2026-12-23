@@ -1,11 +1,15 @@
 /* Skills, as places to start.
 
    A skill in the Library that makes something (its tag names the view it works in: doc, canvas or editor) is
-   offered by Home's console the moment it is entered. Each one says what it is called, what it makes and where it
-   works; a press takes it, and it runs on the one thing it needs (or at once, when it needs nothing). The skills
-   that are only rules to follow (a brand's, a format's) are not listed here: they are read, not run. */
+   offered by Home's console the moment it is entered. Each one says what it is called and shows what it makes: a
+   vertical video, a wide one, a set of pictures, a storyboard, a page. Whatever the shape, it is described the
+   same way (SkillShow), so one layout holds them all.
+
+   A skill is a starting point, not a script to obey. Once taken, its format, its length and its parts can be
+   changed (SkillTune), and whatever is typed goes with it as instructions. The skills that are only rules to
+   follow (a brand's, a format's) are not listed here: they are read, not run. */
 import { sel } from '@/data/store';
-import type { LibraryItem, Ref, State } from '@/data/types';
+import type { LibraryItem, State } from '@/data/types';
 import type { ProjectView } from '@/app/open';
 import { media } from '@/data/seed';
 
@@ -13,27 +17,36 @@ export type SkillMark = 'vsl' | 'ugc' | 'story' | 'teaser' | 'recap' | 'skill';
 
 /** What a skill makes, as something to look at: the example is a real result, not a drawing of one. */
 export interface SkillShow {
-  /** a video that plays, a board of frames, or a page */
-  kind: 'video' | 'board' | 'page';
+  /** a video that plays, a set of pictures, a board of frames, or a page */
+  kind: 'video' | 'images' | 'board' | 'page';
+  /** the shape of what it makes ("9:16", "16:9", "3:4"): the preview holds any of them */
+  ratio?: string;
   src?: string;
   poster?: string;
   /** how long the example runs, in seconds */
   seconds?: number;
+  /** a set of pictures */
+  images?: string[];
   /** a board's frames, each with the line it was drawn for; a clip of it, where one exists */
   frames?: { image: string; video?: string; line: string }[];
   /** a page's figures and what is waiting */
   page?: { over: string; title: string; figures: { n: string; of: string }[]; days: number[]; waiting: string[] };
-  /** what comes out, part by part: where each begins in the example (seconds) */
-  parts: { at: number; label: string }[];
-  /** what it is made of, in a few words each */
-  facts: string[];
+  /** what comes out, part by part: a video's parts say where each begins in the example (seconds) */
+  parts: { at?: number; label: string }[];
+  /** the formats and the lengths (seconds) it can be asked for; the first of each is its own */
+  ratios?: string[];
+  lengths?: number[];
   /** the project the example is from */
   projectId?: string;
-  /** something to run it on now, for a person who has nothing to paste */
-  tries: { label: string; ref?: Ref; text?: string }[];
   /** how long a run takes, in minutes */
   minutes: number;
 }
+
+/** How this run differs from the skill as written: nothing set means "as written". */
+export interface SkillTune { ratio?: string; seconds?: number; off: string[] }
+export const NO_TUNE: SkillTune = { off: [] };
+export const RATIO_NAME: Record<string, string> = { '9:16': 'Vertical', '16:9': 'Widescreen', '1:1': 'Square', '4:5': 'Portrait', '3:4': 'Portrait', '4:3': 'Classic' };
+export const ratioValue = (r?: string) => { const m = /^(\d+):(\d+)$/.exec(r ?? ''); return m ? Number(m[1]) / Number(m[2]) : 9 / 16; };
 
 export interface RunSkill {
   id: string;
@@ -64,32 +77,27 @@ const short = (t: string, n = 44) => (t.length > n ? `${t.slice(0, n).replace(/\
 const about = (given: string) => (given ? ` for “${short(given, 60)}”` : '');
 
 /** what the seeded skills need and how they begin; a skill someone wrote themselves begins with its own first step */
-const thing = (id: string, label: string) => ({ label, ref: { kind: 'thing', id } as Ref });
-const project = (id: string, label: string) => ({ label, ref: { kind: 'project', id } as Ref });
 const clip = (n: string, line: string) => ({ image: media.poster(n), video: media.video(n), line });
 
 /** what each seeded skill makes: the example, its parts, and something to try it on */
 const SHOWS: Record<string, SkillShow> = {
   lib_sk_vsl: {
-    kind: 'video', src: media.video('host'), poster: media.poster('host'), seconds: 15, projectId: 'prj_spend', minutes: 4,
+    kind: 'video', ratio: '9:16', src: media.video('host'), poster: media.poster('host'), seconds: 15, projectId: 'prj_spend', minutes: 4,
     parts: [{ at: 0, label: 'Hook' }, { at: 3, label: 'Problem' }, { at: 6.5, label: 'Proof' }, { at: 10, label: 'Offer' }, { at: 13, label: 'Call to action' }],
-    facts: ['Script', 'Voice', 'First cut', '9:16'],
-    tries: [thing('lib_pr_hub', 'Family Hub'), thing('lib_pr_card', 'Greenlight Card'), thing('lib_pr_chores', 'Chores')],
+    ratios: ['9:16', '16:9', '1:1', '4:5'], lengths: [15, 30, 60],
   },
   lib_sk_lessonvid: {
-    kind: 'video', src: media.video('money_v3'), poster: media.poster('money_v2'), seconds: 92, projectId: 'prj_money_lesson', minutes: 9,
-    parts: [{ at: 0, label: 'Title card' }, { at: 3, label: 'What a fixed cost is' }, { at: 22, label: 'Three examples' }, { at: 44, label: 'The monthly total' }, { at: 58, label: 'Fixed against flexible' }, { at: 77, label: 'Recap and end card' }],
-    facts: ['Frames', 'Motion', 'Narration', 'Captions', '9:16'],
-    tries: [project('prj_spring_goal', 'The goal jar'), project('prj_money_lesson', 'Fixed costs')],
+    kind: 'video', ratio: '9:16', src: media.video('money_v3'), poster: media.poster('money_v2'), seconds: 92, projectId: 'prj_money_lesson', minutes: 9,
+    parts: [{ at: 0, label: 'Title card' }, { at: 3, label: 'The idea' }, { at: 22, label: 'Three examples' }, { at: 44, label: 'The total' }, { at: 58, label: 'The comparison' }, { at: 77, label: 'Recap and end card' }],
+    ratios: ['9:16', '16:9', '1:1'], lengths: [92, 60, 45],
   },
   lib_sk_ugc: {
-    kind: 'video', src: media.video('creator'), poster: media.poster('creator'), seconds: 15, projectId: 'prj_hub_ugc', minutes: 3,
+    kind: 'video', ratio: '9:16', src: media.video('creator'), poster: media.poster('creator'), seconds: 15, projectId: 'prj_hub_ugc', minutes: 3,
     parts: [{ at: 0, label: 'Hook' }, { at: 3, label: 'The product in hand' }, { at: 8, label: 'What it changed' }, { at: 12, label: 'Price and call to action' }],
-    facts: ['Three hooks', 'A creator', 'Captions', '9:16'],
-    tries: [thing('lib_pr_hub', 'Family Hub'), thing('lib_pr_safekids', 'Safe Kids'), thing('lib_pr_levelup', 'Level Up')],
+    ratios: ['9:16', '4:5', '1:1'], lengths: [15, 20, 30],
   },
   lib_sk_story: {
-    kind: 'board', projectId: 'prj_money_lesson', minutes: 2,
+    kind: 'board', ratio: '9:16', projectId: 'prj_money_lesson', minutes: 2,
     frames: [
       clip('clip_ui', 'Some bills come every month, like clockwork.'),
       clip('clip_charts', 'They cost the same each time. That is a fixed cost.'),
@@ -100,14 +108,12 @@ const SHOWS: Record<string, SkillShow> = {
       clip('clip_to3d', 'Fixed costs stay put until you change the plan.'),
       clip('clip_canvas', 'Add yours up once, then spend the rest with a plan.'),
     ],
-    parts: [], facts: ['One frame per line', 'In your style', 'On the Canvas'],
-    tries: [project('prj_money_lesson', 'Fixed costs'), project('prj_spring_goal', 'The goal jar')],
+    parts: [], ratios: ['9:16', '16:9', '1:1'],
   },
   lib_sk_teaser: {
-    kind: 'video', src: media.video('teen'), poster: media.poster('teen'), seconds: 15, projectId: 'prj_safekids', minutes: 3,
+    kind: 'video', ratio: '9:16', src: media.video('teen'), poster: media.poster('teen'), seconds: 15, projectId: 'prj_safekids', minutes: 3,
     parts: [{ at: 0, label: 'The strongest line' }, { at: 5, label: 'Second moment' }, { at: 9.5, label: 'Third moment' }, { at: 13, label: 'End card' }],
-    facts: ['Three moments', 'Captions', '0:30 or less', '9:16'],
-    tries: [thing('lib_ch_teen', 'Mia’s interview'), thing('lib_ch_host', 'Dana’s interview')],
+    ratios: ['9:16', '16:9', '1:1'], lengths: [15, 30],
   },
   lib_sk_recap: {
     kind: 'page', minutes: 1,
@@ -117,44 +123,70 @@ const SHOWS: Record<string, SkillShow> = {
       days: [3, 5, 2, 6, 4, 4, 1],
       waiting: ['Laura: approve Money lesson v3', 'Mark: the price line in Safe Kids', 'Maya: pick a hook for Family Hub'],
     },
-    parts: [], facts: ['One page', 'For the client', 'In the Doc'], tries: [],
+    parts: [],
+  },
+  /* wide, and pictures: a skill is not a vertical video by nature */
+  lib_sk_wide: {
+    kind: 'video', ratio: '16:9', src: media.wide('duet.mp4'), poster: media.wide('duet.jpg'), seconds: 15, projectId: 'prj_hub_launch', minutes: 5,
+    parts: [{ at: 0, label: 'The question' }, { at: 2.5, label: 'Two answers at once' }, { at: 9, label: 'What they agree on' }, { at: 13, label: 'End card' }],
+    ratios: ['16:9', '1:1', '9:16'], lengths: [15, 30, 60],
+  },
+  lib_sk_statics: {
+    kind: 'images', ratio: '3:4', projectId: 'prj_holiday', minutes: 2,
+    images: ['ai_collage1.jpg', 'ai_glossy1.jpg', 'ai_hub1.jpg', 'ai_collage2.jpg', 'ai_glossy2.jpg', 'ai_hub2.jpg'].map((f) => media.img(f)),
+    parts: [{ label: 'Paper collage' }, { label: 'Glossy' }, { label: 'Photograph' }],
+    ratios: ['3:4', '1:1', '9:16', '16:9'],
   },
 };
 
 const KNOWN: Record<string, Pick<RunSkill, 'mark' | 'needs' | 'opening'>> = {
   lib_sk_vsl: {
-    mark: 'vsl', needs: 'Paste the product page, or say what you sell',
+    mark: 'vsl', needs: 'A product page, or what you sell',
     opening: (g) => ({
       reply: `Running **Create VSL video**${about(g)}.\nStep 1 of 4, the script: a hook, the problem, the proof, the offer. It’s going onto the page now. Next I’ll pick a voice from the Library and lay the first cut here.`,
       suggestions: ['Show me the script', 'Keep it under 60 seconds', 'Use Dana as the voice'],
     }),
   },
   lib_sk_lessonvid: {
-    mark: 'vsl', needs: 'Paste the script, or bring its project with /',
+    mark: 'vsl', needs: 'The script, or its project with /',
     opening: (g) => ({
       reply: `Running **Lesson video from a script**${about(g)}.\nStep 1 of 4: I’m splitting the script into scenes and drawing each frame in the lesson style. Motion and the narrator’s read come next, then the cut lands here with captions.`,
       suggestions: ['Show me the frames first', 'Use the Narrator voice', 'Keep it under 90 seconds'],
     }),
   },
   lib_sk_ugc: {
-    mark: 'ugc', needs: 'Paste the product page',
+    mark: 'ugc', needs: 'A product page',
     opening: (g) => ({
       reply: `Running **UGC ad from a product page**${about(g)}.\nStep 1 of 4: I’m pulling the claims and the price from the page. Then three hooks a creator would say out loud, and the strongest one cut to 20 seconds, 9:16.`,
       suggestions: ['Use Jordan as the creator', 'Show me the three hooks', 'Make it 15 seconds'],
     }),
   },
   lib_sk_story: {
-    mark: 'story', needs: 'Paste the script, or bring its project with /',
+    mark: 'story', needs: 'The script, or its project with /',
     opening: (g) => ({
       reply: `Running **Storyboard from a script**${about(g)}.\nStep 1 of 3: I’m splitting the script into scenes, one per sentence. The frames arrive on the board in order, each with its line under it.`,
       suggestions: ['Draw them in our lesson style', 'One frame per paragraph instead', 'Add camera notes'],
     }),
   },
   lib_sk_teaser: {
-    mark: 'teaser', needs: 'Drop the interview, or bring it with /',
+    mark: 'teaser', needs: 'The interview, dropped here or brought with /',
     opening: (g) => ({
       reply: `Running **Cut a teaser from an interview**${about(g)}.\nStep 1 of 3: I’m transcribing the footage and marking the strongest lines. You’ll get three moments, cut to 30 seconds with captions.`,
       suggestions: ['Make it 15 seconds', 'Open on the strongest line', 'No captions'],
+    }),
+  },
+  lib_sk_wide: {
+    mark: 'ugc', needs: 'A product page, or the question to ask',
+    opening: (g) => ({
+      reply: `Running **Side-by-side ad for YouTube**${about(g)}.\nStep 1 of 4: I’m writing the one question both people answer. Then two takes, a parent and a kid, cut side by side for a wide screen with the end card.`,
+      suggestions: ['Show me the question', 'Use Dana and Mia', 'Make it 30 seconds'],
+    }),
+  },
+  lib_sk_statics: {
+    mark: 'story', needs: 'A product page, or what you sell',
+    opening: (g) => ({
+      reply: `Running **Static ads in three styles**${about(g)}.\nStep 1 of 3: I’m pulling the claim, the price and the offer. Then the same ad in three directions (paper collage, glossy, photograph), two of each, laid out on the board to compare.`,
+      suggestions: ['Only the collage direction', 'Try a second headline', 'Make square versions too'],
     }),
   },
   lib_sk_recap: {
@@ -172,9 +204,9 @@ const stepsOf = (it: LibraryItem) => [...(it.skill?.body ?? '').matchAll(/^\s*\d
 function showOf(it: LibraryItem): SkillShow {
   const known = SHOWS[it.id];
   if (known) return known;
-  if (it.video) return { kind: 'video', src: it.video, poster: it.images[0], parts: [], facts: [], tries: [], minutes: 3 };
-  if (it.images.length) return { kind: 'board', frames: it.images.map((image) => ({ image, line: '' })), parts: [], facts: [], tries: [], minutes: 3 };
-  return { kind: 'page', page: { over: 'Skill', title: it.name, figures: [], days: [], waiting: stepsOf(it).slice(0, 4) }, parts: [], facts: [], tries: [], minutes: 3 };
+  if (it.video) return { kind: 'video', ratio: '9:16', src: it.video, poster: it.images[0], parts: [], minutes: 3 };
+  if (it.images.length) return { kind: 'images', ratio: '3:4', images: it.images, parts: [], minutes: 3 };
+  return { kind: 'page', page: { over: 'Skill', title: it.name, figures: [], days: [], waiting: stepsOf(it).slice(0, 4) }, parts: [], minutes: 3 };
 }
 
 function toRun(it: LibraryItem, runs?: State['skillRuns']): RunSkill | null {
@@ -213,6 +245,61 @@ export function skillById(s: State, id: string): RunSkill | null {
 export const skillOf = (it: LibraryItem): RunSkill | null => (it.kind === 'skill' ? toRun(it) : null);
 
 export const skillLength = (sec?: number) => (!sec ? '' : `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`);
+
+/** the picture that stands for a skill where there is only room for one */
+export const skillThumb = (show: SkillShow): string | undefined => show.poster ?? show.images?.[0] ?? show.frames?.[0]?.image;
+
+/* ---------- a run that differs from the skill as written ---------- */
+
+/** What the words in the field ask to change: a format ("16:9", "square"), a length ("30 seconds", "1 minute"),
+    a part to leave out ("no offer", "without the proof"). Read as typed, so the plan beside the field answers. */
+export function tuneFromWords(show: SkillShow, words: string): Partial<SkillTune> {
+  const w = ` ${words.toLowerCase().replace(/https?:\/\/\S+/g, ' ')} `;
+  const out: Partial<SkillTune> = {};
+  const said = /\b(9:16|16:9|1:1|4:5|3:4)\b/.exec(w)?.[1] ?? (/\b(widescreen|horizontal|landscape|wide)\b/.test(w) ? '16:9' : /\bsquare\b/.test(w) ? '1:1' : /\b(vertical|portrait)\b/.test(w) ? '9:16' : undefined);
+  if (said && show.kind !== 'page') out.ratio = said;
+  if (show.seconds) {
+    const sec = /\b(\d{1,3})\s*(?:s|sec|secs|seconds?)\b/.exec(w);
+    const min = /\b(\d(?:\.\d)?)\s*(?:min|mins|minutes?)\b/.exec(w);
+    const n = sec ? Number(sec[1]) : min ? Math.round(Number(min[1]) * 60) : 0;
+    if (n >= 5 && n <= 600) out.seconds = n;
+  }
+  const off = show.parts.filter((p) => new RegExp(`\\b(?:no|without|skip|drop|remove|leave out)\\s+(?:the\\s+|a\\s+)?${p.label.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(w)).map((p) => p.label);
+  if (off.length) out.off = off;
+  return out;
+}
+
+/** What the words are about once the instructions are set aside ("our Family Hub, 30 seconds, no offer" is about
+    "our Family Hub"): a project is named after its subject, not after how it was asked for. */
+export function subjectOf(show: SkillShow, words: string): string {
+  const kept = words.split(/\s*[,;]\s*|\s+(?:and|but)\s+(?=(?:no|without|skip|drop|remove|leave out|in|make it)\b)/i)
+    .filter((c) => c.trim() && !Object.keys(tuneFromWords(show, c)).length);
+  return kept.join(', ').trim();
+}
+
+/** the run as it stands: what was chosen by hand wins over what the words say, and both over the skill as written */
+export function tuned(show: SkillShow, tune: SkillTune, words = ''): { ratio?: string; seconds?: number; off: string[]; changed: string[] } {
+  const said = tuneFromWords(show, words);
+  const ratio = tune.ratio ?? said.ratio ?? show.ratio;
+  const seconds = tune.seconds ?? said.seconds ?? show.seconds;
+  const off = [...new Set([...tune.off, ...(said.off ?? [])])].filter((l) => show.parts.some((p) => p.label === l));
+  const changed = [
+    ratio && ratio !== show.ratio ? ratio : '',
+    seconds && seconds !== show.seconds ? skillLength(seconds) : '',
+    ...off.map((l) => `without ${l[0].toLowerCase()}${l.slice(1)}`),
+  ].filter(Boolean);
+  return { ratio, seconds, off, changed };
+}
+
+/** where each part that is kept begins once the length changed or a part was left out: the plan re-times itself */
+export function partTimes(show: SkillShow, seconds: number | undefined, off: string[]): (number | undefined)[] {
+  const total = show.seconds;
+  if (!total || !seconds || show.parts.some((p) => p.at === undefined)) return show.parts.map((p) => p.at);
+  const lens = show.parts.map((p, i) => (show.parts[i + 1]?.at ?? total) - (p.at ?? 0));
+  const kept = lens.reduce((n, l, i) => n + (off.includes(show.parts[i].label) ? 0 : l), 0) || 1;
+  let t = 0;
+  return show.parts.map((p, i) => { if (off.includes(p.label)) return undefined; const at = t; t += (lens[i] / kept) * seconds; return at; });
+}
 
 /** a few typed words narrow the list: each has to begin a word of the skill's name or of what it makes */
 export function matchSkills(all: RunSkill[], typed: string): RunSkill[] {

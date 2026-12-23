@@ -10,7 +10,7 @@
 .sh-l, .sh-r { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .sh-r { flex: none; gap: 6px; }
 .sh-logo { display: flex; align-items: center; flex: none; color: var(--ink); }
-.sh-div { flex: none; width: 1px; height: 20px; margin: 0 4px; background: var(--line-2); }
+.sh-div { flex: none; width: 8px; height: 20px; }
 .sh-title { min-width: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
 .sh-title-p { color: var(--mute); font-weight: 500; }
 .sh-title-sep { margin: 0 7px; color: var(--faint); font-weight: 400; }

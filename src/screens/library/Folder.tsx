@@ -250,7 +250,7 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
     label: 'Folders',
     folder: (id) => sectionFolder(id, undefined),
     refuse: (c) => c.what !== 'folder' || sel.libraryById(getState(), c.id)?.parentId !== lib.id || !sel.libraryById(getState(), c.id)?.sectionId,
-    hint: () => 'Take it out of its section',
+    hint: () => 'Remove from its section',
   }) : null;
 
   const shownItems = hits ? items.filter((i) => hits.has(i.id)) : items;

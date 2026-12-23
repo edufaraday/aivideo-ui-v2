@@ -233,7 +233,7 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 .toast button { border: 0; background: none; color: inherit; font-weight: 700; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 
 /* empty state */
-.empty { display: grid; place-items: center; gap: 10px; padding: 48px 24px; text-align: center; color: var(--mute); border: 1px dashed var(--line-2); border-radius: var(--r-card); }
+.empty { display: grid; place-items: center; gap: 10px; padding: 48px 24px; text-align: center; color: var(--mute); background: rgb(255 255 255 / .035); border-radius: var(--r-card); }
 .empty b { color: var(--ink); font-weight: 600; font-size: 15px; }
 
 /* Claude mark */

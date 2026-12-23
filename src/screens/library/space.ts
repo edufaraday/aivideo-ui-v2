@@ -15,7 +15,7 @@ import { setQuery, useLocation } from '@/app/router';
 import { toast } from '@/ui/toast';
 import { stopAudio } from './audio';
 import { lsGet, lsSet } from './bits';
-import { ACCENTS, draftParts, oneWord, type Draft } from './Create';
+import { ACCENTS, draftParts, oneWord, type Draft, voiceOf } from './Create';
 import { summaryOf, voiceSampleFor } from './intake';
 import { belowAll, storedRects } from './layout';
 import { ensureSection } from './model';
@@ -169,8 +169,7 @@ export function commitDraft(d: Draft, libId: string, secId?: string): string | n
   const know = d.prompt.trim();
   let id: string;
   if (d.kind === 'voice') {
-    // DEMO ONLY: with no sample dropped, the voice "speaks" with the closest sample
-    id = actions.addLibraryItem({ kind: 'voice', name, ...place, description: know, audio: parts.audio ?? voiceSampleFor(`${d.name} ${d.prompt}`), voice: { accent: ACCENTS[0], settings: { stability: 0.6, style: 0.3, speed: 1 }, takes: [] } });
+    id = actions.addLibraryItem({ kind: 'voice', ...place, ...voiceOf(d) });
   } else if (d.kind === 'skill') {
     const text = [d.prompt.trim(), ...parts.texts].filter(Boolean).join('\n\n');
     const body = text || `# ${name}\n`;

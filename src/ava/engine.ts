@@ -1507,7 +1507,7 @@ async function organize(c: Ctx) {
     const n = g.items.length + g.folders.reduce((a, f) => a + f.items.length, 0);
     return `- **${g.title}** · ${n}${g.folders.length ? `, with ${list(g.folders.map((f) => `${f.name} (${f.items.length})`))} in ${plural(g.folders.length, 'a folder of its own', 'folders of their own')}` : ''}`;
   });
-  await answer(c, `${folderLink(lib)} is in order: ${num(plan.count)} ${plural(plan.count, 'thing')} in ${num(plan.groups.length)} ${plural(plan.groups.length, 'section')}${folders.length ? ` and ${num(folders.length)} ${plural(folders.length, 'folder')}` : ''}.\n\n${lines.join('\n')}\n\nI only moved things. Nothing was renamed or deleted.`, {
+  await answer(c, `${folderLink(lib)} is in order: ${num(plan.count)} ${plural(plan.count, 'item')} in ${num(plan.groups.length)} ${plural(plan.groups.length, 'section')}${folders.length ? ` and ${num(folders.length)} ${plural(folders.length, 'folder')}` : ''}.\n\n${lines.join('\n')}\n\nI only moved things. Nothing was renamed or deleted.`, {
     link: placeNow()?.id === lib.id ? undefined : { label: `Open ${lib.name}`, to: routes.library(lib.id) },
     suggestions: ['Undo that'],
   });

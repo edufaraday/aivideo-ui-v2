@@ -1,17 +1,17 @@
 /* The first thing Context shows: a picture of what AVA knows, built from the six things a person opens it for.
 
-   How much it keeps in mind here and which level each part comes from. What it knows, topic by topic, each with
-   a small picture of its strongest lines (the palette, the pace, the formats). Where that came from. What changed
-   lately. Who taught it. What needs a look. Every part leads into the list, already narrowed to what was pressed. */
+   How much it knows here and which level each part comes from. What it knows, topic by topic, each with a small
+   picture of its strongest lines (the palette, the pace, the formats). Where that came from. What changed lately.
+   Who contributed. What needs review. Every part leads into the list, already narrowed to what was pressed.
+   It only shows: adding is the head's one Add, so nothing here competes with the picture. */
 import { useMemo, type ReactNode } from 'react';
 import { fmtAgo, sel } from '@/data/store';
-import type { IntegrationId, State } from '@/data/types';
-import { INTEGRATIONS, isConnected, placesOf } from '@/data/integrations';
+import type { State } from '@/data/types';
+import { placesOf } from '@/data/integrations';
 import { isIntegration, tokensRead, TOPICS, type Fact, type FactOrigin, type Topic } from '@/data/knowledge';
 import { growth, type Change } from '@/data/history';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Avatar } from '@/ui/parts';
-import { IntegrationMark } from '@/ui/IntegrationMark';
 import { ChangeRow, D, G, KINDS, Mark, num, originName } from './kit';
 import { chain, ctxAt, levelKey, levelName, type Level } from './model';
 
@@ -24,9 +24,6 @@ export interface OverviewProps {
   /** open the list, narrowed */
   onList: (f: { origin?: FactOrigin | 'review'; topic?: Topic; who?: string; scope?: string; open?: string }) => void;
   onTab: (t: 'sources' | 'history') => void;
-  onUpload: () => void;
-  onWrite: () => void;
-  onConnect: (id?: IntegrationId) => void;
   onReview: (f: Fact) => void;
   onRemove: (f: Fact) => void;
 }
@@ -93,7 +90,7 @@ function digest(s: State, topic: Topic, facts: Fact[]): ReactNode {
   return <span className="ov-dg" />;
 }
 
-export function Overview({ s, level, all, changes, onLevel, onList, onTab, onUpload, onWrite, onConnect, onReview, onRemove }: OverviewProps) {
+export function Overview({ s, level, all, changes, onLevel, onList, onTab, onReview, onRemove }: OverviewProps) {
   const own = levelKey(s, level);
   const total = all.length;
 
@@ -136,7 +133,6 @@ export function Overview({ s, level, all, changes, onLevel, onList, onTab, onUpl
     if (o === 'talks') { const n = new Set(xs.map((f) => f.src.chatKey ?? f.key)).size; return `${n} ${n === 1 ? 'conversation' : 'conversations'} with AVA`; }
     return 'Written by people, always followed';
   };
-  const waiting = INTEGRATIONS.filter((i) => !isConnected(s, i.id)).slice(0, 3);
   /* a source shown as itself where it has a face: the newest render the comments were written on */
   const thumb = (o: FactOrigin, xs: Fact[]): ReactNode => {
     if (o !== 'comments' && o !== 'renders') return null;
@@ -163,7 +159,7 @@ export function Overview({ s, level, all, changes, onLevel, onList, onTab, onUpl
 
   return (
     <div className="ov">
-      <section className="ov-hero" aria-label="What AVA keeps in mind">
+      <section className="ov-hero" aria-label="What AVA knows">
         <div className="ov-n">
           <b>{num(total)}</b>
           <span>things {here}</span>
@@ -217,14 +213,10 @@ export function Overview({ s, level, all, changes, onLevel, onList, onTab, onUpl
               </button>
             ))}
           </div>
-          <div className="ov-plus">
-            <button type="button" onClick={onUpload}><G d={D.drop} size={16} /><span>Document</span></button>
-            {waiting.map((i) => <button key={i.id} type="button" onClick={() => onConnect(i.id)}><IntegrationMark id={i.id} size={15} /><span>{i.name}</span></button>)}
-          </div>
         </section>
 
-        <section className="ov-sec" aria-label="Recently">
-          <h3>Recently<button type="button" className="ov-more" onClick={() => onTab('history')}>History<Icon name={'chevronRight' as IconName} size={14} /></button></h3>
+        <section className="ov-sec" aria-label="Recent changes">
+          <h3>Recent changes<button type="button" className="ov-more" onClick={() => onTab('history')}>History<Icon name={'chevronRight' as IconName} size={14} /></button></h3>
           <div className="ov-recent">
             {recent.map((c) => <ChangeRow key={c.id} s={s} c={c} here={own} onOpen={c.factId ? () => onList({ open: c.factId }) : () => onTab('history')} />)}
           </div>
@@ -232,8 +224,8 @@ export function Overview({ s, level, all, changes, onLevel, onList, onTab, onUpl
       </div>
 
       <div className="ov-cols">
-        <section className="ov-sec" aria-label="Who taught it">
-          <h3>Who taught it</h3>
+        <section className="ov-sec" aria-label="Who contributed">
+          <h3>Who contributed</h3>
           <div className="ov-people">
             {people.map(({ person, n }) => (
               <button key={person.id} type="button" className="ov-person" onClick={() => onList({ who: person.id })}>
@@ -246,8 +238,8 @@ export function Overview({ s, level, all, changes, onLevel, onList, onTab, onUpl
           </div>
         </section>
 
-        <section className="ov-sec" aria-label="Needs a look">
-          <h3>Needs a look{review.length > 0 && <button type="button" className="ov-more" onClick={() => onList({ origin: 'review' })}>All {num(review.length)}<Icon name={'chevronRight' as IconName} size={14} /></button>}</h3>
+        <section className="ov-sec" aria-label="Needs review">
+          <h3>Needs review{review.length > 0 && <button type="button" className="ov-more" onClick={() => onList({ origin: 'review' })}>All {num(review.length)}<Icon name={'chevronRight' as IconName} size={14} /></button>}</h3>
           {review.length ? (
             <div className="ov-review">
               {review.slice(0, 3).map((f) => (
@@ -262,10 +254,6 @@ export function Overview({ s, level, all, changes, onLevel, onList, onTab, onUpl
               ))}
             </div>
           ) : <p className="ov-quiet">Everything here is current</p>}
-          <div className="ov-plus ov-plus--teach">
-            <button type="button" onClick={onWrite}><G d={D.pen} size={16} /><span>Write a rule</span></button>
-            <button type="button" onClick={onUpload}><G d={D.drop} size={16} /><span>Give it a document</span></button>
-          </div>
         </section>
       </div>
     </div>

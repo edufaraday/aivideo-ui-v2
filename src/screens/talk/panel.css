@@ -1,9 +1,9 @@
-/* What a conversation holds (prefix tp-, the close look tv-). One column, three lines of one drawing: the room in
-   AVA's mind as a bar, the conversation as a strip with a playhead, and the work as pictures under its stretch.
-   Ink weights carry the bar; pink is only the playhead and the one action; what AVA reads lights in its colour. */
-.tp { flex: none; display: flex; flex-direction: column; width: 384px; min-height: 0; border-left: 1px solid var(--line); background: var(--bg); animation: tp-in var(--t-slow) var(--ease-out); }
-.tp-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 20px 18px 30px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
-.tp section + section { margin-top: 28px; }
+/* A conversation's right side (prefix tp-, the close look tv-). One column, two plain things: Chat context (a bar
+   for how much of AVA's window is in use, and what it reads) and what came of the chat (Outputs, Files).
+   Space and type separate them, not lines. Ink weights carry the bar; what AVA reads lights in its colour. */
+.tp { flex: none; display: flex; flex-direction: column; width: 384px; min-height: 0; background: var(--bg); animation: tp-in var(--t-slow) var(--ease-out); }
+.tp-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 22px 20px 32px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.tp section + section { margin-top: 44px; }
 @keyframes tp-in { from { opacity: 0; transform: translateX(18px); } }
 @keyframes tp-up { from { transform: translateY(40px); opacity: 0; } }
 @keyframes tp-fade { from { opacity: 0; } }
@@ -11,91 +11,58 @@
 @keyframes tp-found { 0%, 55% { box-shadow: -18px 0 0 -15px var(--pink); } 100% { box-shadow: -18px 0 0 -15px transparent; } }
 .talk-body .is-found { animation: tp-found 1.9s var(--ease); }
 
-/* ---------- space: in mind ---------- */
-.tp-h { display: flex; align-items: center; gap: 10px; }
+/* ---------- chat context ---------- */
+.tp-h { display: flex; align-items: center; gap: 10px; min-height: 28px; }
 .tp-h h2 { flex: 1; margin: 0; color: var(--ink); font: 600 15px/1.2 var(--font-ui); letter-spacing: -.01em; }
-.tp-pct { color: var(--mute); font: 500 13px/1 var(--font-ui); }
-.tp-pct b { margin-right: 1px; color: var(--ink); font: 500 30px/1 var(--font-display); letter-spacing: -.02em; }
-.tp-fold { color: var(--mute); margin-right: -4px; }
-.tp-bar { display: flex; gap: 2px; height: 30px; margin-top: 14px; border-radius: 8px; overflow: hidden; }
+.tp-pct { color: var(--mute); font: 400 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.tp-fold { color: var(--mute); margin-right: -6px; }
+.tp-bar { display: flex; gap: 2px; height: 8px; margin-top: 14px; border-radius: 4px; overflow: hidden; }
 .tp-bar i { flex: 0 0 0; min-width: 3px; background: color-mix(in srgb, var(--ink) var(--w, 40%), transparent); transition: background var(--t-fast) var(--ease), flex-grow var(--t-slow) var(--ease-out); }
-.tp-bar i.tp-free { min-width: 0; background: var(--surface); }
-.tp-bar [data-kind="org"], .tp-things [data-kind="org"] { --w: 82%; }
-.tp-bar [data-kind="place"], .tp-things [data-kind="place"] { --w: 64%; }
-.tp-bar [data-kind="ref"], .tp-things [data-kind="ref"] { --w: 50%; }
-.tp-bar [data-kind="shared"], .tp-things [data-kind="shared"] { --w: 36%; }
-.tp-bar [data-kind="talk"], .tp-things [data-kind="talk"] { --w: 24%; }
-/* what was put in fewer words is drawn as what it is: folded */
-.tp-bar [data-kind="summary"], .tp-things [data-kind="summary"]::before { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 44%, transparent) 0 2px, color-mix(in srgb, var(--ink) 12%, transparent) 2px 5px); }
+.tp-bar i.tp-free { min-width: 0; background: var(--surface-2); }
+.tp-bar [data-kind="org"] { --w: 86%; }
+.tp-bar [data-kind="place"] { --w: 68%; }
+.tp-bar [data-kind="ref"] { --w: 54%; }
+.tp-bar [data-kind="shared"] { --w: 40%; }
+.tp-bar [data-kind="summary"] { --w: 30%; }
+.tp-bar [data-kind="talk"] { --w: 22%; }
 .tp-bar i[data-hot] { background: var(--ink); }
-.tp[data-busy] .tp-bar i[data-lit] { background: var(--ava); }
-.tp[data-busy] .tp-bar i[data-lit], .tp[data-busy] .tp-things li[data-lit]::before { animation: tp-read 1.1s ease-in-out infinite; }
+.tp[data-busy] .tp-bar i[data-lit] { background: var(--ava); animation: tp-read 1.1s ease-in-out infinite; }
 
-.tp-things { display: flex; flex-direction: column; margin: 10px -6px 0; padding: 0; list-style: none; }
-.tp-things li { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 4px 0 6px; border-radius: 10px; transition: background var(--t-fast) var(--ease); }
-.tp-things li::before { content: ''; flex: none; width: 3px; height: 18px; border-radius: 2px; background: color-mix(in srgb, var(--ink) var(--w, 40%), transparent); transition: background var(--t-fast) var(--ease); }
-.tp-things li[data-hot], .tp-things li:focus-within { background: var(--surface); }
-.tp[data-busy] .tp-things li[data-lit]::before { background: var(--ava); }
-/* what the answer you are reading drew on keeps a mark in AVA's colour */
-.tp-things li[data-lit] .tp-m { box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3px color-mix(in srgb, var(--ava) 70%, transparent); }
-.tp-thing { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.tp-things { display: flex; flex-direction: column; margin: 14px -8px 0; padding: 0; list-style: none; }
+.tp-things li { position: relative; display: flex; align-items: center; border-radius: 10px; transition: background var(--t-fast) var(--ease); }
+.tp-things li[data-hot], .tp-things li:focus-within, .tp-add-li:hover { background: var(--surface); }
+.tp-thing { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; height: 40px; padding: 0 10px 0 8px; border: 0; border-radius: 10px; background: none; color: inherit; text-align: left; cursor: pointer; }
 .tp-thing:disabled { cursor: default; }
-.tp-m { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--surface-2); color: var(--ink-2); overflow: hidden; }
+.tp-m { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--surface-2); color: var(--ink-2); overflow: hidden; transition: box-shadow var(--t-fast) var(--ease); }
 .tp-m.is-pic img { width: 100%; height: 100%; object-fit: cover; }
-.tp-thing-t { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.tp-thing-t b { color: var(--ink); font: 500 13.5px/1.25 var(--font-ui); }
-.tp-thing-t span { color: var(--mute); font: 400 12px/1.25 var(--font-ui); }
-.tp-n { flex: none; color: var(--mute); font: 500 11.5px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
-.tp-x, .tp-x-gap { flex: none; width: 22px; height: 22px; }
-.tp-x { display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--mute); opacity: 0; cursor: pointer; transition: opacity var(--t-fast) var(--ease), background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.tp-thing b { flex: 1; min-width: 0; color: var(--ink); font: 500 13.5px/1.25 var(--font-ui); }
+.tp-thing > span:last-child { flex: none; color: var(--mute); font: 400 12.5px/1.25 var(--font-ui); transition: opacity var(--t-fast) var(--ease); }
+/* while AVA answers, what it reads wears its colour */
+.tp[data-busy] .tp-things li[data-lit] .tp-m { box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3px color-mix(in srgb, var(--ava) 70%, transparent); animation: tp-read 1.1s ease-in-out infinite; }
+/* Remove takes the place of the kind, at the row's right edge, when the row is pointed at */
+.tp-x { position: absolute; top: 9px; right: 8px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--mute); opacity: 0; cursor: pointer; transition: opacity var(--t-fast) var(--ease), background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .tp-things li:hover .tp-x, .tp-things li:focus-within .tp-x { opacity: 1; }
+.tp-things li:has(.tp-x):hover .tp-thing > span:last-child, .tp-things li:has(.tp-x):focus-within .tp-thing > span:last-child { opacity: 0; }
 .tp-x:hover { background: var(--surface-3); color: var(--ink); }
-@media (hover: none) { .tp-x { opacity: 1; } }
-.tp-connect { display: inline-flex; align-items: center; gap: 7px; height: 32px; margin-top: 8px; padding: 0 13px 0 10px; border: 1px dashed var(--line-2); border-radius: 10px; background: none; color: var(--ink-2); font: 500 13px/1 var(--font-ui); cursor: pointer; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
-.tp-connect:hover, .tp-connect[aria-expanded="true"] { border-style: solid; border-color: transparent; background: var(--surface-2); color: var(--ink); }
+@media (hover: none) { .tp-x { opacity: 1; } .tp-things li:has(.tp-x) .tp-thing > span:last-child { opacity: 0; } }
+.tp-add .tp-m { background: none; color: var(--mute); transition: color var(--t-fast) var(--ease); }
+.tp-add b { color: var(--ink-2); transition: color var(--t-fast) var(--ease); }
+.tp-add:hover b, .tp-add:hover .tp-m, .tp-add[aria-expanded="true"] b, .tp-add[aria-expanded="true"] .tp-m { color: var(--ink); }
 
-/* ---------- time: the conversation as a strip ---------- */
-/* where the work was made, standing on the strip like marks on a cut */
-.tp-marks { position: relative; height: 14px; margin-bottom: 5px; }
-.tp-marks i { position: absolute; bottom: 0; width: 2px; margin-left: -1px; border-radius: 1px; background: color-mix(in srgb, var(--ink) 46%, transparent); }
-.tp-strip { position: relative; display: flex; gap: 3px; height: 22px; cursor: ew-resize; touch-action: none; user-select: none; }
-.tp-strip i { flex: 1 0 0; min-width: 4px; border-radius: 4px; background: var(--surface-2); transition: background var(--t-fast) var(--ease); }
-.tp-strip i:hover { background: var(--surface-3); }
-.tp-strip i[data-on] { background: color-mix(in srgb, var(--ink) 38%, transparent); }
-.tp-strip i[data-short] { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 20%, transparent) 0 2px, color-mix(in srgb, var(--ink) 7%, transparent) 2px 5px); }
-.tp-strip i[data-short][data-on] { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 52%, transparent) 0 2px, color-mix(in srgb, var(--ink) 20%, transparent) 2px 5px); }
-.tp-head { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--pink); pointer-events: none; transition: left 140ms linear; }
-.tp-head::before { content: ''; position: absolute; top: -3px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--pink); }
-.tp-now { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 12px 0 0; font: 400 13px/1.3 var(--font-ui); }
-.tp-now b { min-width: 0; color: var(--ink); font-weight: 500; }
-.tp-now span { flex: none; color: var(--mute); }
-
-/* ---------- work: made here, shared ---------- */
-.tp-work-h { display: flex; align-items: center; gap: 10px; }
-.tp-sides { flex: 1; min-width: 0; display: flex; gap: 16px; }
-.tp-sides button { padding: 0; border: 0; background: none; color: var(--faint); font: 600 15px/1.2 var(--font-ui); letter-spacing: -.01em; white-space: nowrap; cursor: pointer; transition: color var(--t-fast) var(--ease); }
+/* ---------- outputs and files ---------- */
+.tp-work-h, .tp-find { display: flex; align-items: center; height: 32px; }
+.tp-sides { flex: 1; min-width: 0; display: flex; gap: 20px; }
+.tp-sides button { padding: 0; border: 0; background: none; color: var(--mute); font: 600 15px/1.2 var(--font-ui); letter-spacing: -.01em; white-space: nowrap; cursor: pointer; transition: color var(--t-fast) var(--ease); }
 .tp-sides button:hover { color: var(--ink-2); }
 .tp-sides button[aria-selected="true"] { color: var(--ink); }
-.tp-sides i, .tp-kinds i { margin-left: 6px; color: var(--mute); font: 500 11.5px/1 var(--font-mono); font-style: normal; }
-.tp-find { flex: none; display: flex; align-items: center; gap: 6px; width: 84px; height: 30px; padding: 0 9px; border-radius: 9px; background: var(--surface); color: var(--mute); transition: width var(--t-med) var(--ease-out), background var(--t-fast) var(--ease); }
-.tp-find:focus-within { width: 148px; background: var(--surface-2); color: var(--ink); }
-.tp-find input { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: 400 13px/1 var(--font-ui); }
+.tp-sides i { margin-left: 7px; color: var(--mute); font: 400 13px/1 var(--font-ui); font-style: normal; font-variant-numeric: tabular-nums; }
+.tp-sides button:not([aria-selected="true"]) i { color: var(--faint); }
+.tp-find-b { color: var(--mute); margin-right: -6px; }
+.tp-find { gap: 9px; margin: 0 -8px; padding: 0 3px 0 10px; border-radius: 10px; background: var(--surface); color: var(--mute); animation: tp-fade var(--t-fast) var(--ease); }
+.tp-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: 400 14px/1 var(--font-ui); }
 .tp-find input::placeholder { color: var(--mute); }
-.tp-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-.tp-kinds button { display: inline-flex; align-items: center; height: 28px; padding: 0 11px; border: 0; border-radius: 13px; background: var(--surface); color: var(--ink-2); font: 500 12px/1 var(--font-ui); cursor: pointer; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
-.tp-kinds button:hover { background: var(--surface-2); color: var(--ink); }
-.tp-kinds button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
-.tp-kinds button[aria-pressed="true"] i { color: inherit; opacity: .6; }
-.tp-st { margin-top: 20px; scroll-margin-top: 12px; }
-.tp-st-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 0 0 9px; border: 0; background: none; text-align: left; font: 400 12.5px/1.3 var(--font-ui); cursor: pointer; }
-.tp-st-h b { min-width: 0; color: var(--ink-2); font-weight: 600; transition: color var(--t-fast) var(--ease); }
-.tp-st-h span { flex: none; color: var(--mute); }
-.tp-st-h:hover b { color: var(--ink); }
-.tp-st[data-on] .tp-st-h b { color: var(--ink); }
-.tp-st[data-on] .tp-st-h b::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--pink); vertical-align: 1px; }
-.tp-wall { columns: 3; column-gap: 6px; }
-.tp-wall.is-shared { margin-top: 18px; }
-.tp-tile { position: relative; display: block; width: 100%; margin: 0 0 6px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--surface); break-inside: avoid; aspect-ratio: 9 / 16; cursor: pointer; transition: transform var(--t-fast) var(--ease), filter var(--t-fast) var(--ease); }
+.tp-wall { columns: 3; column-gap: 8px; margin-top: 18px; }
+.tp-tile { position: relative; display: block; width: 100%; margin: 0 0 8px; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--surface); break-inside: avoid; aspect-ratio: 9 / 16; cursor: pointer; transition: transform var(--t-fast) var(--ease), filter var(--t-fast) var(--ease); }
 .tp-tile:hover { filter: brightness(1.12); }
 .tp-tile:active { transform: scale(.975); }
 .tp-tile img, .tp-tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -115,17 +82,9 @@
 .tp-file { color: var(--ink-2); }
 .tp-file .ic { position: absolute; top: 9px; left: 9px; }
 .tp-file b { color: var(--ink); font: 500 11.5px/1.25 var(--font-ui); overflow-wrap: anywhere; }
-.tp-none { margin: 24px 0 0; color: var(--mute); font: 400 13px/1.4 var(--font-ui); }
+.tp-none { margin: 18px 0 0; color: var(--mute); font: 400 13.5px/1.45 var(--font-ui); }
 
-/* ---------- folded: the same three lines as a rail ---------- */
-.tp-rail { flex: none; display: flex; flex-direction: column; align-items: center; gap: 16px; width: 48px; padding: 20px 0; border: 0; border-left: 1px solid var(--line); background: none; color: var(--mute); cursor: pointer; animation: tp-fade var(--t-med) var(--ease); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
-.tp-rail:hover { background: var(--surface); color: var(--ink); }
-.tp-rail-bar { display: flex; align-items: flex-end; width: 6px; height: 92px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
-.tp-rail-bar i { width: 100%; border-radius: 3px; background: var(--ink-2); }
-.tp-rail-n, .tp-rail-c { font: 500 11px/1 var(--font-mono); }
-.tp-rail-n b, .tp-rail-c b { color: var(--ink); font-weight: 500; }
-.tp-rail-n { margin-top: -8px; }
-.tp-rail-c { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+/* the ring in the page's bar: how full the window is, and the way to this panel */
 .tp-ring { flex: none; color: var(--mute); }
 .tp-ring[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); }
 
@@ -133,7 +92,7 @@
 .tp-veil { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, .45); animation: tp-fade var(--t-med) var(--ease); }
 .talk-body[data-mode="over"] .tp { position: absolute; top: 0; right: 0; bottom: 0; z-index: 6; width: min(384px, 100%); background: var(--bg-raise); box-shadow: -30px 0 70px rgba(0, 0, 0, .55); }
 .talk-body[data-mode="sheet"] .tp-veil { position: fixed; z-index: 119; }
-.talk-body[data-mode="sheet"] .tp { position: fixed; left: 0; right: 0; bottom: 0; z-index: 120; width: auto; height: min(86dvh, 760px); border-left: 0; border-radius: 22px 22px 0 0; background: var(--bg-raise); box-shadow: 0 -24px 70px rgba(0, 0, 0, .6); animation: tp-up var(--t-slow) var(--ease-out); }
+.talk-body[data-mode="sheet"] .tp { position: fixed; left: 0; right: 0; bottom: 0; z-index: 120; width: auto; height: min(86dvh, 760px); border-radius: 22px 22px 0 0; background: var(--bg-raise); box-shadow: 0 -24px 70px rgba(0, 0, 0, .6); animation: tp-up var(--t-slow) var(--ease-out); }
 .talk-body[data-mode="sheet"] .tp::before { content: ''; flex: none; width: 36px; height: 4px; margin: 9px auto 0; border-radius: 2px; background: var(--line-2); }
 .talk-body[data-mode="sheet"] .tp-scroll { padding-top: 12px; }
 
@@ -151,7 +110,7 @@
 .tv-figs dd { margin: 0; color: var(--ink); font: 500 46px/1 var(--font-display); letter-spacing: -.02em; }
 .tv-figs dt { margin-top: 8px; color: var(--mute); font: 400 13px/1.3 var(--font-ui); }
 .tv-file { color: var(--mute); }
-.tv-side { position: relative; min-width: 0; display: flex; flex-direction: column; padding: 24px 20px 18px; border-left: 1px solid var(--line); }
+.tv-side { position: relative; min-width: 0; display: flex; flex-direction: column; padding: 24px 20px 18px; }
 .tv-close { position: absolute; top: 12px; right: 12px; color: var(--mute); }
 .tv-name { margin: 0; padding-right: 30px; color: var(--ink); font: 600 17px/1.3 var(--font-ui); letter-spacing: -.01em; overflow-wrap: anywhere; }
 .tv-when { margin: 6px 0 0; color: var(--mute); font: 400 13px/1.4 var(--font-ui); }
@@ -162,9 +121,9 @@
 .tv-act:hover, .tv-act[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
 @media (max-width: 760px) {
   .sheet.tv { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; width: calc(100vw - 20px); height: min(760px, calc(100dvh - 32px)); }
-  .tv-side { padding: 18px 16px 14px; border-left: 0; border-top: 1px solid var(--line); }
+  .tv-side { padding: 18px 16px 14px; }
   .tv-page { padding: 28px 24px; }
   .tv-figs { padding: 28px; gap: 24px; }
   .tv-acts { padding-top: 14px; }
 }
-@media (prefers-reduced-motion: reduce) { .tp, .tp-rail, .tp-veil, .talk-body[data-mode="sheet"] .tp { animation: none; } .tp[data-busy] .tp-bar i[data-lit], .tp[data-busy] .tp-things li[data-lit]::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tp, .tp-veil, .tp-find, .talk-body[data-mode="sheet"] .tp { animation: none; } .tp[data-busy] .tp-bar i[data-lit], .tp[data-busy] .tp-things li[data-lit] .tp-m { animation: none; } }

@@ -87,7 +87,7 @@
   font-size: 14px; line-height: 1.55; color: var(--mute);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 9; line-clamp: 9; overflow: hidden;
 }
-.cv-quote { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: start; padding-top: 16px; border-top: 1px solid var(--line); }
+.cv-quote { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: start; padding-top: 6px; }
 .cv-quote blockquote {
   margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-2);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden;

@@ -72,7 +72,7 @@ button.dv-who:hover, button.dv-due:hover, .dv-go:hover, .dv-meta [aria-expanded=
 @keyframes dv-flash { 0%, 35% { background: var(--yellow-soft); box-shadow: 0 0 0 6px var(--yellow-soft); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
 
 .dv-notes { position: fixed; z-index: 190; display: grid; gap: 14px; padding: 14px; border: 1px solid var(--line-2); border-radius: 18px; background: var(--bg-raise); box-shadow: var(--shadow-2); max-height: min(70vh, 480px); overflow-y: auto; animation: pop var(--t-fast) var(--ease); }
-.dv-note { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.dv-note { display: grid; gap: 6px; padding-bottom: 6px; }
 .dv-note-h { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .dv-note-h .mute { font-size: 12px; }
 .dv-note-ok { margin: -4px -4px -4px auto; color: var(--mute); }
@@ -93,7 +93,7 @@ button.dv-who:hover, button.dv-due:hover, .dv-go:hover, .dv-meta [aria-expanded=
 /* the first thing a selection can do here: be shown */
 .dv-bar-see { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 500 13px/1 var(--font-ui); white-space: nowrap; }
 .dv-bar-see:hover { background: var(--surface-2); }
-.dv-bar-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line-2); }
+.dv-bar-sep { width: 8px; height: 18px; }
 
 /* ---------- footage and frames ---------- */
 .dv-media, .dv-frame { flex: 1; min-width: 0; margin: 12px 0 8px; }
@@ -104,7 +104,7 @@ button.dv-who:hover, button.dv-due:hover, .dv-go:hover, .dv-meta [aria-expanded=
 .dv-th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .dv-th-d { position: absolute; left: 6px; bottom: 6px; height: 18px; padding: 0 5px; border-radius: 5px; background: rgb(0 0 0 / .6); color: #fff; font-size: 11px; line-height: 18px; }
 .dv-th.more { aspect-ratio: 1 / 1; font: 600 15px/1 var(--font-ui); color: var(--ink-2); }
-.dv-dropzone { display: flex; align-items: center; justify-content: center; gap: 10px; height: 96px; border: 1px dashed var(--line-2); border-radius: 14px; color: var(--mute); font-size: 14px; cursor: pointer; transition: border-color var(--t-fast), color var(--t-fast); }
+.dv-dropzone { display: flex; align-items: center; justify-content: center; gap: 10px; height: 96px; background: rgb(255 255 255 / .035); border-radius: 14px; color: var(--mute); font-size: 14px; cursor: pointer; transition: border-color var(--t-fast), color var(--t-fast); }
 .dv-dropzone:hover { border-color: var(--ink-2); color: var(--ink); }
 .dv-media.over .dv-strip, .dv-media.over .dv-dropzone { outline: 2px solid var(--pink); outline-offset: 4px; }
 .dv-cap { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; color: var(--mute); }
@@ -119,7 +119,7 @@ button.dv-who:hover, button.dv-due:hover, .dv-go:hover, .dv-meta [aria-expanded=
 .dv-frame-pic[data-n="3"] { grid-template-columns: repeat(3, 1fr); aspect-ratio: 3 / 1.2; }
 .dv-frame-pic:hover { transform: translateY(-2px); box-shadow: var(--shadow-1); }
 .dv-frame-pic img { width: 100%; height: 100%; object-fit: cover; min-height: 0; }
-.dv-frame.gone { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px dashed var(--line-2); border-radius: 14px; color: var(--mute); font-size: 14px; }
+.dv-frame.gone { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: rgb(255 255 255 / .035); border-radius: 14px; color: var(--mute); font-size: 14px; }
 
 /* ---------- media in the page (gallery.tsx): pictures, clips and sounds in the flow of the writing ---------- */
 .dg { flex: 1; min-width: 0; display: grid; gap: 8px; margin: 14px 0 10px; }
@@ -287,7 +287,7 @@ button.dv-who:hover, button.dv-due:hover, .dv-go:hover, .dv-meta [aria-expanded=
 }
 .dv-fmt-style .ic { flex: none; color: var(--mute); }
 .dv-fmt-style:hover:not(:disabled), .dv-fmt-style[aria-expanded="true"] { background: var(--surface-2); }
-.dv-fmt-sep { flex: none; width: 1px; height: 18px; margin: 0 5px; background: var(--line-2); }
+.dv-fmt-sep { flex: none; width: 10px; height: 18px; }
 /* a narrower page keeps the essentials */
 @container dvfmt (max-width: 720px) { .dv-fmt .is-more, .dv-fmt-g.is-undo { display: none; } .dv-fmt-style { width: 122px; } }
 @container dvfmt (max-width: 560px) { .dv-fmt-style, .dv-fmt-style + .dv-fmt-sep { display: none; } }

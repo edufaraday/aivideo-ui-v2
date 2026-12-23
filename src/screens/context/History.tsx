@@ -88,10 +88,10 @@ export function History({ s, level, all, changes, q, onOpen, onRestore }: {
     ...people.map(([id, n]): MenuItem => ({ label: sel.person(s, id).name, hint: num(n), checked: who === id, onSelect: () => setWho(id) })),
   ];
   const action = (c: Change) => {
-    if (restored.has(c.id)) return <span className="hs-done">Put back</span>;
+    if (restored.has(c.id)) return <span className="hs-done">Restored</span>;
     const can = (c.kind === 'changed' && c.before) || (c.kind === 'removed' && c.text) || c.kind === 'disconnected';
     if (!can) return null;
-    const label = c.kind === 'changed' ? 'Put the earlier wording back' : c.kind === 'removed' ? 'Put it back' : 'Connect it again';
+    const label = c.kind === 'changed' ? 'Restore the previous wording' : c.kind === 'removed' ? 'Restore' : 'Reconnect';
     return <button type="button" className="ib sm hs-back" aria-label={label} data-tip={label} onClick={() => onRestore(c)}><G d={D.back} /></button>;
   };
 

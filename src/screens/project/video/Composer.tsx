@@ -143,7 +143,7 @@ export const Composer = memo(function Composer({
 
   const timeChip = (
     <span className={`vv-comp-tc${frozenT !== null ? ' held' : ''}`}>
-      <button type="button" className="tc" onMouseDown={compact ? keepFocus : undefined} onClick={() => onSeek(shownT)} title={compact ? undefined : frozenT !== null ? 'Held at this moment. Click to go there' : 'Follows the playhead'} aria-label={frozenT !== null ? `Held at ${fmtTime(shownT)}. Go there` : `Comment time ${fmtTime(shownT)}, follows the playhead`}>
+      <button type="button" className="tc" onMouseDown={compact ? keepFocus : undefined} onClick={() => onSeek(shownT)} title={compact ? undefined : frozenT !== null ? 'Pinned to this time. Click to go there' : 'Follows the playhead'} aria-label={frozenT !== null ? `Held at ${fmtTime(shownT)}. Go there` : `Comment time ${fmtTime(shownT)}, follows the playhead`}>
         {fmtTime(shownT)}
       </button>
       {frozenT !== null ? (

@@ -107,7 +107,7 @@ export function Sources({ s, level, all, q, reading, onUpload, onList, onInt, on
         <span className="sc-int-h">
           <span className="sc-int-m"><IntegrationMark id={i.id} size={24} /></span>
           <span className="sc-int-b"><b>{hit(i.name, needle)}</b><span>{c ? c.account : i.kind}</span></span>
-          {c ? <span className="sc-live" data-paused={off.has(`pause:${i.id}`) || undefined}>{off.has(`pause:${i.id}`) ? 'Paused' : 'Reading'}</span> : <span className="btn sm ink">Connect</span>}
+          {c ? <span className="sc-live" data-paused={off.has(`pause:${i.id}`) || undefined}>{off.has(`pause:${i.id}`) ? 'Paused' : 'Connected'}</span> : <span className="btn sm ink">Connect</span>}
         </span>
         {c ? (
           <>
@@ -124,7 +124,7 @@ export function Sources({ s, level, all, q, reading, onUpload, onList, onInt, on
       <button key={i.id} type="button" className={`sc-int${c ? ' is-on' : ''}`} data-int={i.id} onClick={() => onInt(i.id)}>
         <span className="sc-int-m"><IntegrationMark id={i.id} size={20} /></span>
         <span className="sc-int-b"><b>{hit(i.name, needle)}</b><span>{c ? `${c.account} · ${num(count(i.id))} things` : i.kind}</span></span>
-        {c ? <span className="sc-live" data-paused={off.has(`pause:${i.id}`) || undefined}>{off.has(`pause:${i.id}`) ? 'Paused' : 'Reading'}</span> : <span className="sc-int-c">Connect</span>}
+        {c ? <span className="sc-live" data-paused={off.has(`pause:${i.id}`) || undefined}>{off.has(`pause:${i.id}`) ? 'Paused' : 'Connected'}</span> : <span className="sc-int-c">Connect</span>}
       </button>
     );
   };
@@ -137,7 +137,7 @@ export function Sources({ s, level, all, q, reading, onUpload, onList, onInt, on
           {!needle && (
             <button type="button" className="sc-doc sc-doc--add" onClick={onUpload}>
               <span className="dc dc--add"><G d={D.drop} size={22} /></span>
-              <span className="sc-doc-b"><b>Add a document</b><span>PDF, Word, slides or text</span></span>
+              <span className="sc-doc-b"><b>Upload a document</b><span>PDF, Word, slides or text</span></span>
             </button>
           )}
           {reading.filter((r) => r.key === own).map((r) => (
@@ -148,16 +148,16 @@ export function Sources({ s, level, all, q, reading, onUpload, onList, onInt, on
           ))}
           {shownDocs.slice(0, cap).map((d) => (
             <div key={d.id} className="sc-doc">
-              <button type="button" className="sc-doc-o" onClick={() => onList({ origin: 'docs', doc: d.name, scope: d.key })} aria-label={`${d.name}: see what was kept from it`}>
+              <button type="button" className="sc-doc-o" onClick={() => onList({ origin: 'docs', doc: d.name, scope: d.key })} aria-label={`${d.name}: show what was learned from it`}>
                 <DocCover name={d.name} ext={d.ext} />
                 <span className="sc-doc-b">
                   <b>{hit(d.name, needle)}</b>
                   <span>{[d.pages ? `${d.pages} pages` : '', d.size].filter(Boolean).join(' · ')}</span>
                   <span>{d.by ? `${sel.person(s, d.by).short} · ` : ''}{fmtAgo(d.at)}{!sameLevel(d.level, level) ? ` · ${levelName(s, d.level)}` : ''}</span>
-                  <em>{d.n ? `${num(d.n)} ${d.n === 1 ? 'thing' : 'things'} kept` : d.file?.about ?? ''}</em>
+                  <em>{d.n ? `${num(d.n)} ${d.n === 1 ? 'thing' : 'things'} learned` : d.file?.about ?? ''}</em>
                 </span>
               </button>
-              <button type="button" className="ib sm sc-doc-x" aria-label={`Take ${d.name} out`} data-tip="Take it out" onClick={() => onRemoveDoc(d)}><Icon name={'trash' as IconName} size={16} /></button>
+              <button type="button" className="ib sm sc-doc-x" aria-label={`Remove ${d.name}`} data-tip="Remove" onClick={() => onRemoveDoc(d)}><Icon name={'trash' as IconName} size={16} /></button>
             </div>
           ))}
         </div>
@@ -165,16 +165,16 @@ export function Sources({ s, level, all, q, reading, onUpload, onList, onInt, on
       </section>
 
       {ints.length > 0 && (
-        <section className="sc-sec" aria-label="Connected to the organization">
-          <h3>Connected to the organization<span>{INTEGRATIONS.filter((i) => isConnected(s, i.id)).length} of {INTEGRATIONS.length}</span></h3>
+        <section className="sc-sec" aria-label="Integrations">
+          <h3>Integrations<span>{INTEGRATIONS.filter((i) => isConnected(s, i.id)).length} of {INTEGRATIONS.length} connected</span></h3>
           {lead.length > 0 && <div className="sc-lead">{lead.map(big)}</div>}
           {rest.length > 0 && <div className="sc-rest">{rest.map(small)}</div>}
         </section>
       )}
 
       {!needle && (
-        <section className="sc-sec" aria-label="Picked up as you work">
-          <h3>Picked up as you work</h3>
+        <section className="sc-sec" aria-label="From your work">
+          <h3>From your work</h3>
           <div className="sc-auto">
             {KINDS.filter((k) => k.id === 'comments' || k.id === 'renders' || k.id === 'talks').map((k) => {
               const flag = `src:${here}:${k.id}`;
@@ -184,7 +184,7 @@ export function Sources({ s, level, all, q, reading, onUpload, onList, onInt, on
                   <span className="sc-int-m"><Icon name={k.icon} size={18} /></span>
                   <button type="button" className="sc-int-b" onClick={() => onList({ origin: k.id })} disabled={!on}>
                     <b>{k.id === 'talks' ? 'Conversations with AVA' : k.id === 'comments' ? 'Comments on renders' : 'Renders'}</b>
-                    <span>{on ? `${num(count(k.id))} things` : 'Not kept in mind here'}</span>
+                    <span>{on ? `${num(count(k.id))} things` : 'Off here'}</span>
                   </button>
                   <Switch checked={on} onChange={(v) => actions.toggleContextOff(orgKey, flag, !v)} label={`Learn from ${k.name.toLowerCase()}`} />
                 </div>
@@ -252,7 +252,7 @@ export function IntegrationPane({ s, id, level, all, onList, onUse }: {
       <header className="ip-h">
         <span className="ip-m"><IntegrationMark id={id} size={30} /></span>
         <div className="ip-hb">
-          <h3>{i.name}<span className="sc-live" data-paused={paused || undefined}>{paused ? 'Paused' : 'Reading'}</span></h3>
+          <h3>{i.name}<span className="sc-live" data-paused={paused || undefined}>{paused ? 'Paused' : 'Connected'}</span></h3>
           <span>{c.account} · connected by {sel.person(s, c.by).name}, {new Date(c.at).toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
         </div>
         <button type="button" className="btn sm" onClick={() => onList({ origin: id })}>{num(n())} things</button>
@@ -278,7 +278,7 @@ export function IntegrationPane({ s, id, level, all, onList, onUse }: {
                   <span>{on ? `${num(n(place))} things` : 'Not read'}</span>
                 </button>
                 <Menu
-                  trigger={(props) => <button type="button" className="ip-to" data-tip="Where what it says is kept" {...props}><Icon name={'arrowRight' as IconName} size={13} /><span>{toName(place)}</span><Icon name={'chevronDown' as IconName} size={14} /></button>}
+                  trigger={(props) => <button type="button" className="ip-to" data-tip="Applies to" {...props}><Icon name={'arrowRight' as IconName} size={13} /><span>{toName(place)}</span><Icon name={'chevronDown' as IconName} size={14} /></button>}
                   width={260} align="end" items={targets(place)}
                 />
                 <Switch checked={on} onChange={(v) => actions.toggleContextOff(orgKey, `ch:${id}:${place}`, !v)} label={`Read ${place}`} />
@@ -290,7 +290,7 @@ export function IntegrationPane({ s, id, level, all, onList, onUse }: {
         <div className="ip-feed" aria-label={`Latest in ${at}`}>
           <div className="ip-feed-h">
             <b>{at}</b>
-            <button type="button" className="btn sm ink" onClick={() => onUse(sourceId(id, at))} data-tip="Take it into the console"><Icon name={'arrowUp' as IconName} size={14} />Use with AVA</button>
+            <button type="button" className="btn sm ink" onClick={() => onUse(sourceId(id, at))} data-tip="Start a chat with this source attached"><Icon name={'arrowUp' as IconName} size={14} />Use with AVA</button>
           </div>
           {isAds(id) ? (
             <div className="ip-ads">
@@ -324,8 +324,8 @@ export function IntegrationPane({ s, id, level, all, onList, onUse }: {
       </div>
 
       {kept.length > 0 && (
-        <section className="ip-kept" aria-label={`Kept from ${at}`}>
-          <h4>Kept from {at}<button type="button" className="ov-more" onClick={() => onList({ origin: id })}>All {num(n(at))}<Icon name={'chevronRight' as IconName} size={14} /></button></h4>
+        <section className="ip-kept" aria-label={`Learned from ${at}`}>
+          <h4>Learned from {at}<button type="button" className="ov-more" onClick={() => onList({ origin: id })}>All {num(n(at))}<Icon name={'chevronRight' as IconName} size={14} /></button></h4>
           {kept.map((f) => <p key={f.id}>{f.text}{f.src.who && <span>{sel.person(s, f.src.who).short}</span>}</p>)}
         </section>
       )}

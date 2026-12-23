@@ -131,8 +131,8 @@
   justify-items: center;
   gap: 10px;
   padding: 20px 18px;
-  border: 1.5px dashed var(--line-2);
-  background: transparent;
+  border: 0;
+  background: rgb(255 255 255 / .035);
   color: var(--mute);
   box-shadow: none;
   text-align: center;
@@ -208,8 +208,8 @@
 .fm-pv-b { display: grid; gap: 20px; align-content: start; min-width: 0; padding-top: 4px; }
 .fm-pv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; color: var(--mute); }
 .fm-pv-d { font-size: 16px; line-height: 1.5; color: var(--ink-2); max-width: 46ch; }
-.fm-pv-dl { display: grid; gap: 0; margin: 0; border-top: 1px solid var(--line); }
-.fm-pv-dl > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--line); }
+.fm-pv-dl { display: grid; gap: 0; margin: 0; }
+.fm-pv-dl > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 38px; }
 .fm-pv-dl dt { font-size: 13px; color: var(--mute); }
 .fm-pv-dl dd { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; font-size: 14px; color: var(--ink-2); }
 .fm-pv-src { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--ink); font-weight: 500; }

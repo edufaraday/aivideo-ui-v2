@@ -260,7 +260,7 @@ export function Editor({ project: p, floor }: { project: Project; /** where the 
     // the frame shows what was just placed
     const first = findClip(c, last);
     if (!where && first && (clock.t < first.clip.start || clock.t >= endOf(first.clip))) clock.seek(first.clip.start);
-    if (!quiet) toast(`${names.length === 1 ? `“${names[0]}”` : `${names.length} things`} added at ${fmtTime(at0)}`, { action: { label: 'Undo', run: undo } });
+    if (!quiet) toast(`${names.length === 1 ? `“${names[0]}”` : `${names.length} items`} added at ${fmtTime(at0)}`, { action: { label: 'Undo', run: undo } });
     unknown.forEach((u) => {
       void lengthOf(u.src, u.kind).then((d) => {
         if (!d || live.current.tlId !== id) return;

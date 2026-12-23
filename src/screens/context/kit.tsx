@@ -56,7 +56,7 @@ export function sourceTitle(s: State, f: Pick<Fact, 'origin' | 'src'>): string {
 }
 
 const VERB: Record<Change['kind'], string> = {
-  added: 'added', changed: 'changed', removed: 'removed', restored: 'put back', document: 'gave', forgot: 'took out', connected: 'connected', disconnected: 'disconnected',
+  added: 'added', changed: 'changed', removed: 'removed', restored: 'restored', document: 'uploaded', forgot: 'removed', connected: 'connected', disconnected: 'disconnected',
 };
 const FROM: Partial<Record<string, string>> = { comments: 'in a comment', renders: 'from a render', talks: 'in a conversation', docs: 'from a document' };
 /** who did what, as a short line: "Laura in a comment", "Mark changed", "Eduardo gave Brand book 2026.pdf" */
@@ -72,7 +72,7 @@ export function ChangeRow({ s, c, here, onOpen, action }: { s: State; c: Change;
   const away = here !== undefined && c.key !== here;
   const body = c.kind === 'changed' && c.before && c.text
     ? <p className="ch-t">{diffWords(c.before, c.text).map((x, i) => (x.k === 'same' ? x.t : x.k === 'del' ? <del key={i}>{x.t}</del> : <ins key={i}>{x.t}</ins>))}</p>
-    : c.kind === 'document' || c.kind === 'forgot' ? <p className="ch-t"><b>{c.name}</b>{c.n ? <span>{num(c.n)} {c.n === 1 ? 'thing' : 'things'} {c.kind === 'document' ? 'kept from it' : 'went with it'}</span> : null}</p>
+    : c.kind === 'document' || c.kind === 'forgot' ? <p className="ch-t"><b>{c.name}</b>{c.n ? <span>{num(c.n)} {c.n === 1 ? 'thing' : 'things'} {c.kind === 'document' ? 'learned from it' : 'removed with it'}</span> : null}</p>
     : c.kind === 'connected' || c.kind === 'disconnected' ? <p className="ch-t"><b>{c.name}</b>{c.n && c.kind === 'connected' ? <span>{num(c.n)} things since</span> : null}</p>
     : <p className={`ch-t${c.kind === 'removed' ? ' is-gone' : ''}`}>{c.text}</p>;
   const Tag = onOpen ? 'button' : 'div';

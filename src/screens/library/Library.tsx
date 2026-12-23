@@ -16,7 +16,7 @@ import { stopAudio } from './audio';
 import { kindWord, lsGet, lsSet, matches, PHONE, reducedMotion, things, useMedia, useToastShown } from './bits';
 import { LibraryCanvas, type LibCanvasApi } from './Canvas';
 import { LibrarySwitcher, SearchBox } from './Chrome';
-import { ACCENTS, CreateSheet, draftHasContent, draftParts, newDraft, type Draft, type DraftPatch } from './Create';
+import { ACCENTS, CreateSheet, draftHasContent, draftParts, newDraft, type Draft, type DraftPatch, voiceOf } from './Create';
 import { DeleteLibraryDialog, KindDialog, NewLibraryDialog, RenameLibraryDialog, type Start } from './Dialogs';
 import { InspectorBody } from './Inspector';
 import {
@@ -463,7 +463,7 @@ export function Library({ kind, itemId, libraryId, lead, views }: {
     const secIds = new Set(ids.map((id) => sel.libraryItem(st, id)?.sectionId));
     const one = secIds.size === 1 ? sel.libraryById(st, l.id)?.sections.find((x) => secIds.has(x.id)) : undefined;
     const where = one?.title ?? l.name;
-    toast(rows.length === 1 ? `Added ${rows[0].intake.name} to ${where}` : `Added ${rows.length} things to ${where}`, {
+    toast(rows.length === 1 ? `Added ${rows[0].intake.name} to ${where}` : `Added ${rows.length} items to ${where}`, {
       action: { label: 'Undo', run: () => ids.forEach((id) => actions.deleteLibraryItem(id)) },
     });
     reveal(ids);
@@ -581,13 +581,7 @@ export function Library({ kind, itemId, libraryId, lead, views }: {
     const know = d.prompt.trim();
     let id: string;
     if (d.kind === 'voice') {
-      id = actions.addLibraryItem({
-        kind: 'voice', name, ...place,
-        description: know,
-        // DEMO ONLY: with no sample dropped, the voice "speaks" with the closest sample
-        audio: parts.audio ?? voiceSampleFor(`${d.name} ${d.prompt}`),
-        voice: { accent: ACCENTS[0], settings: { stability: 0.6, style: 0.3, speed: 1 }, takes: [] },
-      });
+      id = actions.addLibraryItem({ kind: 'voice', ...place, ...voiceOf(d) });
     } else if (d.kind === 'skill') {
       const text = [d.prompt.trim(), ...parts.texts].filter(Boolean).join('\n\n');
       const body = text || `# ${name}\n`;
@@ -1028,13 +1022,13 @@ function SuggestCard({ batch, target, docked, toastOn, trayOn, phone, onKind, on
             <span className="lb-sg-name ellipsis">{one.intake.name}</span>
             <div className="lb-sg-row">
               <KindSelect row={one} onKind={onKind} />
-              <button ref={keepRef} type="button" className="btn sm lb-ava-btn" onClick={onKeep}>Keep</button>
+              <button ref={keepRef} type="button" className="btn sm lb-ava-btn" onClick={onKeep}>Add</button>
             </div>
           </div>
         </div>
       ) : (
         <>
-          <p className="lb-sg-q lb-sg-lead">AVA sorted {batch.rows.length} things{target ? ` for ${target}` : ''}. Change any kind, then keep them.</p>
+          <p className="lb-sg-q lb-sg-lead">AVA sorted {batch.rows.length} items{target ? ` for ${target}` : ''}. Change any kind, then add them.</p>
           <ul className="lb-sg-list" data-wheel="">
             {batch.rows.map((r) => (
               <li key={r.intake.key}>
@@ -1046,7 +1040,7 @@ function SuggestCard({ batch, target, docked, toastOn, trayOn, phone, onKind, on
           </ul>
           <div className="lb-sg-f">
             <button type="button" className="btn ghost sm" onClick={onDiscard}>Don’t add</button>
-            <button ref={keepRef} type="button" className="btn sm lb-ava-btn" onClick={onKeep}>Keep all</button>
+            <button ref={keepRef} type="button" className="btn sm lb-ava-btn" onClick={onKeep}>Add all</button>
           </div>
         </>
       )}

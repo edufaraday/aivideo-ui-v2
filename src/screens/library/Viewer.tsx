@@ -21,8 +21,8 @@ import { BigSwatches, SkillEditor, Specimens, Tags, VoiceStudio } from './Inspec
 import { fromFiles, isSessionItem } from './intake';
 import { kindsFor, sectionOf } from './model';
 import { Img, LiveWave, PlayButton } from './Tiles';
-import { skillOf } from '@/screens/home/skills';
-import { SkillPicture, SkillPlayer } from '@/screens/home/SkillShelf';
+import { ratioValue, skillOf } from '@/screens/home/skills';
+import { SkillPicture, SkillPlayer } from '@/screens/home/SkillPanel';
 import './viewer.css';
 
 type MenuItems = Parameters<typeof Menu>[0]['items'];
@@ -242,7 +242,7 @@ export function ItemViewer({ item, siblings, onStep, onClose, onAskAva, onMoveKi
         ) : kind === 'skill' ? (
           <div className={`lv-tools${run ? ' lv-skill' : ''}`} key={item.id}>
             {run ? (
-              <div className="lv-sk" data-kind={run.show.kind}>
+              <div className="lv-sk" data-kind={run.show.kind} data-wide={run.show.kind === 'video' && ratioValue(run.show.ratio) >= 1 ? '' : undefined} style={{ '--ar': ratioValue(run.show.ratio) } as CSSProperties}>
                 <div className="lv-sk-pic">{run.show.kind === 'video' ? <SkillPlayer show={run.show} /> : <SkillPicture sk={run} play big />}</div>
                 {studio ? <button type="button" className="btn pri lv-sk-use" onClick={() => navigate(`${routes.home()}?skill=${item.id}`)}>Use</button> : null}
               </div>

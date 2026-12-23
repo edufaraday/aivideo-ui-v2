@@ -101,8 +101,8 @@ export function PickBar() {
   const mine = list('mine');
   const renders = items.every((i) => i.renderId);
   return createPortal(
-    <div className="lf-pickbar" role="toolbar" aria-label="What is selected">
-      <button type="button" className="ib sm" onClick={() => pick.clear()} aria-label="Let go of the selection" title="Let go (Esc)"><Icon name="close" /></button>
+    <div className="lf-pickbar" role="toolbar" aria-label="Selection">
+      <button type="button" className="ib sm" onClick={() => pick.clear()} aria-label="Clear the selection" title="Clear selection (Esc)"><Icon name="close" /></button>
       <b>{items.length} selected</b>
       <span className="lf-pickbar-sep" aria-hidden="true" />
       {team.length || mine.length ? (

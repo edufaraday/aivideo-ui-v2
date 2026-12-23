@@ -1,11 +1,9 @@
-/* What a conversation holds, read from the conversation itself.
-
-   Three readings of one thread, and nothing is kept twice:
-   - in mind: the things AVA holds while it answers here, each with the room it takes in the window (what the
-     organization knows, the place the conversation was started in, what was connected, what was shared, and the
-     conversation so far; an old stretch that was put in fewer words is its own, smaller thing);
-   - made: everything an answer produced (footage, pictures, writing, numbers, cuts), in the order it was made;
-   - stretches: the conversation's chapters. A long pause starts a new one, named by the line that opened it. */
+/* What a conversation holds, read from the conversation itself. Nothing is kept twice:
+   - chat context: the things AVA reads while it answers here, each with the room it takes in the window (what the
+     organization knows, the place the chat was started in, what was added, what was shared, and the chat so far;
+     an old part that was summarized is its own, smaller thing);
+   - outputs: everything an answer produced (footage, pictures, writing, numbers, cuts), in the order it was made;
+   - files: everything the person brought. */
 import { sel } from '@/data/store';
 import type { AvaMessage, AvaRef, Ref, State, Talk } from '@/data/types';
 import { refInfo, type RefInfo } from '@/data/refs';
@@ -22,7 +20,7 @@ export interface MindItem {
   key: string;
   kind: MindKind;
   name: string;
-  /** what it is, in a few words */
+  /** what kind of thing it is, in a word */
   note: string;
   tokens: number;
   icon: string;
@@ -69,12 +67,12 @@ export function mindOf(s: State, talk: Talk, msgs: AvaMessage[], facts?: number)
   const items: MindItem[] = [];
   const ws = s.workspaces.find((w) => w.id === talk.workspaceId);
   const known = facts ?? factsAt(s, { kind: 'org' }).length;
-  items.push({ key: 'org', kind: 'org', name: ws?.name ?? 'The organization', note: `${known.toLocaleString('en-US')} things known`, tokens: known * 22, icon: 'sparkle', href: '/context' });
+  items.push({ key: 'org', kind: 'org', name: ws?.name ?? 'The organization', note: 'Organization', tokens: known * 22, icon: 'sparkle', href: '/context' });
   if (talk.place) {
     const lib = talk.place.kind === 'library' ? sel.libraryById(s, talk.place.id) : undefined;
     const board = talk.place.kind === 'board' ? s.boards.find((b) => b.id === talk.place!.id) : undefined;
     const name = lib?.name ?? board?.name;
-    if (name) items.push({ key: 'place', kind: 'place', name, note: 'Started here', tokens: 3000, icon: lib ? 'folder' : 'board', href: lib ? `/library/${lib.id}` : `/tasks/${board!.id}` });
+    if (name) items.push({ key: 'place', kind: 'place', name, note: lib ? 'Library' : 'Board', tokens: 3000, icon: lib ? 'folder' : 'board', href: lib ? `/library/${lib.id}` : `/tasks/${board!.id}` });
   }
   (talk.context ?? []).forEach((r) => {
     const info = refInfo(s, r);
@@ -84,13 +82,13 @@ export function mindOf(s: State, talk: Talk, msgs: AvaMessage[], facts?: number)
   const shared = sharedIn(talk, msgs);
   if (shared.length) {
     const t = shared.reduce((n, x) => n + (x.kind === 'video' ? 3400 : x.kind === 'image' ? 850 : x.kind === 'audio' ? 1800 : x.kind === 'sheet' ? 2600 : 4800), 0);
-    items.push({ key: 'shared', kind: 'shared', name: 'What you shared', note: `${shared.length} ${shared.length === 1 ? 'file' : 'files'}`, tokens: t, icon: 'attach' });
+    items.push({ key: 'shared', kind: 'shared', name: shared.length === 1 ? '1 file you shared' : `${shared.length} files you shared`, note: 'Files', tokens: t, icon: 'attach' });
   }
   // what was put in fewer words is no longer counted line by line
   const cut = talk.summary ? msgs.findIndex((m) => m.id === talk.summary!.upTo) : -1;
-  if (talk.summary && cut >= 0) items.push({ key: 'summary', kind: 'summary', name: 'The first weeks, in short', note: `${Math.round(talk.summary.was / 1000)}K put into ${Math.round(talk.summary.now / 1000)}K`, tokens: talk.summary.now, icon: 'note' });
+  if (talk.summary && cut >= 0) items.push({ key: 'summary', kind: 'summary', name: 'Earlier messages, summarized', note: 'Summary', tokens: talk.summary.now, icon: 'note' });
   const live = msgs.slice(cut + 1).reduce((n, m) => n + tokensOf(m, s) - (m.refs ?? []).reduce((k, r) => k + (r.k === 'media' ? (r.kind === 'video' ? 3400 : r.kind === 'audio' ? 1800 : 850) : 0), 0), 0);
-  if (msgs.length) items.push({ key: 'talk', kind: 'talk', name: 'This conversation', note: `${msgs.length} lines`, tokens: live, icon: 'chat' });
+  if (msgs.length) items.push({ key: 'talk', kind: 'talk', name: 'This chat', note: 'Messages', tokens: live, icon: 'chat' });
   const used = items.reduce((n, i) => n + i.tokens, 0);
   return { items, used, pct: Math.min(100, Math.round((used / WINDOW) * 100)) };
 }
@@ -178,28 +176,6 @@ export function sharedIn(talk: Talk | undefined, msgs: AvaMessage[]): Shared[] {
   });
   (talk?.files ?? []).forEach((f) => out.push({ id: f.id, msgId: f.at, at: when.get(f.at) ?? talk!.createdAt, kind: f.kind, name: f.name, src: f.src, note: f.note }));
   return out.sort((a, b) => a.at.localeCompare(b.at));
-}
-
-/* ---------- its stretches ---------- */
-
-export interface Stretch { id: string; title: string; at: string; from: number; to: number; ids: Set<string> }
-const PAUSE = 3 * 60 * 60 * 1000;
-
-export function stretchesOf(talk: Talk | undefined, msgs: AvaMessage[]): Stretch[] {
-  const out: Stretch[] = [];
-  const named = new Map((talk?.chapters ?? []).map((c) => [c.at, c.title]));
-  msgs.forEach((m, i) => {
-    const prev = msgs[i - 1];
-    const starts = named.size ? named.has(m.id) || i === 0 : !prev || Date.parse(m.createdAt) - Date.parse(prev.createdAt) > PAUSE;
-    if (starts) {
-      const line = msgs.slice(i).find((x) => x.role === 'user' && x.text.trim());
-      out.push({ id: m.id, title: named.get(m.id) ?? titleFrom((line?.text ?? '').replace(/[@/]\[([^\]]+)\]/g, '$1'), 'Untitled'), at: m.createdAt, from: i, to: i, ids: new Set() });
-    }
-    const cur = out[out.length - 1];
-    cur.to = i;
-    cur.ids.add(m.id);
-  });
-  return out;
 }
 
 /** whether a conversation has anything for its right side to show */

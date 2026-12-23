@@ -6,7 +6,7 @@
    plays, a picture is the picture, a voice is a wave that can be heard. Nothing the list already says is repeated.
    Enter takes it. With hundreds of projects and thousands of files it works the same way; only the counts grow.
    `multi` keeps it open and ticks what is chosen (the references of a generation). */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { fmtAgo, sel, useAppState } from '@/data/store';
 import { ADS, feed, INTEGRATIONS, isAds, isConnected } from '@/data/integrations';
@@ -17,8 +17,8 @@ import { REF_KINDS, refInfo, searchRefs, type RefInfo } from '@/data/refs';
 import type { RefKind, State } from '@/data/types';
 import { Icon, type IconName } from './Icon';
 import './refpicker.css';
-import { skillOf } from '@/screens/home/skills';
-import { SkillPicture } from '@/screens/home/SkillShelf';
+import { ratioValue, skillOf } from '@/screens/home/skills';
+import { SkillPicture } from '@/screens/home/SkillPanel';
 
 export type RefPickerClose = { picked?: boolean; /** closed by Backspace in an empty field */ backspace?: boolean };
 
@@ -234,7 +234,7 @@ function Preview({ s, info }: { s: State; info: RefInfo }) {
   if (run) {
     return (
       <div className="rp-pre" key={info.key}>
-        <div className="rp-pre-m is-skill" data-kind={run.show.kind}><SkillPicture sk={run} play /></div>
+        <div className="rp-pre-m is-skill" data-kind={run.show.kind} style={{ '--ar': ratioValue(run.show.ratio) } as CSSProperties}><SkillPicture sk={run} play /></div>
       </div>
     );
   }

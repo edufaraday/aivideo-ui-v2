@@ -56,7 +56,7 @@
 .sb-fold:hover { background: var(--sb-on); color: var(--ink); }
 .sb-fold:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
 .sb-sub { position: relative; }
-.sb-sub::before { content: ""; position: absolute; left: 18px; top: 3px; bottom: 3px; width: 1px; background: var(--line); }
+
 .sb-b { height: 28px; padding-left: 37px; }
 .sb-n { margin-left: auto; padding-left: 8px; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .sb-newb { color: var(--faint); }

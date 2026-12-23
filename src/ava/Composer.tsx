@@ -353,7 +353,7 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
                     ) : o.t === 'moment' ? (
                       <>
                         <span className="av-opt-ic" aria-hidden="true"><Icon name="frame" size={14} /></span>
-                        <span className="ellipsis">The moment on screen</span>
+                        <span className="ellipsis">Current frame</span>
                         <small className="tc">{fmtTime(o.time)}</small>
                       </>
                     ) : o.t === 'item' ? (

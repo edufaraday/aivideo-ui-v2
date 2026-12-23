@@ -174,7 +174,8 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
         />
         {q ? <button type="button" className="lf-search-x" onClick={() => { setQ(''); field.current?.focus(); }} aria-label="Clear the search"><Icon name="close" size={13} /></button> : <kbd aria-hidden="true">/</kbd>}
       </label>
-      {studio && kind ? <NewMenu onKind={make} label={`New ${oneWord(kind)}`} /> : null}
+      {/* on a kind's own page the button says what it makes, and makes it: no menu in between */}
+      {studio && kind ? <button type="button" className="btn ink sm lf-new" onClick={() => make(kind)}><Icon name="plus" size={15} />New {oneWord(kind)}</button> : null}
     </header>
   );
 
@@ -241,7 +242,7 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
                     label: 'Folders',
                     folder: (id) => sectionFolder(id, undefined),
                     refuse: (c) => c.what !== 'folder' || !sel.libraryById(getState(), c.id)?.sectionId,
-                    hint: () => 'Take it out of its section',
+                    hint: () => 'Remove from its section',
                   }) : null)}
                 >
                   <h2 className="lf-h">Folders{loose.length ? <span className="n">{loose.length}</span> : null}</h2>

@@ -178,7 +178,7 @@ export function planEdit(comp: Composition, ask: EditAsk): EditPlan | EditMiss {
     if (/\b(?:replace|swap|instead)\b/.test(L)) {
       const { clip } = targetClip(comp, ask);
       const old = clip ?? (ask.playhead !== undefined ? clipAt(main, ask.playhead) : undefined);
-      if (!old) return { miss: 'Which clip should it replace? Point at the moment, or name the clip.' };
+      if (!old) return { miss: 'Which clip should it replace? Pick the time on the timeline, or name the clip.' };
       const dur = m.kind === 'video' && m.duration ? Math.min(old.dur, m.duration) : old.dur;
       let after = patchClip(comp, old.id, { kind: m.kind === 'image' ? 'image' : 'video', src: m.src, poster: still, label: short, in: 0, max: m.kind === 'video' ? m.duration : undefined, dur: r2(dur), mute: true });
       if (dur < old.dur - 0.05) after = cutRange(after, old.start + dur, endOf(old));
@@ -206,7 +206,7 @@ export function planEdit(comp: Composition, ask: EditAsk): EditPlan | EditMiss {
   if (/\bsplit\b/.test(L)) {
     const at = placeOf(comp, ask) ?? ask.playhead;
     const clip = at !== undefined ? clipAt(main, at) : undefined;
-    if (at === undefined || !clip) return { miss: 'Where should I split? Point at the moment, or give a time like 0:14.' };
+    if (at === undefined || !clip) return { miss: 'Where should I split? Pick the time on the timeline, or give one like 0:14.' };
     const after = splitClip(comp, clip.id, at);
     if (after === comp) return { miss: `${fmtTime(at)} is right at the edge of ${nameOf(clip)}, so there is nothing to split there.` };
     return { doing: `Splitting ${nameOf(clip)}`, did: `Split ${nameOf(clip)} at ${fmtTime(at)}`, what: `Split at ${fmtTime(at)}`, say: `${nameOf(clip)} is two clips now, cut at ${fmtTime(at)}. Nothing moved.`, after, from: at, to: at + 2 };
@@ -252,5 +252,5 @@ export function planEdit(comp: Composition, ask: EditAsk): EditPlan | EditMiss {
     return { doing: `Trimming ${label}`, did: `Trimmed ${label} by ${secs(d)}`, what: `${c.label}, ${secs(d)} shorter`, say: `Taken from its ${front ? 'start' : 'end'}: ${label} runs ${secs(c.dur - d)} instead of ${secs(c.dur)}. The sound was cut with it.`, after, from: front ? c.start : endOf(c) - d, to: front ? c.start : endOf(c) - d };
   }
 
-  return { miss: 'I can trim or remove a clip, cut a stretch, close the gaps, split at a moment, add a title, and put footage you point at into the cut. Which one?', suggestions: ask1 };
+  return { miss: 'I can trim or remove a clip, cut a section, close the gaps, split at a time, add a title, and put footage you point at into the cut. Which one?', suggestions: ask1 };
 }

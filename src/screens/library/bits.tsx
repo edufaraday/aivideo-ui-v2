@@ -37,8 +37,8 @@ export function matches(item: LibraryItem, q: string): boolean {
   return item.name.toLowerCase().includes(t) || item.description.toLowerCase().includes(t) || item.tags.some((x) => x.toLowerCase().includes(t));
 }
 
-/** "1 thing", "24 things" */
-export const things = (n: number) => `${n} ${n === 1 ? 'thing' : 'things'}`;
+/** "1 item", "24 items" */
+export const things = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
 
 /* ---------- environment ---------- */
 export const PHONE = '(max-width: 760px)';

@@ -25,7 +25,7 @@ import { Doors } from './Doors';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { actions, fmtDue, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
-import type { LibraryItem, Ref } from '@/data/types';
+import type { Aspect, LibraryItem, Ref } from '@/data/types';
 import { navigate, routes } from '@/app/router';
 import { viewPath, type ProjectView } from '@/app/open';
 import { Icon, type IconName } from '@/ui/Icon';
@@ -42,13 +42,15 @@ import { analyze } from '@/flow/intent';
 import { avaSend } from '@/ava/engine';
 import { titleFrom, wantsProject, type Intent } from './intents';
 import { pageFrom, withLibrary, withRefs } from './assign';
-import { matchSkills, runSkills, type RunSkill, type SkillShow } from './skills';
-import { SkillShelf, SkillStage } from './SkillShelf';
+import { NO_TUNE, matchSkills, runSkills, skillThumb, subjectOf, tuned, type RunSkill, type SkillTune } from './skills';
+import { SkillPanel } from './SkillPanel';
 import { DEST, DestGlyph, HandGlyph, KeyGlyph, SkillGlyph, type Dest } from './glyphs';
 
 type Attached = { id: string; name: string; type: string; file?: File; /** a picture of itself, for the tray: an image or a clip */ url?: string };
 type Mark = { start: number; end: number; c: 'r' | 'w' | 'k' };
 
+/** the formats a run can ask a project for */
+const FORMATS: Aspect[] = ['9:16', '16:9', '1:1', '4:5', '3:4', '4:3'];
 const DRAFT_KEY = 'aivideo.home.draft';
 const LINE = 28; // px, matches .hm-ta line-height
 const MAX_LINES = 5;
@@ -109,8 +111,8 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     // the Library's "Use" opens Home with the skill already taken (/?skill=<id>)
     try { return new URLSearchParams(window.location.search).get('skill'); } catch { return null; }
   });
-  /** where the card of the skill that was taken stood, so its picture grows from there */
-  const [peek, setPeek] = useState<DOMRect | null>(null);
+  /** how this run differs from the skill as written: a format, a length, parts left out */
+  const [tune, setTune] = useState<SkillTune>(NO_TUNE);
   const [dropping, setDropping] = useState(false);
   const [at, setAt] = useState<AtState | null>(null);
   const [sug, setSug] = useState(-1);
@@ -144,6 +146,17 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   // words, or material alone, or a skill that was taken: any of them is enough to begin
   const canSend = body.length > 0 || files.length > 0 || !!skill;
   const lit = focused || !!picker;
+  // while such a menu holds the caret, a press anywhere else puts the light out as a blur would have
+  useEffect(() => {
+    if (!focused) return;
+    const away = (e: PointerEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (conRef.current?.contains(t) || t?.closest?.('.menu')) return;
+      if (!conRef.current?.contains(document.activeElement)) setFocused(false);
+    };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [focused]);
   const busy = lit || canSend || refs.length > 0;
 
   useEffect(() => { onBusy(busy); }, [busy, onBusy]);
@@ -292,7 +305,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     const p = picker;
     // a skill that can be run is taken, not attached: the picker closes on the skill, large
     const asSkill = info.ref.kind === 'thing' ? skills.find((k) => k.id === info.ref.id) : undefined;
-    if (asSkill) { setPicker(null); takeSkill(asSkill, null, true); return; }
+    if (asSkill) { setPicker(null); takeSkill(asSkill, true); return; }
     if (keys.includes(info.key)) { setRefs((r) => r.filter((x) => refKey(x) !== info.key)); return; }
     setRefs((r) => [...r, info.ref]);
     if (!p) return;
@@ -336,7 +349,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const team = useMemo(() => s.people.filter((x) => x.org === 'studio' && x.id !== me.id && x.id !== 'claude' && x.id !== 'ava'), [s.people, me.id]);
   const atOptions = useMemo<AtOption[]>(() => {
     if (!at) return [];
-    return team.filter((x) => atMatch(at.query, x.name)).map((x) => ({ id: x.id, label: x.short, hint: x.title, person: x, group: 'Give it to' }));
+    return team.filter((x) => atMatch(at.query, x.name)).map((x) => ({ id: x.id, label: x.short, hint: x.title, person: x, group: 'Assign to' }));
   }, [at, team]);
   const pickAt = (o: AtOption) => {
     if (!at) return;
@@ -383,34 +396,31 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   }, [read, skill]);
 
   /* ---------- skills: what the console offers when it is entered ---------- */
-  // every skill while nothing has been said; a few typed words narrow them (and a sentence is left alone)
-  const shown = useMemo(() => (skill ? [] : matchSkills(skills, body)), [skill, skills, body]);
+  // every skill while nothing has been said; a few typed words narrow them (and a sentence is left alone).
+  // Once one is taken the words are its brief, not a search: the list shows them all, so another is one press away
+  const shown = useMemo(() => matchSkills(skills, skill ? '' : body), [skill, skills, body]);
   const offering = lit && !picker && !at && !locked && !skill && !files.length && !refs.length && shown.length > 0;
+  const paneled = offering || (!!skill && lit && !picker && !at && !locked);
+  /** the run as it stands: what was chosen by hand, then what the words in the field ask for, then the skill as written */
+  const run = useMemo(() => (skill ? tuned(skill.show, tune, body) : null), [skill, tune, body]);
   useEffect(() => { if (!offering) setSug(-1); }, [offering]);
   useEffect(() => { setSug((i) => (i >= shown.length ? -1 : i)); }, [shown.length]);
-  // A press takes it and shows it large. Nothing runs on the press, not even a skill that needs nothing: looking
-  // closer and running are one place, and Enter (or Run) is what runs it.
-  const takeSkill = (sk: RunSkill, from: DOMRect | null = null, keep = false) => {
-    // the words that found it on the shelf were a search, not a brief (from the picker, the sentence stays)
-    if (!keep) setText('');
+  // A press takes it: it lies on the tray and the panel shows it. Nothing runs on the press, not even a skill that
+  // needs nothing: it can still be changed first, and Enter is what runs it.
+  const takeSkill = (sk: RunSkill, keep = false) => {
+    // the words that found it in the list were a search, not a brief (from the picker, the sentence stays)
+    if (!keep && !skill) setText('');
     beat();
-    setPeek(from);
+    setTune(NO_TUNE);
     setSkillId(sk.id);
-    focusInput(keep ? undefined : 0);
+    setSug(-1);
+    focusInput(keep || skill ? undefined : 0);
   };
-  // what was put on the tray to try it on leaves with it
-  const leaveSkill = () => {
-    const tried = (skill?.show.tries ?? []).flatMap((x) => (x.ref ? [refKey(x.ref)] : []));
-    if (tried.length) setRefs((r) => r.filter((x) => !tried.includes(refKey(x))));
-    setPeek(null); setSkillId(null); focusInput();
-  };
-  /** something to run it on: a press puts it on the tray, another takes it off */
-  const tryWith = (t: SkillShow['tries'][number]) => {
-    if (t.ref) {
-      const k = refKey(t.ref);
-      setRefs((r) => (r.some((x) => refKey(x) === k) ? r.filter((x) => refKey(x) !== k) : [...r, t.ref!]));
-    }
-    if (t.text) setText(t.text);
+  const leaveSkill = () => { setTune(NO_TUNE); setSkillId(null); focusInput(); };
+  /** a format, a length or a part changed by hand: the skill is taken with it */
+  const tuneSkill = (sk: RunSkill, change: Partial<SkillTune>) => {
+    if (skill?.id !== sk.id) { takeSkill(sk); setTune({ ...NO_TUNE, ...change }); return; }
+    setTune((t) => ({ ...t, ...change }));
     beat();
     focusInput();
   };
@@ -433,23 +443,15 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) return;
     if (atKey(e, at, atOptions, setAt, pickAt)) return;
-    // the shelf lies sideways under the field: Down steps onto it, Left and Right walk it, Up comes back
-    if (offering && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    // the list of skills lies under the field: Down steps into it and walks it, Up walks back and returns to the field
+    if (offering && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && (e.key === 'ArrowDown' || sug >= 0)) {
       e.preventDefault();
-      setSug((i) => (e.key === 'ArrowUp' ? -1 : i < 0 ? 0 : (i + 1) % shown.length));
-      return;
-    }
-    if (offering && sug >= 0 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
-      e.preventDefault();
-      setSug((i) => Math.max(0, Math.min(shown.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1))));
+      setSug((i) => (e.key === 'ArrowUp' ? i - 1 : Math.min(shown.length - 1, i + 1)));
       return;
     }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      if (offering && sug >= 0 && shown[sug]) {
-        takeSkill(shown[sug], conRef.current?.querySelector(`.sk-card[data-i="${sug}"] .sk-card-m`)?.getBoundingClientRect() ?? null);
-        return;
-      }
+      if (offering && sug >= 0 && shown[sug]) { takeSkill(shown[sug]); return; }
       // motion lab: hold Option to watch the flow at quarter speed
       void submit(e.altKey ? { slow: 4 } : undefined);
       return;
@@ -547,18 +549,26 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     const st = getState();
     const things = infos.filter((i) => i.ref.kind === 'thing').map((i) => sel.libraryItem(st, i.ref.id)).filter((i): i is LibraryItem => !!i);
     const others = infos.filter((i) => i.ref.kind !== 'thing');
-    const made = withRefs(withLibrary(pageFrom(st, given, files, sk.title(given)), things), others.map((i) => ({ name: i.name, link: refLink(i) })));
-    const title = sk.title(given);
+    // the project is named after what it is about, not after how it was asked for ("…, 30 seconds, no offer")
+    const title = sk.title(subjectOf(sk.show, given));
+    const made = withRefs(withLibrary(pageFrom(st, given, files, title), things), others.map((i) => ({ name: i.name, link: refLink(i) })));
     const withSkill: Ref[] = [{ kind: 'thing', id: sk.id }, ...refs.filter((r) => !(r.kind === 'thing' && r.id === sk.id))];
-    const brief = [`Made with the skill ${sk.full}.`, given, files.length ? `Files: ${files.map((f) => f.name).join(', ')}.` : ''].filter(Boolean).join('\n\n');
+    // the skill is where it starts, not all it does: what was changed for this run goes with it, and AVA says so
+    const now = tuned(sk.show, tune, given);
+    const changes = now.changed.length ? `For this run: ${now.changed.join(', ')}.` : '';
+    const brief = [`Made with the skill ${sk.full}.`, changes, given, files.length ? `Files: ${files.map((f) => f.name).join(', ')}.` : ''].filter(Boolean).join('\n\n');
     const prompt = given ? `/${sk.full} ${given}` : `/${sk.full}`;
     const blocks = made.blocks.length ? made.blocks : undefined;
+    const first = sk.opening(given);
+    const opening = changes ? { ...first, reply: `${first.reply}\n${changes}` } : first;
+    const aspect = sk.show.kind === 'page' ? undefined : FORMATS.find((a) => a === now.ratio);
     const started = startFlow({
-      prompt, files, view: sk.view, title, brief, blocks, members: made.members, refs: withSkill, opening: sk.opening(given),
+      prompt, files, view: sk.view, title, brief, blocks, members: made.members, refs: withSkill, opening,
+      heroIntent: aspect ? { aspect, canvas: sk.view === 'canvas' } : undefined,
       onSettle: () => writeLS(DRAFT_KEY, null),
     });
     if (started) return;
-    const id = actions.createProject({ title, kind: 'ad', brief, canvas: sk.view === 'canvas', blocks, members: made.members, refs: withSkill });
+    const id = actions.createProject({ title, kind: 'ad', aspect, brief, canvas: sk.view === 'canvas', blocks, members: made.members, refs: withSkill });
     reset();
     navigate(viewPath(id, sk.view));
   }
@@ -593,7 +603,8 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   }, []);
 
   // what the empty field says: one idea after another, and while something is carried over the page, where it goes
-  const ph = dropping ? 'Drop it anywhere' : skill ? skill.needs ?? 'Press Enter to run it' : intent.placeholder(s);
+  // a skill that was taken asks for the one thing it needs, and for whatever should be different this time
+  const ph = dropping ? 'Drop it anywhere' : skill ? (skill.needs ? `${skill.needs}, and anything you want different` : 'Anything you want different? Enter runs it') : intent.placeholder(s);
   const [line, setLine] = useState<{ now: string; was?: string }>({ now: ph });
   useEffect(() => { setLine((l) => (l.now === ph ? l : { now: ph, was: l.now })); }, [ph]);
 
@@ -613,9 +624,13 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
       data-live={canSend || onTray > 0 || undefined}
       data-drop={dropping || undefined}
       data-dest={dest ?? undefined}
-      // the shelf and the stage belong to the console: the light stays on while the caret or a press is in any of them
+      // the panel of skills belongs to the console: the light stays on while the caret or a press is in either
       onFocus={(e) => { if (e.currentTarget.contains(e.target as Node)) setFocused(true); }}
-      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
+      onBlur={(e) => {
+        // a menu opened from the panel is drawn outside the console and takes the caret: the light stays on
+        const to = e.relatedTarget as HTMLElement | null;
+        if (!e.currentTarget.contains(to) && !to?.closest?.('.menu')) setFocused(false);
+      }}
     >
       {/* the light: behind the slab, and under it on the floor */}
       <span ref={auraRef} className="hm-aura" aria-hidden="true" />
@@ -639,12 +654,10 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
         <i className="hm-clip" aria-hidden="true">{ignite.n ? <i key={ignite.n} className="hm-ignite" style={{ left: `${ignite.x * 100}%`, top: `${ignite.y * 100}%` } as CSSProperties} /> : null}</i>
 
         {onTray ? (
-          <ul className="hm-tray" aria-label="On the table">
+          <ul className="hm-tray" aria-label="Attached">
             {skill ? (
               <li className="hm-card is-skill" data-tip={skill.makes}>
-                <span className="hm-card-m">{skill.show.poster ?? skill.show.frames?.[0]?.image
-                  ? <img src={skill.show.poster ?? skill.show.frames?.[0]?.image} alt="" draggable={false} />
-                  : <SkillGlyph id={skill.mark} />}</span>
+                <span className="hm-card-m">{skillThumb(skill.show) ? <img src={skillThumb(skill.show)} alt="" draggable={false} /> : <SkillGlyph id={skill.mark} />}</span>
                 <span className="hm-card-t"><b className="ellipsis">{skill.name}</b><span>Skill{skill.version ? ` ${skill.version}` : ''}</span></span>
                 <button type="button" className="hm-card-x" aria-label={`Remove ${skill.name}`} onClick={leaveSkill}><Icon name="close" size={11} /></button>
               </li>
@@ -714,7 +727,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
               <button type="button" className="hm-tool hm-ref" disabled={locked} aria-haspopup="dialog" aria-expanded={!!picker} onPointerDown={(e) => e.preventDefault()} onClick={() => (picker ? closePicker({}) : openPicker())} aria-label="Reference a project, a board, the Library or a connected source" data-tip="A project, the Library, a Slack channel  /">
                 <KeyGlyph k="/" /><span>Reference</span>
               </button>
-              <button type="button" className="hm-tool hm-who" disabled={locked} onPointerDown={(e) => e.preventDefault()} onClick={typeAt} aria-label="Give it to someone" data-tip="Give it to someone  @">
+              <button type="button" className="hm-tool hm-who" disabled={locked} onPointerDown={(e) => e.preventDefault()} onClick={typeAt} aria-label="Assign to someone" data-tip="Assign to someone  @">
                 <KeyGlyph k="@" /><span>Assign</span>
               </button>
             </>
@@ -760,10 +773,12 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
 
       {picker ? <RefPicker anchor={formRef.current} width={formRef.current?.offsetWidth} picked={keys} onPick={pickRef} onClose={closePicker} /> : null}
 
-      {/* skills, as what they make: the shelf while nothing has been said, the stage once one is taken */}
-      {offering ? <SkillShelf skills={shown} index={sug} onIndex={setSug} onTake={takeSkill} /> : null}
-      {skill && lit && !picker && !at && !locked ? (
-        <SkillStage key={skill.id} sk={skill} from={peek} tried={keys} canRun={!flowBusy()} onBack={leaveSkill} onTry={tryWith} onRun={() => { void submit(); }} />
+      {/* skills, as what they make: every one by name, and beside them the one in hand, open to change */}
+      {paneled ? (
+        <SkillPanel
+          skills={shown} index={sug} taken={skill} tune={run ?? NO_TUNE}
+          onIndex={setSug} onTake={(sk) => takeSkill(sk)} onLeave={leaveSkill} onTune={tuneSkill}
+        />
       ) : null}
     </div>
 

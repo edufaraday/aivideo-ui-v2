@@ -59,18 +59,21 @@
 .ptb-ver .mute { font-weight: 500; }
 
 /* the three frames: paper, wall, screen. The one you are in is lit and named; the others wait, dimmed. */
-.ptb-tabs { display: flex; align-items: center; gap: 4px; }
+.ptb-tabs { position: relative; display: flex; align-items: center; gap: 4px; }
+/* the mark under the one that is open: one shape, which glides to the name that was pressed */
+.ptb-mark { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 14px; background: var(--surface); pointer-events: none; }
+.ptb-mark[data-ready] { transition: transform 340ms var(--ease-out), width 340ms var(--ease-out); }
 .ptb-tab {
-  display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 14px 0 8px; border: 0; border-radius: 14px; background: none;
+  position: relative; display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 14px 0 8px; border: 0; border-radius: 14px; background: none;
   color: var(--mute); font: 500 13.5px/1 var(--font-ui); letter-spacing: -.005em; white-space: nowrap;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 .ptb-tab .mf { --mf-w: 40px; opacity: .55; filter: saturate(.7); transition: opacity var(--t-med) var(--ease), filter var(--t-med) var(--ease), transform var(--t-med) var(--ease-out), box-shadow var(--t-med) var(--ease); }
 .ptb-tab:hover { color: var(--ink); }
 .ptb-tab:hover .mf { opacity: .9; transform: translateY(-1px); }
-.ptb-tab[aria-pressed="true"] { color: var(--ink); background: var(--surface); }
+.ptb-tab[aria-pressed="true"] { color: var(--ink); }
 .ptb-tab[aria-pressed="true"] .mf { opacity: 1; filter: none; }
-:root[data-theme="light"] .ptb-tab[aria-pressed="true"] { background: var(--surface-2); }
+:root[data-theme="light"] .ptb-mark { background: var(--surface-2); }
 
 @keyframes spin { to { rotate: 360deg; } }
 
@@ -108,16 +111,7 @@
 
 .ptb-preview .ic:last-child:not(:first-child) { width: 14px; height: 14px; color: var(--faint); }
 
-/* ---------- moving between the frames: the room slides (src/app/slide.ts) ---------- */
-.prj-body { view-transition-name: prj-body; }
-::view-transition-group(prj-body) { animation-duration: 520ms; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
-::view-transition-old(prj-body), ::view-transition-new(prj-body) { animation-duration: 520ms; animation-timing-function: cubic-bezier(.16, 1, .3, 1); mix-blend-mode: normal; height: 100%; object-fit: cover; }
-:root[data-slide="fwd"]::view-transition-old(prj-body) { animation-name: slide-out-l; }
-:root[data-slide="fwd"]::view-transition-new(prj-body) { animation-name: slide-in-r; }
-:root[data-slide="back"]::view-transition-old(prj-body) { animation-name: slide-out-r; }
-:root[data-slide="back"]::view-transition-new(prj-body) { animation-name: slide-in-l; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 240ms; }
-@keyframes slide-out-l { to { transform: translateX(-9%); opacity: 0; } }
-@keyframes slide-in-r { from { transform: translateX(9%); opacity: 0; } }
-@keyframes slide-out-r { to { transform: translateX(9%); opacity: 0; } }
-@keyframes slide-in-l { from { transform: translateX(-9%); opacity: 0; } }
+/* ---------- moving between the views (src/app/slide.ts): the new one comes up in place ---------- */
+:root[data-swap] .prj-body > *, :root[data-swap] .prj-floor { animation: prj-view-in 200ms var(--ease-out) both; }
+@keyframes prj-view-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ptb-mark[data-ready] { transition: none; } }

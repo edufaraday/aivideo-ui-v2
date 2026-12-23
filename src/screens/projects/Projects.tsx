@@ -812,7 +812,7 @@ function ProjectTable({ groups, sort }: { groups: Group[]; sort: Sort }) {
           <tr>
             <th scope="col" className="label pj-c-proj" aria-sort={sort === 'name' ? 'ascending' : undefined}>Project</th>
             <th scope="col" className="label pj-c-ver">Version</th>
-            <th scope="col" className="label pj-c-notes">Open comments</th>
+            <th scope="col" className="label pj-c-notes">Comments</th>
             <th scope="col" className="label pj-c-people">People</th>
             <th scope="col" className="label pj-c-upd" aria-sort={sort === 'updated' ? 'descending' : undefined}>Edited</th>
             <th scope="col" className="pj-c-act"><span className="vh">Actions</span></th>
