@@ -338,8 +338,15 @@ export function checksOf(s: State, c: Campaign): Check[] {
   }
   if (!mayManage(s)) out.push({ id: 'manage', level: 'info', text: 'So far AVA only reads this ad account. Launching lets it create this campaign; after that it changes nothing without your yes.' });
   if (ex) {
-    out.push({ id: 'relearn', level: 'warn', text: `Adding ads to a running ad set is a significant edit: “${ex.set.cfg.name}” goes back into learning for a few days, and results usually swing while it does.` });
-    out.push({ id: 'shared', level: 'info', text: `The budget does not change: the ${plural(n, 'new ad')} ${n === 1 ? 'shares' : 'share'} the campaign’s ${usd(ex.campaign.cfg.daily)} a day with the ${ex.set.ads.filter((a) => a.status === 'active').length} that run now.` });
+    // A campaign that is switched off delivers nothing, whatever is added to it. Launching into it is a
+    // decision about the whole campaign, so it is said before anything else about the ads.
+    const off = ex.campaign.status !== 'active';
+    const has = ex.set.ads.length;
+    if (off) out.push({ id: 'off', level: 'warn', text: `“${ex.campaign.cfg.name}” is paused. Launching adds the ${n} ${plural(n, 'ad')} and switches the whole campaign back on at ${usd(ex.campaign.cfg.daily)} a day, with the ${has} ${plural(has, 'ad')} it already has. “Create paused” adds ${n === 1 ? 'it' : 'them'} and leaves the campaign off.`, fix: { label: 'Make it a new campaign instead', say: 'Make it a new campaign instead' } });
+    else out.push({ id: 'relearn', level: 'warn', text: `Adding ads to a running ad set is a significant edit: “${ex.set.cfg.name}” goes back into learning for a few days, and results usually swing while it does.` });
+    out.push({ id: 'shared', level: 'info', text: off
+      ? `The budget does not change: once the campaign runs, the ${plural(n, 'new ad')} ${n === 1 ? 'shares' : 'share'} its ${usd(ex.campaign.cfg.daily)} a day with the ${has} it already has.`
+      : `The budget does not change: the ${plural(n, 'new ad')} ${n === 1 ? 'shares' : 'share'} the campaign’s ${usd(ex.campaign.cfg.daily)} a day with the ${ex.set.ads.filter((a) => a.status === 'active').length} that run now.` });
   } else if (ref && ref.status === 'active' && sameAudience(ref.adsets[0].cfg.audience, c.adset.audience)) {
     out.push({ id: 'overlap', level: 'warn', text: `“${ref.cfg.name}” is still running at ${usd(ref.cfg.daily)} a day for the same audience. The two campaigns will bid for the same people.`, fix: { label: 'Add the ads to that campaign instead', say: `Add them to ${ref.cfg.name} instead` } });
   }

@@ -59,6 +59,21 @@ export const THESE = /\b(these|those|them|this folder|the folder|this|selected|p
 export const DO_WORD = /\b(launch|run|start|begin|test|try|create|set ?up|build|make|prepare|want|need|would like|i'?d like|new|another|let'?s (?:do|make|run|try|get|have)|do (?:some |a |the |meta |facebook |instagram )*(?:ads?|campaign)|get (?:some |the |these |my |a |me )*(?:ads?|campaign))\b/;
 /** nothing but "ads", "meta ads please", "a campaign for these" */
 export const ONLY_ADS = /^(?:(?:some|a|an|the|new|more|meta|facebook|instagram|paid|lead|leads|lead generation|video|ad)\s+)*(?:ads?|campaigns?|meta|facebook|instagram)(?:\s+(?:please|now|here|too|for (?:these|this|them|this folder)|with (?:these|this|them)|from (?:these|this|here|this folder)|on (?:meta|facebook|instagram)))*[.!?]*$/;
+/** A video to be made is not an ad to be run: "make an ad for the holidays", "create a video for Instagram
+    stories", "start a new ad for Family Hub". Such a line names one new thing with a verb of making or of
+    starting, says nothing of running it, and points at no videos that exist. The rest of AVA drafts it. Read
+    from the line as typed, because "kick off" is a way to say launch everywhere else. */
+const MAKING_VERB = /\b(?:make|create|generate|produce|write|draft|design|build|shoot|film|record|animate|come up with|put together)\b/;
+const STARTING_VERB = /\b(?:kick(?:ing)? off|start|begin|need|want|would like|i'?d like|give me|get me|do|work on)\b|^(?:an? )?(?:new|another)\b/;
+const NEW_THING = /\b(?:an?|another|one|new)\s+(?:(?!(?:of|for|with|from|in|on|to|at|by|this|that|the|my|our|your|these|those|each|every|and|or)\b)[a-z0-9'-]+\s+){0,4}?(?:video|ad|advert|advertisement|commercial|spot|clip|reel|short|story|piece|teaser|trailer|film|animation|promo|explainer|tutorial|post)\b/;
+const RUNNING_WORD = /\b(?:launch\w*|go(?:ing)? live|run(?:ning)?|boost\w*|promot\w*|advertis\w*|publish\w*|ship(?:ping)?|releas\w*|deploy\w*|roll(?:ing)? out|test(?:ing)?|meta|ads? ?manager|ad accounts?|ad sets?|campaigns?|budgets?|spend|a day|per day|daily|leads?|lead forms?|audiences?|placements?|target\w*|a\/?b|split.?test|on (?:facebook|instagram|fb|ig))\b|\$\s?\d/;
+const POINTS_AT = /\b(?:these|those|them|this folder|the folder|folder|selected|this one|here|(?:videos|creatives|clips|ones|ads) (?:in|from))\b/;
+export function making(typed: string): boolean {
+  const L = typed.toLowerCase().replace(/[‘’]/g, "'");
+  if (RUNNING_WORD.test(L) || POINTS_AT.test(L)) return false;
+  if (NEW_THING.test(L)) return MAKING_VERB.test(L) || STARTING_VERB.test(L);
+  return MAKING_VERB.test(L) && /\b(?:content|something)\b/.test(L);
+}
 /** the line is about something AIVideo does that is not an ad: leave it to the rest of AVA */
 /** a thing of AIVideo's that is never an ad: a line about one is not a request for a campaign */
 export const OTHER_THING = /\b(projects?|briefs?|docs?|documents?|canvas|tasks?|to-?dos?|boards?|moodboards?|scripts?|storyboards?|renders?|timelines?|voice-?overs?|voices?|notes?|ideas?|concepts?|captions?|subtitles?|thumbnails?|transcripts?|compilations?|supercuts?|music|soundtrack|audio|competitors?)\b/;

@@ -32,7 +32,7 @@ import { review, type Section } from './ui';
 import { explain } from './explain';
 import {
   ACT_RE, AD_NOUN, APPLY_RE, ASK_RE, AUTO_OFF, AUTO_ON, BUDGET_RE, CANCEL_RE, DAY_RE, DO_WORD, LATER_RE, LAUNCH_WORD, LIMIT_RE, ONLY_ADS, OTHER_THING, OTHER_WORK, SET_TO, PAUSED_RE, PAUSE_RE, RESUME_RE, RULE_RE, SHOW_RE, STATE_Q, THANKS_RE, THESE,
-  UNDO_RE, WEAK_RE, YES_RE, AGREE, NO_RE, OTHER_NET, SEND_TO, VIDEO_WORK, bareAmount, budgetSaid, goSaid, isProposal, isQuestion, moneyIn, plain, proposalIn,
+  UNDO_RE, WEAK_RE, YES_RE, AGREE, NO_RE, OTHER_NET, SEND_TO, VIDEO_WORK, bareAmount, budgetSaid, goSaid, isProposal, isQuestion, making, moneyIn, plain, proposalIn,
 } from './read';
 import type { AccountCampaign, AdSetCfg, Campaign, CtaId, LeadForm, Objective, PlacementId, QuestionType, SpecialCategory } from './types';
 
@@ -80,12 +80,14 @@ function folderSaid(s: State, L: string): Library | undefined {
   return s.libraries.filter((l) => l.workspaceId === s.workspaceId && (!l.ownerId || l.ownerId === s.viewer.personId) && l.name.length > 3 && L.includes(l.name.toLowerCase()))
     .sort((a, b) => b.name.length - a.name.length)[0];
 }
-/** a campaign of the ad account a phrase names: by its whole name, or by the words that tell it from the others */
-function campaignSaid(s: State, phrase: string, among?: AccountCampaign[]): AccountCampaign | undefined {
+/** The campaigns of the ad account a phrase names. `one`: by its whole name, or by the words that tell it from
+    the others. `tied`: words of their names fit several of them equally ("the Parents campaign" where two
+    campaigns are for parents), so AVA has to ask which. */
+function campaignHits(s: State, phrase: string, among?: AccountCampaign[]): { one?: AccountCampaign; tied: AccountCampaign[] } {
   const all = among ?? s.adAccount?.campaigns ?? [];
   const L = phrase.toLowerCase();
   const whole = all.filter((c) => L.includes(c.cfg.name.toLowerCase())).sort((a, b) => b.cfg.name.length - a.cfg.name.length)[0];
-  if (whole) return whole;
+  if (whole) return { one: whole, tied: [] };
   // the words of its name count in full; what is only true of it (where it converts) counts a little
   const inName = (c: AccountCampaign) => new Set(tokens(c.cfg.name));
   const about = (c: AccountCampaign) => new Set([...tokens(WHERES[c.adsets[0].cfg.where]), ...(c.adsets[0].cfg.where === 'form' ? ['form', 'forms'] : ['landing', 'page', 'site']), ...(c.status === 'active' ? ['running', 'active', 'live'] : ['paused'])]);
@@ -94,11 +96,16 @@ function campaignSaid(s: State, phrase: string, among?: AccountCampaign[]): Acco
   const said = new Set(tokens(L));
   const scored = all.map((c) => {
     const n = inName(c), o = about(c);
-    return { c, score: [...said].reduce((a, t) => a + (n.has(t) ? 1 / (count.get(t) ?? 1) : o.has(t) ? 0.2 : 0), 0) };
+    return { c, named: [...said].some((t) => n.has(t)), score: [...said].reduce((a, t) => a + (n.has(t) ? 1 / (count.get(t) ?? 1) : o.has(t) ? 0.2 : 0), 0) };
   }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
-  if (!scored.length || (scored[1] && scored[1].score === scored[0].score)) return undefined;
-  return scored[0].score >= 0.5 ? scored[0].c : undefined;
+  if (!scored.length) return { tied: [] };
+  const top = scored.filter((x) => x.score === scored[0].score);
+  if (top.length > 1) return { tied: top.every((x) => x.named) ? top.map((x) => x.c) : [] };
+  return scored[0].score >= 0.5 ? { one: scored[0].c, tied: [] } : { tied: [] };
 }
+const campaignSaid = (s: State, phrase: string, among?: AccountCampaign[]): AccountCampaign | undefined => campaignHits(s, phrase, among).one;
+/** the words of a phrase that several campaigns carry in their names: what AVA quotes when it asks which one */
+const sharedWords = (phrase: string, tied: AccountCampaign[]): string => tokens(phrase).filter((t) => tied.every((c) => tokens(c.cfg.name).includes(t))).join(' ') || phrase.replace(/^(?:the|our|my|that|this)\s+/, '').replace(/\s+(?:campaign|one)$/, '');
 const OBJ_WORDS: [Objective, RegExp][] = [['leads', /\b(lead(?:s| gen(?:eration)?)?|sign-?ups?|registrations?)\b/], ['sales', /\b(sales?|purchases?|conversions?|e-?commerce)\b/], ['traffic', /\b(traffic|clicks?|visits?)\b/], ['awareness', /\b(awareness|video views?|reach|brand)\b/]];
 const objectiveIn = (L: string): Objective | undefined => OBJ_WORDS.find(([, re]) => re.test(L))?.[0];
 
@@ -186,6 +193,9 @@ function askedBefore(s: State, thread: string, at: AvaMessage): string {
   for (let i = m.indexOf(at) - 1; i >= 0; i -= 1) if (m[i].role === 'user') return m[i].text;
   return '';
 }
+
+/** For the rest of AVA: the line asks for a video to be made, not for ads to be run or read (read.ts). */
+export const adsMaking = (typed: string): boolean => making(typed);
 
 /** the campaign a line is about, and the folder it means */
 interface About { cur?: Campaign; mine?: Campaign; folder?: Library; named?: Library; here?: Library; loose: boolean; only?: string[] }
@@ -362,6 +372,9 @@ async function read(a0: AdsAsk, k: AdsKit): Promise<boolean> {
   if (aboutOther(s, L)) return false;
   const ab = about(s, a, L, prev);
   const { mine, folder, named, here, loose } = ab;
+  // a video to be made is not an ad to be run. Where this conversation or the folder on screen has a campaign,
+  // the line may be about that campaign, so it is read on.
+  if (making(a.lower) && !mine && !(here && campaignOf(s, here.id))) return false;
   let cur = ab.cur;
   let draft = cur?.status === 'draft' ? cur : undefined;
   const Lx = withoutNames(s, cur, folder, L);
@@ -408,13 +421,19 @@ async function read(a0: AdsAsk, k: AdsKit): Promise<boolean> {
   // work on the videos or the folder themselves, or on something else in the workspace
   const otherWork = OTHER_WORK.test(Lx) || VIDEO_WORK.test(Lx) || (OTHER_THING.test(Lx) && !adWord);
   const newish = !stateQ && !OTHER_THING.test(Lx) && !VIDEO_WORK.test(Lx) && !(OTHER_WORK.test(Lx) && !adWord) && !asksResults && !RULE_RE.test(L) && (launchy || makey || namedAds || ONLY_ADS.test(L));
-  const wantsNew = newish && (!!folder || adWord || !!ab.only || bareGo);
+  // "these", "this folder", "here" point at the screen; "it" and "them" point back at what was said
+  const deictic = /\b(these|those|this folder|the folder|this one|selected|here)\b/.test(L);
+  // so in another folder, a line that does not point at the screen is about the campaign this conversation prepared
+  const back = !!mine && mine.status === 'draft' && !named && !deictic && mine.libraryId !== folder?.id;
+  // saying where the ads go, or which campaign to copy, asks for one too, where these videos have none yet
+  // (a prepared campaign is changed instead, and a question is answered). A campaign's name may hold a word
+  // that otherwise asks for results ("leads"), so that test is left out here.
+  const aims = !newish && !back && !!folder && vidsHere > 0 && !campaignOf(s, folder.id) && !stateQ && !otherWork && !isQuestion(L) && aimsAt(s, L);
+  const wantsNew = (newish || aims) && (!!folder || adWord || !!ab.only || bareGo);
   // The person has moved to another folder than the one this conversation's campaign came from. "These" and
   // "publish" mean the videos on screen now, never the campaign prepared earlier; a bare "launch it" could mean
   // either, so AVA asks which. The wrong campaign must never go live.
   const moved = !!here && !!mine && !named && cur === mine && mine.libraryId !== here.id && vidsHere > 0;
-  // "these", "this folder", "here" point at the screen; "it" and "them" point back at what was said
-  const deictic = /\b(these|those|this folder|the folder|this one|selected|here)\b/.test(L);
   if (moved && mine!.status === 'draft' && goSaid(L) && !deictic) {
     const from = folderOf(s, mine!);
     await answer(k, `Which one? You are in **${here!.name}** now, and the campaign prepared in this conversation is from ${from ? `**${from.name}**` : 'another folder'}. Nothing is launched yet.`, { suggestions: [...(from ? [`Launch the ${from.name} campaign`] : []), `Prepare a campaign with ${vidsHere === 1 ? 'this video' : 'these videos'}`] });
@@ -459,7 +478,7 @@ async function read(a0: AdsAsk, k: AdsKit): Promise<boolean> {
       }
       if (newish) return again(a, k, draft);
       if (SHOW_RE.test(L)) { own(a, draft); review.open(draft.id); await answer(k, 'It is open. Everything on it can be changed in place, or tell me what to change.'); return true; }
-      if (YES_RE.test(L)) { await answer(k, `${existingOf(s, draft) ? `It adds ${word(draft.ads.length)} ${plural(draft.ads.length, 'ad')} to a campaign that is running` : `It will spend up to ${usd(draft.cfg.daily)} a day until you stop it`}. Launch it now?`, { suggestions: ['Launch it', 'Show me the review first'] }); return true; }
+      if (YES_RE.test(L)) { await answer(k, `${existingOf(s, draft) ? (existingOf(s, draft)!.campaign.status === 'active' ? `It adds ${word(draft.ads.length)} ${plural(draft.ads.length, 'ad')} to a campaign that is running` : `It adds ${word(draft.ads.length)} ${plural(draft.ads.length, 'ad')} to a campaign that is paused, and switches that campaign back on`) : `It will spend up to ${usd(draft.cfg.daily)} a day until you stop it`}. Launch it now?`, { suggestions: ['Launch it', 'Show me the review first'] }); return true; }
       if (ASK_RE.test(L) && (cur === mine || adWord)) return again(a, k, draft, 'It is not launched, so there are no results yet.');
       if ((cur === mine || !!here) && asking && !otherWork) return whole(a, k, draft);
       if (cur === mine && !otherWork) return unsure(a, k, ab);
@@ -525,6 +544,7 @@ export async function adsUnclear(a: AdsAsk, k: AdsKit): Promise<boolean> {
   const L = plain(a.lower);
   if (aboutOther(s, L)) return false;
   const ab = about(s, a, L);
+  if (making(a.lower) && !ab.mine && !(ab.here && campaignOf(s, ab.here.id))) return false;
   const adWord = AD_NOUN.test(L) || /\b(creatives?|lead forms?)\b/.test(L);
   const hereVids = ab.here ? videosIn(s, ab.here.id).length : 0;
   const ofCampaign = !!ab.cur && (ab.cur === ab.mine || (!!ab.here && ab.cur.libraryId === ab.here.id));
@@ -645,13 +665,20 @@ async function bestCampaigns(a: AdsAsk, k: AdsKit, L: string, ab: About): Promis
 }
 
 /* ---------- what a sentence says about where to start and where to go ---------- */
-interface Start { ref?: AccountCampaign; how?: string; ranking?: Ranking; fresh?: boolean; unknown?: string }
+interface Start { ref?: AccountCampaign; how?: string; ranking?: Ranking; fresh?: boolean; unknown?: string; tied?: AccountCampaign[]; said?: string }
 /** the campaign to start from: named, or described ("our best lead campaign from last month") */
 function startSaid(s: State, L: string, productId?: string): Start | undefined {
   if (FRESH_RE.test(L)) return { fresh: true };
   const m = REF_RE.exec(L);
   const phrase = (m?.[1] ?? m?.[2] ?? m?.[3] ?? m?.[4] ?? '').trim();
-  if (!m || !phrase) return undefined;
+  if (!m || !phrase) {
+    // "like the broad one", "like our website campaign": a reference only when it is a campaign of the account
+    const soft = /\blike\s+(?:the |our |my |that |this )?(.+?)\s+(?:campaign|one)\b/.exec(L);
+    const hit = soft ? campaignHits(s, soft[1]) : undefined;
+    if (hit?.one) return { ref: hit.one, how: 'The campaign you named' };
+    if (soft && hit?.tied.length && /\bcampaigns?\b/.test(L)) return { tied: hit.tied, said: sharedWords(soft[1], hit.tied) };
+    return undefined;
+  }
   const named = campaignSaid(s, phrase);
   const described = /\b(best|top|strongest|cheapest|most|highest|lowest|winning)\b/.test(phrase);
   if (named && !described) return { ref: named, how: 'The campaign you named' };
@@ -668,19 +695,37 @@ function startSaid(s: State, L: string, productId?: string): Start | undefined {
     return { ref: top, ranking, how: `Your best ${kind} ${period === 'last' ? `in ${monthName()}` : 'this month'}, by ${ranking.label}` };
   }
   if (named) return { ref: named, how: 'The campaign you named' };
+  // the words fit several campaigns equally: asked about, never guessed (only when the line speaks of a campaign)
+  const tied = /\bcampaigns?\b/.test(L) ? campaignHits(s, phrase).tied : [];
+  if (tied.length) return { tied, said: sharedWords(phrase, tied) };
   return { unknown: `I could not find a campaign called “${phrase}” in the ad account` };
 }
 /** a campaign that exists, as the place to put the ads */
-function intoSaid(s: State, L: string, c?: Campaign, productId?: string): AccountCampaign | undefined {
+function intoPhrase(s: State, L: string): string | undefined {
   if (/\bnew campaign\b/.test(L) && !/\binstead of a new campaign\b/.test(L)) return undefined;
   const m = INTO_RE.exec(L);
   if (!m) return undefined;
   const phrase = m[1].trim();
+  // a campaign's whole name may hold any word ("… | Website | …"): then it is that campaign and nothing else
+  if ((s.adAccount?.campaigns ?? []).some((c) => phrase.includes(c.cfg.name.toLowerCase()))) return phrase;
   if (/\b(folder|library|plan|test|review|website|site|page|meta|facebook|instagram)\b/.test(phrase) && !/\bcampaign\b/.test(L)) return undefined;
   if (/\b(configuration|settings|set-?up|budget)\b/.test(phrase)) return undefined;
+  return phrase;
+}
+/** "add them to the Parents campaign" where two campaigns are for parents: the ones it could be */
+function intoTied(s: State, L: string): { tied: AccountCampaign[]; said: string } | undefined {
+  const phrase = /\bcampaigns?\b/.test(L) ? intoPhrase(s, L) : undefined;
+  const tied = phrase ? campaignHits(s, phrase).tied.filter((x) => x.status !== 'ended') : [];
+  return tied.length > 1 ? { tied, said: sharedWords(phrase!, tied) } : undefined;
+}
+function intoSaid(s: State, L: string, c?: Campaign, productId?: string): AccountCampaign | undefined {
+  const phrase = intoPhrase(s, L);
+  if (!phrase) return undefined;
   if (c && /^(?:that|it|the (?:running|existing|same|reference|original) (?:one|campaign)?|the reference|the one that is running)\b/.test(phrase)) return referenceOf(s, c) ?? existingOf(s, c)?.campaign;
-  const hit = campaignSaid(s, phrase);
-  if (hit) return hit;
+  const hits = campaignHits(s, phrase);
+  if (hits.one) return hits.one;
+  const open = hits.tied.filter((x) => x.status !== 'ended');
+  if (hits.tied.length && open.length === 1) return open[0];
   // "the campaign that is running", "our existing lead campaign": the active one for this product and objective
   if (/\b(running|active|existing|current|live)\b/.test(phrase) || /\b(?:existing|running|current) campaign\b/.test(L)) {
     const o = objectiveIn(phrase);
@@ -690,6 +735,22 @@ function intoSaid(s: State, L: string, c?: Campaign, productId?: string): Accoun
     if (pool.length === 1) return pool[0];
   }
   return undefined;
+}
+/** A name that fits several campaigns: AVA says which ones and asks. Nothing is prepared or changed until it knows. */
+async function whichCampaign(k: AdsKit, tied: AccountCampaign[], said: string, option: (c: AccountCampaign) => string, more: string[], nothing: string): Promise<boolean> {
+  const line = (c: AccountCampaign) => `**${c.cfg.name}** (${c.status === 'active' ? `running at ${usd(c.cfg.daily)} a day` : c.status})`;
+  await answer(k, `Which one? ${Cap(word(tied.length))} campaigns in the ad account have “${said}” in their name: ${listOf(tied.map(line))}. ${nothing}`, { suggestions: [...tied.slice(0, 3).map(option), ...more].slice(0, 4) });
+  return true;
+}
+/** The line names a campaign of the ad account as the place for the ads, or as the one to copy: that asks for
+    a campaign even with no word for launching ("add these to the instant form campaign", "same setup as the
+    quick form campaign but $100 a day"). It has to say "campaign" or carry a campaign's whole name. */
+function aimsAt(s: State, L: string): boolean {
+  if (!/\bcampaigns?\b/.test(L) && !(s.adAccount?.campaigns ?? []).some((c) => L.includes(c.cfg.name.toLowerCase()))) return false;
+  if (intoSaid(s, L) || intoTied(s, L)) return true;
+  if (!REF_RE.test(L)) return false;
+  const start = startSaid(s, L);
+  return !!start && (!!start.ref || !!start.tied?.length);
 }
 const dailyIn = (L: string): number | undefined => {
   const m = moneyIn(L);
@@ -755,7 +816,7 @@ function rankingLine(s: State, c: Campaign): string {
 function preparedLine(s: State, c: Campaign): string {
   const ex = existingOf(s, c);
   const n = c.ads.length;
-  if (ex) return `The ${word(n)} ${plural(n, 'video')} go into **${ex.campaign.cfg.name}**, in its ad set “${ex.set.cfg.name}”. Nothing about that campaign changes: its audience, its budget of ${usd(ex.campaign.cfg.daily)} a day and its ${c.destination.kind === 'form' ? 'form' : 'landing page'} stay as they are, and the new ads run with the words of its best ad.`;
+  if (ex) return `The ${word(n)} ${plural(n, 'video')} go into **${ex.campaign.cfg.name}**, in its ad set “${ex.set.cfg.name}”. ${ex.campaign.status === 'active' ? 'Nothing about that campaign changes' : 'None of its settings change'}: its audience, its budget of ${usd(ex.campaign.cfg.daily)} a day and its ${c.destination.kind === 'form' ? 'form' : 'landing page'} stay as they are, and the new ads run with the words of its best ad.`;
   const ref = referenceOf(s, c);
   if (!ref) return `I prepared a new campaign for the ${word(n)} ${plural(n, 'video')}: ${OBJECTIVES[c.cfg.objective].label.toLowerCase()}, ${usd(c.cfg.daily)} a day, ${audienceText(s, c.adset.audience, c.cfg.special)}. It does not start from an existing campaign, so each choice is mine, with its reason next to it.`;
   const diff = differences(s, c);
@@ -801,6 +862,16 @@ async function fresh(a: AdsAsk, k: AdsKit, lib0: Library, L: string, guessed = f
   const product = productFor(s, lib, vids, a.text);
   const into = intoSaid(s, L, undefined, product?.id);
   const start = into ? undefined : startSaid(s, L, product?.id);
+  // the folder is on screen ("these"), or it has to be named again in what AVA offers
+  const onScreen = a.place?.kind === 'library' && a.place.id === lib.id;
+  const these = onScreen ? 'these' : `the videos in ${lib.name}`;
+  if (into?.status === 'ended') {
+    await answer(k, `**${into.cfg.name}** has ended, so ads added to it would not run. I can start a new campaign with its configuration instead. Nothing is prepared yet.`, { suggestions: [onScreen ? `Use the same configuration as ${into.cfg.name}` : `Launch the videos in ${lib.name} with the same configuration as ${into.cfg.name}`] });
+    return true;
+  }
+  const maybe = into ? undefined : intoTied(s, L);
+  if (maybe) return whichCampaign(k, maybe.tied, maybe.said, (c) => `Add ${these} to ${c.cfg.name}`, [onScreen ? 'Make it a new campaign' : `Make a new campaign from ${lib.name}`], 'Nothing is prepared yet.');
+  if (start?.tied?.length) return whichCampaign(k, start.tied, start.said ?? '', (c) => (onScreen ? `Use the same configuration as ${c.cfg.name}` : `Launch the videos in ${lib.name} with the same configuration as ${c.cfg.name}`), [], 'Nothing is prepared yet.');
   if (start?.unknown) {
     await answer(k, `${start.unknown}. These are the ones I can see: ${listOf(acc.campaigns.map((c) => `**${c.cfg.name}**`))}. Name one, or say “from scratch” and I will choose every setting myself.`);
     return true;
@@ -986,9 +1057,9 @@ async function ask(a: AdsAsk, k: AdsKit, c: Campaign, L: string): Promise<boolea
   }
   if (isDraft && /\b(?:can|could|may) (?:i|we|you)\b[^.?!]*\b(?:pick|choose|select|use|launch|put|add)\b[^.?!]*\b(?:existing|another|a different|other|running|current)\b[^.?!]*\bcampaigns?\b|\bwhich campaigns? can\b|\b(?:other|existing) campaigns\b/.test(L)) {
     const acc = s.adAccount?.campaigns ?? [];
-    const active = acc.filter((x) => x.status === 'active');
+    const active = acc.filter((x) => x.status !== 'ended');
     review.open(c.id, { section: 'campaign' });
-    await answer(k, `Yes, both ways. As the place to put the ads: any campaign that is running (${listOf(active.map((x) => `**${x.cfg.name}**`))}); the new ads then share its budget, audience and form. Or as the reference a new campaign copies: any of the ${word(acc.length)} in the account. Say which, or choose in the first two lines of the review.`, { suggestions: active[0] ? [`Add them to ${active[0].cfg.name} instead`] : [] });
+    await answer(k, `Yes, both ways. As the place to put the ads: any campaign that has not ended (${listOf(active.map((x) => `**${x.cfg.name}**${x.status === 'paused' ? ' (paused)' : ''}`))}); the new ads then share its budget, audience and form, and a paused one comes back on when you launch into it. Or as the reference a new campaign copies: any of the ${word(acc.length)} in the account. Say which, or choose in the first two lines of the review.`, { suggestions: active[0] ? [`Add them to ${active[0].cfg.name} instead`] : [] });
     return true;
   }
   if (/\b(?:what is|what'?s|how much is|how big is) (?:the |my |our |its )?(?:a day |daily )?(?:budget|spend)\b|\bhow much (?:is it|are we|does it|will it) spend\w*\b|^(?:the )?budget\??$/.test(L)) {
@@ -1068,7 +1139,7 @@ async function whole(a: AdsAsk, k: AdsKit, c: Campaign): Promise<boolean> {
   const ex = existingOf(s, c), ref = referenceOf(s, c);
   const d = ref && !ex ? differences(s, c) : [];
   const lines = [
-    `- Campaign: ${ex ? `no new one. The ads go into **${ex.campaign.cfg.name}**` : `a new one, **${c.cfg.name}**`}. ${OBJECTIVES[c.cfg.objective].label}, ${ex ? `sharing its ${usd(ex.campaign.cfg.daily)} a day` : `${usd(c.cfg.daily)} a day`}, ${low(bidText(c.cfg))}${c.cfg.special !== 'none' ? `, declared as ${low(SPECIALS[c.cfg.special].label)}` : ''}`,
+    `- Campaign: ${ex ? `no new one. The ads go into **${ex.campaign.cfg.name}**` : `a new one, **${c.cfg.name}**`}. ${OBJECTIVES[c.cfg.objective].label}, ${ex ? (ex.campaign.status === 'active' ? `sharing its ${usd(ex.campaign.cfg.daily)} a day` : `paused now, and switched back on at ${usd(ex.campaign.cfg.daily)} a day when you launch`) : `${usd(c.cfg.daily)} a day`}, ${low(bidText(c.cfg))}${c.cfg.special !== 'none' ? `, declared as ${low(SPECIALS[c.cfg.special].label)}` : ''}`,
     `- Who sees it: ${audienceText(s, c.adset.audience, c.cfg.special)}; ${placementsText(c.adset.placements)}`,
     `- Ads: ${word(c.ads.length)} ${plural(c.ads.length, 'video')}, ${perAd(c) ? 'each with its own words' : `all with the same words (“${c.copy.headline}”)`}, button “${CTAS[c.copy.cta]}”`,
     `- After the click: ${c.destination.kind === 'form' ? `the form “${destinationText(s, c.destination)}”, inside the app` : destinationText(s, c.destination)}`,
@@ -1137,16 +1208,23 @@ async function edit(a: AdsAsk, k: AdsKit, c: Campaign, L: string): Promise<boole
 
   // where the ads go
   const into = intoSaid(s, L, c);
+  if (into?.status === 'ended') {
+    await answer(k, `**${into.cfg.name}** has ended, so ads added to it would not run. It can be the reference for this campaign instead. Nothing is changed.`, { suggestions: [`Use ${into.cfg.name} as the reference`] });
+    return true;
+  }
   if (into && (!ex || ex.campaign.id !== into.id)) {
     ads.rebuild(c.id, { into: { campaignId: into.id } });
     return fin(`Done. ${preparedLine(getState(), now(c.id))}\n\n${worryLine(getState(), now(c.id))}`, ['Make it a new campaign instead', 'Show me the form']);
   }
+  const maybe = into ? undefined : intoTied(s, L);
+  if (maybe) return whichCampaign(k, maybe.tied, maybe.said, (x) => `Add them to ${x.cfg.name} instead`, [], 'Nothing is changed yet.');
   if (ex && /\bnew campaign\b/.test(L)) {
     ads.rebuild(c.id, { referenceId: ex.campaign.id, how: 'The campaign the ads were going into', newSaid: true, ...(dailyIn(L) ? { daily: dailyIn(L) } : null) });
     return fin(`It is a new campaign again, **${now(c.id).cfg.name}**, with the configuration of ${ex.campaign.cfg.name}. ${worryLine(getState(), now(c.id))}`);
   }
   // what to start from
   const start = startSaid(s, L, c.productId) ?? (/\b(reference|start from|base it on)\b/.test(L) ? (() => { const hit = campaignSaid(s, L); return hit ? { ref: hit, how: 'The campaign you named' } as Start : undefined; })() : undefined);
+  if (start?.tied?.length) return whichCampaign(k, start.tied, start.said ?? '', (x) => `Use ${x.cfg.name} as the reference`, [], 'Nothing is changed yet.');
   if (start?.unknown) { await answer(k, `${start.unknown}. I can see ${listOf((s.adAccount?.campaigns ?? []).map((x) => `**${x.cfg.name}**`))}.`); return true; }
   if (start?.fresh) {
     ads.rebuild(c.id, { fresh: true });
@@ -1264,7 +1342,7 @@ async function edit(a: AdsAsk, k: AdsKit, c: Campaign, L: string): Promise<boole
   const asked = budgetSaid(Lq, c.cfg.daily);
   const daily = dailyIn(Lq) ?? (asked !== undefined && (BUDGET_RE.test(Lq) || bareAmount(Lq) !== undefined || /\b(?:double|triple|halve|half|twice|2x|3x|raise|increase|lower|reduce|bump)\b|\b\d{1,3}\s?(?:%|percent)/.test(Lq) || SET_TO.test(Lq)) ? asked : undefined);
   if (daily !== undefined && !/\b(cost cap|cost per (?:result|lead|purchase)|bid cap|goal of)\b/.test(Lq) && !/\?\s*$/.test(L)) {
-    if (ex) { await answer(k, `The budget belongs to ${ex.campaign.cfg.name}: ${usd(ex.campaign.cfg.daily)} a day, shared by all its ads. Adding ads does not change it, and I leave a running campaign’s budget alone unless you ask for that by name.`, { suggestions: ['Make it a new campaign instead'] }); return true; }
+    if (ex) { await answer(k, `The budget belongs to ${ex.campaign.cfg.name}: ${usd(ex.campaign.cfg.daily)} a day, shared by all its ads. Adding ads does not change it, and I leave that campaign’s budget alone unless you ask for that by name.`, { suggestions: ['Make it a new campaign instead'] }); return true; }
     ads.change(c.id, 'budget', (x) => { x.cfg.daily = Math.max(1, Math.round(daily)); }, { from: 'you', why: referenceOf(s, c) ? `The reference runs at ${usd(referenceOf(s, c)!.cfg.daily)} a day` : undefined });
     const c2 = now(c.id);
     const wk = weekly(getState(), c2);
@@ -1493,14 +1571,18 @@ async function launch(a: AdsAsk, k: AdsKit, c: Campaign, L: string): Promise<boo
   if (form?.isNew) await k.step('edit', `Creating the form ${form.name}`, `Created the form ${form.name} on the Page`, { ms: jitter(500, 800), detail: `${form.questions.length} questions` });
   await k.step('edit', `Uploading ${word(n)} ${plural(n, 'video')} and creating the ${plural(n, 'ad')}`, `Uploaded ${word(n)} ${plural(n, 'video')} and created ${word(n)} ${plural(n, 'ad')}`, { ms: jitter(900, 1300), detail: 'Each one switched off' });
   await k.step('search', 'Checking each ad against Meta’s rules', 'Checked each ad against Meta’s rules', { ms: jitter(600, 900), detail: 'Nothing to fix' });
-  if (!paused) await k.step('edit', 'Switching it on', ex ? 'Switched the new ads on' : 'Switched it on', { ms: jitter(400, 650) });
+  // a campaign that was paused comes back on with the ads launched into it (said on the card before the launch)
+  const off = !!ex && ex.campaign.status !== 'active';
+  const had = ex ? ex.set.ads.length : 0;
+  if (!paused) await k.step('edit', 'Switching it on', ex ? (off ? 'Switched the campaign and the new ads on' : 'Switched the new ads on') : 'Switched it on', { ms: jitter(400, 650) });
   k.alive();
   if (!ads.launch(c.id, { paused })) return false;
   const c2 = now(c.id);
   const daily = ex ? ex.campaign.cfg.daily : c2.cfg.daily;
   const where = c2.adset.start ? ` It is scheduled for ${dayName(c2.adset.start)}.` : '';
   await k.say(paused
-    ? `Created on Meta and left switched off: ${ex ? `${word(n)} ${plural(n, 'ad')} in **${ex.campaign.cfg.name}**` : `**${c2.cfg.name}**, with its ad set and ${word(n)} ${plural(n, 'ad')}`}. Nothing is spent until it is switched on. You can look at it in Ads Manager first, or say “switch it on”.`
+    ? `Created on Meta and left switched off: ${ex ? `${word(n)} ${plural(n, 'ad')} in **${ex.campaign.cfg.name}**${off ? ', which stays paused' : ''}` : `**${c2.cfg.name}**, with its ad set and ${word(n)} ${plural(n, 'ad')}`}. Nothing is spent until it is switched on. You can look at it in Ads Manager first, or say “switch it on”.`
+    : ex && off ? `Added, and **${ex.campaign.cfg.name}** is switched back on: the ${word(n)} new ${plural(n, 'ad')} and the ${word(had)} it already had share its ${usd(daily)} a day. Meta reviews new ads first, usually within a day, and the ad set learns again for a few days.`
     : ex ? `Added. The ${word(n)} new ${plural(n, 'ad')} are in **${ex.campaign.cfg.name}** and share its ${usd(daily)} a day. Meta reviews new ads first, usually within a day, and the ad set learns again for a few days.`
       : `Launched: **${c2.cfg.name}**, ${usd(daily)} a day.${where} Meta reviews new ads first, usually within a day. I read the results every morning; when something should change, it is written on the campaign with one button, and nothing changes without your yes.`);
   card(a, k, c.id, was);
@@ -1630,8 +1712,10 @@ async function pause(a: AdsAsk, k: AdsKit, c: Campaign): Promise<boolean> {
 async function resume(a: AdsAsk, k: AdsKit, c: Campaign): Promise<boolean> {
   const was = summaryOf(getState(), c);
   const first = !!c.createdPaused;
+  const ex = existingOf(getState(), c);
+  const woke = ex && ex.campaign.status === 'paused' ? `, and **${ex.campaign.cfg.name}** with it (it was paused)` : '';
   ads.resume(c.id);
-  return changed(a, k, now(c.id), was, first ? `Switched on. Meta reviews the ads first, usually within a day, and then it spends up to ${usd(dailyNow(now(c.id)))} a day.` : `Back on at ${usd(dailyNow(now(c.id)))} a day. After a pause the ad set usually learns again for a few days.`);
+  return changed(a, k, now(c.id), was, first ? `Switched on${woke}. Meta reviews the ads first, usually within a day, and then it spends up to ${usd(dailyNow(now(c.id)))} a day.` : `Back on at ${usd(dailyNow(now(c.id)))} a day. After a pause the ad set usually learns again for a few days.`);
 }
 async function budget(a: AdsAsk, k: AdsKit, c: Campaign, to: number, L: string): Promise<boolean> {
   const s = getState();

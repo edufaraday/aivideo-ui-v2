@@ -107,7 +107,7 @@ function Brief({ s, c, busy, speak }: { s: State; c: Campaign; busy: boolean; sp
   const src = (k: FieldKey) => (c.sources[k] ? FROM[c.sources[k]!.from] : '');
   const running = ex ? ex.set.ads.filter((a) => a.status === 'active').length : 0;
   const rows: { key: string; label: string; value: string; from: string; section: Section; screen?: 'ad' | 'click' }[] = [
-    { key: 'budget', label: 'Budget', value: ex ? `Shares ${usd(ex.campaign.cfg.daily)} a day with the ${running} ${plural(running, 'ad')} that run now` : `${usd(c.cfg.daily)} a day · ${bidText(c.cfg)}${c.adset.delivery === 'even' ? ' · split evenly for 7 days' : ''}`, from: src('budget'), section: 'campaign' },
+    { key: 'budget', label: 'Budget', value: ex ? (ex.campaign.status === 'active' ? `Shares ${usd(ex.campaign.cfg.daily)} a day with the ${running} ${plural(running, 'ad')} that run now` : `The campaign is paused · ${usd(ex.campaign.cfg.daily)} a day once it is switched on`) : `${usd(c.cfg.daily)} a day · ${bidText(c.cfg)}${c.adset.delivery === 'even' ? ' · split evenly for 7 days' : ''}`, from: src('budget'), section: 'campaign' },
     { key: 'audience', label: 'Audience', value: `${audienceText(s, c.adset.audience, c.cfg.special)} · ${placementsText(c.adset.placements)}`, from: src('audience'), section: 'adset' },
     { key: 'copy', label: 'Ad copy', value: perAd(c) ? `Written for each video · button “${CTAS[c.copy.cta]}”` : `“${c.copy.primary}” · button “${CTAS[c.copy.cta]}”`, from: src('copy'), section: 'ads', screen: 'ad' },
     { key: 'click', label: 'After the click', value: c.destination.kind === 'form' ? `Instant form: ${destinationText(s, c.destination)}` : destinationText(s, c.destination), from: src('destination'), section: 'click', screen: 'click' },

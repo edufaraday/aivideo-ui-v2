@@ -66,7 +66,7 @@ function build(s: State, input: DraftInput, items: LibraryItem[]): Built | null 
     const set = into.adsets.find((x) => x.id === input.into!.adSetId) ?? into.adsets[0];
     const base = settingsOfAccount(into, set.id);
     const best = bestAdOf(into);
-    const own: Source = { from: 'account', why: 'Set on the campaign that is running' };
+    const own: Source = { from: 'account', why: into.status === 'active' ? 'Set on the campaign that is running' : 'Set on the campaign, which is paused' };
     const sources: Campaign['sources'] = Object.fromEntries((['objective', 'budget', 'bid', 'special', 'where', 'goal', 'audience', 'placements', 'schedule', 'attribution', 'delivery', 'tags', 'event', 'identity'] as FieldKey[]).map((k) => [k, own]));
     sources.target = YOU; sources.creatives = YOU;
     sources.copy = { from: 'account', why: best ? `The words of its best ad, “${best.name}”` : undefined };
@@ -389,7 +389,10 @@ export const ads = {
       c.ads.forEach((ad) => { ad.on = [{ from: c.day + 1, on: true }]; });
       c.budget = [{ from: c.day + 1, daily: opts.paused ? 0 : daily }];
       const n = c.ads.length;
-      say(c, s, 'launched', ex ? `Added ${n} ${n === 1 ? 'ad' : 'ads'} to ${ex.campaign.cfg.name}` : `${opts.paused ? 'Created' : 'Launched'} ${c.cfg.name}: ${n} ${n === 1 ? 'ad' : 'ads'} at ${usd(daily)} a day${opts.paused ? ', switched off' : ''}`);
+      // ads launched into a campaign that was paused switch it back on: that is what was said before the launch
+      const woke = !!ex && !opts.paused && ex.campaign.status === 'paused';
+      if (ex && woke) { ex.campaign.status = 'active'; ex.set.status = 'active'; }
+      say(c, s, 'launched', ex ? `Added ${n} ${n === 1 ? 'ad' : 'ads'} to ${ex.campaign.cfg.name}${woke ? ' and switched it back on' : opts.paused ? ', switched off' : ''}` : `${opts.paused ? 'Created' : 'Launched'} ${c.cfg.name}: ${n} ${n === 1 ? 'ad' : 'ads'} at ${usd(daily)} a day${opts.paused ? ', switched off' : ''}`);
       ok = true;
     });
     return ok;
@@ -463,6 +466,8 @@ export const ads = {
       delete c.undo;
       const first = c.createdPaused && !c.log.some((e) => e.what === 'resumed');
       c.status = 'live';
+      // ads that sit in a campaign of the account which is paused: switching them on switches it on
+      if (ex && ex.campaign.status === 'paused') { ex.campaign.status = 'active'; ex.set.status = 'active'; }
       // a campaign created switched off begins its days when it is switched on
       if (first) { c.log = c.log.map((e) => (e.what === 'launched' ? { ...e, day: c.day } : e)); c.ads.forEach((ad) => { ad.on = [{ from: c.day + 1, on: true }]; }); delete c.createdPaused; }
       say(c, s, 'resumed', first ? 'Switched the campaign on' : 'Switched the campaign back on');

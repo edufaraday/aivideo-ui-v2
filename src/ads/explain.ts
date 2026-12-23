@@ -51,7 +51,7 @@ const leadBy = (s: State, where: 'form' | 'website') => rates(s).filter((r) => r
 
 /* ---------- how Meta works ---------- */
 function structure({ s, c }: Ctx): Plain {
-  const here = c ? `\n\nHere: one campaign, one ad set, ${word(c.ads.length)} ${plural(c.ads.length, 'ad')}${existingOf(s, c) ? ', added to an ad set that is running' : ''}.` : '';
+  const here = c ? `\n\nHere: one campaign, one ad set, ${word(c.ads.length)} ${plural(c.ads.length, 'ad')}${existingOf(s, c) ? `, added to an ad set that is ${existingOf(s, c)!.campaign.status === 'active' ? 'running' : 'paused'}` : ''}.` : '';
   return { text: `Three levels.\n- The **campaign** holds the goal (leads, sales, traffic or awareness) and usually the budget.\n- The **ad set** holds who sees the ads, where, when, and what Meta optimizes for.\n- An **ad** is one creative with its words, its button and what happens after the tap.\n\nSo videos in one ad set are compared on the same people and the same money. Giving each video its own ad set splits the budget: every ad set needs about ${LEARN} results a week before Meta has learned who to show it to.${here}` };
 }
 
@@ -74,7 +74,7 @@ function learning({ s, c, L }: Ctx): Plain {
   if (!c) return { text: what };
   const o = OBJECTIVES[c.cfg.objective];
   if (c.status === 'draft') {
-    if (existingOf(s, c)) return { text: `${what}\n\nHere: these ads join an ad set that is running. New ads are a big edit, so it will learn again for a few days.` };
+    if (existingOf(s, c)) return { text: existingOf(s, c)!.campaign.status === 'active' ? `${what}\n\nHere: these ads join an ad set that is running. New ads are a big edit, so it will learn again for a few days.` : `${what}\n\nHere: these ads join an ad set that is paused. It learns again for a few days once it is switched back on.` };
     const t = targetCost(s, c);
     const wk = Math.round((c.cfg.daily * 7) / t);
     const floor = Math.ceil((LEARN * t) / 7 / 5) * 5;
@@ -261,7 +261,9 @@ function launching({ s, c }: Ctx): Plain | undefined {
   const n = c.ads.length;
   const newForm = c.destination.kind === 'form' && formOf(s, c.destination.formId)?.isNew;
   const what = ex
-    ? `Launching adds ${word(n)} ${plural(n, 'ad')} to **${ex.campaign.cfg.name}**, which is running. They share its ${usd(ex.campaign.cfg.daily)} a day, and new ads are a big edit, so the ad set learns again for a few days.`
+    ? ex.campaign.status === 'active'
+      ? `Launching adds ${word(n)} ${plural(n, 'ad')} to **${ex.campaign.cfg.name}**, which is running. They share its ${usd(ex.campaign.cfg.daily)} a day, and new ads are a big edit, so the ad set learns again for a few days.`
+      : `**${ex.campaign.cfg.name}** is paused. Launching adds ${word(n)} ${plural(n, 'ad')} to it and switches the whole campaign back on at ${usd(ex.campaign.cfg.daily)} a day, with the ${word(ex.set.ads.length)} ${plural(ex.set.ads.length, 'ad')} it already has. The ad set learns again for a few days.`
     : `Launching creates the campaign on Meta with one ad set and ${word(n)} ${plural(n, 'ad')}${newForm ? ', and the new form on the Page' : ''}. From then on it can spend up to ${usd(c.cfg.daily)} a day until you stop it.`;
   return {
     text: `${what} Meta reviews the ads first, usually within a day, and the first numbers come with the first full day. Each morning I say how it stands and propose one change at most; nothing is changed without your yes unless you ask me to manage it. You can pause at any moment. “Create paused” makes everything on Meta and spends nothing until you switch it on, so you can look at it in Ads Manager first.`,
@@ -317,7 +319,7 @@ function newOrExisting({ s, c }: Ctx): Plain | undefined {
   const ex = existingOf(s, c), ref = refOf(s, c);
   const text = `Both work, and they answer different questions.\n- **A new campaign** keeps the test clean: its own budget, its own learning, and the numbers are only these ads. The price is that it bids for the same people as the one that is running.\n- **Adding to the running one** keeps its history and its budget. But new ads are a big edit: the ad set learns again, and the new ads compete with ads Meta already trusts, so they may hardly be shown.\n\nI would use a new campaign to find out which creatives work, and move the winners into the running one afterwards.`;
   return {
-    text: `${text}\n\nHere: ${ex ? `they are added to **${ex.campaign.cfg.name}**.` : `a new campaign${ref ? `, copied from **${ref.cfg.name}**` : ''}.`}`,
+    text: `${text}\n\nHere: ${ex ? `they are added to **${ex.campaign.cfg.name}**${ex.campaign.status === 'active' ? '' : ', which is paused and comes back on when you launch'}.` : `a new campaign${ref ? `, copied from **${ref.cfg.name}**` : ''}.`}`,
     suggestions: ex ? ['Make it a new campaign'] : ref && ref.status === 'active' ? [`Add them to ${ref.cfg.name} instead`] : [],
   };
 }

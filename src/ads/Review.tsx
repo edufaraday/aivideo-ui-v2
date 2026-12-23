@@ -195,7 +195,7 @@ function Body({ s, c, at }: { s: State; c: Campaign; at: ReviewAt }) {
   const special = c.cfg.special !== 'none' && c.cfg.special !== 'politics';
   const n = c.ads.length;
   const headLine = draft
-    ? (ex ? `${n} new ${plural(n, 'ad')} into a campaign that is running. Its own settings stay as they are.` : ref ? `${sameAs(s, c)}.` : 'A new campaign. No reference: each setting is AVA’s choice, with its reason.')
+    ? (ex ? `${n} new ${plural(n, 'ad')} into a campaign that is ${ex.campaign.status === 'active' ? 'running' : 'paused'}. Its own settings stay as they are.` : ref ? `${sameAs(s, c)}.` : 'A new campaign. No reference: each setting is AVA’s choice, with its reason.')
     : summaryOf(s, c);
 
   return (
@@ -251,7 +251,7 @@ function Body({ s, c, at }: { s: State; c: Campaign; at: ReviewAt }) {
                 <Money value={c.cfg.daily} label="Daily budget" onCommit={(x) => ads.change(c.id, 'budget', (d) => { d.cfg.daily = Math.round(x); }, { from: 'you', why: ref ? `The reference runs at ${usd(ref.cfg.daily)} a day` : undefined })} />
                 <p className="adr-hint">At about {usd2(targetCost(s, c))} a {o.one} that is about {num(wk)} {o.many} a week. {wk >= LEARN ? `Enough for the ad set to leave learning, which takes about ${LEARN}.` : `Meta’s learning wants about ${LEARN}, so results will swing until then.`} Meta may spend up to 75% more on a single day and evens it out over the week.</p>
               </div>
-            ), ex ? { value: `${usd(ex.campaign.cfg.daily)} a day, shared with the ads that run now` } : undefined)}
+            ), ex ? { value: ex.campaign.status === 'active' ? `${usd(ex.campaign.cfg.daily)} a day, shared with the ads that run now` : `${usd(ex.campaign.cfg.daily)} a day once it is switched on, shared with the ads it has` } : undefined)}
             {row('bid', (
               <div className="adr-edit">
                 <Segmented size="sm" label="Bid strategy" value={c.cfg.bid} options={[{ value: 'volume', label: 'Highest volume' }, { value: 'cost', label: 'Cost per result goal' }]} onChange={(b) => ads.change(c.id, 'bid', (d) => { d.cfg.bid = b; if (b === 'cost') d.cfg.bidAmount = d.cfg.bidAmount ?? Math.round(targetCost(s, c) * 1.1 * 100) / 100; else delete d.cfg.bidAmount; })} />
@@ -793,9 +793,9 @@ function Foot({ s, c }: { s: State; c: Campaign }) {
         </form>
         {draft ? (
           <>
-            <span className="adr-f-m">{blocked ? warn[0].text : ex ? `Adds ${n} ${plural(n, 'ad')}. The budget stays ${usd(daily)} a day.` : `Up to ${usd(daily)} a day until you stop it.`}</span>
+            <span className="adr-f-m">{blocked ? warn[0].text : ex ? (ex.campaign.status === 'active' ? `Adds ${n} ${plural(n, 'ad')}. The budget stays ${usd(daily)} a day.` : `Adds ${n} ${plural(n, 'ad')} and switches the campaign back on at ${usd(daily)} a day.`) : `Up to ${usd(daily)} a day until you stop it.`}</span>
             <button type="button" className="btn line" disabled={blocked || busy} onClick={() => launch(true)} title="Everything is created on Meta and left switched off, so it can be checked in Ads Manager first">Create paused</button>
-            <button type="button" className="btn pri" disabled={blocked || busy} onClick={() => launch(false)}>{ex ? `Add ${n} ${plural(n, 'ad')}` : 'Launch'}</button>
+            <button type="button" className="btn pri" disabled={blocked || busy} onClick={() => launch(false)}>{ex ? (ex.campaign.status === 'active' ? `Add ${n} ${plural(n, 'ad')}` : `Add ${n} ${plural(n, 'ad')} and switch it on`) : 'Launch'}</button>
           </>
         ) : (
           <>
