@@ -55,10 +55,15 @@
 .tp-connect:hover, .tp-connect[aria-expanded="true"] { border-style: solid; border-color: transparent; background: var(--surface-2); color: var(--ink); }
 
 /* ---------- time: the conversation as a strip ---------- */
+/* where the work was made, standing on the strip like marks on a cut */
+.tp-marks { position: relative; height: 14px; margin-bottom: 5px; }
+.tp-marks i { position: absolute; bottom: 0; width: 2px; margin-left: -1px; border-radius: 1px; background: color-mix(in srgb, var(--ink) 46%, transparent); }
 .tp-strip { position: relative; display: flex; gap: 3px; height: 22px; cursor: ew-resize; touch-action: none; user-select: none; }
 .tp-strip i { flex: 1 0 0; min-width: 4px; border-radius: 4px; background: var(--surface-2); transition: background var(--t-fast) var(--ease); }
 .tp-strip i:hover { background: var(--surface-3); }
 .tp-strip i[data-on] { background: color-mix(in srgb, var(--ink) 38%, transparent); }
+.tp-strip i[data-short] { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 20%, transparent) 0 2px, color-mix(in srgb, var(--ink) 7%, transparent) 2px 5px); }
+.tp-strip i[data-short][data-on] { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 52%, transparent) 0 2px, color-mix(in srgb, var(--ink) 20%, transparent) 2px 5px); }
 .tp-head { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--pink); pointer-events: none; transition: left 140ms linear; }
 .tp-head::before { content: ''; position: absolute; top: -3px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--pink); }
 .tp-now { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 12px 0 0; font: 400 13px/1.3 var(--font-ui); }

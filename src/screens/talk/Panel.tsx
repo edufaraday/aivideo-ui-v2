@@ -138,7 +138,19 @@ export function TalkPanel({ talk, msgs, memory, onFold }: { talk: Talk; msgs: Av
   }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the stretch being read, and what the answer in view read
-  const here = stretches.find((st) => reading.id && st.ids.has(reading.id)) ?? stretches[stretches.length - 1];
+  const end = reading.at >= 0.995;
+  const here = (end ? undefined : stretches.find((st) => reading.id && st.ids.has(reading.id))) ?? stretches[stretches.length - 1];
+  // the playhead stands on the line being read, so it is always inside the stretch that is named under it
+  const ix = reading.id ? msgs.findIndex((m) => m.id === reading.id) : -1;
+  const pos = end || ix < 0 ? reading.at : (ix + 0.5) / msgs.length;
+  // what was put in fewer words, and where the work was made
+  const cut = talk.summary ? msgs.findIndex((m) => m.id === talk.summary!.upTo) : -1;
+  const marks = useMemo(() => {
+    const at = new Map(msgs.map((m, i) => [m.id, i] as const));
+    const n = new Map<number, number>();
+    made.forEach((x) => { const i = at.get(x.msgId); if (i !== undefined) n.set(i, (n.get(i) ?? 0) + 1); });
+    return [...n].map(([i, k]) => ({ i, k }));
+  }, [msgs, made]);
   const lit = useMemo(() => {
     if (busy) return new Set(readsFor(mind.items, lastAsk));
     const used = talk.used ?? {};
@@ -221,10 +233,11 @@ export function TalkPanel({ talk, msgs, memory, onFold }: { talk: Talk; msgs: Av
         {/* time */}
         {msgs.length > 3 ? (
           <section className="tp-time" aria-label="Where you are in the conversation">
-            <div className="tp-strip" role="slider" aria-label="Position in the conversation" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(reading.at * 100)}
+            {marks.length ? <div className="tp-marks" aria-hidden="true">{marks.map(({ i, k }) => <i key={i} style={{ left: `${((i + 0.5) / msgs.length) * 100}%`, height: Math.min(14, 3 + k * 1.5) }} />)}</div> : null}
+            <div className="tp-strip" role="slider" aria-label="Position in the conversation" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pos * 100)}
               onPointerDown={(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); go(e, false); }} onPointerMove={(e) => { if (e.buttons & 1) go(e, false); }}>
-              {stretches.map((st) => <i key={st.id} data-on={here?.id === st.id || undefined} data-tip={`${st.title} · ${day(st.at)}`} style={{ flexGrow: st.to - st.from + 1 } as CSSProperties} />)}
-              <span className="tp-head" style={{ left: `${reading.at * 100}%` }} />
+              {stretches.map((st) => <i key={st.id} data-on={here?.id === st.id || undefined} data-short={(cut >= 0 && st.to <= cut) || undefined} data-tip={`${st.title} · ${day(st.at)}`} style={{ flexGrow: st.to - st.from + 1 } as CSSProperties} />)}
+              <span className="tp-head" style={{ left: `${pos * 100}%` }} />
             </div>
             {here ? <p className="tp-now"><b className="ellipsis">{here.title}</b><span>{day(here.at)}</span></p> : null}
           </section>
