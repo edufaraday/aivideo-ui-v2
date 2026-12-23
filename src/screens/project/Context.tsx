@@ -6,7 +6,6 @@
 import { useEffect, useState } from 'react';
 import { actions, getState, sel, useAppState } from '@/data/store';
 import type { Folder, Note, Project } from '@/data/types';
-import { navigate, routes } from '@/app/router';
 import { Sheet } from '@/ui/parts';
 import { toast } from '@/ui/toast';
 import { Brain } from '@/screens/context/Brain';
@@ -31,30 +30,23 @@ export function rememberNote(n: Note) {
 
 /** The window at a level. Going deeper than where it opened (from a folder into one of its projects) moves its
     home there, so the scope always shows the whole way down to the level on screen. */
-function ContextWindow({ start, open, onClose, onOpenRender }: { start: Level; open: boolean; onClose: () => void; onOpenRender?: (versionId: string, noteId?: string) => void }) {
+function ContextWindow({ start, open, onClose }: { start: Level; open: boolean; onClose: () => void }) {
   const s = useAppState();
   const [home, setHome] = useState<Level>(start);
   const [level, setLevel] = useState<Level>(start);
   const startKey = start.kind === 'org' ? 'org' : start.id;
   useEffect(() => { if (open) { setHome(start); setLevel(start); } }, [open, startKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (l: Level) => { if (!chain(s, home).some((x) => sameLevel(x, l))) setHome(l); setLevel(l); };
-  /* a render lives in its project: from the project that is on screen it opens in place, from anywhere else it is a link */
-  const openRender = (versionId: string, noteId?: string) => {
-    const v = sel.version(s, versionId);
-    if (!v) return;
-    onClose();
-    if (onOpenRender && start.kind === 'project' && start.id === v.projectId) onOpenRender(versionId, noteId);
-    else navigate(`${routes.project(v.projectId)}?render=${v.id}${noteId ? `&note=${noteId}` : ''}`);
-  };
+  /* nothing in the window leads out of it: a render, a conversation or a document a line points at opens inside */
   return (
     <Sheet open={open} onClose={onClose} label="Context" className="bn-sheet">
-      <Brain home={home} level={level} onLevel={go} onClose={onClose} onOpenRender={openRender} onLeave={(to) => { onClose(); if (to !== window.location.pathname) navigate(to); }} />
+      <Brain home={home} level={level} onLevel={go} onClose={onClose} />
     </Sheet>
   );
 }
 
-export function ContextSheet({ project: p, open, onClose, onOpenRender }: { project: Project; open: boolean; onClose: () => void; onOpenRender: (versionId: string, noteId?: string) => void }) {
-  return <ContextWindow start={{ kind: 'project', id: p.id }} open={open} onClose={onClose} onOpenRender={onOpenRender} />;
+export function ContextSheet({ project: p, open, onClose }: { project: Project; open: boolean; onClose: () => void; onOpenRender?: (versionId: string, noteId?: string) => void }) {
+  return <ContextWindow start={{ kind: 'project', id: p.id }} open={open} onClose={onClose} />;
 }
 
 export function FolderContextSheet({ folder: f, open, onClose }: { folder: Folder; open: boolean; onClose: () => void }) {

@@ -7,6 +7,7 @@
 import { fmtAgo, sel } from '@/data/store';
 import { INTEGRATIONS, isOnAt } from '@/data/integrations';
 import { refInfo, type RefInfo } from '@/data/refs';
+import { factsAt } from '@/data/knowledge';
 import type { ContextEntry, ContextFile, Note, Project, ProjectContext, State, Version } from '@/data/types';
 
 export type Level = { kind: 'org' } | { kind: 'folder'; id: string } | { kind: 'project'; id: string };
@@ -48,7 +49,7 @@ export interface Line {
   entry?: ContextEntry;
   at?: string;
 }
-const sentences = (t: string) => t.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+export const sentences = (t: string) => t.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
 
 /** what one level holds by itself: its instructions sentence by sentence, then what it remembers, newest first */
 export function linesOf(s: State, l: Level): Line[] {
@@ -161,4 +162,4 @@ export const contextCount = (s: State, id?: string | null): number => {
 };
 /** how much AVA has in mind at a level, its own and what every level around it gives: the number the context
  *  window opens with, so whatever opens the window carries the same number as the window */
-export const mindCount = (s: State, l: Level): number => inMind(s, l).length;
+export const mindCount = (s: State, l: Level): number => factsAt(s, l).length;

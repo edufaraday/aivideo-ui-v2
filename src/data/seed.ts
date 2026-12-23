@@ -1014,6 +1014,6 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     talks,
     boards,
     home: { eduardo: homeOf(), sofia: homeOf(), marco: homeOf(), ana: homeOf() },
-    connections: [],
+    connections: [{ id: 'slack', at: ago(26 * D), by: 'eduardo', account: 'Studio workspace' }],
   };
 }

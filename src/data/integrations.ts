@@ -19,14 +19,17 @@ export interface Integration {
   reads: string[];
   /** the account the demo offers */
   account: string;
+  /** the places it reads, each one can be switched off */
+  channels?: string[];
 }
 
 export const INTEGRATIONS: Integration[] = [
+  { id: 'discord', name: 'Discord', kind: 'Messages', gives: 'Client feedback and creative direction from your servers, kept with the project it is about', reads: ['Channels you choose', 'Threads and replies', 'Files and links shared'], account: 'Studio server', channels: ['#client-feedback', '#dailies', '#creative-direction', '#announcements'] },
+  { id: 'slack', name: 'Slack', kind: 'Messages', gives: 'Decisions the team makes in channels, so they are not made twice', reads: ['Channels you choose', 'Threads about a project'], account: 'Studio workspace', channels: ['#client-feedback', '#edits', '#approvals', '#general'] },
   { id: 'meta', name: 'Meta Ads', kind: 'Ads', gives: 'How each video does as an ad: spend, results, the frames people stop on', reads: ['Spend and results per ad', 'Creative performance', 'Audiences'], account: 'Main ad account' },
   { id: 'tiktok', name: 'TikTok Ads', kind: 'Ads', gives: 'Spend and results of the videos that run on TikTok', reads: ['Spend and results per ad', 'Hook and hold rates'], account: 'Business center' },
   { id: 'youtube', name: 'YouTube', kind: 'Channels', gives: 'What happens after a video is published: views, retention, comments', reads: ['Views and watch time', 'Retention per video', 'Public comments'], account: 'Brand channel' },
   { id: 'whatsapp', name: 'WhatsApp', kind: 'Messages', gives: 'What clients say outside the review link, kept with the project it is about', reads: ['Messages from client groups', 'Voice notes, transcribed', 'Files sent in chat'], account: 'Studio number' },
-  { id: 'slack', name: 'Slack', kind: 'Messages', gives: 'Decisions the team makes in channels, so they are not made twice', reads: ['Channels you choose', 'Threads about a project'], account: 'Studio workspace' },
   { id: 'drive', name: 'Google Drive', kind: 'Files', gives: 'Briefs, scripts and brand documents, read where they already live', reads: ['Folders you choose', 'Docs, Sheets and PDFs'], account: 'Shared drive' },
   { id: 'notion', name: 'Notion', kind: 'Files', gives: 'Guidelines, calendars and briefs kept in your workspace', reads: ['Pages you choose', 'Databases'], account: 'Team workspace' },
   { id: 'github', name: 'GitHub', kind: 'Code', gives: 'The product itself: what shipped, what is coming, how it really works', reads: ['Repositories you choose', 'Releases and changelogs', 'README and docs'], account: 'Organization' },

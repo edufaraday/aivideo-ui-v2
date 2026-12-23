@@ -7,7 +7,14 @@ const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLineca
 export function IntegrationMark({ id, size = 22 }: { id: IntegrationId; size?: number }) {
   return (
     <svg className="im" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      {id === 'meta' ? (
+      {id === 'discord' ? (
+        // a headset face: two eyes under a soft brow
+        <>
+          <path d="M7.2 6.4c3-1.2 6.600-1.200 9.600 0 1.900 2.800 2.900 6 2.700 9.600-1.300 1-2.700 1.700-4.200 2l-1-1.800M7.200 6.400C5.300 9.200 4.300 12.400 4.500 16c1.300 1 2.700 1.700 4.200 2l1-1.800M8.400 16.200c2.300.8 4.900.8 7.200 0" {...S} />
+          <circle cx="9.400" cy="12" r="1.200" fill="currentColor" />
+          <circle cx="14.600" cy="12" r="1.200" fill="currentColor" />
+        </>
+      ) : id === 'meta' ? (
         // a loop that crosses itself
         <path d="M3.4 14.6c0-3.6 1.6-6.9 3.8-6.9 2.9 0 5.9 8.6 9.2 8.6 2.200 0 4.2-1.500 4.2-4.300 0-2.5-1.300-4.300-3.100-4.300-3.5 0-6.300 8.600-10 8.600-2.400 0-4.100-0.500-4.100-1.700Z" {...S} />
       ) : id === 'tiktok' ? (

@@ -198,7 +198,7 @@ export interface ContextFile {
 }
 
 /* ---------- Integrations: what the organization has connected ---------- */
-export type IntegrationId = 'meta' | 'tiktok' | 'youtube' | 'github' | 'whatsapp' | 'slack' | 'drive' | 'notion';
+export type IntegrationId = 'discord' | 'slack' | 'meta' | 'tiktok' | 'youtube' | 'github' | 'whatsapp' | 'drive' | 'notion';
 /** One connection, made once for the organization. Everything that needs its data asks for it by id. */
 export interface Connection { id: IntegrationId; at: string; by: string; account: string }
 
