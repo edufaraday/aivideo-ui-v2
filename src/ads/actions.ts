@@ -44,7 +44,7 @@ export interface DraftInput {
   /** the person asked for a new campaign in so many words */
   newSaid?: boolean;
 }
-type Built = Pick<Campaign, 'target' | 'reference' | 'cfg' | 'adset' | 'copy' | 'destination' | 'urlTags' | 'enhance' | 'sources' | 'pageId' | 'productId'>;
+type Built = Pick<Campaign, 'target' | 'reference' | 'cfg' | 'adset' | 'copy' | 'destination' | 'urlTags' | 'enhance' | 'sources' | 'pageId' | 'productId' | 'productFrom'>;
 
 const goalFor = (o: Objective, where: Where): Goal => (o === 'leads' ? (where === 'form' ? 'leads' : 'conversions') : o === 'sales' ? 'conversions' : o === 'traffic' ? 'landing_page_views' : 'thruplay');
 const eventFor = (o: Objective, where: Where): string | undefined => (where === 'website' ? (o === 'sales' ? 'Purchase' : o === 'leads' ? 'Lead' : undefined) : undefined);
@@ -55,7 +55,10 @@ function build(s: State, input: DraftInput, items: LibraryItem[]): Built | null 
   const acc = s.adAccount;
   if (!acc) return null;
   const lib = s.libraries.find((l) => l.id === input.libraryId);
-  const product = productFor(s, lib, items, input.said);
+  // the product in the person's own words counts before what the folder says
+  const told = productFor(s, undefined, [], input.said);
+  const product = told ?? productFor(s, lib, items);
+  const found: Campaign['productFrom'] = told ? 'you' : product ? 'folder' : undefined;
   const into = input.into ? accountCampaign(s, input.into.campaignId) : undefined;
 
   // into a campaign that exists: its settings are its own, and stay
@@ -69,10 +72,11 @@ function build(s: State, input: DraftInput, items: LibraryItem[]): Built | null 
     sources.copy = { from: 'account', why: best ? `The words of its best ad, “${best.name}”` : undefined };
     sources.cta = sources.copy; sources.destination = { from: 'account', why: 'Where its other ads lead' };
     sources.enhance = { from: 'ava', why: 'Off, so every ad runs exactly as previewed' };
-    return { target: { kind: 'existing', campaignId: into.id, adSetId: set.id }, cfg: clone(base.cfg), adset: clone(base.adset), copy: clone(base.copy), destination: clone(base.destination), urlTags: base.urlTags, enhance: false, sources, pageId: into.pageId, productId: into.productId ?? product?.id };
+    return { target: { kind: 'existing', campaignId: into.id, adSetId: set.id }, cfg: clone(base.cfg), adset: clone(base.adset), copy: clone(base.copy), destination: clone(base.destination), urlTags: base.urlTags, enhance: false, sources, pageId: into.pageId, productId: into.productId ?? product?.id, productFrom: found ?? 'reference' };
   }
 
   let ref = accountCampaign(s, input.referenceId);
+  const chosen = !!ref;
   let how = input.how;
   let ranking = input.ranking;
   if (!ref && !input.fresh) {
@@ -101,8 +105,9 @@ function build(s: State, input: DraftInput, items: LibraryItem[]): Built | null 
     const cfg: CampaignCfg = { ...clone(base.cfg), name: `${ref.cfg.name} | ${dateTag()}`, daily: input.daily ?? base.cfg.daily };
     const adset: AdSetCfg = { ...clone(base.adset), start: undefined, end: undefined, delivery: input.delivery ?? base.adset.delivery };
     return {
-      target: { kind: 'new' }, reference: { campaignId: ref.id, how: how ?? 'The campaign you named', metric: ranking?.label, ranked: ranking?.ranked },
+      target: { kind: 'new' }, reference: { campaignId: ref.id, how: how ?? 'The campaign you named', metric: ranking?.label, ranked: ranking?.ranked, ...(ranking?.narrowed ? { others: ranking.narrowed.others } : null) },
       cfg, adset, copy: clone(base.copy), destination: clone(base.destination), urlTags: ref.urlTags, enhance: false, sources, pageId: ref.pageId, productId: ref.productId ?? product?.id,
+      productFrom: found && (!ref.productId || ref.productId === product?.id) ? found : chosen ? 'reference' : 'guess',
     };
   }
 
@@ -148,7 +153,7 @@ function build(s: State, input: DraftInput, items: LibraryItem[]): Built | null 
     tags: { from: 'account', why: 'The parameters the account’s other ads carry' },
     event: ava(where === 'form' ? 'A form is counted when it is sent' : `The ${eventFor(o, where)} event of the dataset`),
   };
-  return { target: { kind: 'new' }, cfg, adset, copy, destination, urlTags: acc.urlTags, enhance: false, sources, pageId: page.id, productId: product?.id };
+  return { target: { kind: 'new' }, cfg, adset, copy, destination, urlTags: acc.urlTags, enhance: false, sources, pageId: page.id, productId: product?.id, productFrom: found ?? 'guess' };
 }
 
 function change(s: State, c: Campaign, p: Proposal, by?: string) {
@@ -292,6 +297,8 @@ export const ads = {
   },
   exclude(id: string, adIds: string[]) { update((s) => { const c = draftOf(s, id); if (!c) return; c.ads = c.ads.filter((a) => !adIds.includes(a.id)); c.sources.creatives = YOU; }); },
   setTalk(id: string, talkId: string) { update((s) => { const c = find(s, id); if (c) c.talkId = talkId; }); },
+  /** the person confirmed what the videos are for */
+  productSaid(id: string) { update((s) => { const c = find(s, id); if (c) c.productFrom = 'you'; }); },
   /** a draft that will not be launched; a form written for it and never used goes with it */
   discard(id: string) {
     update((s) => {

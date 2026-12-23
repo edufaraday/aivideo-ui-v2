@@ -180,7 +180,7 @@ button.adr-row-h:hover, button.adr-row-h:focus-visible { background: var(--surfa
 .adr-ages .seg { margin-left: 6px; }
 
 /* which campaign to start from: last month, side by side */
-.adr-refs { display: grid; gap: 1px; margin: 0 -10px; }
+.adr-refs { display: grid; gap: 1px; margin: 0 -10px; container-type: inline-size; }
 .adr-refs > .adr-hint { margin: 0 10px 6px; }
 .adr-refs-o { margin: 10px 10px 2px; color: var(--mute); font-size: 12px; font-weight: 500; }
 .adr-ref {
@@ -435,6 +435,13 @@ button.adp-cta:hover { transform: scale(1.02); }
   .adc-thumbs li { width: 52px; }
   .adc-h { grid-template-columns: auto minmax(0, 1fr); }
   .adc-h-s { grid-column: 2; }
+}
+/* the campaigns to copy from, when the list is narrow: the name gets the whole line and its numbers sit under it */
+@container (max-width: 540px) {
+  .adr-ref { grid-template-columns: 14px repeat(4, minmax(0, 1fr)); gap: 3px 11px; }
+  .adr-ref-n { grid-column: 2 / -1; }
+  .adr-ref-n + .adr-ref-c { grid-column: 2; }
+  .adr-ref-c, .adr-ref-c:nth-of-type(2), .adr-ref-c:nth-of-type(3) { display: grid; justify-items: start; text-align: left; }
 }
 /* a narrow conversation (the panel beside a folder) */
 @container (max-width: 460px) {

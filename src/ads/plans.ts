@@ -15,7 +15,7 @@
 
    No model and no ad account are behind this in the prototype: the account is ads/account.ts, and the numbers
    after a launch come from ads/model.ts. */
-import { actions, getState, sel } from '@/data/store';
+import { actions, getState, sel, update } from '@/data/store';
 import { isConnected, sourceId } from '@/data/integrations';
 import { routes } from '@/app/router';
 import { pick, pickedNow } from '@/screens/library/drops';
@@ -29,9 +29,10 @@ import {
 } from './model';
 import { ads, advance, done, freezeEarlier, keepLesson } from './actions';
 import { review, type Section } from './ui';
+import { explain } from './explain';
 import {
   ACT_RE, AD_NOUN, APPLY_RE, ASK_RE, AUTO_OFF, AUTO_ON, BUDGET_RE, CANCEL_RE, DAY_RE, DO_WORD, LATER_RE, LAUNCH_WORD, LIMIT_RE, ONLY_ADS, OTHER_THING, OTHER_WORK, SET_TO, PAUSED_RE, PAUSE_RE, RESUME_RE, RULE_RE, SHOW_RE, STATE_Q, THANKS_RE, THESE,
-  UNDO_RE, WEAK_RE, YES_RE, bareAmount, budgetSaid, goSaid, moneyIn, plain,
+  UNDO_RE, WEAK_RE, YES_RE, AGREE, NO_RE, OTHER_NET, SEND_TO, VIDEO_WORK, bareAmount, budgetSaid, goSaid, isProposal, isQuestion, moneyIn, plain, proposalIn,
 } from './read';
 import type { AccountCampaign, AdSetCfg, Campaign, CtaId, LeadForm, Objective, PlacementId, QuestionType, SpecialCategory } from './types';
 
@@ -152,6 +153,25 @@ function videosSaid(s: State, a: AdsAsk, L: string): { lib: Library; ids: string
   const lib = s.libraries.find((l) => l.id === libId);
   return lib && canUse(s, lib) ? { lib, ids } : undefined;
 }
+/** words that say nothing about what a line is about */
+const FILLER = new Set('the a an to in on at from of for my our your please launch go live now all videos video ones one these those them this that it and with as ads ad i we want need can you could lets just run start begin test up out there here today tomorrow new stuff everything whole thing things some again too also is are be so ok okay hey ava'.split(' '));
+/** A board, a project or a document is named, and nothing beside the name speaks of ads: the line is about that
+    ("start the Spring campaign", where Spring campaign is a board). */
+function aboutOther(s: State, L: string): boolean {
+  const names = [...s.boards.filter((b) => b.workspaceId === s.workspaceId).map((b) => b.name), ...s.projects.filter((p) => p.workspaceId === s.workspaceId).map((p) => p.title)]
+    .map((n) => n.toLowerCase()).filter((n) => n.length > 3 && L.includes(n)).sort((x, y) => y.length - x.length);
+  if (!names.length || folderSaid(s, L)) return false;
+  const rest = names.reduce((t, n) => t.split(n).join(' '), L);
+  return !AD_NOUN.test(rest) && !/\b(creatives?|lead forms?)\b/.test(rest);
+}
+const NETS: Record<string, string> = { youtube: 'YouTube', tiktok: 'TikTok', 'tik tok': 'TikTok', linkedin: 'LinkedIn', twitter: 'X', 'x.com': 'X', pinterest: 'Pinterest', snapchat: 'Snapchat', vimeo: 'Vimeo', reddit: 'Reddit', 'google ads': 'Google Ads', 'google ad': 'Google Ads' };
+/** the network a line names, when it is not Meta's */
+const otherNet = (L: string): string | undefined => { const m = OTHER_NET.exec(L); return m && !/\b(meta|facebook|instagram)\b/.test(L) ? NETS[m[1]] ?? m[1] : undefined; };
+/** AVA launches on Meta only, and says so instead of preparing a Meta campaign nobody asked for */
+async function elsewhere(k: AdsKit, net: string, vids: number): Promise<boolean> {
+  await answer(k, `From here I launch ads on Meta, which is Facebook and Instagram. ${net} is not something I can launch on yet, so nothing was started.${vids ? ` Shall I prepare ${vids === 1 ? 'this video' : 'these videos'} for Meta instead?` : ''}`, { suggestions: vids ? ['Publish these ads on Meta'] : [] });
+  return true;
+}
 /** the last thing AVA said in a conversation before the line being answered */
 function lastAva(s: State, thread: string): AvaMessage | undefined {
   const m = s.ava[thread] ?? [];
@@ -180,7 +200,14 @@ function about(s: State, a: AdsAsk, L: string, prev?: AvaMessage): About {
   const others = [...(s.adAccount?.campaigns ?? []).map((c) => c.cfg.name), ...all.map((c) => c.cfg.name), ...(MAKE_RE.test(L) ? sel.library(s, 'product').map((p) => p.name) : [])].map((n) => n.toLowerCase()).sort((x, y) => y.length - x.length);
   const bare = others.reduce((t, n) => t.split(n).join(' '), L);
   const mayLoose = /\bfolder\b/.test(bare) || (!context && (AD_NOUN.test(L) || THESE.test(L) || LAUNCH_WORD.test(L)));
-  const named = folderSaid(s, L) ?? vids?.lib ?? (mayLoose ? folderLoose(s, bare) : undefined);
+  let guess = mayLoose ? folderLoose(s, bare) : undefined;
+  // found only by a word like "ship" or "run": the line may say little else, or it is about something else
+  // ("ship the Family Hub teaser to the client" is not the Family Hub ads folder)
+  if (guess && !/\bfolder\b/.test(bare) && !AD_NOUN.test(L)) {
+    const own = new Set(nameWords(guess.name));
+    if (bare.split(/[^a-z0-9']+/).filter((w) => w && !own.has(w) && !FILLER.has(w)).length > 1) guess = undefined;
+  }
+  const named = folderSaid(s, L) ?? vids?.lib ?? guess;
   const folder = named ?? context;
   const running = all.filter((c) => c.status === 'live' || c.status === 'paused');
   // the campaign whose card AVA put up last in this conversation is the one "it" means
@@ -210,8 +237,101 @@ const OFF_RE = /\b(stop|pause|kill|turn off|switch off|drop|remove|cut|disable|e
 const ON_RE = /\b(?:turn|switch|put|bring)\b[^.?!]*\bon\b|\bre-?enable\b|\brestart\b|\bresume\b|\bbring back\b|\breactivate\b/;
 const STRONG_YES = /^(?:yes|yep|yeah|yup|ya|y|sure|please do|do it|do that|go ahead|go for it|go|apply(?: it| that| this| the change)?|approved?|make the change|let'?s do (?:it|that)|absolutely|definitely|of course|why not)(?: please| thanks| thank you)?[.! ]*$/;
 
+/** Conversations where the last thing AVA changed was a campaign. There "undo" means that change, not something
+    AVA did earlier in the conversation (a folder it put in order). The engine clears it when it does something
+    of its own that can be undone. */
+export const adsLast = new Set<string>();
+/** read a line and do what it says; remember when that changed a campaign */
+async function act1(a: AdsAsk, k: AdsKit): Promise<boolean> {
+  const was = marks(getState());
+  const ok = await read(a, k);
+  if (ok && marks(getState()) !== was) adsLast.add(a.thread);
+  return ok;
+}
+
+/* ---------- a question never changes anything ---------- */
+/** how AVA opens when a question would have changed a campaign: the next "yes" does it */
+const WOULD = 'Nothing is changed.';
+const WHAT_IF = /\bwhat (?:happens|would happen|will happen|changes|would change)\b|\bwhat if\b/;
+const DO_IT = /^(?:yes,? )?(?:do|apply|make) (?:it|that|this|the change)\b|^yes,? please\b|^please do\b/;
+/** what a dry reading may not leave different: the campaigns, the ad account, what AVA may do, the Library */
+const marks = (s: State): string => JSON.stringify([(s.campaigns ?? []).map((c) => ({ ...c, talkId: undefined })), s.adAccount, s.connections, s.libraries.length, s.library.length]);
+
 /** Answer a line about ads. False when the line is not about a campaign, so the engine goes on. */
 export async function adsPlan(a0: AdsAsk, k: AdsKit): Promise<boolean> {
+  if (!a0.lower.trim()) return false;
+  const s = getState();
+  const L = plain(a0.lower);
+  const prev = lastAva(s, a0.thread);
+  // AVA said what a question would do and asked "shall I?": a yes does it, a no leaves everything as it is
+  if (prev?.text.startsWith(WOULD)) {
+    const before = askedBefore(s, a0.thread, prev);
+    if (before && (YES_RE.test(L) || DO_IT.test(L) || AGREE.test(L))) return act1({ ...a0, text: before, lower: before.toLowerCase() }, k);
+    if (NO_RE.test(L)) { await answer(k, 'Left as it is.'); return true; }
+  }
+  if (!isQuestion(L)) return act1(a0, k);
+  const ab = about(s, a0, L, prev);
+  // how advertising works, in plain words, with this campaign's or the account's own numbers
+  const c = ab.cur && !ab.loose && (ab.cur === ab.mine || (!!ab.here && ab.cur.libraryId === ab.here.id) || !!ab.named) ? ab.cur : undefined;
+  const e = explain(s, L, a0.lower, c);
+  if (e) {
+    if (c && e.card) return changed(a0, k, c, summaryOf(s, c), e.text, e.suggestions ?? []);
+    await answer(k, e.text, { suggestions: e.suggestions });
+    return true;
+  }
+  // a change put as a question is a request while nothing is launched ("how about $200 a day?")
+  if (isProposal(L) && (!ab.cur || ab.cur.status === 'draft')) {
+    // read as the request it holds ("how about $200 a day?" is "$200 a day"), in the person's own letters
+    const inner = proposalIn(a0.text);
+    if (inner && await act1({ ...a0, text: inner, lower: inner.toLowerCase() }, k)) return true;
+    return act1(a0, k);
+  }
+  return aside(a0, k);
+}
+
+/** A question is read the way any line is, but on the side. When reading it left everything as it was, or only
+    prepared a campaign (nothing exists on Meta until it is launched), AVA says what it found. When it would have
+    changed a campaign, everything is put back, and AVA says what doing it would give and asks. */
+async function aside(a: AdsAsk, k: AdsKit): Promise<boolean> {
+  const before = getState();
+  const open = review.get();
+  const edits = new Map(lastEdit), presses = new Set(pressed), unsure0 = reads.unsure;
+  const calls: (() => void | Promise<void>)[] = [];
+  const said: string[] = [];
+  const side: AdsKit = {
+    say: async (t) => { said.push(t); calls.push(() => k.say(t)); },
+    step: async (kind, running, done, o) => { const got = o?.work ? await o.work(() => {}) : undefined; calls.push(() => k.step(kind, running, done, o ? { ...o, work: got ? async () => got : undefined } : o)); },
+    show: (part) => { calls.push(() => k.show(part)); },
+    finish: (extra) => { calls.push(() => k.finish(extra)); },
+    wait: async () => {},
+    alive: () => {},
+  };
+  const handled = await read(a, side);
+  const after = getState();
+  const was = before.campaigns ?? [], is = after.campaigns ?? [];
+  // only a campaign that is not launched was added: that is an answer too ("can I run these as ads?")
+  const onlyPrepared = is.length === was.length + 1 && is[is.length - 1].status === 'draft'
+    && marks({ ...after, campaigns: is.slice(0, -1), libraries: before.libraries, library: before.library }) === marks(before);
+  if (marks(after) === marks(before) || onlyPrepared) {
+    if (!handled) return false;
+    k.alive();
+    for (const f of calls) await f();
+    return true;
+  }
+  // it would have changed something: put everything back, and say what it would do
+  update((d) => { for (const key of Object.keys(d)) delete (d as unknown as Record<string, unknown>)[key]; Object.assign(d, before); });
+  lastEdit.clear(); edits.forEach((v, key) => lastEdit.set(key, v));
+  pressed.clear(); presses.forEach((x) => pressed.add(x));
+  reads.unsure = unsure0;
+  if (!open) review.close(); else if (review.get()?.id !== open.id) review.open(open.id, { section: open.section, screen: open.screen, ad: open.ad });
+  k.alive();
+  const what = said.join('\n\n').trim().split('\n').map((x) => `> ${x}`).join('\n');
+  await answer(k, `${WOULD} Doing it would give you this:\n\n${what}\n\nShall I do it?`, { suggestions: ['Yes, do it'] });
+  return true;
+}
+
+/** Read one line about ads and do what it says. */
+async function read(a0: AdsAsk, k: AdsKit): Promise<boolean> {
   const s = getState();
   if (!a0.lower.trim()) return false;
   let a = a0;
@@ -238,11 +358,20 @@ export async function adsPlan(a0: AdsAsk, k: AdsKit): Promise<boolean> {
   // a figure typed after AVA asked how high its own limit should be
   if (prev && /\blimit\b[^?]*\?\s*$/.test(prev.text) && bareAmount(L) !== undefined) return limit(a, k, undefined, `set the limit to $${bareAmount(L)}`);
 
+  // a board or a project named in the line, or something sent to a person: not about ads
+  if (aboutOther(s, L)) return false;
   const ab = about(s, a, L, prev);
   const { mine, folder, named, here, loose } = ab;
   let cur = ab.cur;
   let draft = cur?.status === 'draft' ? cur : undefined;
   const Lx = withoutNames(s, cur, folder, L);
+  if (SEND_TO.test(Lx) && !AD_NOUN.test(L) && !/\bleads?\b/.test(L)) return false;
+  // another network than Meta: said plainly, and nothing is prepared
+  const net = otherNet(L);
+  if (net && !OTHER_THING.test(Lx) && !VIDEO_WORK.test(Lx)) {
+    if (/\b(launch|go live)\b/.test(L) || (LAUNCH_WORD.test(L) && AD_NOUN.test(L))) return elsewhere(k, net, folder ? videosIn(s, folder.id).length : 0);
+    return false;
+  }
   const isQ = /\?\s*$/.test(L);
   // a question, with or without its mark: "what am i launching", "walk me through it", "anything to worry about"
   const asking = isQ || /^(?:(?:so|and|ok(?:ay)?|wait|hey|ava|please)[, ]+)*(?:what|which|who|whom|where|when|how|why|is|are|was|were|does|do|did|has|have|can|could|will|would|should|any|anything|tell|explain|describe|walk|talk|show|give|summari[sz]e|recap|remind)\b/.test(L);
@@ -253,6 +382,8 @@ export async function adsPlan(a0: AdsAsk, k: AdsKit): Promise<boolean> {
   if (LIMIT_RE.test(Lx)) return limit(a, k, inContext ? cur : undefined, L);
   // which campaigns are there: the account's own and the ones run from here
   if (LIST_RE.test(L) && !draft) return list(a, k);
+  // which campaign did best: asked about the account, never a request to launch or to copy
+  if (BEST_Q.test(L) && asking && !LAUNCH_WORD.test(L) && !REF_RE.test(L) && !/\b(?:use|copy|same|like|based on|start from|into|add|put)\b/.test(L)) return bestCampaigns(a, k, L, ab);
   if (HELP_RE.test(L) && (adWord || (!!cur && cur === mine) || (!!here && videosIn(s, here.id).length > 0 && (/\bads?\b/.test(L) || !!campaignOf(s, here.id))))) return help(a, k, ab);
 
   const products = sel.library(s, 'product');
@@ -274,7 +405,9 @@ export async function adsPlan(a0: AdsAsk, k: AdsKit): Promise<boolean> {
   // "ads from greenlight card ads": a folder was named and all that is said beside it is "ads"
   const beside = named ? L.split(named.name.toLowerCase()).join(' ') : '';
   const namedAds = !!named && /\b(ads?|campaigns?)\b/.test(beside) && !INSPECT.test(beside) && !ASK_RE.test(beside) && !OFF_RE.test(beside) && !ON_RE.test(beside) && !BUDGET_RE.test(beside) && beside.trim().split(/\s+/).length <= 6;
-  const newish = !stateQ && !OTHER_THING.test(Lx) && !(OTHER_WORK.test(Lx) && !adWord) && !asksResults && !RULE_RE.test(L) && (launchy || makey || namedAds || ONLY_ADS.test(L));
+  // work on the videos or the folder themselves, or on something else in the workspace
+  const otherWork = OTHER_WORK.test(Lx) || VIDEO_WORK.test(Lx) || (OTHER_THING.test(Lx) && !adWord);
+  const newish = !stateQ && !OTHER_THING.test(Lx) && !VIDEO_WORK.test(Lx) && !(OTHER_WORK.test(Lx) && !adWord) && !asksResults && !RULE_RE.test(L) && (launchy || makey || namedAds || ONLY_ADS.test(L));
   const wantsNew = newish && (!!folder || adWord || !!ab.only || bareGo);
   // The person has moved to another folder than the one this conversation's campaign came from. "These" and
   // "publish" mean the videos on screen now, never the campaign prepared earlier; a bare "launch it" could mean
@@ -328,8 +461,8 @@ export async function adsPlan(a0: AdsAsk, k: AdsKit): Promise<boolean> {
       if (SHOW_RE.test(L)) { own(a, draft); review.open(draft.id); await answer(k, 'It is open. Everything on it can be changed in place, or tell me what to change.'); return true; }
       if (YES_RE.test(L)) { await answer(k, `${existingOf(s, draft) ? `It adds ${word(draft.ads.length)} ${plural(draft.ads.length, 'ad')} to a campaign that is running` : `It will spend up to ${usd(draft.cfg.daily)} a day until you stop it`}. Launch it now?`, { suggestions: ['Launch it', 'Show me the review first'] }); return true; }
       if (ASK_RE.test(L) && (cur === mine || adWord)) return again(a, k, draft, 'It is not launched, so there are no results yet.');
-      if ((cur === mine || !!here) && asking && !OTHER_WORK.test(Lx)) return whole(a, k, draft);
-      if (cur === mine && !OTHER_WORK.test(Lx)) return unsure(a, k, ab);
+      if ((cur === mine || !!here) && asking && !otherWork) return whole(a, k, draft);
+      if (cur === mine && !otherWork) return unsure(a, k, ab);
     } else {
       const order = standings(s, cur).map((x) => x.ad.id);
       const said = adsSaid(s, cur, L, order);
@@ -342,7 +475,8 @@ export async function adsPlan(a0: AdsAsk, k: AdsKit): Promise<boolean> {
         if (off) return stopOne(a, k, cur, said);
         if (ON_RE.test(L)) return startOne(a, k, cur, said);
       }
-      if (RULE_RE.test(L) && /\b(pause|stop|turn off|switch off|kill|raise|lower|increase|scale|cut|notify|tell me|alert|let me know)\b/.test(L)) return rule(a, k, cur);
+      // "what happens if I pause it?" asks about pausing: it is not a rule to keep
+      if (RULE_RE.test(L) && !WHAT_IF.test(L) && /\b(pause|stop|turn off|switch off|kill|raise|lower|increase|scale|cut|notify|tell me|alert|let me know)\b/.test(L)) return rule(a, k, cur);
       if (APPLY_RE.test(L)) return apply(a, k, cur);
       if (ACT_RE.test(Lx)) return act(a, k, cur, Lx);
       if (cur === mine && cur.status === 'live' && YES_RE.test(L)) return STRONG_YES.test(L) && propose(s, cur).p && prev?.parts?.some((p) => p.k === 'campaign') ? apply(a, k, cur) : ack(a, k, cur, false);
@@ -360,11 +494,11 @@ export async function adsPlan(a0: AdsAsk, k: AdsKit): Promise<boolean> {
       if (await liveEdit(a, k, cur, Lx)) return true;
       if (goSaid(L) || newish) return status(a, k, cur, false, cur.status === 'paused' ? '' : `It is already on Meta, as **${nameOf(s, cur)}**. `);
       const ofAccount = /\b(ad )?account\b/.test(L) || /\b(best|top)\b[^.?!]*\bads\b[^.?!]*\b(account|ever|all time)\b/.test(L);
-      if ((ASK_RE.test(L) || stateQ) && !ofAccount) return status(a, k, cur, false);
+      if ((ASK_RE.test(L) || stateQ) && !ofAccount && !otherWork) return status(a, k, cur, false);
       if (SHOW_RE.test(L)) { own(a, cur); review.open(cur.id); await answer(k, 'It is open: the results by ad first, then every setting it runs with.'); return true; }
       // any other question in the campaign's own conversation is about how it stands
-      if ((cur === mine || !!here) && asking && !ofAccount && !OTHER_WORK.test(Lx)) return status(a, k, cur, false);
-      if (cur === mine && !OTHER_WORK.test(Lx)) return unsure(a, k, ab);
+      if ((cur === mine || !!here) && asking && !ofAccount && !otherWork) return status(a, k, cur, false);
+      if (cur === mine && !otherWork) return unsure(a, k, ab);
     }
   }
 
@@ -379,7 +513,7 @@ export async function adsPlan(a0: AdsAsk, k: AdsKit): Promise<boolean> {
   }
 
   if (cur && inContext && ASK_RE.test(L) && !/\b(ad )?account\b/.test(L) && !/\b(best|top)\b[^.?!]*\bads\b/.test(L) && cur.status !== 'draft') return status(a, k, cur, false);
-  if (cur && cur === mine && adWord) return cur.status === 'draft' ? again(a, k, cur) : status(a, k, cur, false);
+  if (cur && cur === mine && adWord && !otherWork) return cur.status === 'draft' ? again(a, k, cur) : status(a, k, cur, false);
   return false;
 }
 
@@ -389,11 +523,24 @@ export async function adsUnclear(a: AdsAsk, k: AdsKit): Promise<boolean> {
   const s = getState();
   if (!a.lower.trim()) return false;
   const L = plain(a.lower);
+  if (aboutOther(s, L)) return false;
   const ab = about(s, a, L);
   const adWord = AD_NOUN.test(L) || /\b(creatives?|lead forms?)\b/.test(L);
   const hereVids = ab.here ? videosIn(s, ab.here.id).length : 0;
   const ofCampaign = !!ab.cur && (ab.cur === ab.mine || (!!ab.here && ab.cur.libraryId === ab.here.id));
-  if (!adWord && !ofCampaign && !(hereVids && (LAUNCH_WORD.test(L) || THESE.test(L)))) return false;
+  const Lx = withoutNames(s, ab.cur, ab.folder, L);
+  // Work on the videos or the folder ("add captions to these", "rename this folder"), another thing in the
+  // workspace, or something sent to a person: not about ads, even beside a folder of videos. Pointing at the
+  // videos ("these") is not enough either; the line has to speak of ads or of launching.
+  const launching = LAUNCH_WORD.test(L);
+  if ((OTHER_THING.test(Lx) || VIDEO_WORK.test(Lx) || OTHER_WORK.test(Lx) || SEND_TO.test(Lx)) && !(adWord && launching)) return false;
+  // "are these live?", "how are these doing?": asked of the videos on screen, it is about their ads
+  const asksState = hereVids > 0 && THESE.test(L) && /\b(live|running|launched|on meta|doing|performing|working|results?|ran|spen[dt]|leads)\b/.test(L);
+  if (!adWord && !ofCampaign && !(hereVids && launching) && !asksState) return false;
+  // any other question that names no ads, where no campaign is: not for this reader
+  if (isQuestion(L) && !adWord && !ofCampaign && !asksState && !(hereVids && launching)) return false;
+  const net = otherNet(L);
+  if (net) return elsewhere(k, net, hereVids);
   if (!isConnected(s, 'meta') || !s.adAccount) return notConnected(k);
   return unsure(a, k, ab);
 }
@@ -445,6 +592,58 @@ function refFormId(s: State, c: Campaign): string | undefined {
   return d?.kind === 'form' ? d.formId : undefined;
 }
 
+/* ---------- the product the videos are for ---------- */
+/** the organization's products: not someone's own sketches, and not a variant of one ("Family Hub, wrapped") */
+function mainProducts(s: State): LibraryItem[] {
+  const personal = new Set(s.libraries.filter((l) => l.ownerId).map((l) => l.id));
+  const all = sel.library(s, 'product').filter((p) => !(p.libraryId && personal.has(p.libraryId)));
+  return all.filter((p) => !all.some((q) => q !== p && p.name.toLowerCase().startsWith(`${q.name.toLowerCase()},`)));
+}
+const shortName = (p: LibraryItem) => p.name.replace(/^greenlight\s+/i, '').toLowerCase();
+/** the product a line names: by its name, or the short form people use ("the hub", "card") */
+function productIn(s: State, L: string): LibraryItem | undefined {
+  const all = [...mainProducts(s)].sort((x, y) => y.name.length - x.name.length);
+  const hit = all.find((p) => L.includes(p.name.toLowerCase())) ?? all.find((p) => new RegExp(`\\b${esc(shortName(p))}\\b`).test(L));
+  if (hit) return hit;
+  // "the hub": the last word of a name, when only one product ends in it
+  const last = all.filter((p) => new RegExp(`\\b${esc(shortName(p).split(' ').pop() ?? '')}\\b`).test(L));
+  return last.length === 1 ? last[0] : undefined;
+}
+/** the videos, the ads or the campaign are said to be for something: "these are for family hub", "wrong product" */
+const FOR_PRODUCT = /\b(?:these|those|they|it|this|that|the (?:ads?|videos?|creatives?|clips?|campaign|folder))(?: (?:are|is|were|was)|'re|'s)(?: all| actually| really| not)? (?:for|about|ads? for|promoting|selling|advertising)\b|\bthe product is\b|\b(?:wrong|another|a different|other) product\b|\b(?:switch|change) (?:the )?product\b|\bmake (?:it|them|this|these) (?:for|about)\b|\bnot (?:for |about )?the \w+(?: \w+)?[,;]? (?:it'?s|they'?re|they are|it is|but)\b/;
+
+/* ---------- which campaign did best ---------- */
+const BEST_Q = /\b(?:best|top|strongest|winning|most successful|best[- ]performing)\b[^.?!]*\bcampaigns?\b|\bcampaigns?\b[^.?!]*\b(?:did|does|do|performed|performs|worked|works|went|doing|is|was) (?:the )?best\b|\bwhich campaign (?:won|wins|is winning|is ahead)\b/;
+/** The best campaign of a month, goal by goal: what a result costs says nothing between goals. */
+async function bestCampaigns(a: AdsAsk, k: AdsKit, L: string, ab: About): Promise<boolean> {
+  const s = getState();
+  const period = /\bthis month\b|\bso far\b|\bright now\b|\bcurrently\b|\b(?:is|are) (?:doing|performing|working|winning|ahead|the best|best)\b|\bwhich campaign (?:wins|is winning|is ahead)\b/.test(L) ? 'now' as const : 'last' as const;
+  const when = period === 'last' ? `in ${monthName()}` : 'this month so far';
+  const crm = s.adAccount?.crm?.name ?? 'the CRM';
+  const said = objectiveIn(L);
+  const spend = (o: Objective) => (s.adAccount?.campaigns ?? []).filter((c) => c.cfg.objective === o).reduce((n, c) => n + statsOf(c, period).spend, 0);
+  const goals = (said ? [said] : (Object.keys(OBJECTIVES) as Objective[])).filter((o) => spend(o) > 0).sort((x, y) => spend(y) - spend(x));
+  const line = (o: Objective, alone: boolean): string => {
+    const r = rankCampaigns(s, { objective: o, period });
+    const top = r.ranked[0], one = OBJECTIVES[o];
+    if (!top) return '';
+    const quality = r.metric === 'quality' && top.rate !== undefined && top.costQualified !== undefined;
+    const sep = alone ? ':' : ',';
+    const cheaper = quality ? r.ranked.slice(1).filter((x) => x.cost < top.cost).sort((x, y) => x.cost - y.cost)[0] : undefined;
+    const what = quality
+      ? `**${top.name}**${sep} ${usd2(top.costQualified!)} per qualified ${one.one} (${num(top.results)} ${one.many} at ${usd2(top.cost)}, ${pct(top.rate!)} of them qualified in ${crm})${cheaper ? `. ${cheaper.name} had cheaper ${one.many} (${usd2(cheaper.cost)}), but only ${pct(cheaper.rate ?? 0)} qualified` : ''}`
+      : `**${top.name}**${sep} ${num(top.results)} ${one.many} at ${usd2(top.cost)}${r.ranked.length > 1 ? `, the lowest cost of the ${word(r.ranked.length)}` : ''}`;
+    return alone ? `Your best ${one.one === 'lead' ? 'lead' : one.label.toLowerCase()} campaign ${when} was ${what}.` : `- ${one.label}: ${what}.`;
+  };
+  if (!goals.length) { await answer(k, said ? `No ${OBJECTIVES[said].label.toLowerCase()} campaign spent anything ${when}.` : `No campaign spent anything ${when}.`); return true; }
+  const folder = ab.here ?? ab.folder;
+  const free = folder && videosIn(s, folder.id).length > 0 && !campaignOf(s, folder.id);
+  const next = free ? [`Publish these ads`] : !ab.cur ? ['Publish ads'] : [];
+  if (goals.length === 1) { await answer(k, line(goals[0], true), { suggestions: next }); return true; }
+  await answer(k, `One for each goal, because what a result costs cannot be compared between goals (a view costs cents, a lead dollars). ${when[0].toUpperCase()}${when.slice(1)}:\n${goals.map((o) => line(o, false)).filter(Boolean).join('\n')}\n\nMost of the budget went to ${OBJECTIVES[goals[0]].label.toLowerCase()}.`, { suggestions: next });
+  return true;
+}
+
 /* ---------- what a sentence says about where to start and where to go ---------- */
 interface Start { ref?: AccountCampaign; how?: string; ranking?: Ranking; fresh?: boolean; unknown?: string }
 /** the campaign to start from: named, or described ("our best lead campaign from last month") */
@@ -463,7 +662,8 @@ function startSaid(s: State, L: string, productId?: string): Start | undefined {
     const product = (s.library.filter((i) => i.kind === 'product' && phrase.includes(i.name.toLowerCase()))[0]?.id) ?? (objective ? undefined : productId);
     const ranking = rankCampaigns(s, { objective, productId: product, period, metric });
     const top = accountCampaign(s, ranking.ranked[0]?.id);
-    const kind = objective ? `${OBJECTIVES[objective].one === 'lead' ? 'lead generation' : OBJECTIVES[objective].label.toLowerCase()} campaign` : 'campaign';
+    const goal = objective ?? ranking.narrowed?.objective;
+    const kind = goal ? `${OBJECTIVES[goal].one === 'lead' ? 'lead generation' : OBJECTIVES[goal].label.toLowerCase()} campaign` : 'campaign';
     if (!top) return { unknown: `No ${kind} spent anything ${period === 'last' ? `in ${monthName()}` : 'this month'}` };
     return { ref: top, ranking, how: `Your best ${kind} ${period === 'last' ? `in ${monthName()}` : 'this month'}, by ${ranking.label}` };
   }
@@ -540,11 +740,14 @@ function rankingLine(s: State, c: Campaign): string {
   const top = rows[0];
   const crm = s.adAccount?.crm?.name ?? 'the CRM';
   const month = monthName();
+  // no goal was named and the account runs several: say which campaigns were compared, and why not all of them
+  const things = [o.one, ...(r.others ?? []).map((x) => OBJECTIVES[x].one)].map((x) => `a ${x}`);
+  const why = r.others?.length ? `You named no goal, and ${listOf(things)} cannot be compared on cost, so I compared your ${o.one} campaigns: most of ${month}’s budget went to them. ` : '';
   if (top && r.metric?.includes('qualified') && top.rate !== undefined && top.costQualified !== undefined) {
     const cheaper = rows.slice(1).filter((x) => x.cost < top.cost).sort((x, y) => x.cost - y.cost)[0];
-    return `Your best ${o.one} campaign in ${month} was **${top.name}**: ${num(top.results)} ${o.many} at ${usd2(top.cost)}, and ${pct(top.rate)} of them became qualified in ${crm}. That is ${usd2(top.costQualified)} per qualified ${o.one}, the lowest of the ${word(rows.length)} ${o.one} campaigns.${cheaper ? ` **${cheaper.name}** had cheaper ${o.many} (${usd2(cheaper.cost)}), but only ${pct(cheaper.rate ?? 0)} qualified.` : ''}`;
+    return why + `Your best ${o.one} campaign in ${month} was **${top.name}**: ${num(top.results)} ${o.many} at ${usd2(top.cost)}, and ${pct(top.rate)} of them became qualified in ${crm}. That is ${usd2(top.costQualified)} per qualified ${o.one}, the lowest of the ${word(rows.length)} ${o.one} campaigns.${cheaper ? ` **${cheaper.name}** had cheaper ${o.many} (${usd2(cheaper.cost)}), but only ${pct(cheaper.rate ?? 0)} qualified.` : ''}`;
   }
-  if (top) return `Your best ${o.one === 'lead' ? 'lead' : o.label.toLowerCase()} campaign in ${month} was **${top.name}**: ${num(top.results)} ${o.many} at ${usd2(top.cost)}${rows.length > 1 ? `, ${r.metric?.startsWith('number') ? 'the most' : 'the lowest cost'} of the ${word(rows.length)}` : ''}.`;
+  if (top) return why + `Your best ${o.one === 'lead' ? 'lead' : o.label.toLowerCase()} campaign in ${month} was **${top.name}**: ${num(top.results)} ${o.many} at ${usd2(top.cost)}${rows.length > 1 ? `, ${r.metric?.startsWith('number') ? 'the most' : 'the lowest cost'} of the ${word(rows.length)}` : ''}.`;
   const t = statsOf(ref, 'last');
   return `I started from **${ref.cfg.name}**${t.results ? `: ${num(t.results)} ${o.many} at ${usd2(t.spend / t.results)} in ${month}` : ''}.`;
 }
@@ -562,7 +765,7 @@ function preparedLine(s: State, c: Campaign): string {
 }
 function worryLine(s: State, c: Campaign): string {
   const w = checksOf(s, c).find((x) => x.level === 'warn');
-  return w ? `One thing to know before you launch: ${low(w.text)}` : '';
+  return w ? `One thing to know before you launch: ${/^I\b/.test(w.text) ? w.text : low(w.text)}` : '';
 }
 function suggestionsFor(s: State, c: Campaign): string[] {
   const out: string[] = [];
@@ -764,6 +967,15 @@ async function ask(a: AdsAsk, k: AdsKit, c: Campaign, L: string): Promise<boolea
     await answer(k, ex ? `Nothing more than today: the ads share the ${usd(ex.campaign.cfg.daily)} a day that **${ex.campaign.cfg.name}** already spends.` : `Up to ${usd(c.cfg.daily)} a day until you stop it, so about ${usd(c.cfg.daily * 7)} a week. ${ref ? `**${ref.cfg.name}** pays ${usd2(cost)} a ${o.one}` : `A ${o.one} usually costs about ${usd2(cost)} in this account`}, which would make about ${num(wk)} ${o.many} a week${wk >= LEARN ? ', enough for Meta’s learning to settle' : `. Meta’s learning wants about ${LEARN}, so expect it to swing`}. New creatives can land well above or below that; the first three or four days tell. Meta may spend up to 75% more on a single day and evens it out over the week.`);
     return true;
   }
+  // what the campaign advertises, and how AVA knows
+  if (/\b(?:which|what) product\b|\bwhat (?:is|are|am|will) (?:this|these|it|they|i|we)(?: be)? (?:for|about|advertising|promoting|selling)\b|\bwhat (?:does|do) (?:it|this|they|these) (?:advertise|promote|sell)\b/.test(a.lower)) {
+    const p = s.library.find((i) => i.id === c.productId);
+    const lib = folderOf(s, c);
+    const how = c.productFrom === 'you' ? 'You said so.' : c.productFrom === 'folder' ? `I read it from ${lib ? `**${lib.name}**` : 'the folder'} and the names of its videos.` : c.productFrom === 'reference' || ex ? `It is the product of **${(ref ?? ex?.campaign)?.cfg.name}**, the campaign you ${ex ? 'are adding to' : 'chose to copy'}.` : `That is a guess: nothing in the folder says what the videos advertise, so I took the product of **${ref?.cfg.name ?? 'the campaign I started from'}**. If they are for something else, say what, and the words, the form and the audience change with it.`;
+    const others = mainProducts(s).filter((x) => x.id !== c.productId && (s.adAccount?.campaigns ?? []).some((y) => y.productId === x.id));
+    await answer(k, p ? `For **${p.name}**. ${how}` : 'I could not tell what these videos advertise, so the words are general. Say what they are for and I write them for it.', { suggestions: isDraft && c.productFrom !== 'you' ? others.slice(0, 2).map((x) => `These are for ${x.name}`) : [] });
+    return true;
+  }
   // what else there is to choose from
   if (isDraft && /\b(?:can|could|may) (?:i|we|you)\b[^.?!]*\b(?:pick|choose|select|use|change|switch|have)\b[^.?!]*\bforms?\b|\b(?:what|which) (?:other |existing )?forms\b|\b(?:other|existing|any) forms\b/.test(L)) {
     const forms = formsOf(s, c.pageId);
@@ -946,6 +1158,28 @@ async function edit(a: AdsAsk, k: AdsKit, c: Campaign, L: string): Promise<boole
     return fin(`${rankingLine(getState(), c2)}\n\n${preparedLine(getState(), c2)}\n\n${worryLine(getState(), c2)}`.trim());
   }
 
+  // what the videos are for, said in words: the words, the form, the audience and the page follow the product
+  if (FOR_PRODUCT.test(L) || FOR_PRODUCT.test(a.lower)) {
+    const p = productIn(s, a.lower);
+    const cur = s.library.find((i) => i.id === c.productId);
+    if (!p) {
+      const others = mainProducts(s).filter((x) => x.id !== c.productId);
+      const known = others.filter((x) => (s.adAccount?.campaigns ?? []).some((y) => y.productId === x.id));
+      await answer(k, `Which product are they for? ${cur ? `Now it is set up for **${cur.name}**. ` : ''}I know ${listOf(others.map((x) => `**${x.name}**`))}.`, { suggestions: [...known, ...others.filter((x) => !known.includes(x))].slice(0, 3).map((x) => `These are for ${x.name}`) });
+      return true;
+    }
+    if (p.id === c.productId) {
+      if (c.productFrom !== 'you') ads.productSaid(c.id);
+      const from = referenceOf(s, c);
+      await answer(k, `Then it is set up right: the words${c.destination.kind === 'form' ? ', the form' : ''} and the audience are the ones ${from ? `**${from.cfg.name}** uses` : 'I chose'} for ${p.name}.`, { suggestions: ['Show me the review'] });
+      return true;
+    }
+    ads.rebuild(c.id, { said: p.name, newSaid: c.sources.target?.from === 'you' });
+    const c2 = now(c.id);
+    const ref2 = referenceOf(getState(), c2);
+    return fin(`For **${p.name}**, then. ${ref2 ? rankingLine(getState(), c2) : `No campaign in the ad account is for ${p.name} yet.`}\n\n${preparedLine(getState(), c2)}\n\n${worryLine(getState(), c2)}`.trim());
+  }
+
   // the form
   if (c.adset.where === 'form' || /\bform\b/.test(L)) {
     if (/\b(create|make|write|build|draft|new)\b[^.?!]*\b(?:lead |instant )?form\b/.test(L) && !/\buse\b[^.?!]*\b(existing|other|quick)\b/.test(L)) {
@@ -1009,7 +1243,7 @@ async function edit(a: AdsAsk, k: AdsKit, c: Campaign, L: string): Promise<boole
     }
   }
   // where the result happens
-  if (/\b(website|landing page|site)\b/.test(L) && /\b(send|use|instead|switch|go to|drive)\b/.test(L) && c.adset.where !== 'website') {
+  if (/\b(website|landing page|site)\b/.test(L) && /\b(send\w*|us(?:e|ing)|instead|switch\w*|go(?:ing)? to|driv\w+|point\w*|direct\w*|try(?:ing)?|take (?:them|people))\b/.test(L) && c.adset.where !== 'website') {
     if (ex) { await answer(k, `That is set on ${ex.campaign.cfg.name}, whose ads all open the form. A different destination needs its own campaign: say “make it a new campaign”.`); return true; }
     ads.setWhere(c.id, 'website');
     const c2 = now(c.id);

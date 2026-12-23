@@ -118,7 +118,13 @@ export function statsOf(c: AccountCampaign, period: 'last' | 'now' = 'last'): St
 export const costOfStats = (t: Stats): number | null => (t.results > 0 ? t.spend / t.results : null);
 
 export type Metric = 'quality' | 'cost' | 'volume';
-export interface Ranking { ranked: Ranked[]; metric: Metric; label: string; objective?: Objective }
+/** closest to money first: the order that settles a tie between goals */
+const GOAL_ORDER: Objective[] = ['sales', 'leads', 'traffic', 'awareness'];
+export interface Ranking {
+  ranked: Ranked[]; metric: Metric; label: string; objective?: Objective;
+  /** no goal was named and the campaigns had several: only those of one goal were compared, the others were left out */
+  narrowed?: { objective: Objective; others: Objective[] };
+}
 /** The campaigns of a month, best first. Leads are compared on what a qualified lead cost when the CRM tells. */
 export function rankCampaigns(s: State, q: { objective?: Objective; productId?: string; period?: 'last' | 'now'; metric?: Metric }): Ranking {
   const acc = s.adAccount;
@@ -126,6 +132,18 @@ export function rankCampaigns(s: State, q: { objective?: Objective; productId?: 
   let pool = acc.campaigns.filter((c) => !q.objective || c.cfg.objective === q.objective);
   const same = q.productId ? pool.filter((c) => c.productId === q.productId) : [];
   if (same.length) pool = same;
+  // What a result costs says nothing between campaigns with different goals: a view costs cents, a lead dollars.
+  // When no goal was named, the campaigns compared are those of the goal most of the money went to.
+  let narrowed: Ranking['narrowed'];
+  if (!q.objective) {
+    const spent = new Map<Objective, number>();
+    pool.forEach((c) => { const v = statsOf(c, q.period ?? 'last').spend; if (v > 0) spent.set(c.cfg.objective, (spent.get(c.cfg.objective) ?? 0) + v); });
+    if (spent.size > 1) {
+      const goals = [...spent.entries()].sort((x, y) => y[1] - x[1] || GOAL_ORDER.indexOf(x[0]) - GOAL_ORDER.indexOf(y[0])).map(([o]) => o);
+      narrowed = { objective: goals[0], others: goals.slice(1) };
+      pool = pool.filter((c) => c.cfg.objective === goals[0]);
+    }
+  }
   const rows: Ranked[] = pool.map((c) => {
     const t = statsOf(c, q.period ?? 'last');
     return { id: c.id, name: c.cfg.name, spend: t.spend, results: t.results, cost: t.results ? t.spend / t.results : Infinity, qualified: t.qualified, rate: t.qualified !== undefined && t.results ? t.qualified / t.results : undefined, costQualified: t.qualified ? t.spend / t.qualified : undefined };
@@ -135,7 +153,7 @@ export function rankCampaigns(s: State, q: { objective?: Objective; productId?: 
   rows.sort((a, b) => (metric === 'quality' ? (a.costQualified ?? Infinity) - (b.costQualified ?? Infinity) : metric === 'volume' ? b.results - a.results : a.cost - b.cost));
   const o = q.objective ?? (pool[0]?.cfg.objective ?? 'leads');
   const label = metric === 'quality' ? `cost per qualified ${OBJECTIVES[o].one}` : metric === 'volume' ? `number of ${OBJECTIVES[o].many}` : `cost per ${OBJECTIVES[o].one}`;
-  return { ranked: rows, metric, label, objective: q.objective };
+  return { ranked: rows, metric, label, objective: q.objective, narrowed };
 }
 /** the ad of a campaign that did best last month: by qualified results when they are known */
 export function bestAdOf(c: AccountCampaign): AccountAd | undefined {
@@ -306,6 +324,18 @@ export function checksOf(s: State, c: Campaign): Check[] {
   const ex = existingOf(s, c);
   const n = c.ads.length;
   if (!n) out.push({ id: 'empty', level: 'warn', text: 'There is no creative in it yet. Add at least one video from the folder.' });
+  // Nothing said what the videos are for, and AVA chose what to copy: the words, the form and the audience are a guess.
+  // (A real product would watch the videos; this prototype reads names.)
+  if (c.productFrom === 'guess' && n) {
+    const product = s.library.find((i) => i.id === c.productId);
+    out.push({
+      id: 'product', level: 'warn',
+      text: ref && product ? `I could not tell from the folder what these videos advertise. The words, the form and the audience are the ones “${ref.cfg.name}” uses for ${product.name}. If they are for something else, say what.`
+        : ref ? `I could not tell from the folder what these videos advertise. The words, the destination and the audience are the ones “${ref.cfg.name}” uses. If they do not fit, say what the videos are for.`
+        : 'I could not tell from the folder what these videos advertise, so the words are general. Say what they are for and I write them for it.',
+      fix: { label: 'They are for something else', say: 'These are for another product' },
+    });
+  }
   if (!mayManage(s)) out.push({ id: 'manage', level: 'info', text: 'So far AVA only reads this ad account. Launching lets it create this campaign; after that it changes nothing without your yes.' });
   if (ex) {
     out.push({ id: 'relearn', level: 'warn', text: `Adding ads to a running ad set is a significant edit: “${ex.set.cfg.name}” goes back into learning for a few days, and results usually swing while it does.` });

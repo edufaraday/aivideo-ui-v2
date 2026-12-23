@@ -21,7 +21,7 @@ import { compOf, endOf, lenOf, mainTrack, tracksOf } from '@/screens/project/vid
 import { commitOutside } from '@/screens/project/video/history';
 import { isEdit, planEdit } from './edits';
 import { editorFor, momentText, spotOf } from './stills';
-import { adsPlan, adsUnclear, adStarter, type AdsKit } from '@/ads/plans';
+import { adsLast, adsPlan, adsUnclear, adStarter, type AdsKit } from '@/ads/plans';
 import { campaigns, folderOf, nameOf, propose, summaryOf } from '@/ads/model';
 import { freezeEarlier } from '@/ads/actions';
 
@@ -497,7 +497,8 @@ async function route(c: Ctx) {
   if (c.refs.length) await readRefs(c);
   if (!L) return c.points.length ? aboutPoints(c) : aboutRefs(c);
   // things AVA does anywhere, project or not
-  if (/^(undo|put (it|them|that|everything) back(?! on)|take (it|that) (back|off))\b/.test(L) && undoers.has(c.run.thread)) return undoLast(c);
+  // (when the last thing changed in this conversation was a campaign, "undo" is the ads reader's: it means that change)
+  if (/^(undo|put (it|them|that|everything) back(?! on)|take (it|that) (back|off))\b/.test(L) && undoers.has(c.run.thread) && !adsLast.has(c.run.thread)) return undoLast(c);
   if (!c.client) {
     if (HOME_RE.test(L)) return addToHome(c);
     if (TASK_RE.test(L)) return makeTask(c);
@@ -1323,7 +1324,8 @@ function needsLink(s: State, p: Project, client: boolean): string {
    conversations: what AVA does with no project around it
    ==================================================================================================== */
 
-const AD_RE = /\b(ad account|ads? (account|performance|spend|results|manager)|meta ads?|facebook ads?|roas|cpa|ctr|ad spend|campaigns?|which (ad|creative)s?|best.performing|(ad|creative)s? (is|are) (working|performing|tiring|fatigu\w*))\b/;
+// "campaign" alone is also a board, a brief or an idea ("plan a holiday campaign"): it is the ad account's only with a word that says so
+const AD_RE = /\b(ad account|ads? (account|performance|spend|results|manager)|meta ads?|facebook ads?|roas|cpa|ctr|ad spend|campaigns|(?:ad|ads|meta|facebook|instagram|paid|lead|leads|sales|awareness|traffic) campaign|campaign (?:performance|results|spend|budget)|which (ad|creative)s?|best.performing|(ad|creative)s? (is|are) (working|performing|tiring|fatigu\w*))\b/;
 const TEAM_RE = /\b(team|everyone|studio|we)\b.*\b(perform\w*|doing|output|deliver\w*|velocity|productiv\w*|workload|busy)\b|\b(perform\w*|workload|output)\b.*\bteam\b|\bhow many (videos|renders)\b|\bwho (delivered|made|is (busy|free))\b/;
 const MAKE_RE = /\b(start|new project|kick off)\b|\b(ad|explainer|video) for\b|\b(make|build|create|produce|cut|write|draft|outline|storyboard|pitch|shoot|launch)\b.*\b(videos?|ads?|spot|reel|explainer|ugc|script|storyboard|concept|campaign|directions?|brief|lesson|trailer|teaser)\b/;
 
@@ -1481,7 +1483,10 @@ async function addToHome(c: Ctx) {
 }
 
 /** what the last thing AVA did in a thread takes back */
-const undoers = new Map<string, { what: string; run: () => boolean | void }>();
+type Undoer = { what: string; run: () => boolean | void };
+/** what AVA can take back, by conversation. A new one is the last thing done there, so "undo" means it again and
+    not a campaign change from before it. */
+const undoers = new (class extends Map<string, Undoer> { set(thread: string, u: Undoer) { adsLast.delete(thread); return super.set(thread, u); } })();
 
 async function undoLast(c: Ctx) {
   const u = undoers.get(c.run.thread);

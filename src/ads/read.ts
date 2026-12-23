@@ -61,8 +61,40 @@ export const DO_WORD = /\b(launch|run|start|begin|test|try|create|set ?up|build|
 export const ONLY_ADS = /^(?:(?:some|a|an|the|new|more|meta|facebook|instagram|paid|lead|leads|lead generation|video|ad)\s+)*(?:ads?|campaigns?|meta|facebook|instagram)(?:\s+(?:please|now|here|too|for (?:these|this|them|this folder)|with (?:these|this|them)|from (?:these|this|here|this folder)|on (?:meta|facebook|instagram)))*[.!?]*$/;
 /** the line is about something AIVideo does that is not an ad: leave it to the rest of AVA */
 /** a thing of AIVideo's that is never an ad: a line about one is not a request for a campaign */
-export const OTHER_THING = /\b(projects?|briefs?|docs?|canvas|tasks?|boards?|scripts?|storyboards?|renders?|timelines?|voice-?overs?|voices?)\b/;
+export const OTHER_THING = /\b(projects?|briefs?|docs?|documents?|canvas|tasks?|to-?dos?|boards?|moodboards?|scripts?|storyboards?|renders?|timelines?|voice-?overs?|voices?|notes?|ideas?|concepts?|captions?|subtitles?|thumbnails?|transcripts?|compilations?|supercuts?|music|soundtrack|audio|competitors?)\b/;
 export const OTHER_WORK = /\b(project|brief|doc|canvas|task|board|section|rename|organi[sz]e|tidy|sort|move|delete (?:the )?(?:folder|file)|upload|download|voice|script|storyboard|render|timeline|edit the video|cut)\b/;
+/** something done to the videos or the folder themselves, where no campaign is being talked about */
+export const VIDEO_WORK = new RegExp([
+  R`\b(?:translate|resize|crop|remix|transcribe|dub|upscale|stabili[sz]e|watermark|compress|zip|rename|download)\b`,
+  R`\b(?:add|put|burn in|generate|write|make|create) (?:the |some |new |auto(?:matic)? )?(?:captions?|subtitles?|thumbnails?|music|voice-?overs?|transcripts?)\b`,
+  R`\b(?:share|organi[sz]e|tidy(?: up)?|sort(?: out)?|move|delete|archive|export|duplicate|copy|trim|cut) (?:this |the |that |these |those |my |our |all (?:of )?(?:the |these )?)?(?:(?:last|first|second|third) (?:one|two|three|four|five|\d+|videos?|files?|clips?)(?: videos?| files?| clips?)?|folder|videos?|files?|clips?|footage|library|items?)\b`,
+  R`\b(?:add|create|make|new|rename|delete|remove) (?:a |an |the |this |another )?section\b`,
+  R`\b(?:who|when) (?:uploaded|made|created|added|shot|edited|filmed|recorded)\b`,
+  R`\b(?:longest|shortest|newest|oldest)\b`,
+  R`\bplan (?:a|an|the|our|my|out)\b`, R`\bbrainstorm\b`, R`\bmood ?board\b`,
+].join('|'));
+/** sending something to a person, or for a review: not a launch on Meta */
+export const SEND_TO = /\bto (?:the |my |our |a )?(?:clients?|customers?|team|boss|manager|editor|reviewers?|legal|agency|stakeholders?|founders?)\b|\bfor (?:review|approval|feedback|sign-?off|comments)\b|\bwith (?:the |my |our )?(?:client|team|boss|manager|editor|agency)\b/;
+/** another place to publish: AVA runs ads on Meta only */
+export const OTHER_NET = /\b(youtube|tiktok|tik tok|linkedin|twitter|pinterest|snapchat|vimeo|reddit|google ads?|x\.com)\b/;
+/** how people open a line before they get to it */
+const OPEN = R`(?:(?:so|and|but|ok(?:ay)?|wait|hey|hi|hello|hmm+|um+|well|ava|also|then|now|just|quick question|one question|question|one thing|btw|by the way)[,:;.!]* +)*`;
+const Q_START = new RegExp(R`^${OPEN}(?:what|whats|what's|why|how|when|where|which|who|whose|should|shall i|is|isn'?t|are|aren'?t|was|were|am|does|doesn'?t|do (?:i|we|you|they|the|these|those|leads|people|ads)|don'?t (?:i|we|you)|did|didn'?t|has|have (?:i|we|you|they|the)|would|wouldn'?t|could (?:it|that|this|they|i|a|an|the|one)|can (?:i|it|that|this|they|a|an|the|one)|can'?t|will (?:it|that|this|they|i|a|an|the|one|meta)|won'?t|may i|might|anything|tell me (?:what|why|how|if|whether|about|more)|explain|define|i wonder|i'?m wondering|wondering|curious|not sure|do you think|you think|thoughts on)\b`);
+const REQUEST_START = new RegExp(R`^${OPEN}(?:can you|could you|will you|would you (?:please|mind|kindly)|can we|could we|shall we|let'?s|please|pls)\b`);
+/** A question. It starts like one ("what", "why", "should I", "is it", "what happens if"), or it ends in a question
+    mark. A request put politely ("can you", "could you", "can we") is not one. A question is answered: it never
+    changes a campaign. */
+export const isQuestion = (L: string): boolean => !REQUEST_START.test(L) && (Q_START.test(L) || /\?\s*$/.test(L));
+/** a change put as a question ("how about $200 a day?", "why not test them evenly?"): on a campaign that is not
+    launched it is a request; on one that runs it is still a question */
+export const isProposal = (L: string): boolean => new RegExp(R`^${OPEN}(?:how about|what about|why not|why don'?t (?:we|you|i)|what if (?:we|you) (?:just )?(?:do|did|make|made|set|use|used|go|went|try|tried|change|changed)|should we just)\b`).test(L);
+const PROPOSAL = new RegExp(R`^${OPEN}(?:how about|what about|why not|why don'?t (?:we|you|i)|what if (?:we|you)(?: just)?|should we just)\s+(.+?)[?.! ]*$`, 'i');
+/** what a proposal asks for, as a request: "how about $200 a day?" is "$200 a day" */
+export const proposalIn = (text: string): string | undefined => PROPOSAL.exec(text.trim())?.[1];
+/** "yes" to something AVA offered to do, said with more than the one word: "ok do it", "sure, go ahead" */
+export const AGREE = /^(?:(?:ok(?:ay)?|yes|yep|yeah|yup|sure|alright|all right|fine|great|good|right|please|then|so|well|cool|sounds good|perfect)[,.! ]+)*(?:(?:do|apply|make) (?:it|that|this|the change)|go ahead|go for it|please do|let'?s do (?:it|that)|make it so|proceed|confirm(?:ed)?|yes|yep|yeah|sure)\b/;
+/** "no" to something AVA offered to do */
+export const NO_RE = /^(?:no|nope|nah|not now|not yet|never ?mind|leave it(?: as it is)?|don'?t|do not|no thanks?|no thank you|keep it(?: as it is| that way)?|skip it|forget it)[.! ]*$/;
 
 /* ---------- a yes, a no, a go ---------- */
 const POLITE = R`(?:(?:ok(?:ay)?|yes|yep|yeah|yup|sure|please|great|perfect|good|nice|cool|alright|all right|fine|right|well|hey|ava|looks? (?:good|great|fine|right|perfect)(?: to me)?|sounds (?:good|great|right)|all good|that works|works for me|i'?m happy(?: with (?:it|that|this))?|happy with (?:it|that|this)|we'?re good|ready|lgtm|love it|let'?s|just|now|then|so|and|go ahead and|can you|could you|would you|will you|can we|i want (?:you )?to|i'?d like (?:you )?to|i wanna|we can|you can|feel free to)[,.! ]+)*`;
@@ -94,7 +126,7 @@ export const AUTO_OFF = /\b(?:ask me first|ask first|ask before|stop managing|st
 export const UNDO_RE = /^(?:undo|un-?do|revert|roll ?back|put (?:it|that|them) back|take (?:it|that) back|change it back|go back|oops)\b|\bundo (?:that|it|the (?:last )?change)\b|\bthat was (?:a mistake|wrong)\b/;
 /** what AVA may change by itself. A cost cap or a bid cap is a bid strategy, and "limit it to the US" is an
     audience: neither is this. */
-export const LIMIT_RE = /\b(?:(?:my|your|the|a|spending|spend|ava'?s|that|this|no|any) limit|limit (?:of|to|is|at|=)? ?\$?\d+|(?:raise|increase|lift|lower|set|change|remove|up|higher|bigger) (?:\w+ ){0,2}limit|limit[.?!]*$|ceiling|allowance|most you (?:can|may) spend|max(?:imum)? (?:you|ava) (?:can|may) spend|how much (?:can|may) you spend|(?:you|ava) (?:can|may) spend (?:up to|more|\$?\d))\b|\b(?<!cost |bid )cap\b(?! of)/;
+export const LIMIT_RE = /\b(?:(?:my|your|the|a|spending|spend|ava'?s|that|this|no|any) limit|limit (?:of|to|is|at|=)? ?\$?\d+|(?:raise|increase|lift|lower|set|change|remove|up|higher|bigger) (?:\w+ ){0,2}limit|limit[.?!]*$|ceiling|(?:spending|spend|budget) allowance|most you (?:can|may) spend|max(?:imum)? (?:you|ava) (?:can|may) spend|how much (?:can|may) you spend|(?:you|ava) (?:can|may) spend (?:up to|more|\$?\d))\b|\b(?<!cost |bid )cap\b(?! of)/;
 /** yes to what AVA proposed, said in a sentence */
 export const APPLY_RE = /\bapply (?:it|that|this|them|the (?:change|suggestion|recommendation)|your (?:suggestion|recommendation))\b|\bdo what you (?:suggest\w*|said|think|recommend\w*|propos\w*)\b|\bgo with (?:that|it|your (?:suggestion|recommendation|plan|call))\b|\b(?:follow|take) your (?:own )?(?:advice|recommendation|suggestion)\b|\bdo (?:that|as you (?:say|suggest))\b|\bmake (?:the|that) change\b|\byour call\b/;
 /** a question about how things stand, not an order: "are they live?", "did it launch?" */

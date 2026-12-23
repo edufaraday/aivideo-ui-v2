@@ -178,10 +178,14 @@ export interface Campaign {
   accountId: string;
   pageId: string;
   productId?: string;
+  /** how the product was found: said by the person, read from the folder or its videos, taken from the campaign the
+      person chose to copy, or guessed (nothing said it, and AVA chose what to copy) */
+  productFrom?: 'you' | 'folder' | 'reference' | 'guess';
   /** where the ads go: a new campaign, or one that exists (one of its ad sets, or a new ad set in it) */
   target: { kind: 'new' } | { kind: 'existing'; campaignId: string; adSetId: string };
   /** the campaign whose configuration this one started from, how it was found, and what it was compared with */
-  reference?: { campaignId: string; how: string; metric?: string; ranked?: Ranked[] };
+  /** `others`: goals left out of the comparison, when the person named none and the account runs several */
+  reference?: { campaignId: string; how: string; metric?: string; ranked?: Ranked[]; others?: Objective[] };
   cfg: CampaignCfg;
   adset: AdSetCfg;
   /** the words every ad runs with, unless an ad has its own */
