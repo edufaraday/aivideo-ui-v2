@@ -50,12 +50,12 @@
 /* New chat (ava/glyphs.tsx): the spark is AVA's, and it turns once when the pointer arrives */
 .ic.nc { overflow: visible; }
 .ib.sm .ic.nc, .ib .ic.nc { width: 19px; height: 19px; }
-.nc-s { fill: var(--ava); stroke: none; transform-box: fill-box; transform-origin: center; transition: transform 520ms var(--spring), fill var(--t-fast) var(--ease); }
+.nc-s { fill: var(--ava); stroke: none; transform-box: fill-box; transform-origin: center; transition: transform 160ms var(--ease), fill var(--t-fast) var(--ease); }
 :disabled > .nc .nc-s { fill: currentColor; }
 @media (hover: hover) {
-  :is(button, a):hover:not(:disabled) > .nc .nc-s { transform: rotate(90deg) scale(1.16); }
+  :is(button, a):hover:not(:disabled) > .nc .nc-s { transform: rotate(90deg) scale(1.12); transition: transform 260ms var(--ease-out), fill var(--t-fast) var(--ease); }
 }
-:is(button, a):active:not(:disabled) > .nc .nc-s { transform: rotate(90deg) scale(.9); transition-duration: 120ms; }
+:is(button, a):active:not(:disabled) > .nc .nc-s { transform: rotate(90deg) scale(.9); transition: transform 90ms var(--ease); }
 
 .link { border: 0; background: none; padding: 0; color: var(--mute); font-weight: 500; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; }
 .link:hover { color: var(--ink); }

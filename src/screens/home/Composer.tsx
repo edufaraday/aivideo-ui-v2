@@ -21,6 +21,7 @@
    the doorway.
 
    Enter asks AVA. The Flow (src/flow) takes the slab from there. For a client the console is a brief to the studio. */
+import { Doors } from './Doors';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { actions, fmtDue, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
@@ -524,9 +525,11 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   }
 
   /** Doc, Canvas or Editor with no sentence: a project in that view, now. Blank, or holding what is on the tray. */
-  function start(view: ProjectView) {
+  function start(view: ProjectView, dropped?: File[]) {
     if (flowBusy()) return;
     const st = getState();
+    // what was let go on the door itself joins what is on the tray
+    const files = dropped?.length ? [...filesRef.current.filter((f) => !dropped.some((d) => f.id === `${d.name}-${d.size}-${d.lastModified}`)), ...dropped.map((f): Attached => ({ id: `${f.name}-${f.size}-${f.lastModified}`, name: f.name, type: f.type, file: f }))] : filesRef.current;
     const things = infos.filter((i) => i.ref.kind === 'thing').map((i) => sel.libraryItem(st, i.ref.id)).filter((i): i is LibraryItem => !!i);
     const named = body ? titleFrom(body, 'Untitled') : 'Untitled';
     const made = withLibrary(pageFrom(st, body, files, named), things);
@@ -661,12 +664,12 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
         </div>
 
         <div className="hm-bar">
-          <button type="button" className="hm-tool hm-add" disabled={locked} onClick={() => fileRef.current?.click()} aria-label="Add footage, images, sound or documents" data-tip="Footage, images, sound, documents">
+          <button type="button" className="hm-tool hm-add" disabled={locked} onPointerDown={(e) => e.preventDefault()} onClick={() => fileRef.current?.click()} aria-label="Add footage, images, sound or documents" data-tip="Footage, images, sound, documents">
             <HandGlyph /><span>{dropping ? 'Drop' : 'Add'}</span>
           </button>
           {!client ? (
             <>
-              <button type="button" className="hm-tool hm-ref" disabled={locked} aria-haspopup="dialog" aria-expanded={!!picker} onClick={() => (picker ? closePicker({}) : openPicker())} aria-label="Reference a project, a board, the Library or a connected source" data-tip="A project, the Library, a Slack channel  /">
+              <button type="button" className="hm-tool hm-ref" disabled={locked} aria-haspopup="dialog" aria-expanded={!!picker} onPointerDown={(e) => e.preventDefault()} onClick={() => (picker ? closePicker({}) : openPicker())} aria-label="Reference a project, a board, the Library or a connected source" data-tip="A project, the Library, a Slack channel  /">
                 <KeyGlyph k="/" /><span>Reference</span>
               </button>
               <button type="button" className="hm-tool hm-who" disabled={locked} onPointerDown={(e) => e.preventDefault()} onClick={typeAt} aria-label="Give it to someone" data-tip="Give it to someone  @">
@@ -745,18 +748,8 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
       ) : null}
     </div>
 
-    {/* straight in, without a word: the three surfaces themselves */}
-    {!client ? (
-      <div className="hm-start" role="group" aria-label="Start in">
-        {(['doc', 'canvas', 'editor'] as const).map((v) => (
-          <button key={v} type="button" className="hm-go" data-view={v} disabled={locked} aria-label={`New ${DEST.find((d) => d.id === v)?.label}`} onClick={() => start(v)}>
-            <span className="hm-go-art"><EntryArt id={v} /></span>
-            <span className="hm-go-n">{DEST.find((d) => d.id === v)?.label}</span>
-            <Icon name="plus" size={15} className="hm-go-plus" />
-          </button>
-        ))}
-      </div>
-    ) : null}
+    {/* straight in, without a word: the three surfaces themselves (Doors.tsx) */}
+    {!client ? <Doors locked={locked} dropping={dropping} onStart={start} /> : null}
     </>
   );
 }

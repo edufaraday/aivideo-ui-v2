@@ -243,9 +243,10 @@
   border: 0; border-radius: 50%; background: none; color: var(--mute);
   transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
 }
-.av-plus .ic { transition: transform var(--t-med) var(--spring); }
+.av-plus .ic { transition: transform 160ms var(--ease); }
+.av-plus:active .ic { scale: .9; }
 .av-plus:hover, .av-plus:focus-visible, .av-plus[aria-expanded="true"] { background: var(--surface-3); color: var(--ink); }
-.av-plus[aria-expanded="true"] .ic { transform: rotate(45deg); }
+.av-plus[aria-expanded="true"] .ic { transform: rotate(45deg); transition: transform 220ms var(--ease-out); }
 .av-ta {
   flex: 1 1 0; display: block; min-width: 0; min-height: 32px; max-height: 168px; padding: 5px 0;
   border: 0; outline: none; background: none; color: var(--ink); font-size: 14px; line-height: 22px;

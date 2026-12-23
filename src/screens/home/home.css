@@ -146,9 +146,10 @@
 .hm-card {
   position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 9px; max-width: 208px; height: 46px; padding: 0 13px 0 5px;
   border-radius: 14px; background: rgb(255 255 255 / .06); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); cursor: default;
-  animation: hm-land 520ms var(--spring) backwards;
+  animation: hm-land 380ms var(--spring) backwards;
 }
-@keyframes hm-land { from { opacity: 0; transform: translateY(10px) scale(.86); } }
+/* it lands: a short drop with one small settle (the only spring here, on a move of a few pixels) */
+@keyframes hm-land { from { opacity: 0; transform: translateY(8px) scale(.94); } }
 .hm-card-m { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; overflow: hidden; background: rgb(255 255 255 / .07); color: var(--ink-2); }
 .hm-card-m > img, .hm-card-m > video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .hm-card[data-kind="board"] .hm-card-m { background: var(--yellow-soft); color: var(--yellow); }
@@ -159,8 +160,9 @@
 .hm-card-x {
   position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%;
   background: var(--surface-3); color: var(--ink); box-shadow: 0 0 0 2px #1c1c1f, var(--shadow-1); opacity: 0; transform: scale(.7);
-  transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--spring), background var(--t-fast) var(--ease);
+  transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease);
 }
+.hm-card-x:active { transform: scale(.9); }
 .hm-card:hover .hm-card-x, .hm-card-x:focus-visible { opacity: 1; transform: none; }
 .hm-card-x:hover { background: var(--ink); color: var(--bg); }
 @media (hover: none) { .hm-card-x { opacity: 1; transform: none; } }
@@ -212,31 +214,33 @@
 }
 .hm-con[data-lit] .hm-tool { color: #b9b9be; }
 .hm-tool:hover, .hm-tool:focus-visible, .hm-tool[aria-expanded="true"] { background: rgb(255 255 255 / .075); color: var(--ink); outline: none; }
-.hm-tool:active { transform: scale(.97); }
+.hm-tool:active { transform: scale(.985); }
 .hm-tool:disabled { opacity: .4; pointer-events: none; }
 .hm-key, .hm-dg { width: 20px; height: 20px; flex: none; }
-/* the hand of frames: it opens when the pointer comes, and wide while something is carried over the page */
-.hm-hand { width: 26px; height: 22px; flex: none; margin: 0 -2px 0 -3px; overflow: visible; }
-.hm-hand-b { opacity: .55; transform-box: view-box; transform-origin: 14px 21px; transition: transform 560ms var(--spring), opacity var(--t-med) var(--ease); }
-.hm-hand .b1 { transform: rotate(-15deg); }
-.hm-hand .b2 { transform: rotate(15deg); }
-.hm-hand .b3 { opacity: 0; }
-.hm-hand-p { transform-box: fill-box; transform-origin: center; transition: transform 560ms var(--spring); }
-.hm-add:hover .b1, .hm-add:focus-visible .b1 { transform: rotate(-31deg); opacity: .8; }
-.hm-add:hover .b2, .hm-add:focus-visible .b2 { transform: rotate(31deg); opacity: .8; }
-.hm-add:hover .b3, .hm-add:focus-visible .b3 { transform: translateY(-3.4px); opacity: .8; }
-.hm-add:hover .hm-hand-p, .hm-add:focus-visible .hm-hand-p { transform: rotate(90deg); }
+/* The three marks are one size and behave alike: the rim comes up under the pointer (220 ms in, 150 ms out, no
+   overshoot) and the mark goes down a little when pressed (90 ms). Only Add does more, because only Add receives. */
+.hm-hand { width: 20px; height: 20px; flex: none; overflow: visible; }
+.hm-hand, .hm-key { transform-origin: 50% 50%; transition: transform 150ms var(--ease-out); }
+.hm-tool:active :is(.hm-hand, .hm-key) { transform: scale(.94); transition-duration: 90ms; }
+.hm-key-r { opacity: .55; transition: opacity 150ms var(--ease); }
+.hm-tool:is(:hover, :focus-visible, [aria-expanded="true"]) .hm-key-r { opacity: .95; transition-duration: 220ms; }
+/* Add: a dashed square is a place to let something go. Its dashes close into a key as the pointer arrives… */
+.hm-hand-z { opacity: .62; stroke-dasharray: 3.9 2.406; stroke-dashoffset: -.9; transition: stroke-dasharray 150ms var(--ease), opacity 150ms var(--ease); }
+.hm-hand-p { transform-box: fill-box; transform-origin: center; transition: transform 150ms var(--ease); }
+.hm-add:is(:hover, :focus-visible) .hm-hand-z { opacity: .95; stroke-dasharray: 6.306 0; transition-duration: 220ms; transition-timing-function: var(--ease-out); }
+.hm-add:is(:hover, :focus-visible) .hm-hand-p { transform: scale(1.14); transition: transform 220ms var(--ease-out); }
+/* …and march while a file is carried over the page */
 .hm-con[data-drop] .hm-add { background: var(--pink-soft); color: var(--pink-2); }
-.hm-con[data-drop] .b1 { transform: rotate(-42deg); opacity: 1; }
-.hm-con[data-drop] .b2 { transform: rotate(42deg); opacity: 1; }
-.hm-con[data-drop] .b3 { transform: translateY(-4.4px); opacity: 1; }
+.hm-con[data-drop] .hm-hand-z { opacity: 1; stroke-dasharray: 3.9 2.406; animation: hm-march 640ms linear infinite; }
+.hm-con[data-drop] .hm-hand-p { transform: scale(1.14); }
+@keyframes hm-march { to { stroke-dashoffset: -7.206; } }
 
 .hm-read {
   display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; height: 28px; margin-right: 6px; padding: 0 9px 0 6px; border: 0; border-radius: 9px;
   background: rgb(255 255 255 / .06); color: var(--ink-2); font: 550 12.5px/1 var(--font-ui); white-space: nowrap;
-  animation: hm-read-in 420ms var(--spring) backwards;
+  animation: hm-read-in 260ms var(--ease-out) backwards;
 }
-@keyframes hm-read-in { from { opacity: 0; transform: translateX(8px) scale(.94); } }
+@keyframes hm-read-in { from { opacity: 0; transform: translateX(6px); } }
 .hm-read i { font-style: normal; font-weight: 450; color: var(--mute); }
 .hm-link { padding-left: 8px; color: var(--ink); cursor: pointer; max-width: 210px; }
 .hm-link:hover { background: rgb(255 255 255 / .11); }
@@ -244,11 +248,13 @@
 .hm-link kbd { display: inline-grid; place-items: center; flex: none; min-width: 17px; height: 17px; margin-left: 2px; padding: 0 4px; border-radius: 5px; background: rgb(255 255 255 / .1); color: var(--mute); font: 550 10.5px/1 var(--font-ui); }
 .hm-to { margin-right: 10px; font-size: 13px; color: var(--mute); white-space: nowrap; }
 
-.hm-comp .hm-send { position: relative; flex: none; width: 40px; height: 40px; margin: 0 2px 0 0; border-radius: 50%; transition: background 260ms var(--ease), color 260ms var(--ease), transform 320ms var(--spring), box-shadow 320ms var(--ease); }
-.hm-send .ic { stroke-width: 2; transition: transform 320ms var(--spring); }
+.hm-comp .hm-send { position: relative; flex: none; width: 40px; height: 40px; margin: 0 2px 0 0; border-radius: 50%; transition: background 260ms var(--ease), color 260ms var(--ease), transform 160ms var(--ease-out), box-shadow 320ms var(--ease); }
+/* the arrow leans the way it will go (220 ms in, 150 ms back); the button gives under the press (90 ms) */
+.hm-send .ic { stroke-width: 2; transition: transform 150ms var(--ease); }
 .hm-comp .hm-send:not(:disabled) { box-shadow: 0 6px 20px rgb(255 35 109 / .36); }
-.hm-comp .hm-send:not(:disabled):hover .ic { transform: translateY(-2px); }
-.hm-comp .hm-send:not(:disabled):active { transform: scale(.93); }
+.hm-comp .hm-send:not(:disabled):hover .ic { transform: translateY(-1.5px); transition: transform 220ms var(--ease-out); }
+.hm-comp .hm-send:not(:disabled):active { transform: scale(.94); transition-duration: 260ms, 260ms, 90ms, 320ms; }
+.hm-comp .hm-send:not(:disabled):active .ic { transform: translateY(-3px); transition: transform 90ms var(--ease); }
 .hm-comp .hm-send:disabled,
 .hm-comp .hm-send:disabled:hover { background: rgb(255 255 255 / .07); color: var(--faint); cursor: default; }
 
@@ -287,56 +293,8 @@
 .hm-sk[aria-selected="true"] .hm-sk-in { color: var(--ink-2); }
 .hm-card.is-skill .hm-card-m { color: var(--ink); }
 
-/* ---------- straight in: Doc, Canvas, Editor, under the console and outside it ---------- */
-.hm-con:has(+ .hm-start) { margin-bottom: 0; }
-.hm-start {
-  position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; margin-top: -8px;
-  transition: opacity 560ms var(--ease-out), transform 700ms var(--ease-out);
-}
-/* they step back with the rest of Home while the console is on */
-.hm-page[data-lit] .hm-start { opacity: .3; transform: translateY(26px); }
-.hm-page[data-lit] .hm-start:hover { opacity: 1; transition-delay: 140ms; }
-.hm-go {
-  position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; height: 70px; padding: 0 16px 0 10px; border: 0; border-radius: 20px; overflow: hidden;
-  background: rgb(255 255 255 / .03); box-shadow: 0 0 0 1px rgb(255 255 255 / .055) inset;
-  color: var(--ink-2); font: 550 15px/1 var(--font-ui); letter-spacing: -.008em; text-align: left; cursor: pointer;
-  transition: background 320ms var(--ease), box-shadow 320ms var(--ease), color 240ms var(--ease), transform 320ms var(--spring);
-}
-/* the light comes on in it */
-.hm-go::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: radial-gradient(120% 170% at 0% 0%, rgb(255 255 255 / .1), transparent 62%); opacity: 0; transition: opacity 420ms var(--ease-out);
-}
-.hm-go:hover, .hm-go:focus-visible { background: rgb(255 255 255 / .05); color: var(--ink); box-shadow: 0 0 0 1px rgb(255 255 255 / .11) inset, 0 16px 36px -18px rgb(0 0 0 / .8); outline: none; }
-.hm-go:hover::before, .hm-go:focus-visible::before { opacity: 1; }
-.hm-go:focus-visible { box-shadow: 0 0 0 1.5px var(--ink-2) inset; }
-.hm-go:active { transform: scale(.985); }
-.hm-go:disabled { pointer-events: none; }
-.hm-go-art {
-  position: relative; display: grid; place-items: center; flex: none; width: 76px; height: 52px; border-radius: 13px;
-  background: rgb(0 0 0 / .26); box-shadow: 0 0 0 1px rgb(255 255 255 / .045) inset; color: var(--mute); transition: color 320ms var(--ease);
-}
-.hm-go:hover .hm-go-art, .hm-go:focus-visible .hm-go-art { color: var(--ink); }
-.hm-art { display: block; width: 64px; height: 44px; overflow: visible; }
-.hm-go-n { position: relative; flex: 1; min-width: 0; }
-.hm-go-plus { position: relative; flex: none; color: var(--mute); opacity: 0; transform: scale(.7) rotate(-90deg); transition: opacity 240ms var(--ease), transform 420ms var(--spring); }
-.hm-go:hover .hm-go-plus, .hm-go:focus-visible .hm-go-plus { opacity: 1; transform: none; }
-/* each one moves the way it is used: a caret, cards that part, a playhead that runs */
-.hm-art-caret { opacity: 0; }
-.hm-go:hover .hm-art-caret, .hm-go:focus-visible .hm-art-caret { animation: hm-caret 1s steps(1) infinite; }
-@keyframes hm-caret { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
-.hm-art-c, .hm-art-w { transition: transform 460ms var(--spring), opacity 320ms var(--ease); }
-.hm-go:hover .hm-art-c.c1, .hm-go:focus-visible .hm-art-c.c1 { transform: translate(-1.5px, .5px); }
-.hm-go:hover .hm-art-c.c2, .hm-go:focus-visible .hm-art-c.c2 { transform: translate(1.5px, -1px); }
-.hm-go:hover .hm-art-c.c3, .hm-go:focus-visible .hm-art-c.c3 { transform: translate(2px, 1.5px); }
-.hm-art-ph { transition: transform 420ms var(--ease-out); }
-.hm-go:hover .hm-art-ph, .hm-go:focus-visible .hm-art-ph { transform: translateX(24px); transition: transform 1600ms linear; }
+/* the three doors under the console are drawn in doors.css */
 @media (max-width: 760px) {
-  .hm-start { gap: 8px; margin-top: -14px; }
-  .hm-go { flex-direction: column; justify-content: center; gap: 9px; height: auto; padding: 10px 6px 12px; border-radius: 18px; font-size: 13.5px; text-align: center; }
-  .hm-go-art { width: 100%; max-width: 92px; }
-  .hm-go-n { flex: none; }
-  .hm-go-plus { display: none; }
   /* a skill says what it makes in full, on two lines */
   .hm-sk { height: auto; min-height: 58px; padding-block: 9px; }
   .hm-sk-t > span.ellipsis { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.3; }
@@ -346,7 +304,6 @@
 @container hm-comp (max-width: 560px) {
   .hm-tool { padding: 0 8px; }
   .hm-tool > span { display: none; }
-  .hm-hand { margin: 0; }
   .hm-link { max-width: 120px; }
   .hm-ta, .hm-mirror, .hm-ph { font-size: 17px; }
 }
@@ -355,9 +312,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hm-ph-l, .hm-ph-l.is-out, .hm-card, .hm-read, .hm-sug, .hm-sk, .hm-ignite, .hm-mirror .hm-m-r, .hm-go .hm-art-caret { animation: none; }
+  .hm-ph-l, .hm-ph-l.is-out, .hm-card, .hm-read, .hm-sug, .hm-sk, .hm-ignite, .hm-mirror .hm-m-r { animation: none; }
   .hm-ph-l.is-out, .hm-ignite { display: none; }
-  .hm-con[data-lit] .hm-edge::after, .hm-con[data-lit] > .hm-aura::before { animation: none; }
+  .hm-con[data-lit] .hm-edge::after, .hm-con[data-lit] > .hm-aura::before, .hm-con[data-drop] .hm-hand-z { animation: none; }
   .hm-aura, .hm-floor, .hm-below, .hm-field { transition-duration: 1ms; }
 }
 
@@ -569,9 +526,9 @@
 /* arriving: the greeting, the field and the first two parts come up one after the other, once */
 @keyframes hm-rise { from { opacity: 0; transform: translateY(10px); } }
 @media (prefers-reduced-motion: no-preference) {
-  .hm-ask, .hm-comp, .hm-start, .hm-below.is-arriving > .hm-sec:nth-child(-n + 2) { animation: hm-rise 560ms var(--ease-out) backwards; }
+  .hm-ask, .hm-comp, .dr-row, .hm-below.is-arriving > .hm-sec:nth-child(-n + 2) { animation: hm-rise 560ms var(--ease-out) backwards; }
   .hm-comp { animation-delay: 60ms; }
-  .hm-start { animation-delay: 120ms; }
+  .dr-row { animation-delay: 120ms; }
   .hm-below.is-arriving > .hm-sec:nth-child(1) { animation-delay: 200ms; }
   .hm-below.is-arriving > .hm-sec:nth-child(2) { animation-delay: 280ms; }
 }

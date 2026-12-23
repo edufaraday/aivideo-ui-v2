@@ -49,9 +49,9 @@
 .sb-row { position: relative; display: flex; min-width: 0; }
 .sb-row > .sb-i { padding-right: 34px; }
 .sb-fold { position: absolute; right: 5px; top: 5px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--faint); cursor: pointer; opacity: 0; transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
-.sb-fold .ic { transition: rotate var(--t-fast) var(--ease); }
+.sb-fold .ic { transition: rotate 200ms var(--ease-out); }
 .sb-fold[aria-expanded="false"] { opacity: 1; }
-.sb-fold[aria-expanded="false"] .ic { rotate: -90deg; }
+.sb-fold[aria-expanded="false"] .ic { rotate: -90deg; transition-duration: 150ms; }
 .sb-tasks:hover .sb-fold, .sb-fold:focus-visible { opacity: 1; }
 .sb-fold:hover { background: var(--sb-on); color: var(--ink); }
 .sb-fold:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }

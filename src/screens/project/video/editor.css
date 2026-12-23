@@ -73,7 +73,7 @@
 .tk-toggle:hover { background: var(--surface-3); }
 /* the mark of the timeline: three clips on three tracks. Folded, they lie closer together; open, they spread. */
 .tk-dock { color: var(--ink-2); }
-.tk-dock path { transition: transform var(--t-med) var(--spring); }
+.tk-dock path { transition: transform 200ms var(--ease-out); }
 .tk-toggle[aria-expanded="false"] .tk-dock .tki-a { transform: translateY(1.5px); }
 .tk-toggle[aria-expanded="false"] .tk-dock .tki-c { transform: translateY(-1.5px); }
 .tk-toggle[aria-expanded="true"] .tk-dock { color: var(--ink); }

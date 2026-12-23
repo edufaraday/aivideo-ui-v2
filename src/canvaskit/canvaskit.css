@@ -226,10 +226,11 @@
 .ck2-ib[aria-pressed="true"], .ck2-ib[aria-expanded="true"]:not(.is-add) { background: var(--surface-2); color: var(--ink); }
 .ck2-ib:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
 .ck2-ib.is-add { margin: 2px 0; background: var(--pink); color: var(--on-pink); }
-.ck2-ib.is-add .ic { transition: rotate var(--t-med) var(--ease); }
+.ck2-ib.is-add .ic { transition: rotate 160ms var(--ease), scale 90ms var(--ease); }
+.ck2-ib.is-add:active .ic { scale: .9; }
 .ck2-ib.is-add:hover { background: color-mix(in srgb, var(--pink) 88%, #000); color: var(--on-pink); }
 .ck2-ib.is-add:is([aria-expanded="true"], [aria-pressed="true"]) { background: color-mix(in srgb, var(--pink) 88%, #000); }
-.ck2-ib.is-add:is([aria-expanded="true"], [aria-pressed="true"]) .ic { rotate: 45deg; }
+.ck2-ib.is-add:is([aria-expanded="true"], [aria-pressed="true"]) .ic { rotate: 45deg; transition: rotate 220ms var(--ease-out), scale 90ms var(--ease); }
 /* short windows (a laptop with the browser's chrome, a tablet on its side): a tighter island that still fits */
 @media (max-height: 620px) and (min-width: 761px) {
   .ck2-ib { width: 32px; height: 32px; }
