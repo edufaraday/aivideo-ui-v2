@@ -186,7 +186,9 @@ function about(s: State, a: AdsAsk, L: string, prev?: AvaMessage): About {
   // the campaign whose card AVA put up last in this conversation is the one "it" means
   const up = prev?.parts?.find((p): p is Extract<AvaPart, { k: 'campaign' }> => p.k === 'campaign' && !p.was);
   const shown = up ? all.find((c) => c.id === up.id) : undefined;
-  const sure = named ? campaignOf(s, named.id) : mine ?? (here ? campaignOf(s, here.id) : undefined) ?? shown;
+  // the folder on screen wins over what the conversation was about earlier, when it has a campaign of its own
+  const hereC = here ? campaignOf(s, here.id) : undefined;
+  const sure = named ? campaignOf(s, named.id) : (hereC && mine && hereC.id !== mine.id ? hereC : mine ?? hereC) ?? shown;
   // asked with no folder and no conversation of a campaign: the one campaign that runs from here is meant,
   // but only to be read. Nothing is changed on a campaign that was not named.
   const loose = !sure && !named && !here && running.length === 1;
@@ -237,14 +239,15 @@ export async function adsPlan(a0: AdsAsk, k: AdsKit): Promise<boolean> {
   if (prev && /\blimit\b[^?]*\?\s*$/.test(prev.text) && bareAmount(L) !== undefined) return limit(a, k, undefined, `set the limit to $${bareAmount(L)}`);
 
   const ab = about(s, a, L, prev);
-  const { cur, mine, folder, named, here, loose } = ab;
-  const draft = cur?.status === 'draft' ? cur : undefined;
+  const { mine, folder, named, here, loose } = ab;
+  let cur = ab.cur;
+  let draft = cur?.status === 'draft' ? cur : undefined;
   const Lx = withoutNames(s, cur, folder, L);
   const isQ = /\?\s*$/.test(L);
   // a question, with or without its mark: "what am i launching", "walk me through it", "anything to worry about"
   const asking = isQ || /^(?:(?:so|and|ok(?:ay)?|wait|hey|ava|please)[, ]+)*(?:what|which|who|whom|where|when|how|why|is|are|was|were|does|do|did|has|have|can|could|will|would|should|any|anything|tell|explain|describe|walk|talk|show|give|summari[sz]e|recap|remind)\b/.test(L);
   const adWord = AD_NOUN.test(L) || /\b(creatives?|lead forms?)\b/.test(L);
-  const inContext = !!cur && (cur === mine || (!!here && cur.libraryId === here.id) || !!named || adWord);
+  let inContext = !!cur && (cur === mine || (!!here && cur.libraryId === here.id) || !!named || adWord);
 
   // what AVA may change by itself: asked about or set from anywhere, with or without a campaign
   if (LIMIT_RE.test(Lx)) return limit(a, k, inContext ? cur : undefined, L);
@@ -273,6 +276,23 @@ export async function adsPlan(a0: AdsAsk, k: AdsKit): Promise<boolean> {
   const namedAds = !!named && /\b(ads?|campaigns?)\b/.test(beside) && !INSPECT.test(beside) && !ASK_RE.test(beside) && !OFF_RE.test(beside) && !ON_RE.test(beside) && !BUDGET_RE.test(beside) && beside.trim().split(/\s+/).length <= 6;
   const newish = !stateQ && !OTHER_THING.test(Lx) && !(OTHER_WORK.test(Lx) && !adWord) && !asksResults && !RULE_RE.test(L) && (launchy || makey || namedAds || ONLY_ADS.test(L));
   const wantsNew = newish && (!!folder || adWord || !!ab.only || bareGo);
+  // The person has moved to another folder than the one this conversation's campaign came from. "These" and
+  // "publish" mean the videos on screen now, never the campaign prepared earlier; a bare "launch it" could mean
+  // either, so AVA asks which. The wrong campaign must never go live.
+  const moved = !!here && !!mine && !named && cur === mine && mine.libraryId !== here.id && vidsHere > 0;
+  // "these", "this folder", "here" point at the screen; "it" and "them" point back at what was said
+  const deictic = /\b(these|those|this folder|the folder|this one|selected|here)\b/.test(L);
+  if (moved && mine!.status === 'draft' && goSaid(L) && !deictic) {
+    const from = folderOf(s, mine!);
+    await answer(k, `Which one? You are in **${here!.name}** now, and the campaign prepared in this conversation is from ${from ? `**${from.name}**` : 'another folder'}. Nothing is launched yet.`, { suggestions: [...(from ? [`Launch the ${from.name} campaign`] : []), `Prepare a campaign with ${vidsHere === 1 ? 'this video' : 'these videos'}`] });
+    return true;
+  }
+  if (moved && (deictic || newish)) {
+    cur = campaignOf(s, here!.id);
+    draft = cur?.status === 'draft' ? cur : undefined;
+    inContext = !!cur;
+    ab.cur = cur;
+  }
   // a whole request (it names creatives, and says what to copy or where to put them) starts a campaign of its
   // own, whatever else this conversation was about
   const names = pointing || /\b(creatives in|videos in)\b/.test(L) || new RegExp(`\\b(?:the|my)\\s+${NUM}\\s+(?:new\\s+)?(?:creatives?|videos?)\\b`).test(L);
