@@ -21,7 +21,7 @@ import { compOf, endOf, lenOf, mainTrack, tracksOf } from '@/screens/project/vid
 import { commitOutside } from '@/screens/project/video/history';
 import { isEdit, planEdit } from './edits';
 import { editorFor, momentText, spotOf } from './stills';
-import { adsLast, adsPlan, adsUnclear, adStarter, type AdsKit } from '@/ads/plans';
+import { adsLast, adsMaking, adsPlan, adsUnclear, adStarter, type AdsKit } from '@/ads/plans';
 import { campaigns, folderOf, nameOf, propose, summaryOf } from '@/ads/model';
 import { freezeEarlier } from '@/ads/actions';
 
@@ -511,10 +511,21 @@ async function route(c: Ctx) {
   // ads: a campaign is prepared, reviewed, launched, read and changed from a conversation (ads/plans.ts)
   if (!c.client && !projectOfThread(c.run.thread) && await adsPlan({ thread: c.run.thread, text: c.text, lower: L, talk: c.talk, place: c.place, refs: c.refs }, adsKit(c))) return;
   if (/\b(organi[sz]e|tidy|sort out|clean up|structure)\b/.test(L) && /\b(library|folders?|uploads?|uploaded|assets?|files?|footage|everything|this|here|there)\b/.test(L)) return organize(c);
+  // the folder on screen, or one the line names: its name, and what is in it
+  if (!c.client) {
+    const here = c.place?.kind === 'library' ? sel.libraryById(getState(), c.place.id) : undefined;
+    const to = here ? RENAME_FOLDER_RE.exec(c.text.replace(/\s+/g, ' ').trim())?.[1]?.trim() : undefined;
+    if (here && to) return renameFolder(c, here, to);
+    const said = folderSaid(getState(), L);
+    const lib = said ?? here;
+    const ask = lib && (said || !findProject(getState(), L)) ? folderAsk(L, !!said) : undefined;
+    if (lib && ask) return aboutFolder(c, lib, ask);
+  }
   // a place the organization connected, named in the line: read there, and act on what it says
   if (FEED_RE.test(L)) return feedbackFrom(c);
   if (BEST_ADS_RE.test(L)) return adsInsight(c);
-  if (AD_RE.test(L)) return adAccount(c);
+  // an ad to be made is a video, not a question about the account that runs ads
+  if (AD_RE.test(L) && !adsMaking(L)) return adAccount(c);
   if (TEAM_RE.test(L)) return teamPerformance(c);
   // A line that points at a moment or at footage is about that: an edit when it asks for one. With a moment, what
   // is left after the questions a moment can be asked (its comments, what changed) is talk about what is there.
@@ -530,14 +541,14 @@ async function route(c: Ctx) {
   if (c.footage.length && !/\b(generat\w*|more like)\b/.test(L)) return aboutPoints(c);
   // a conversation that is not a project yet: making something is an offer to become one
   if (c.talk && !c.client) {
-    if (MAKE_RE.test(L)) return offerProject(c);
+    if (MAKE_RE.test(L) && !NOT_MAKE_RE.test(L)) return offerProject(c);
     if (/\b(ideas?|brainstorm\w*|angles?|hooks?|concepts?|inspiration|what (should|could) we (make|post|do))\b/.test(L)) return ideas(c);
   }
   if (/\bopen\b.*\b(doc|brief|page|canvas|editor|library|directions)\b/.test(L)) return openPlace(c);
   if (/\b(write|draft|outline|finish)\b.*\b(brief|doc|page|script|rest)\b/.test(L) && !/\b(reply|note|answer|response)\b/.test(L)) return writeBrief(c);
   // only the comments: say what they ask for
   if (c.comments && !L) return summary(c);
-  if (/\bsend\b.*\b(review|v\d+ to|it to|this to)\b|\bshare (it |this |v\d+ )?with\b/.test(L)) return sendForReview(c);
+  if (/\b(?:send|ship|share)\b.*\b(?:review|approval|sign-?off)\b|\b(?:send|ship)\b(?!.*\b(?:notes?|reply|message|email|comments?|update|invoice|brief|doc|link|files?)\b).*\bto (?:the |our |my )?clients?\b|\bsend\b.*\b(v\d+ to|it to|this to)\b|\bshare (it |this |v\d+ )?with\b/.test(L)) return sendForReview(c);
   if (/\bnext version\b|\bmake v\d+\b|\bv\d+ from\b|\b(address|fix|from|apply) (the |these |those |all )?(open )?notes\b/.test(L)) return nextVersion(c);
   if (/\b(draft|write)\b.*\b(reply|note|answer|response)\b|\breply to\b/.test(L)) return draft(c);
   if (/\bapprov|\bwhen i choose\b|\bchoose one\b/.test(L)) return approveInfo(c);
@@ -545,7 +556,7 @@ async function route(c: Ctx) {
   if (/\bvoices?\b|\bvoice-?over\b|\bnarrator\b/.test(L)) return voice(c);
   if (/\b(changed|what's new|since v\d+|differen\w*|diff|compare|side by side|against v\d+)\b/.test(L)) return changes(c);
   if (/\b(summari[sz]e|summary|recap|open notes|what's open|still open|notes)\b/.test(L)) return summary(c);
-  if (/\b(start|new project|kick off)\b|\b(ad|explainer|video) for\b/.test(L)) return startProject(c);
+  if (!NOT_MAKE_RE.test(L) && /\b(start|new project|kick off)\b|\b(ad|explainer|video) for\b/.test(L)) return startProject(c);
   if (/\b(generat\w*|b-?roll|images?|shots?|frames?|clips?|props?|stills?|scenes?)\b|\bmore like these\b/.test(L)) return generate(c);
   if (/\b(needs? me|need you|today|waiting|priorit\w*|what should i|status|working on|in progress)\b/.test(L)) return status(c);
   if (c.refs.length) return aboutRefs(c);
@@ -1023,7 +1034,12 @@ async function approvalStatus(c: Ctx) {
   const ps = sel.projects(s);
   const approved = ps.filter((x) => sel.status(s, x) === 'approved');
   const review = ps.filter((x) => sel.status(s, x) === 'review');
-  const L = [approved.length ? `Approved: ${list(approved.map(projectLink))}.` : 'Nothing is approved yet.'];
+  // asked to do it ("tag these as approved", "ship these to the client for approval"): whose step it is comes first
+  const asked = !/\?\s*$/.test(c.text) && /^(?:please |can you |could you |ava,? )*(?:ship|send|share|tag|mark|set|make|get|put|approve)\b/.test(c.lower);
+  const L = [
+    asked ? 'Approving is the client’s step. They do it from their side, on a version you sent them for review, and I never mark anything approved.' : '',
+    approved.length ? `Approved so far: ${list(approved.map(projectLink))}.` : 'Nothing is approved yet.',
+  ].filter(Boolean);
   if (review.length) L.push(`Waiting on their approval: ${list(review.map(projectLink))}.`);
   return answer(c, L.join(' '));
 }
@@ -1231,26 +1247,13 @@ async function createVoice(c: Ctx, words: string[]) {
 
 async function startProject(c: Ctx) {
   if (c.client) return decline(c);
-  const s = getState();
-  const L = c.lower;
-  const product = c.refs.find((r) => r.kind === 'product') ?? sel.library(s, 'product').find((x) => L.includes(x.name.toLowerCase()));
-  const secs = /(\d{1,3})\s*-?\s*(?:s|sec|secs|second|seconds)\b/.exec(L)?.[1];
-  const kind: ProjectKind = /\b(ugc|creator)\b/.test(L) ? 'ugc' : /\b(explainer|lesson)\b/.test(L) ? 'explainer' : /\b(concept|key ?art|directions?)\b/.test(L) ? 'concept' : 'ad';
-  const kindWord: Partial<Record<ProjectKind, string>> = { ugc: 'creator UGC', explainer: 'explainer', concept: 'concept', ad: 'ad', podcast: 'podcast' };
-  const aspect: Aspect = /16:9|landscape|youtube|\bwide\b/.test(L) ? '16:9' : /1:1|square/.test(L) ? '1:1' : /4:5/.test(L) ? '4:5' : '9:16';
-  const shape: Record<Aspect, string> = { '9:16': 'vertical', '16:9': 'landscape', '1:1': 'square', '4:5': 'portrait', '4:3': 'classic', '3:4': 'tall', '21:9': 'cinema' };
-  const subject = product?.name;
-  const length = secs ? `${secs}-second ` : '';
-  const title = subject ? `${subject}: ${length}${kindWord[kind] ?? 'video'}` : cap(`${length}${kindWord[kind] ?? 'video'}`);
-  const brand = brandSkill(s, s.workspaceId);
-  const brief = [`${cap(`${length}${kindWord[kind] ?? 'video'}`)}${subject ? ` for ${subject}` : ''}, ${shape[aspect]}.`, product ? firstSentences(product.description, 3) : '', brand ? `Follow ${brand.name}.` : ''].filter(Boolean).join(' ');
-
-  if (product && !c.refs.includes(product)) await step(c.run, 'library', `Reading product: ${product.name}`, `Read product: ${product.name}`, { ms: jitter(450, 800) });
-  if (brand) await step(c.run, 'library', `Reading skill: ${brand.name}`, `Read skill: ${brand.name}`, { ms: jitter(450, 800) });
-  await step(c.run, 'think', 'Writing the brief', 'Wrote the brief and started the project', { detail: `${secs ? `${secs} s · ` : ''}${shape[aspect]} · ${kindWord[kind] ?? 'video'}` });
+  const x = specFrom(c);
+  if (x.product && !c.refs.includes(x.product)) await step(c.run, 'library', `Reading product: ${x.product.name}`, `Read product: ${x.product.name}`, { ms: jitter(450, 800) });
+  if (x.brand) await step(c.run, 'library', `Reading skill: ${x.brand.name}`, `Read skill: ${x.brand.name}`, { ms: jitter(450, 800) });
+  await step(c.run, 'think', 'Writing the brief', 'Wrote the brief and started the project', { detail: x.detail });
   ensureAlive(c.run);
-  const id = actions.createProject({ title, kind, aspect, brief, canvas: true, poster: product?.images[0] });
-  await answer(c, `Started **${title}**. The brief is on its page:\n\n> ${brief}`, { link: { label: 'Open the Doc', to: routes.doc(id) }, suggestions: ['Generate 4 images'] });
+  const id = actions.createProject({ title: x.title, kind: x.kind, aspect: x.aspect, brief: x.brief, canvas: true, poster: x.product?.images[0] });
+  await answer(c, `Started **${x.title}**. The brief is on its page:\n\n> ${x.brief}`, { link: { label: 'Open the Doc', to: routes.doc(id) }, suggestions: ['Generate 4 images'] });
 }
 
 /* ---------- what needs you ---------- */
@@ -1327,7 +1330,17 @@ function needsLink(s: State, p: Project, client: boolean): string {
 // "campaign" alone is also a board, a brief or an idea ("plan a holiday campaign"): it is the ad account's only with a word that says so
 const AD_RE = /\b(ad account|ads? (account|performance|spend|results|manager)|meta ads?|facebook ads?|roas|cpa|ctr|ad spend|campaigns|(?:ad|ads|meta|facebook|instagram|paid|lead|leads|sales|awareness|traffic) campaign|campaign (?:performance|results|spend|budget)|which (ad|creative)s?|best.performing|(ad|creative)s? (is|are) (working|performing|tiring|fatigu\w*))\b/;
 const TEAM_RE = /\b(team|everyone|studio|we)\b.*\b(perform\w*|doing|output|deliver\w*|velocity|productiv\w*|workload|busy)\b|\b(perform\w*|workload|output)\b.*\bteam\b|\bhow many (videos|renders)\b|\bwho (delivered|made|is (busy|free))\b/;
-const MAKE_RE = /\b(start|new project|kick off)\b|\b(ad|explainer|video) for\b|\b(make|build|create|produce|cut|write|draft|outline|storyboard|pitch|shoot|launch)\b.*\b(videos?|ads?|spot|reel|explainer|ugc|script|storyboard|concept|campaign|directions?|brief|lesson|trailer|teaser)\b/;
+/** what a line can ask to have made: the things that are videos */
+const VIDEO_WORDS = 'videos?|ads?|advert|spot|reel|explainer|ugc|lesson|trailer|teaser|clips?|shorts|promo|commercial|film|animation|tutorial';
+const MAKE_RE = new RegExp(
+  '\\b(start|new project|kick off)\\b|\\b(ad|explainer|video) for\\b'
+  + `|\\b(make|build|create|produce|generate|design|film|record|animate|put together|come up with|cut|write|draft|outline|storyboard|pitch|shoot|launch|plan (?:a|an|the|our|my|some))\\b.*\\b(${VIDEO_WORDS}|script|storyboard|concept|campaign|directions?|brief|something|content)\\b`
+  // asked for without a verb of making: "I need a 15-second teaser for the holiday sale", "how about a video on saving?", "another ad for Family Hub"
+  + `|\\b(?:(?:how|what) about|(?:i|we)(?:'d| would)? (?:need|want|like)|let.?s (?:do|have)|give me|get me|can (?:i|we) (?:get|have)) (?:a|an|some|another|one more)\\b.*\\b(${VIDEO_WORDS})\\b`
+  + `|^(?:an? )?(?:new|another) (?:[a-z0-9'-]+ ){0,3}(?:${VIDEO_WORDS})\\b`,
+);
+/** a line that sends, shares, opens or asks about something that exists is not a request to make something new */
+const NOT_MAKE_RE = /^(?:please |can you |could you |ava,? )*(?:send|share|ship|open|show|summari[sz]e|(?:tag|mark) (?:it|this|these|those|that|them|all|every|v\d+|as)|what(?! about)|how(?! about)|where|who|when|which|why(?! not| don.?t)|is|are|was|were|does|did|do|has|have)\b/;
 
 /* ---------- tasks: a task is a project on a board, so AVA makes one by making the project and placing it ---------- */
 
@@ -1501,6 +1514,95 @@ async function undoLast(c: Ctx) {
 const folderLink = (l: Library) => link(l.name, routes.library(l.id));
 
 /** "Organize everything I just uploaded to this folder": sections and folders, nothing renamed, nothing deleted */
+/* ---------- a folder: what is in it, and its name ---------- */
+
+type FolderAsk = 'what' | 'long' | 'new' | 'who';
+const RENAME_FOLDER_RE = /^(?:please |can you |could you |ava,? )*(?:rename (?:this|the|that) folder(?: to| as)?|call (?:this|that) folder) ["“']?(.{1,60}?)["”']?[.!]?$/i;
+
+/** a Library folder the line names, the longest name first */
+const folderSaid = (s: State, L: string) => s.libraries.filter((l) => l.workspaceId === s.workspaceId && (!l.ownerId || l.ownerId === s.viewer.personId))
+  .sort((a, b) => b.name.length - a.name.length).find((l) => L.includes(l.name.toLowerCase()));
+
+/** a question about what a folder holds: its files, how long they run, the newest, who added them */
+function folderAsk(L: string, named: boolean): FolderAsk | undefined {
+  if (/\b(?:comments?|notes?|brief|doc|board|campaigns?|account|tasks?)\b/.test(L)) return undefined;
+  if (/\bwho (?:uploaded|added|made|put|shot|filmed)\b/.test(L)) return 'who';
+  if (/\b(?:newest|oldest)\b|\b(?:which|what)(?:['’]s| is| one is)? (?:the )?(?:latest|most recent|last one)\b|\bwhen (?:were|was) (?:these|they|this|it|those) (?:uploaded|added|made)\b/.test(L)) return 'new';
+  if (/\bhow long (?:are|is) (?:these|those|they|this one|each|all|everything|the (?:videos?|clips?|files?|creatives?|ones?)|[a-z]+ (?:videos?|clips?|files?))\b|\b(?:longest|shortest)\b|\b(?:runtime|running time)\b/.test(L)) return 'long';
+  if (/\bwhat(?:['’]s| is| do we have| have we got)? (?:in|inside) (?:(?:this|the|that|my|our) )?(?:folder|here|there|it)\b|\bwhat are these\b|\bsummari[sz]e\b.*\b(?:folder|these|here|this)\b|\bhow many (?:videos?|files?|images?|clips?|things|creatives|items|assets)\b|\blist (?:the |these |all |everything)/.test(L)) return 'what';
+  if (named && /\bwhat(?:['’]s| is| do we have)? (?:in|inside)\b|\bsummari[sz]e\b|\bhow many\b/.test(L)) return 'what';
+  return undefined;
+}
+
+async function aboutFolder(c: Ctx, lib: Library, ask: FolderAsk) {
+  const s = getState();
+  await step(c.run, 'read', `Looking through ${lib.name}`, `Looked through ${lib.name}`, { ms: jitter(500, 800) });
+  const items = s.library.filter((i) => i.libraryId === lib.id);
+  const inside = s.libraries.filter((l) => l.parentId === lib.id);
+  if (!items.length) return answer(c, inside.length ? `${lib.name} holds no files of its own, only ${inside.length === 1 ? 'the folder' : 'the folders'} ${list(inside.map(folderLink))}.` : `${lib.name} is empty.`);
+  const label = (i: LibraryItem) => (i.kind !== 'file' ? KIND_LABEL[i.kind].one.toLowerCase() : i.file?.type === 'video' ? 'video' : i.file?.type === 'image' ? 'image' : i.file?.type === 'audio' ? 'audio file' : 'other file');
+  const labels = uniq(items.map(label));
+  const kinds = list(labels.map((k) => { const n = items.filter((i) => label(i) === k).length; return `${num(n)} ${plural(n, k)}`; }));
+  const name = (i: LibraryItem) => `“${link(i.name, routes.libraryItem(i.id))}”`;
+  const who = (id: string) => (id === s.viewer.personId ? 'you' : personShort(s, id));
+  /** "2 days ago", "yesterday", or "on Dec 11" */
+  const at = (iso: string) => { const x = fmtAgoLong(iso); return /^[A-Z][a-z]{2} \d/.test(x) ? `on ${x}` : x; };
+  const byAge = [...items].sort((x, y) => y.createdAt.localeCompare(x.createdAt));
+  const newest = byAge[0];
+  const oldest = byAge[byAge.length - 1];
+  // what runs: the videos, or the audio in a folder without any
+  const secs = (i: LibraryItem) => Math.round(i.file?.duration ?? 0);
+  const runs = (type: 'video' | 'audio') => items.filter((i) => i.file?.type === type && secs(i) > 0);
+  const noun = runs('video').length ? 'video' : 'audio file';
+  const timed = (runs('video').length ? runs('video') : runs('audio')).sort((x, y) => secs(y) - secs(x));
+  const only = timed.length === items.length;
+  const total = fmtTime(Math.round(timed.reduce((n, i) => n + (i.file?.duration ?? 0), 0)));
+  const same = timed.length > 1 && secs(timed[0]) === secs(timed[timed.length - 1]);
+  const count = (p: string) => items.filter((i) => i.by === p).length;
+  const people = uniq(items.map((i) => i.by)).sort((x, y) => count(y) - count(x));
+  const when = at(newest.createdAt);
+  /** they all came in together, as far as the page tells time */
+  const together = items.length > 1 && at(oldest.createdAt) === when;
+
+  if (ask === 'long') {
+    if (!timed.length) return answer(c, `Nothing in ${lib.name} has a length. It holds ${kinds}.`);
+    if (timed.length === 1) return answer(c, `${name(timed[0])} runs ${fmtTime(secs(timed[0]))}.`);
+    if (same) return answer(c, `All ${num(timed.length)} ${only ? '' : `${noun}s `}run ${fmtTime(secs(timed[0]))}, ${total} in all.`);
+    return answer(c, `The longest ${only ? '' : `${noun} `}is ${name(timed[0])} at ${fmtTime(secs(timed[0]))}, the shortest ${name(timed[timed.length - 1])} at ${fmtTime(secs(timed[timed.length - 1]))}. Together they run ${total}.`);
+  }
+  if (ask === 'new') {
+    return answer(c, items.length === 1
+      ? `${name(newest)} is the only one here. ${cap(who(newest.by))} added it ${when}.`
+      : together ? `They all came in ${when}${people.length === 1 ? `, from ${who(people[0])}` : ''}. The last one added is ${name(newest)}.`
+      : `The newest is ${name(newest)}: ${who(newest.by)} added it ${when}. The oldest is ${name(oldest)}, added ${at(oldest.createdAt)}.`);
+  }
+  const by = people.length === 1
+    ? `${cap(who(people[0]))} added ${items.length === 1 ? 'it' : ask === 'who' ? `all ${num(items.length)}` : 'them'}${items.length === 1 || together ? ` ${when}` : `, the newest ${when}`}.`
+    : `${people.length > 3 && ask !== 'who' ? `${Num(people.length)} people added them` : cap(list(people.map((p, i) => `${who(p)} ${i ? '' : 'added '}${num(count(p))}`)))}. The newest is ${name(newest)}, from ${who(newest.by)}, ${when}.`;
+  if (ask === 'who') return answer(c, by);
+
+  const filed = lib.sections.map((sec) => ({ title: sec.title, n: items.filter((i) => i.sectionId === sec.id).length })).filter((x) => x.n);
+  const out = [filed.length > 1
+    ? `**${lib.name}** holds ${labels.length > 2 ? `${items.length} items` : kinds}, under ${list(filed.map((x) => `${x.title} (${num(x.n)})`))}.`
+    : `**${lib.name}** holds ${kinds}${items.length <= 6 ? `: ${list(items.map(name))}` : ''}.`];
+  if (inside.length) out.push(`Inside it ${inside.length === 1 ? 'is the folder' : 'are the folders'} ${list(inside.map(folderLink))}.`);
+  if (timed.length === 1) out.push(`${items.length === 1 ? 'It' : timed[0].name} runs ${fmtTime(secs(timed[0]))}.`);
+  else if (same) out.push(`Each ${only ? '' : `${noun} `}runs ${fmtTime(secs(timed[0]))}.`);
+  else if (timed.length) out.push(`${only ? 'They run' : `The ${noun}s run`} from ${fmtTime(secs(timed[timed.length - 1]))} to ${fmtTime(secs(timed[0]))}, ${total} in all.`);
+  out.push(by);
+  await answer(c, out.join(' '));
+}
+
+async function renameFolder(c: Ctx, lib: Library, name: string) {
+  const was = lib.name;
+  if (name.toLowerCase() === was.toLowerCase()) return answer(c, `It is already called ${was}.`);
+  await step(c.run, 'library', 'Renaming the folder', 'Renamed the folder', { ms: jitter(350, 600) });
+  ensureAlive(c.run);
+  actions.renameLibrary(lib.id, name);
+  undoers.set(c.run.thread, { what: was, run: () => { actions.renameLibrary(lib.id, was); } });
+  await answer(c, `This folder is **${name}** now. It was ${was}.`, { suggestions: ['Undo that'] });
+}
+
 async function organize(c: Ctx) {
   if (c.client) return decline(c);
   const s = getState();
@@ -1691,6 +1793,27 @@ async function ideas(c: Ctx) {
 }
 
 /** what a line asks to be made: the same reading startProject uses */
+/** What the person said it is about, in their own words, when the line names no product from the Library:
+    "a video about allowance" is about allowance, "an ad for the holidays" is for the holidays, and "start the
+    spring campaign" names the thing itself. A kind of video alone ("an ad", "a 30-second explainer") names nothing. */
+function subjectOf(text: string): { about?: string; said?: string; prep?: 'about' | 'for'; thing?: string } {
+  const t = text.replace(/\s+/g, ' ').trim().replace(/[.?!]+$/, '').replace(/^(?:how|what) about\s+/i, '')
+    .replace(/\b\d{1,3}\s*-?\s*(?:s|secs?|seconds?)\b/gi, ' ')
+    .replace(/\b(?:vertical|landscape|square|portrait|wide|9:16|16:9|1:1|4:5)\b/gi, ' ')
+    .replace(/\b(?:for|on|as)\s+(?:tiktok|instagram(?:\s+(?:reels|stories))?|facebook(?:\s+(?:reels|stories))?|youtube(?:\s+shorts)?|reels|shorts|linkedin|stories)\b/gi, ' ')
+    .replace(/\s+/g, ' ').trim().replace(/[\s,]+(?:please|thanks|thank you)$/i, '');
+  const whole = (x: string) => x.replace(/\s+(?:by|before|due)\s+.*$/i, '').replace(/[,;:].*$/, '').trim().slice(0, 60).trim();
+  const clean = (x: string) => whole(x).replace(/^(?:the|our|my|a|an|some|new)\s+/i, '');
+  const other = /^(?:review|approval|me|us|now|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|instagram|tiktok|youtube|meta|facebook|reels|shorts|stories|it|this|that|them)\b/i;
+  const a = /\b(about|around)\s+(.+)$/i.exec(t);
+  const f = a ? null : /\b(?:ads?|advert|videos?|explainer|lesson|spot|reel|teaser|trailer|script|brief|concept|storyboard|projects?|campaign|something|content|clips?|shorts|promo|commercial|film|animation|tutorial)\s+(for|on)\s+(.+)$/i.exec(t);
+  const about = clean(a?.[2] ?? f?.[2] ?? '');
+  if (about.length > 2 && !other.test(about)) return { about, said: whole(a?.[2] ?? f?.[2] ?? ''), prep: f?.[1].toLowerCase() === 'for' ? 'for' : 'about' };
+  const named = clean(/\b(?:start|kick off|launch|plan|make|build|create|produce|generate|design|film|record|animate|put together|come up with|draft|write|outline|storyboard|pitch|shoot|cut)\s+(.+)$/i.exec(t)?.[1] ?? '');
+  const left = named.replace(/\b(?:ads?|videos?|explainers?|lessons?|spots?|reels?|teasers?|trailers?|scripts?|briefs?|concepts?|storyboards?|projects?|directions?|ugc|creator|content|clips?|shorts|promos?|commercials?|films?|adverts?|animations?|tutorials?|tiktok|instagram|facebook|youtube|linkedin|meta|reels|stories|new|another|first|short|quick|one|something|anything|it|this|that|them)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  return left.length > 2 && !/^(?:for|about|on|with|to|in|at|from|of)\b/i.test(left) ? { thing: named } : {};
+}
+
 function specFrom(c: Ctx) {
   const s = getState();
   const L = c.lower;
@@ -1698,13 +1821,24 @@ function specFrom(c: Ctx) {
   const secs = /(\d{1,3})\s*-?\s*(?:s|sec|secs|second|seconds)\b/.exec(L)?.[1];
   const kind: ProjectKind = /\b(ugc|creator)\b/.test(L) ? 'ugc' : /\b(explainer|lesson)\b/.test(L) ? 'explainer' : /\b(concept|key ?art|directions?)\b/.test(L) ? 'concept' : 'ad';
   const kindWord: Partial<Record<ProjectKind, string>> = { ugc: 'creator UGC', explainer: 'explainer', concept: 'concept', ad: 'ad', podcast: 'podcast' };
-  const aspect: Aspect = /16:9|landscape|youtube|\bwide\b/.test(L) ? '16:9' : /1:1|square/.test(L) ? '1:1' : /4:5/.test(L) ? '4:5' : '9:16';
+  const aspect: Aspect = /16:9|landscape|\bwide\b/.test(L) || (/\byoutube\b/.test(L) && !/\bshorts\b/.test(L)) ? '16:9' : /1:1|square/.test(L) ? '1:1' : /4:5/.test(L) ? '4:5' : '9:16';
   const shape: Record<Aspect, string> = { '9:16': 'vertical', '16:9': 'landscape', '1:1': 'square', '4:5': 'portrait', '4:3': 'classic', '3:4': 'tall', '21:9': 'cinema' };
   const length = secs ? `${secs}-second ` : '';
-  const word = kindWord[kind] ?? 'video';
-  const title = product ? `${product.name}: ${length}${word}` : cap(`${length}${word}`);
+  // it is called an ad only when the person called it one
+  const word = kind === 'ad' && !/\bads?\b|\badvert|\bspot\b/.test(L) ? /\b(teaser|trailer|reel|promo|commercial|animation|tutorial)\b/.exec(L)?.[1] ?? 'video' : kindWord[kind] ?? 'video';
+  const what = `${length}${word}`;
+  const sub = product ? {} : subjectOf(c.text);
+  // where it is for, when the line says so ("something for TikTok")
+  const where = /\btiktok\b/.test(L) ? 'TikTok' : /\bshorts\b/.test(L) ? 'YouTube Shorts' : /\byoutube\b/.test(L) ? 'YouTube'
+    : /\b(?:instagram |facebook |for |on |as )reels\b/.test(L) ? 'Reels' : /\b(?:instagram |facebook |for |on |as )stories\b/.test(L) ? 'Stories'
+    : /\binstagram\b/.test(L) ? 'Instagram' : /\bfacebook\b/.test(L) ? 'Facebook' : /\blinkedin\b/.test(L) ? 'LinkedIn' : '';
+  // beside a folder, "these" are its files
+  const from = !product && !sub.about && !sub.thing && c.place?.kind === 'library' && /\b(?:these|those|them|this folder|here)\b/.test(L) ? sel.libraryById(s, c.place.id) : undefined;
+  const title = product ? `${product.name}: ${what}` : sub.about ? `${cap(sub.about)}: ${what}` : sub.thing ? cap(sub.thing) : from ? `${from.name}: ${what}` : where ? `${where} ${what}` : cap(what);
   const brand = brandSkill(s, s.workspaceId);
-  const brief = [`${cap(`${length}${word}`)}${product ? ` for ${product.name}` : ''}, ${shape[aspect]}.`, product ? firstSentences(product.description, 3) : '', brand ? `Follow ${brand.name}.` : ''].filter(Boolean).join(' ');
+  const says = sub.thing && new RegExp(`\\b${word}s?\\b`, 'i').test(sub.thing);
+  const lead = product ? `${cap(what)} for ${product.name}` : sub.about ? `${cap(what)} ${sub.prep} ${sub.said ?? sub.about}` : sub.thing ? (says ? `${cap(sub.thing)}${secs ? `, ${secs} seconds` : ''}` : `${cap(sub.thing)}: a first ${what}`) : from ? `${cap(what)} from ${from.name}` : cap(what);
+  const brief = [`${lead}, ${shape[aspect]}${where ? ` for ${where}` : ''}.`, product ? firstSentences(product.description, 3) : '', brand ? `Follow ${brand.name}.` : ''].filter(Boolean).join(' ');
   return { product, brand, secs, kind, aspect, title, brief, detail: `${secs ? `${secs} s · ` : ''}${shape[aspect]} · ${word}` };
 }
 
