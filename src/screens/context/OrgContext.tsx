@@ -6,7 +6,7 @@ import { useAppState } from '@/data/store';
 import type { IntegrationId } from '@/data/types';
 import { INTEGRATIONS } from '@/data/integrations';
 import { useLocation } from '@/app/router';
-import { Brain } from './Brain';
+import { Brain, type BrainTab } from './Brain';
 import { chain, sameLevel, type Level } from './model';
 
 export function OrgContext() {
@@ -17,13 +17,16 @@ export function OrgContext() {
   /* a link can land on the integrations, and on one of them (AVA's "Connect Meta Ads") */
   const { query, href } = useLocation();
   const start = useMemo(() => {
-    if (query.get('tab') !== 'integrations') return undefined;
+    const tab = query.get('tab');
     const at = query.get('at');
-    return { ints: at && INTEGRATIONS.some((i) => i.id === at) ? (at as IntegrationId) : (true as const) };
+    const int = at && INTEGRATIONS.some((i) => i.id === at) ? (at as IntegrationId) : undefined;
+    if (tab === 'integrations' || tab === 'sources') return { tab: 'sources' as const, int };
+    if (tab === 'history' || tab === 'knowledge') return { tab: tab as BrainTab };
+    return int ? { int } : undefined;
   }, [href]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <main className="bn-page" aria-label="Organization context">
-      <Brain page home={home} level={level} onLevel={go} start={start} />
+      <Brain key={href} page home={home} level={level} onLevel={go} start={start} />
     </main>
   );
 }

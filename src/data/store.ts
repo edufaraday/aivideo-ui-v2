@@ -5,7 +5,7 @@ import { POOLS, STATE_VERSION, media, seed, seedFolders } from './seed';
 import type {
   AvaMessage, AvaStep, GenKind, Generation, Timeline, Folder, Format, Library, LibrarySection,
   Activity, ClaudeTarget, Direction, Doc, DocBlock, LibraryItem, LibraryKind, Note, NoteStatus, Permissions, Person, Project,
-  ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect, Composition, ContextEntry, ContextSource, ProjectContext, Ref, Connection, IntegrationId, SpaceSection, Talk, Place, Board, TaskPlace, Widget, HomeSetup,
+  ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect, Composition, ContextEntry, ContextFile, ContextSource, ContextChange, ProjectContext, Ref, Connection, IntegrationId, SpaceSection, Talk, Place, Board, TaskPlace, Widget, HomeSetup,
 } from './types';
 import { isTextBlock } from './types';
 
@@ -487,6 +487,17 @@ export function withChildren(s: State, id: string): string[] {
   for (let i = 0; i < out.length; i++) s.libraries.forEach((l) => { if (l.parentId === out[i] && !out.includes(l.id)) out.push(l.id); });
   return out;
 }
+const splitSentences = (t: string) => t.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+/** write a change to what a level knows down: who, when, what it said before */
+function logCtx(s: State, c: Omit<ContextChange, 'id' | 'at' | 'by'> & { by?: string }) {
+  (s.ctxLog ??= []).unshift({ ...c, id: uid('chg'), at: nowIso(), by: c.by ?? s.viewer.personId });
+}
+/** an Undo leaves no trace: the change it takes back, when it is the newest one, comes off the record instead */
+function unlog(s: State, kind: ContextChange['kind'], entryId: string): boolean {
+  const top = s.ctxLog?.[0];
+  if (top && top.kind === kind && top.entryId === entryId && Date.now() - Date.parse(top.at) < 20_000) { s.ctxLog!.shift(); return true; }
+  return false;
+}
 /** a project's context, made the first time something is kept in it */
 function ctxOf(s: State, projectId: string): ProjectContext {
   return ((s.context ??= {})[projectId] ??= { instructions: '', entries: [], fromNotes: true, ads: false });
@@ -890,10 +901,18 @@ export const actions = {
   },
   /* --- what a project knows: its context --- */
   setContextInstructions(projectId: string, text: string) {
-    update((s) => { ctxOf(s, projectId).instructions = text; });
+    update((s) => {
+      const c = ctxOf(s, projectId);
+      const was = splitSentences(c.instructions), now = splitSentences(text);
+      c.instructions = text;
+      if (was.join('\n') === now.join('\n')) return;
+      if (was.length === now.length) { const i = was.findIndex((x, j) => x !== now[j]); if (i >= 0) logCtx(s, { kind: 'changed', key: projectId, text: now[i], before: was[i] }); }
+      else if (now.length > was.length) now.filter((x) => !was.includes(x)).forEach((x) => logCtx(s, { kind: 'added', key: projectId, text: x }));
+      else was.filter((x) => !now.includes(x)).forEach((x) => logCtx(s, { kind: 'removed', key: projectId, text: x }));
+    });
   },
   /** remember something; a note is remembered once */
-  addContext(projectId: string, e: { text: string; source: ContextSource; versionId?: string; noteId?: string; by?: string; /** for a folder: the project it was learned in */ projectId?: string }): string | null {
+  addContext(projectId: string, e: { text: string; source: ContextSource; versionId?: string; noteId?: string; by?: string; /** for a folder: the project it was learned in */ projectId?: string; /** read out of a document */ fileId?: string; /** part of a larger change that is written down as one */ quiet?: boolean }): string | null {
     const text = e.text.trim();
     if (!text) return null;
     let id: string | null = null;
@@ -901,12 +920,18 @@ export const actions = {
       const c = ctxOf(s, projectId);
       if (e.noteId && c.entries.some((x) => x.noteId === e.noteId)) return;
       id = uid('ctx');
-      c.entries.unshift({ id, text, source: e.source, at: nowIso(), by: e.by ?? s.viewer.personId, versionId: e.versionId, noteId: e.noteId, ...(e.projectId ? { projectId: e.projectId } : {}) });
+      c.entries.unshift({ id, text, source: e.source, at: nowIso(), by: e.by ?? s.viewer.personId, versionId: e.versionId, noteId: e.noteId, ...(e.projectId ? { projectId: e.projectId } : {}), ...(e.fileId ? { fileId: e.fileId } : {}) });
+      if (!e.quiet) logCtx(s, { kind: 'added', key: projectId, text, entryId: id, by: e.by });
     });
     return id;
   },
   editContext(projectId: string, id: string, text: string) {
-    update((s) => { const e = ctxOf(s, projectId).entries.find((x) => x.id === id); if (e && text.trim()) e.text = text.trim(); });
+    update((s) => {
+      const e = ctxOf(s, projectId).entries.find((x) => x.id === id);
+      if (!e || !text.trim() || e.text === text.trim()) return;
+      logCtx(s, { kind: 'changed', key: projectId, text: text.trim(), before: e.text, entryId: id });
+      e.text = text.trim();
+    });
   },
   removeContext(projectId: string, id: string): { entry: ContextEntry; index: number } | null {
     let out: { entry: ContextEntry; index: number } | null = null;
@@ -916,11 +941,27 @@ export const actions = {
       if (index < 0) return;
       out = { entry: structuredClone(c.entries[index]), index };
       c.entries.splice(index, 1);
+      if (!unlog(s, 'added', id)) logCtx(s, { kind: 'removed', key: projectId, text: out.entry.text, entryId: id });
     });
     return out;
   },
   restoreContext(projectId: string, d: { entry: ContextEntry; index: number }) {
-    update((s) => { const c = ctxOf(s, projectId); if (!c.entries.some((x) => x.id === d.entry.id)) c.entries.splice(Math.min(d.index, c.entries.length), 0, d.entry); });
+    update((s) => {
+      const c = ctxOf(s, projectId);
+      if (c.entries.some((x) => x.id === d.entry.id)) return;
+      c.entries.splice(Math.min(d.index, c.entries.length), 0, d.entry);
+      if (!unlog(s, 'removed', d.entry.id)) logCtx(s, { kind: 'restored', key: projectId, text: d.entry.text, entryId: d.entry.id });
+    });
+  },
+  /** put a line back that the record says was changed or removed (History) */
+  restoreLine(key: string, text: string): string | null {
+    let id: string | null = null;
+    update((s) => {
+      id = uid('ctx');
+      ctxOf(s, key).entries.unshift({ id, text, source: 'you', at: nowIso(), by: s.viewer.personId });
+      logCtx(s, { kind: 'restored', key, text, entryId: id });
+    });
+    return id;
   },
   setContextSource(projectId: string, key: 'fromNotes' | 'ads', on: boolean) {
     update((s) => { ctxOf(s, projectId)[key] = on; });
@@ -941,12 +982,38 @@ export const actions = {
     });
     return id;
   },
-  /** the document has been read: what it is about is known now */
-  readContextFile(key: string, id: string, about: string) {
-    update((s) => { const f = ctxOf(s, key).files?.find((x) => x.id === id); if (f) f.about = about; });
+  /** the document has been read: what it is about is known now, and what was taken from it stands as lines */
+  readContextFile(key: string, id: string, about: string, lines: string[] = []) {
+    update((s) => {
+      const c = ctxOf(s, key);
+      const f = c.files?.find((x) => x.id === id);
+      if (!f) return;
+      f.about = about;
+      lines.forEach((text) => c.entries.unshift({ id: uid('ctx'), text, source: 'file', at: nowIso(), by: f.by, fileId: id }));
+      logCtx(s, { kind: 'document', key, name: f.name, n: lines.length, entryId: id });
+    });
   },
-  removeContextFile(key: string, id: string) {
-    update((s) => { const c = ctxOf(s, key); c.files = (c.files ?? []).filter((x) => x.id !== id); c.entries = c.entries.filter((e) => e.fileId !== id); });
+  removeContextFile(key: string, id: string): { file: ContextFile; entries: ContextEntry[] } | null {
+    let out: { file: ContextFile; entries: ContextEntry[] } | null = null;
+    update((s) => {
+      const c = ctxOf(s, key);
+      const file = (c.files ?? []).find((x) => x.id === id);
+      if (!file) return;
+      out = structuredClone({ file, entries: c.entries.filter((e) => e.fileId === id) });
+      c.files = (c.files ?? []).filter((x) => x.id !== id);
+      c.entries = c.entries.filter((e) => e.fileId !== id);
+      if (!unlog(s, 'document', id)) logCtx(s, { kind: 'forgot', key, name: file.name, n: out.entries.length, entryId: id });
+    });
+    return out;
+  },
+  restoreContextFile(key: string, d: { file: ContextFile; entries: ContextEntry[] }) {
+    update((s) => {
+      const c = ctxOf(s, key);
+      if ((c.files ?? []).some((x) => x.id === d.file.id)) return;
+      (c.files ??= []).unshift(d.file);
+      c.entries.unshift(...d.entries);
+      unlog(s, 'forgot', d.file.id);
+    });
   },
   /** a source or an integration, switched off (or back on) at one level */
   toggleContextOff(key: string, what: string, off: boolean) {
@@ -954,12 +1021,49 @@ export const actions = {
   },
   /* --- what the organization has connected --- */
   connect(id: IntegrationId, account: string) {
-    update((s) => { s.connections = [...(s.connections ?? []).filter((c) => c.id !== id), { id, account, at: nowIso(), by: s.viewer.personId }]; });
+    update((s) => {
+      const was = (s.connections ?? []).find((c) => c.id === id);
+      s.connections = [...(s.connections ?? []).filter((c) => c.id !== id), { ...was, id, account, at: was?.at ?? nowIso(), by: was?.by ?? s.viewer.personId }];
+      if (!was && !unlog(s, 'disconnected', id)) logCtx(s, { kind: 'connected', key: `org:${s.workspaceId}`, name: id, entryId: id });
+    });
+  },
+  /** put a connection back exactly as it was (Undo of a disconnect) */
+  /** a skill was run: it counts, and it comes first the next time */
+  ranSkill(id: string) {
+    update((s) => {
+      const was = s.skillRuns?.[id];
+      s.skillRuns = { ...(s.skillRuns ?? {}), [id]: { n: (was?.n ?? 0) + 1, at: nowIso(), by: s.viewer.personId } };
+    });
+  },
+  reconnect(c: Connection) {
+    update((s) => { s.connections = [...(s.connections ?? []).filter((x) => x.id !== c.id), c]; unlog(s, 'disconnected', c.id); });
   },
   disconnect(id: IntegrationId): Connection | null {
     let out: Connection | null = null;
-    update((s) => { out = (s.connections ?? []).find((c) => c.id === id) ?? null; s.connections = (s.connections ?? []).filter((c) => c.id !== id); });
+    update((s) => {
+      out = (s.connections ?? []).find((c) => c.id === id) ?? null;
+      s.connections = (s.connections ?? []).filter((c) => c.id !== id);
+      if (out && !unlog(s, 'connected', id)) logCtx(s, { kind: 'disconnected', key: `org:${s.workspaceId}`, name: id, entryId: id });
+    });
     return out;
+  },
+  /** write a change down that was made of several steps (a derived line rewritten, a document of before taken out) */
+  noteContext(c: Omit<ContextChange, 'id' | 'at' | 'by'>) {
+    update((s) => { logCtx(s, c); });
+  },
+  /** take the newest such record off again (its Undo) */
+  unnoteContext(kind: ContextChange['kind'], entryId: string) {
+    update((s) => { unlog(s, kind, entryId); });
+  },
+  /** say where what a place says belongs: a folder, a project, or (null) the whole organization */
+  mapPlace(id: IntegrationId, place: string, key: string | null) {
+    update((s) => {
+      const c = (s.connections ?? []).find((x) => x.id === id);
+      if (!c) return;
+      const map = { ...(c.map ?? {}) };
+      if (key) map[place] = key; else delete map[place];
+      c.map = map;
+    });
   },
   /** Something one project remembers becomes the whole folder's: it moves to the folder's memory and keeps saying
       where it was learned. Returns where it was, for Undo. */
@@ -1139,10 +1243,10 @@ export const actions = {
   },
 
   /* --- notes --- */
-  addNote(input: { projectId: string; versionId: string; tlId?: string; t: number; tEnd?: number; body: string; drawing?: Stroke[]; visibility?: 'everyone' | 'studio' }): string {
+  addNote(input: { projectId: string; versionId: string; tlId?: string; t: number; tEnd?: number; body: string; drawing?: Stroke[]; visibility?: 'everyone' | 'studio'; /** written down for someone: what they said elsewhere (a channel) */ by?: string }): string {
     const id = uid('nte');
     update((s) => {
-      const author = s.viewer.personId;
+      const author = input.by ?? s.viewer.personId;
       const n: Note = { id, projectId: input.projectId, versionId: input.versionId, t: input.t, tEnd: input.tEnd, authorId: author, body: input.body.trim(), createdAt: nowIso(), drawing: input.drawing?.length ? input.drawing : undefined, visibility: input.visibility ?? 'everyone', status: 'open', replies: [] };
       if (!input.versionId && input.tlId) n.tlId = input.tlId;
       s.notes.push(n);

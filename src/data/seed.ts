@@ -5,7 +5,7 @@ import type { Activity, AvaMessage, AvaStepKind, Board, ClaudeSession, Direction
 const M = '/media';
 /** The shape of the saved demo. The seed and the store read the same number, so a saved demo is either
     current or replaced by a fresh one; bump it when the seed changes in a way saved demos should pick up. */
-export const STATE_VERSION = 20;
+export const STATE_VERSION = 21;
 
 export const media = {
   video: (n: string) => `${M}/video/${n}.mp4`,
@@ -421,7 +421,9 @@ Installed at \`~/.claude/skills/video-effects\`. Prep the speaker once (cut-out,
 Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, board: { x: 1540, y: 1120, w: 280 } }),
     // Skills that make something: Home's console offers them as places to start (screens/home/skills.ts). The tag
     // names the view each one works in.
+    // Each carries an example of what it makes (its picture and its video are a real result from this workspace).
     lib({ id: 'lib_sk_vsl', kind: 'skill', name: 'Create VSL video v1', tags: ['run', 'editor'], by: 'eduardo', updatedAt: ago(1 * D),
+      images: [media.poster('host')], video: media.video('host'), usedIn: ['prj_spend', 'prj_hub_launch'],
       description: 'A sales video from a product page: script, voice and a first cut.',
       skill: { trigger: 'A product or an offer that needs a video sales letter.', body: `# Create VSL video
 
@@ -429,7 +431,17 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
 2. Write the script: hook, problem, proof, offer, call to action.
 3. Pick a voice from the Library and record the read.
 4. Lay the first cut on the timeline with captions, then ask for comments.` }, board: { x: 1240, y: 1410, w: 280 } }),
+    lib({ id: 'lib_sk_lessonvid', kind: 'skill', name: 'Lesson video from a script v3', tags: ['run', 'editor'], by: 'eduardo', updatedAt: ago(1 * D + 5 * H),
+      images: [media.poster('money_v2')], video: media.video('money_v3'), usedIn: ['prj_money_lesson', 'prj_spring_goal', 'prj_spend'],
+      description: 'A narrated lesson from a script: frames, motion, voice and captions.',
+      skill: { trigger: 'A lesson script that is approved.', body: `# Lesson video from a script
+
+1. Split the script into scenes, one per sentence, and draw each frame in the lesson style.
+2. Animate the frames in timeline order.
+3. Record the narrator and set the captions to the read.
+4. Lay the cut on the timeline with the title card and the end card, then ask for comments.` }, board: { x: 1840, y: 1410, w: 280 } }),
     lib({ id: 'lib_sk_ugc', kind: 'skill', name: 'UGC ad from a product page v2', tags: ['run', 'editor'], by: 'ana', updatedAt: ago(2 * D),
+      images: [media.poster('creator')], video: media.video('creator'), usedIn: ['prj_hub_ugc', 'prj_spring_parent'],
       description: 'Three creator-style hooks and a 20-second vertical ad.',
       skill: { trigger: 'A product page and a creator from the Library.', body: `# UGC ad from a product page
 
@@ -438,6 +450,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
 3. Generate the takes with a character from the Library.
 4. Cut the strongest hook to 20 seconds, 9:16, with captions.` }, board: { x: 1540, y: 1410, w: 280 } }),
     lib({ id: 'lib_sk_story', kind: 'skill', name: 'Storyboard from a script v1', tags: ['run', 'canvas'], by: 'eduardo', updatedAt: ago(4 * D),
+      images: ['clip_ui', 'clip_charts', 'clip_misc', 'clip_numbers', 'clip_flow', 'clip_speed', 'clip_to3d', 'clip_canvas'].map((n) => media.poster(n)), usedIn: ['prj_money_lesson', 'prj_spring_goal'],
       description: 'One frame for every line of a script, laid out in order.',
       skill: { trigger: 'A script that is ready to be seen.', body: `# Storyboard from a script
 
@@ -445,6 +458,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
 2. Draw one frame per scene in the project's style.
 3. Lay the frames on the Canvas in order, each with its line under it.` }, board: { x: 1240, y: 1700, w: 280 } }),
     lib({ id: 'lib_sk_teaser', kind: 'skill', name: 'Cut a teaser from an interview v1', tags: ['run', 'editor'], by: 'marco', updatedAt: ago(5 * D),
+      images: [media.poster('teen')], video: media.video('teen'), usedIn: ['prj_safekids', 'prj_spring_teaser'],
       description: 'The three strongest moments of a long take, cut to 30 seconds.',
       skill: { trigger: 'Long footage of someone talking.', body: `# Cut a teaser from an interview
 
@@ -1014,6 +1028,11 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     talks,
     boards,
     home: { eduardo: homeOf(), sofia: homeOf(), marco: homeOf(), ana: homeOf() },
-    connections: [{ id: 'slack', at: ago(26 * D), by: 'eduardo', account: 'Studio workspace' }],
+    // Slack and Meta Ads are connected; Discord is not, so connecting one can be tried
+    skillRuns: {
+      lib_sk_vsl: { n: 9, at: ago(2 * H), by: 'eduardo' }, lib_sk_lessonvid: { n: 31, at: ago(22 * H), by: 'eduardo' }, lib_sk_ugc: { n: 14, at: ago(2 * D), by: 'ana' },
+      lib_sk_story: { n: 22, at: ago(3 * D), by: 'eduardo' }, lib_sk_recap: { n: 6, at: ago(5 * D), by: 'eduardo' }, lib_sk_teaser: { n: 4, at: ago(6 * D), by: 'marco' },
+    },
+    connections: [{ id: 'slack', at: ago(26 * D), by: 'eduardo', account: 'Studio workspace' }, { id: 'meta', at: ago(19 * D), by: 'sofia', account: 'Greenlight on Meta' }],
   };
 }

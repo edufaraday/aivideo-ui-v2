@@ -1,24 +1,35 @@
-/* Context: everything AVA knows at a level, on one surface.
+/* Context: everything AVA knows at a level, and the one place it is looked after.
 
-   The head says where you are (Organization › folder › project) and each name is one press away. One field finds
-   a line among thousands, and adds one when it is not there. One row of sources filters. Under it the lines stand
-   by topic, a few of each, every one with the mark of where it came from and the level it holds for. A line opens
-   where it stands: its sentence can be rewritten there, its source is shown, and it can be shared upward, marked
-   outdated or removed. What a line points at (a render, a conversation, a document, a message) opens as a pane
-   over the list with Back at its head, so the place in the list is never lost. Integrations live in the same
-   window, Discord and Slack first. */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { actions, fmtAgo, sel, useAppState } from '@/data/store';
-import type { IntegrationId, State } from '@/data/types';
-import { INTEGRATIONS, integration, isConnected, type Integration } from '@/data/integrations';
-import { factsAt, isIntegration, TOPICS, type Fact, type FactOrigin } from '@/data/knowledge';
+   People open it for one of a few reasons: to see what it knows before they ask it for something, to find the
+   line behind something it did, to teach it (a rule, a brand book), to see what changed and who changed it, or
+   to connect a place where the work is talked about. So the window opens on a picture of all of that (Overview),
+   and three more views go as deep as each reason needs: every line, searchable and editable where it stands
+   (Knowledge); where it comes from and how that is managed (Sources); and every change with who, when and what it
+   said before (History).
+
+   The head says where you are (Organization › folder › project), finds a line among thousands, and adds: a rule
+   written by hand, a document, a connection. A file dropped anywhere on the window is read as a document. What a
+   line points at, and each connection, opens as a page inside the window with Back at its head, so the place in
+   the list is never lost. */
+import { useEffect, useMemo, useRef, useState, type DragEvent as RDragEvent } from 'react';
+import { actions, sel, useAppState } from '@/data/store';
+import type { IntegrationId } from '@/data/types';
+import { integration } from '@/data/integrations';
+import { factsAt, type Fact } from '@/data/knowledge';
+import { changesAt, type Change } from '@/data/history';
+import { navigate, routes } from '@/app/router';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Menu, type MenuItem } from '@/ui/parts';
-import { IntegrationMark } from '@/ui/IntegrationMark';
 import { toast } from '@/ui/toast';
+import { D, G, originName, sourceTitle } from './kit';
+import { Overview } from './Overview';
+import { applyFilter, Knowledge, NO_FILTER, Peek, up, type ListFilter } from './Knowledge';
+import { IntegrationPane, Sources, type Reading, type SourceDoc } from './Sources';
+import { History } from './History';
 import { chain, levelKey, levelName, sameLevel, sentences, type Level } from './model';
 import './brain.css';
 
+export type BrainTab = 'overview' | 'knowledge' | 'sources' | 'history';
 export interface BrainProps {
   /** the deepest level the window was opened at: the crumb shows the whole way down to it */
   home: Level;
@@ -26,69 +37,56 @@ export interface BrainProps {
   onLevel: (l: Level) => void;
   onClose?: () => void;
   page?: boolean;
-  /** open on the integrations, at one of them */
-  start?: { ints?: IntegrationId | true };
+  /** open on one of its views, or on one connection */
+  start?: { tab?: BrainTab; int?: IntegrationId };
 }
-type Filter = 'all' | 'review' | FactOrigin;
-type Pane = { kind: 'peek'; id: string } | { kind: 'ints'; id?: IntegrationId } | null;
+type Pane = { kind: 'peek'; id: string } | { kind: 'int'; id: IntegrationId } | null;
+const TABS: { id: BrainTab; name: string }[] = [{ id: 'overview', name: 'Overview' }, { id: 'knowledge', name: 'Knowledge' }, { id: 'sources', name: 'Sources' }, { id: 'history', name: 'History' }];
 
-const KINDS: { id: FactOrigin; name: string; icon: IconName }[] = [
-  { id: 'rules', name: 'Rules', icon: 'flag' as IconName },
-  { id: 'comments', name: 'Comments', icon: 'note' as IconName },
-  { id: 'renders', name: 'Renders', icon: 'render' as IconName },
-  { id: 'talks', name: 'Chats', icon: 'chat' as IconName },
-  { id: 'docs', name: 'Docs', icon: 'doc' as IconName },
-];
-const originName = (o: FactOrigin) => (isIntegration(o) ? integration(o).name : KINDS.find((k) => k.id === o)?.name ?? '');
-function Mark({ origin, size = 14 }: { origin: FactOrigin; size?: number }) {
-  if (isIntegration(origin)) return <IntegrationMark id={origin} size={size} />;
-  return <Icon name={KINDS.find((k) => k.id === origin)?.icon ?? ('flag' as IconName)} size={size} />;
-}
-/** the few signs the icon set has no name for, on the same grid and weight */
-function G({ d }: { d: string }) {
-  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
-}
-const D = {
-  up: 'M12 19V6M6.5 11.500 12 6l5.500 5.500M5 3.500h14',
-  clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.300l2.800 1.700',
-  check: 'M5 12.500l4.500 4.500L19 7.500',
-  pause: 'M9 6v12M15 6v12',
-  play: 'M8 5.500v13l10.500-6.500z',
-};
-const num = (n: number) => n.toLocaleString('en-US');
-const up = (s: State, l: Level): Level | null => { const c = chain(s, l); return c.length > 1 ? c[c.length - 2] : null; };
-function hit(text: string, q: string): ReactNode {
-  if (!q) return text;
-  const i = text.toLowerCase().indexOf(q);
-  return i < 0 ? text : <>{text.slice(0, i)}<mark>{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>;
+const sizeText = (bytes: number) => (bytes > 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+/** what reading a document leaves behind: what it is, and the lines kept from it */
+function learnFrom(name: string): { about: string; lines: string[] } {
+  const n = name.toLowerCase();
+  if (/brand|guideline|style|identity/.test(n)) return { about: 'Brand rules', lines: ['Headlines are set in sentence case, never in capitals.', 'The logo keeps clear space equal to its own height on every side.', 'Deep green leads the palette, with off-white behind text.', 'Photography shows real families at home, never stock poses.', 'The voice is plain and warm: short sentences, no jargon.'] };
+  if (/legal|claim|terms|compliance|disclaimer/.test(n)) return { about: 'Legal wording', lines: ['A price always carries "plus tax" under it, at the same size.', 'Savings are said in dollars, never as a percentage alone.', 'No testimonial runs without written consent on file.'] };
+  if (/script|brief|treatment|outline/.test(n)) return { about: 'A brief', lines: ['The video opens on a question, not on the logo.', 'It runs 45 to 60 seconds.', 'It ends on the app, held for three seconds.', 'It speaks to parents of teens.'] };
+  if (/shot|storyboard/.test(n)) return { about: 'A shot list', lines: ['The opening is a close-up of hands on a phone.', 'Every scene holds for at least two seconds.', 'The product is on screen by second six.'] };
+  return { about: 'A reference', lines: ['Deliver in 9:16 first, then 1:1.', 'Captions stay above the lower third.', 'Music sits well under the voice.'] };
 }
 
 export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps) {
   const s = useAppState();
   const key = levelKey(s, level);
   const orgKey = sel.orgKey(s);
+  const [tab, setTab] = useState<BrainTab>(start?.tab ?? (start?.int ? 'sources' : 'overview'));
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<ListFilter>(NO_FILTER);
   const [open, setOpen] = useState<string | null>(null);
   const [more, setMore] = useState<Record<string, number>>({});
-  const [pane, setPane] = useState<Pane>(start?.ints ? { kind: 'ints', id: start.ints === true ? undefined : start.ints } : null);
-  useEffect(() => { setOpen(null); setMore({}); setFilter('all'); }, [key]);
-  /* Escape puts the pane away first; the window only closes from the list */
+  const [pane, setPane] = useState<Pane>(start?.int ? { kind: 'int', id: start.int } : null);
+  /** a rule is being written by hand */
+  const [writing, setWriting] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [reading, setReading] = useState<Reading[]>([]);
+  const [dropping, setDropping] = useState(false);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } setOpen(null); setMore({}); setFilter(NO_FILTER); }, [key]);
+  useEffect(() => { bodyRef.current?.scrollTo({ top: 0 }); }, [tab, key]);
+  /* Escape puts the nearest thing away first: the page inside, then the rule being written; the window only closes from rest */
   useEffect(() => {
-    if (!pane) return;
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); setPane(null); } };
+    if (!pane && !writing) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); if (pane) setPane(null); else setWriting(false); } };
     window.addEventListener('keydown', k, true);
     return () => window.removeEventListener('keydown', k, true);
-  }, [pane]);
+  }, [pane, writing]);
 
   const all = useMemo(() => factsAt(s, level), [s, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const changes = useMemo(() => changesAt(s, level, all), [s, key, all]); // eslint-disable-line react-hooks/exhaustive-deps
   const needle = q.trim().toLowerCase();
   const found = useMemo(() => (needle ? all.filter((f) => f.hay.includes(needle) || originName(f.origin).toLowerCase().includes(needle)) : all), [all, needle]);
-  const counts = useMemo(() => { const m = new Map<string, number>(); let review = 0; found.forEach((f) => { m.set(f.origin, (m.get(f.origin) ?? 0) + 1); if (f.review) review++; }); return { m, review }; }, [found]);
-  const shown = filter === 'all' ? found : filter === 'review' ? found.filter((f) => f.review) : found.filter((f) => f.origin === filter);
-  const groups = TOPICS.map((t) => ({ t, items: shown.filter((f) => f.topic === t) })).filter((g) => g.items.length);
-  const sources = new Set(all.map((f) => f.origin)).size;
-  const connected = INTEGRATIONS.filter((i) => isConnected(s, i.id));
+  const shown = applyFilter(found, filter);
 
   const flag = (what: string, on: boolean) => actions.toggleContextOff(orgKey, what, on);
   /** take a line out, and hand back the way to put it back */
@@ -102,7 +100,8 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
       return () => actions.setContextInstructions(f.real!.key, before);
     }
     flag(`k:${f.id}`, true);
-    return () => flag(`k:${f.id}`, false);
+    actions.noteContext({ kind: 'removed', key: f.key, text: f.text, entryId: f.id });
+    return () => { flag(`k:${f.id}`, false); actions.unnoteContext('removed', f.id); };
   };
   const remove = (f: Fact) => { const back = takeOut(f); setOpen(null); toast('Removed', back ? { action: { label: 'Undo', run: back } } : {}); };
   const save = (f: Fact, value: string) => {
@@ -110,7 +109,11 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
     if (!text || text === f.text) return;
     if (f.real?.entryId) actions.editContext(f.real.key, f.real.entryId, text);
     else if (f.real) { const parts = sentences(s.context?.[f.real.key]?.instructions ?? ''); parts[f.real.inst ?? 0] = text; actions.setContextInstructions(f.real.key, parts.join(' ')); }
-    else { const id = actions.addContext(f.key, { text, source: 'you' }); flag(`k:${f.id}`, true); if (id) setOpen(`${f.key}:${id}`); }
+    else {
+      // a line AVA gathered, corrected by hand: from now on it stands as written, and the record keeps what it said
+      const id = actions.addContext(f.key, { text, source: 'you', quiet: true });
+      if (id) { flag(`k:${f.id}`, true); actions.noteContext({ kind: 'changed', key: f.key, text, before: f.text, entryId: id }); setOpen(`${f.key}:${id}`); }
+    }
     toast('Saved');
   };
   const share = (f: Fact) => {
@@ -124,14 +127,79 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
     toast(`Now holds for ${to.kind === 'org' ? 'the organization' : levelName(s, to)}`, { action: { label: 'Undo', run: () => { actions.removeContext(toKey, id); back?.(); } } });
   };
   const review = (f: Fact) => { if (f.review) { flag(`old:${f.id}`, false); flag(`ok:${f.id}`, true); } else { flag(`ok:${f.id}`, false); flag(`old:${f.id}`, true); } };
-  const add = () => {
-    const text = q.trim();
+  const add = (value: string) => {
+    const text = value.trim();
     if (!text) return;
     const id = actions.addContext(key, { text, source: 'you' });
     if (!id) return;
-    setQ(''); setFilter('all'); setOpen(`${key}:${id}`);
+    setQ(''); setDraft(''); setWriting(false); setFilter(NO_FILTER); setTab('knowledge'); setOpen(`${key}:${id}`);
     toast(`Added to ${level.kind === 'org' ? 'the organization' : levelName(s, level)}`, { action: { label: 'Undo', run: () => actions.removeContext(key, id) } });
   };
+  const list = (f: Partial<ListFilter> & { open?: string }) => {
+    const { open: id, ...rest } = f;
+    setFilter({ ...NO_FILTER, ...rest });
+    setQ(''); setTab('knowledge'); setPane(null); setOpen(id ?? null);
+  };
+  const write = () => { setTab('knowledge'); setPane(null); setWriting(true); };
+
+  /* ---------- documents ---------- */
+  const give = (files: { name: string; size: number }[]) => {
+    if (!files.length) return;
+    const fresh = files.map((f): Reading => {
+      const pages = Math.max(2, Math.min(64, Math.round(f.size / 160_000) || 6));
+      return { id: actions.addContextFile(key, { name: f.name, size: sizeText(f.size), pages }), key, name: f.name, pages, page: 0 };
+    });
+    setReading((r) => [...r, ...fresh]);
+    setPane(null); setTab('sources');
+  };
+  const finish = (r: Reading) => {
+    const { about, lines } = learnFrom(r.name);
+    actions.readContextFile(r.key, r.id, about, lines);
+    toast(`${lines.length} things kept from ${r.name}`, { action: { label: 'See them', run: () => list({ origin: 'docs', doc: r.name, scope: r.key }) } });
+  };
+  const busy = reading.length > 0;
+  useEffect(() => {
+    if (!busy) return;
+    const id = window.setInterval(() => setReading((cur) => cur.map((r) => ({ ...r, page: Math.min(r.pages, r.page + Math.max(1, Math.ceil(r.pages / 10))) }))), 170);
+    return () => window.clearInterval(id);
+  }, [busy]);
+  useEffect(() => {
+    const done = reading.filter((r) => r.page >= r.pages);
+    if (!done.length) return;
+    done.forEach(finish);
+    setReading((cur) => cur.filter((r) => r.page < r.pages));
+  }, [reading]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a window closed while a document is being read still keeps what it holds
+  const left = useRef(reading);
+  left.current = reading;
+  useEffect(() => () => { left.current.forEach((r) => { const { about, lines } = learnFrom(r.name); actions.readContextFile(r.key, r.id, about, lines); }); }, []);
+  const removeDoc = (d: SourceDoc) => {
+    if (d.file) {
+      const out = actions.removeContextFile(d.key, d.id);
+      if (out) toast(`${d.name} taken out`, { action: { label: 'Undo', run: () => actions.restoreContextFile(d.key, out) } });
+      return;
+    }
+    const what = `doc:${d.key}:${d.name}`;
+    flag(what, true);
+    actions.noteContext({ kind: 'forgot', key: d.key, name: d.name, n: d.n, entryId: what });
+    toast(`${d.name} taken out`, { action: { label: 'Undo', run: () => { flag(what, false); actions.unnoteContext('forgot', what); } } });
+  };
+  const hasFiles = (e: RDragEvent) => [...e.dataTransfer.types].includes('Files');
+  const depth = useRef(0);
+
+  /* ---------- the record ---------- */
+  const restore = (c: Change) => {
+    if (c.kind === 'changed' && c.before) {
+      const f = c.factId ? all.find((x) => x.id === c.factId) : c.live?.entryId ? all.find((x) => x.real?.entryId === c.live!.entryId) : undefined;
+      if (f) save(f, c.before); else { actions.restoreLine(c.key, c.before); toast('Put back'); }
+    } else if (c.kind === 'removed' && c.text) {
+      if (c.live?.entryId?.startsWith('k_')) { flag(`k:${c.live.entryId}`, false); actions.noteContext({ kind: 'restored', key: c.key, text: c.text, entryId: c.live.entryId }); }
+      else actions.restoreLine(c.key, c.text);
+      toast('Put back');
+    } else if (c.kind === 'disconnected' && c.integration) { actions.connect(c.integration, integration(c.integration).account); toast(`${integration(c.integration).name} connected`); }
+    flag(`rs:${c.id}`, true);
+  };
+  const use = (refId: string) => { onClose?.(); navigate(`${routes.home()}?with=${encodeURIComponent(refId)}`); };
 
   /* the way through the levels */
   const crumb = chain(s, home);
@@ -141,15 +209,22 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
     { header: 'Projects' },
     ...sel.projects(s).filter((p) => sel.canSee(s, p)).map((p): MenuItem => ({ label: p.title, icon: 'projects' as IconName, checked: level.kind === 'project' && level.id === p.id, onSelect: () => onLevel({ kind: 'project', id: p.id }) })),
   ];
+  const adds: MenuItem[] = [
+    { label: 'Write a rule', icon: 'edit' as IconName, onSelect: write },
+    { label: 'Give it a document', icon: 'upload' as IconName, onSelect: () => fileRef.current?.click() },
+    { label: 'Connect a source', icon: 'link' as IconName, onSelect: () => { setPane(null); setTab('sources'); } },
+  ];
   const peek = pane?.kind === 'peek' ? all.find((f) => f.id === pane.id) : undefined;
-  const chip = (id: Filter, label: string, n: number, mark: ReactNode) => (
-    <button key={id} type="button" className={`bn-chip${filter === id ? ' is-on' : ''}`} aria-pressed={filter === id} data-src={id} onClick={() => setFilter(filter === id && id !== 'all' ? 'all' : id)}>
-      {mark}<span>{label}</span><i>{num(n)}</i>
-    </button>
-  );
+  const where = level.kind === 'org' ? 'the organization' : levelName(s, level);
 
   return (
-    <div className={`bn${page ? ' bn--page' : ''}`} data-level={level.kind}>
+    <div
+      className={`bn${page ? ' bn--page' : ''}`} data-level={level.kind} data-tab={tab}
+      onDragEnter={(e) => { if (hasFiles(e)) { depth.current++; setDropping(true); } }}
+      onDragOver={(e) => { if (hasFiles(e)) e.preventDefault(); }}
+      onDragLeave={(e) => { if (hasFiles(e) && --depth.current <= 0) { depth.current = 0; setDropping(false); } }}
+      onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); depth.current = 0; setDropping(false); give([...e.dataTransfer.files].map((f) => ({ name: f.name, size: f.size }))); }}
+    >
       <header className="bn-h">
         <nav className="bn-crumb" aria-label="Level">
           {crumb.map((l, i) => (
@@ -163,204 +238,70 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
             width={280} items={places}
           />
         </nav>
-        <span className="bn-sum">{num(all.length)} things · {sources} sources</span>
+        <label className="bn-find">
+          <Icon name={'search' as IconName} size={16} />
+          <input
+            value={q} placeholder="Search what AVA knows" aria-label="Search what AVA knows" spellCheck={false}
+            onChange={(e) => { setQ(e.target.value); if (e.target.value && tab === 'overview') setTab('knowledge'); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && needle && tab === 'knowledge' && (e.metaKey || e.ctrlKey || !shown.length)) { e.preventDefault(); add(q); } }}
+          />
+          {needle && <button type="button" className="ib sm" aria-label="Clear" data-tip="Clear" onClick={() => setQ('')}><Icon name={'close' as IconName} size={14} /></button>}
+        </label>
+        <Menu
+          trigger={(props) => <button type="button" className="btn sm bn-addb" {...props}><Icon name={'plus' as IconName} size={15} /><span>Add</span></button>}
+          width={220} align="end" items={adds}
+        />
         {onClose && <button type="button" className="ib sm" aria-label="Close" data-tip="Close" onClick={onClose}><Icon name={'close' as IconName} /></button>}
       </header>
 
-      <div className="bn-find">
-        <Icon name={'search' as IconName} size={18} />
-        <input
-          autoFocus={!page && typeof window !== 'undefined' && window.innerWidth > 760}
-          value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search what AVA knows, or add something" aria-label="Search what AVA knows, or add something" spellCheck={false}
-          onKeyDown={(e) => { if (e.key === 'Enter' && needle && (e.metaKey || e.ctrlKey || !shown.length)) { e.preventDefault(); add(); } }}
-        />
-        {needle && <button type="button" className="ib sm" aria-label="Clear" data-tip="Clear" onClick={() => setQ('')}><Icon name={'close' as IconName} size={16} /></button>}
-      </div>
+      <nav className="bn-tabs" role="tablist" aria-label="Context">
+        {TABS.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'is-on' : ''} onClick={() => { setTab(t.id); setPane(null); }}>{t.name}</button>)}
+      </nav>
 
-      <div className="bn-chips" role="group" aria-label="Sources">
-        <div className="bn-chips-in">
-        {chip('all', 'All', found.length, null)}
-        {KINDS.filter((k) => counts.m.get(k.id)).map((k) => chip(k.id, k.name, counts.m.get(k.id) ?? 0, <Icon name={k.icon} size={14} />))}
-        {connected.filter((i) => counts.m.get(i.id)).map((i) => chip(i.id, i.name, counts.m.get(i.id) ?? 0, <IntegrationMark id={i.id} size={14} />))}
-        {counts.review > 0 && chip('review', 'To review', counts.review, <G d={D.clock} />)}
-        </div>
-        <button type="button" className="bn-chip bn-connect" onClick={() => setPane({ kind: 'ints' })}><Icon name={'plus' as IconName} size={14} /><span>Connect</span></button>
-      </div>
-
-      <div className="bn-body">
-        {needle && (
-          <button type="button" className="bn-add" onClick={add}>
-            <Icon name={'plus' as IconName} size={16} /><span>Add “{q.trim()}”</span><kbd>{shown.length ? '⌘↵' : '↵'}</kbd>
-          </button>
-        )}
-        {groups.map((g) => {
-          const n = more[g.t] ?? 4;
-          return (
-            <section key={g.t} className="bn-g" aria-label={g.t}>
-              <h4>{g.t}<span>{num(g.items.length)}</span></h4>
-              {g.items.slice(0, n).map((f) => (
-                <Row
-                  key={f.id} s={s} f={f} q={needle} here={level} open={open === f.id} onToggle={() => setOpen(open === f.id ? null : f.id)}
-                  onSave={(v) => save(f, v)} onRemove={() => remove(f)} onShare={up(s, f.level) ? () => share(f) : undefined} onReview={() => review(f)}
-                  onPeek={() => setPane({ kind: 'peek', id: f.id })} onLevel={onLevel}
+      <div className="bn-main" ref={bodyRef}>
+        {tab === 'overview' ? (
+          <Overview
+            s={s} level={level} all={all} changes={changes} onLevel={onLevel} onList={list}
+            onTab={(t) => setTab(t)} onUpload={() => fileRef.current?.click()} onWrite={write}
+            onConnect={(id) => { setTab('sources'); if (id) setPane({ kind: 'int', id }); }} onReview={review} onRemove={remove}
+          />
+        ) : tab === 'knowledge' ? (
+          <>
+            {writing && (
+              <div className="bn-write">
+                <G d={D.pen} size={18} />
+                <input
+                  autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={`What should AVA keep in mind for ${where}?`} aria-label="Write a rule"
+                  onKeyDown={(e) => { if (e.key === 'Enter' && draft.trim()) { e.preventDefault(); add(draft); } }}
                 />
-              ))}
-              {g.items.length > n && <button type="button" className="bn-all" onClick={() => setMore({ ...more, [g.t]: n < 40 ? 40 : n + 80 })}>{n < 40 ? `Show all ${num(g.items.length)}` : `Show ${num(Math.min(80, g.items.length - n))} more`}</button>}
-              {n > 4 && g.items.length <= n && g.items.length > 4 && <button type="button" className="bn-all" onClick={() => setMore({ ...more, [g.t]: 4 })}>Show fewer</button>}
-            </section>
-          );
-        })}
+                <button type="button" className="btn sm ink" disabled={!draft.trim()} onClick={() => add(draft)}>Add</button>
+                <button type="button" className="ib sm" aria-label="Cancel" data-tip="Cancel" onClick={() => { setWriting(false); setDraft(''); }}><Icon name={'close' as IconName} size={16} /></button>
+              </div>
+            )}
+            <Knowledge
+              s={s} level={level} q={q} found={found} filter={filter} setFilter={setFilter} open={open} setOpen={setOpen} more={more} setMore={setMore} changes={changes}
+              onAdd={() => add(q)} onSave={save} onRemove={remove} onShare={share} onReview={review} onPeek={(f) => setPane({ kind: 'peek', id: f.id })} onLevel={onLevel}
+            />
+          </>
+        ) : tab === 'sources' ? (
+          <Sources s={s} level={level} all={all} q={q} reading={reading} onUpload={() => fileRef.current?.click()} onList={list} onInt={(id) => setPane({ kind: 'int', id })} onRemoveDoc={removeDoc} />
+        ) : (
+          <History s={s} level={level} all={all} changes={changes} q={q} onOpen={(id) => list({ open: id })} onRestore={restore} />
+        )}
       </div>
 
       {pane && (
-        <div className="bn-pane" role="region" aria-label={pane.kind === 'ints' ? 'Integrations' : 'Source'}>
+        <div className="bn-pane" role="region" aria-label={pane.kind === 'int' ? integration(pane.id).name : 'Source'}>
           <header className="bn-pane-h">
             <button type="button" className="bn-back" onClick={() => setPane(null)}><Icon name={'arrowLeft' as IconName} size={16} /><span>Back</span></button>
-            <b>{pane.kind === 'ints' ? 'Integrations' : peek ? sourceTitle(s, peek) : ''}</b>
+            <b>{pane.kind === 'int' ? 'Sources' : peek ? sourceTitle(s, peek) : ''}</b>
           </header>
-          {pane.kind === 'ints' ? <Integrations s={s} at={pane.id} orgKey={orgKey} all={all} onFilter={(id) => { setFilter(id); setPane(null); }} /> : peek ? <Peek s={s} f={peek} all={all} /> : null}
+          {pane.kind === 'int' ? <IntegrationPane s={s} id={pane.id} level={level} all={all} onList={list} onUse={use} /> : peek ? <Peek s={s} f={peek} all={all} /> : null}
         </div>
       )}
-    </div>
-  );
-}
 
-/* ---------- one line ---------- */
-function sourceTitle(s: State, f: Fact): string {
-  const v = sel.version(s, f.src.versionId);
-  if (f.origin === 'comments') return v ? `Comment on v${v.n}` : 'Comment';
-  if (f.origin === 'renders') return v ? `Render v${v.n}` : 'Render';
-  if (f.origin === 'talks') return 'Conversation';
-  if (f.origin === 'docs') return f.src.doc ?? 'Document';
-  if (f.origin === 'rules') return 'Written here';
-  return `${integration(f.origin).name}${f.src.channel ? ` ${f.src.channel}` : ''}`;
-}
-function Row({ s, f, q, here, open, onToggle, onSave, onRemove, onShare, onReview, onPeek, onLevel }: {
-  s: State; f: Fact; q: string; here: Level; open: boolean; onToggle: () => void; onSave: (v: string) => void; onRemove: () => void; onShare?: () => void; onReview: () => void; onPeek: () => void; onLevel: (l: Level) => void;
-}) {
-  const away = !sameLevel(f.level, here);
-  const v = sel.version(s, f.src.versionId);
-  const who = f.src.who ? sel.person(s, f.src.who) : null;
-  const area = useRef<HTMLTextAreaElement | null>(null);
-  useEffect(() => { const el = area.current; if (open && el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; } }, [open, f.text]);
-  const to = up(s, f.level);
-  return (
-    <div className={`bn-row${open ? ' is-open' : ''}${f.review ? ' is-old' : ''}`} data-id={f.id} data-origin={f.origin}>
-      <button type="button" className="bn-line" aria-expanded={open} onClick={onToggle}>
-        <span className="bn-t">{hit(f.text, q)}</span>
-        <span className="bn-o">
-          {f.review && <i className="bn-dot" />}
-          {away && <em>{levelName(s, f.level)}</em>}
-          {open ? <Icon name={'chevronUp' as IconName} size={16} /> : <Mark origin={f.origin} />}
-        </span>
-      </button>
-      {open && (
-        <div className="bn-x">
-          <textarea
-            ref={area} className="bn-edit" rows={1} defaultValue={f.text} aria-label="Edit this line" spellCheck
-            onInput={(e) => { e.currentTarget.style.height = 'auto'; e.currentTarget.style.height = `${e.currentTarget.scrollHeight}px`; }}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.blur(); } }}
-            onBlur={(e) => onSave(e.currentTarget.value)}
-          />
-          <div className="bn-src">
-            {v?.poster && <img src={v.poster} alt="" />}
-            <div className="bn-src-b">
-              <span className="bn-src-h"><Mark origin={f.origin} /><b>{sourceTitle(s, f)}</b>{who && <span>{who.short}</span>}{f.at && <span>{fmtAgo(f.at)}</span>}</span>
-              {f.src.quote && f.origin !== 'rules' && <p>{f.src.quote}</p>}
-            </div>
-            {f.origin !== 'rules' && <button type="button" className="btn sm" onClick={onPeek}>Open</button>}
-          </div>
-          <div className="bn-acts">
-            {f.review && <span className="bn-why">{f.review === 'newer' ? 'A newer line says otherwise' : 'Older than six months'}</span>}
-            {away && <button type="button" className="bn-go" onClick={() => onLevel(f.level)}>{levelName(s, f.level)}<Icon name={'chevronRight' as IconName} size={14} /></button>}
-            <span className="bn-sp" />
-            {onShare && to && <button type="button" className="ib sm" aria-label={`Share with ${to.kind === 'org' ? 'the organization' : levelName(s, to)}`} data-tip={`Share with ${to.kind === 'org' ? 'the organization' : levelName(s, to)}`} onClick={onShare}><G d={D.up} /></button>}
-            <button type="button" className="ib sm" aria-label={f.review ? 'Still true' : 'Mark outdated'} data-tip={f.review ? 'Still true' : 'Mark outdated'} onClick={onReview}><G d={f.review ? D.check : D.clock} /></button>
-            <button type="button" className="ib sm" aria-label="Remove" data-tip="Remove" onClick={onRemove}><Icon name={'trash' as IconName} /></button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ---------- what a line points at, read without leaving ---------- */
-function Peek({ s, f, all }: { s: State; f: Fact; all: Fact[] }) {
-  const v = sel.version(s, f.src.versionId);
-  const who = f.src.who ? sel.person(s, f.src.who) : null;
-  const thread = f.src.chatKey ? sel.avaThread(s, f.src.chatKey).filter((m) => m.text.trim()).slice(-10) : [];
-  const same = f.origin === 'docs' ? all.filter((x) => x.origin === 'docs' && x.src.doc === f.src.doc && x.key === f.key).slice(0, 12) : [];
-  const said = (
-    <div className="bn-said">
-      <span className="bn-src-h"><Mark origin={f.origin} /><b>{who?.name ?? originName(f.origin)}</b>{f.src.channel && <span>{f.src.channel}</span>}{f.at && <span>{fmtAgo(f.at)}</span>}</span>
-      {f.src.quote && <p>{f.src.quote}</p>}
-    </div>
-  );
-  return (
-    <div className="bn-peek">
-      {(f.origin === 'comments' || f.origin === 'renders') && v && (
-        v.src ? <video className="bn-peek-v" src={`${v.src}${f.src.t ? `#t=${Math.max(0, Math.floor(f.src.t))}` : ''}`} poster={v.poster} controls playsInline preload="metadata" /> : <img className="bn-peek-v" src={v.poster} alt="" />
-      )}
-      {f.origin === 'talks' && thread.length > 0 ? (
-        <div className="bn-thread">
-          {thread.map((m) => <p key={m.id} className={m.role === 'ava' ? 'is-ava' : ''}><b>{m.role === 'ava' ? 'AVA' : sel.person(s, m.authorId ?? s.viewer.personId).short}</b>{m.text}</p>)}
-        </div>
-      ) : f.origin === 'docs' ? (
-        <div className="bn-doc">
-          <span className="bn-doc-f"><Icon name={'doc' as IconName} size={22} /></span>
-          <div><b>{f.src.doc}</b><span>{num(same.length)} lines kept from it here</span></div>
-        </div>
-      ) : said}
-      <div className="bn-kept">
-        <span>Kept as</span>
-        {(same.length ? same : [f]).map((x) => <p key={x.id} className={x.id === f.id ? 'is-on' : ''}>{x.text}</p>)}
-      </div>
-    </div>
-  );
-}
-
-/* ---------- integrations: Discord and Slack first ---------- */
-function Integrations({ s, at, orgKey, all, onFilter }: { s: State; at?: IntegrationId; orgKey: string; all: Fact[]; onFilter: (id: IntegrationId) => void }) {
-  const off = new Set(s.context?.[orgKey]?.off ?? []);
-  const lead = INTEGRATIONS.filter((i) => i.id === 'discord' || i.id === 'slack');
-  const rest = INTEGRATIONS.filter((i) => i.id !== 'discord' && i.id !== 'slack');
-  const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => { if (at) ref.current?.querySelector(`[data-int="${at}"]`)?.scrollIntoView({ block: 'center' }); }, [at]);
-  const card = (i: Integration, big: boolean) => {
-    const c = sel.connection(s, i.id);
-    const paused = off.has(`pause:${i.id}`);
-    const n = all.filter((f) => f.origin === i.id).length;
-    return (
-      <div key={i.id} className={`bn-int${big ? ' is-big' : ''}${c ? ' is-on' : ''}${at === i.id ? ' is-at' : ''}`} data-int={i.id}>
-        <span className="bn-int-m"><IntegrationMark id={i.id} size={big ? 28 : 20} /></span>
-        <div className="bn-int-b">
-          <b>{i.name}</b>
-          <span>{c ? `${c.account} · ${paused ? 'Paused' : `Read ${fmtAgo(new Date(Date.now() - 4 * 60_000).toISOString())}`}` : big ? i.gives : i.kind}</span>
-        </div>
-        {c ? (
-          <div className="bn-int-a">
-            {n > 0 && <button type="button" className="bn-int-n" data-tip="See what came from it" onClick={() => onFilter(i.id)}>{num(n)} things</button>}
-            <button type="button" className="ib sm" aria-label={paused ? `Resume ${i.name}` : `Pause ${i.name}`} data-tip={paused ? 'Resume' : 'Pause'} onClick={() => actions.toggleContextOff(orgKey, `pause:${i.id}`, !paused)}><G d={paused ? D.play : D.pause} /></button>
-            <button type="button" className="ib sm" aria-label={`Disconnect ${i.name}`} data-tip="Disconnect" onClick={() => { const d = actions.disconnect(i.id); if (d) toast(`${i.name} disconnected`, { action: { label: 'Undo', run: () => actions.connect(d.id, d.account) } }); }}><Icon name={'close' as IconName} size={16} /></button>
-          </div>
-        ) : (
-          <button type="button" className="btn sm" onClick={() => { actions.connect(i.id, i.account); toast(`${i.name} connected`); }}>Connect</button>
-        )}
-        {c && i.channels && (
-          <div className="bn-chs">
-            {i.channels.map((ch) => {
-              const out = off.has(`ch:${i.id}:${ch}`);
-              return <button key={ch} type="button" className={`bn-ch${out ? '' : ' is-on'}`} aria-pressed={!out} onClick={() => actions.toggleContextOff(orgKey, `ch:${i.id}:${ch}`, !out)}>{ch}</button>;
-            })}
-          </div>
-        )}
-      </div>
-    );
-  };
-  return (
-    <div className="bn-ints" ref={ref}>
-      <div className="bn-ints-lead">{lead.map((i) => card(i, true))}</div>
-      <div className="bn-ints-rest">{rest.map((i) => card(i, false))}</div>
+      {dropping && <div className="bn-drop" aria-hidden="true"><span><G d={D.drop} size={28} /><b>Drop to give it to {where}</b></span></div>}
+      <input ref={fileRef} type="file" hidden multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.key,.txt,.md,.rtf,.csv,.pages" onChange={(e) => { give([...(e.target.files ?? [])].map((f) => ({ name: f.name, size: f.size }))); e.target.value = ''; }} />
     </div>
   );
 }

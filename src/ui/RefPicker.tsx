@@ -8,7 +8,11 @@
    `multi` keeps it open and ticks what is chosen (the references of a generation). */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { sel, useAppState } from '@/data/store';
+import { fmtAgo, sel, useAppState } from '@/data/store';
+import { ADS, feed, INTEGRATIONS, isAds, isConnected } from '@/data/integrations';
+import { navigate } from '@/app/router';
+import { IntegrationMark } from './IntegrationMark';
+import { Avatar } from './parts';
 import { REF_KINDS, refInfo, searchRefs, type RefInfo } from '@/data/refs';
 import type { RefKind, State } from '@/data/types';
 import { Icon, type IconName } from './Icon';
@@ -16,7 +20,7 @@ import './refpicker.css';
 
 export type RefPickerClose = { picked?: boolean; /** closed by Backspace in an empty field */ backspace?: boolean };
 
-export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Search projects, boards, the Library', place = 'auto', width, onPick, onClose }: {
+export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Search projects, the Library, connected sources', place = 'auto', width, onPick, onClose }: {
   /** it opens under this element's left edge, or over it when there is no room below */
   anchor: HTMLElement | null;
   kinds?: RefKind[];
@@ -44,6 +48,9 @@ export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Sea
   const at = Math.min(i, Math.max(0, items.length - 1));
   const cur: RefInfo | undefined = items[at];
   const full = multi && max !== undefined && picked.length >= max;
+  /* what the organization has not connected yet stands under the sources, one press from being one */
+  const waiting = (!kinds || kinds.includes('source')) && (scope === 'source' || (scope === 'all' && /^(sl|di|me|ti|yo|wh|dr|no|gi|co|so)/i.test(q.trim())))
+    ? INTEGRATIONS.filter((x) => !isConnected(s, x.id) && (!q.trim() || scope === 'source' && x.name.toLowerCase().includes(q.trim().toLowerCase()) || x.name.toLowerCase().startsWith(q.trim().toLowerCase()))).slice(0, 4) : [];
 
   useLayoutEffect(() => {
     const put = () => {
@@ -177,6 +184,18 @@ export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Sea
           }) : (
             <div className="rp-none">Nothing called “{q.trim()}”</div>
           )}
+          {waiting.length > 0 && (
+            <div role="presentation">
+              <div className="rp-h">Connect</div>
+              {waiting.map((w) => (
+                <button key={w.id} type="button" tabIndex={-1} className="rp-i rp-i--new" onPointerDown={(e) => e.preventDefault()} onClick={() => { onClose({}); navigate(`/context?tab=sources&at=${w.id}`); }}>
+                  <span className="rp-th is-source" aria-hidden="true"><IntegrationMark id={w.id} size={16} /></span>
+                  <span className="rp-i-t"><b className="ellipsis">{w.name}</b><span className="ellipsis">{w.kind}</span></span>
+                  <span className="rp-i-k">Connect</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         {cur ? <Preview s={s} info={cur} /> : <div className="rp-pre" aria-hidden="true" />}
       </div>
@@ -194,7 +213,7 @@ export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Sea
 function Thumb({ info }: { info: RefInfo }) {
   return (
     <span className={`rp-th is-${info.ref.kind}`} aria-hidden="true">
-      {info.image ? <img src={info.image} alt="" loading="lazy" draggable={false} /> : <Icon name={info.icon as IconName} size={16} />}
+      {info.source ? <IntegrationMark id={info.source.id} size={16} /> : info.image ? <img src={info.image} alt="" loading="lazy" draggable={false} /> : <Icon name={info.icon as IconName} size={16} />}
     </span>
   );
 }
@@ -207,6 +226,36 @@ function Preview({ s, info }: { s: State; info: RefInfo }) {
   const talk = info.ref.kind === 'talk' ? sel.avaThread(s, info.ref.id).slice(0, 2) : [];
   const inside = info.ref.kind === 'folder' ? sel.projects(s).filter((p) => p.folderId === info.ref.id && p.poster).slice(0, 3) : [];
   const media = !board && !inside.length && !talk.length;
+  if (info.source) {
+    const src = info.source;
+    return (
+      <div className="rp-pre" key={info.key}>
+        <div className="rp-pre-m is-source">
+          {isAds(src.id) ? (
+            <div className="rp-ads">
+              {ADS.map((ad) => {
+                const p = sel.project(s, ad.projectId);
+                return (
+                  <div key={ad.id} className="rp-ad">
+                    {p?.poster ? <img src={p.poster} alt="" /> : <i />}
+                    <span><b className="ellipsis">{ad.name}</b><em>Hook {Math.round(ad.hook * 100)}% · hold {Math.round(ad.hold * 100)}%</em></span>
+                    <strong>{ad.results}</strong>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rp-feed">
+              {feed(src.id, src.place).slice(0, 4).map((m) => {
+                const who = sel.person(s, m.who);
+                return <p key={m.id}><Avatar person={who} size="xs" /><span><b>{who.short}<i>{fmtAgo(new Date(Date.now() - m.minutesAgo * 60_000).toISOString())}</i></b>{m.text}</span></p>;
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="rp-pre" key={info.key}>
       <div className={`rp-pre-m is-${info.ref.kind}${media && info.video ? ' is-media is-video' : media && info.audio ? ' is-sound' : media && info.image ? ' is-media' : ''}`}>

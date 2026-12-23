@@ -6,7 +6,8 @@
    a pointer into what a person recognises (a name, a picture, where it lives, what it carries) and finds
    pointers by name. */
 import { docHtml, fmtAgo, KIND_LABEL, sel } from './store';
-import type { Aspect, LibraryItem, Ref, RefKind, State } from './types';
+import type { Aspect, IntegrationId, LibraryItem, Ref, RefKind, State } from './types';
+import { ADS, feed, INTEGRATIONS, integration, isAds, isConnected, isMessages, placesOf, sourceId, sourceOf } from './integrations';
 
 export interface RefInfo {
   ref: Ref;
@@ -28,6 +29,8 @@ export interface RefInfo {
   facts: string[];
   updatedAt?: string;
   href: string;
+  /** a place of something the organization connected (a channel, an ad account): read where it is used */
+  source?: { id: IntegrationId; place: string };
 }
 
 export const refKey = (r: Ref) => `${r.kind}:${r.id}`;
@@ -37,6 +40,7 @@ export const REF_KINDS: { kind: RefKind; many: string; icon: string }[] = [
   { kind: 'thing', many: 'Library', icon: 'library' },
   { kind: 'talk', many: 'Chats', icon: 'chat' },
   { kind: 'folder', many: 'Folders', icon: 'folder' },
+  { kind: 'source', many: 'Sources', icon: 'link' },
 ];
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -48,6 +52,19 @@ export const thingIcon = (it: LibraryItem) => (it.kind === 'file' ? FILE_ICON[it
 
 export function refInfo(s: State, ref: Ref): RefInfo | null {
   const key = refKey(ref);
+  if (ref.kind === 'source') {
+    const at = sourceOf(ref.id);
+    if (!at || !isConnected(s, at.id)) return null;
+    const i = integration(at.id);
+    const said = isMessages(at.id) ? feed(at.id, at.place) : [];
+    const newest = said[0];
+    return {
+      ref, key, name: at.place, kind: i.name, icon: 'link', source: at,
+      where: isAds(at.id) ? `${ADS.length} ads running` : newest ? `${sel.person(s, newest.who).short}, ${newest.minutesAgo < 60 ? `${newest.minutesAgo} min ago` : `${Math.round(newest.minutesAgo / 60)} h ago`}` : i.account,
+      facts: isAds(at.id) ? ['Spend and results per ad', 'What the best ones share'] : [count(said.length, 'new message')],
+      href: `/context?tab=sources&at=${at.id}`,
+    };
+  }
   if (ref.kind === 'project') {
     const p = sel.project(s, ref.id);
     if (!p) return null;
@@ -156,6 +173,7 @@ function all(s: State, kinds: RefKind[]): Ref[] {
   }
   if (kinds.includes('talk')) out.push(...sel.talks(s).map((t): Ref => ({ kind: 'talk', id: t.id })));
   if (kinds.includes('folder')) out.push(...sel.folders(s).map((f): Ref => ({ kind: 'folder', id: f.id })));
+  if (kinds.includes('source')) INTEGRATIONS.filter((i) => isConnected(s, i.id)).forEach((i) => out.push(...placesOf(s, i.id).map((place): Ref => ({ kind: 'source', id: sourceId(i.id, place) }))));
   return out;
 }
 
@@ -171,13 +189,13 @@ export function searchRefs(s: State, query: string, scope: RefKind | 'all', o: {
     .filter((i): i is RefInfo => !!i)
     .map((info, order) => ({ info, order, sc: score(q, info.name, info.kind, info.where ?? '') }))
     .filter((x) => x.sc > 0);
-  const counts = { all: found.length, project: 0, board: 0, thing: 0, talk: 0, folder: 0 } as Record<RefKind | 'all', number>;
+  const counts = { all: found.length, project: 0, board: 0, thing: 0, talk: 0, folder: 0, source: 0 } as Record<RefKind | 'all', number>;
   found.forEach((x) => { counts[x.info.ref.kind]++; });
   let list = scope === 'all' ? found : found.filter((x) => x.info.ref.kind === scope);
   if (q) list = [...list].sort((a, b) => b.sc - a.sc || a.order - b.order);
   else if (scope === 'all') {
     // nothing typed: a few of each kind, so the list shows its range
-    const take: Record<RefKind, number> = { project: 4, board: 2, thing: 4, talk: 2, folder: 2 };
+    const take: Record<RefKind, number> = { project: 4, board: 2, thing: 4, talk: 2, folder: 2, source: 3 };
     list = list.filter((x) => take[x.info.ref.kind]-- > 0);
   }
   return { items: list.slice(0, o.max ?? 60).map((x) => x.info), counts };

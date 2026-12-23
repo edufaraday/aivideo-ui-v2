@@ -2,9 +2,10 @@
    where the project opens (Canvas for ideas, Video for cuts) and which Library shelf it suggests.
    The scene behind each question is built in scenes.ts from the workspace's own work. */
 import { sel } from '@/data/store';
+import { isConnected, placesOf } from '@/data/integrations';
 import type { Aspect, LibraryKind, ProjectKind, State } from '@/data/types';
 
-export type IntentId = 'story' | 'ad' | 'handoff' | 'pitch' | 'remix' | 'localize';
+export type IntentId = 'story' | 'ad' | 'handoff' | 'pitch' | 'remix' | 'localize' | 'feedback' | 'insight';
 
 export interface Intent {
   id: IntentId;
@@ -59,6 +60,20 @@ export const INTENTS: Intent[] = [
     id: 'remix', line: 'remix a winner?', label: 'Remix a winner',
     kind: 'ad', canvas: false, aspect: '9:16', shelf: 'character',
     placeholder: (s) => `Take what worked in ${approvedTitle(s) ?? 'our best ad this month'} and…`,
+  },
+  {
+    // what the organization connected can be named in the sentence: a channel, an ad account
+    id: 'feedback', line: 'apply the client’s notes?', label: 'Apply client feedback',
+    kind: 'ad', canvas: false, aspect: '9:16', shelf: 'product',
+    placeholder: (s) => {
+      const from = isConnected(s, 'slack') ? `${placesOf(s, 'slack')[0] ?? 'our Slack channel'} in Slack` : isConnected(s, 'discord') ? `${placesOf(s, 'discord')[0] ?? 'our Discord'} in Discord` : 'our Slack channel';
+      return `Apply the latest feedback from ${from} to ${cutTitle(s) ?? 'the latest cut'}…`;
+    },
+  },
+  {
+    id: 'insight', line: 'learn from your best ads?', label: 'Learn from the best ads',
+    kind: 'concept', canvas: true, aspect: '9:16', shelf: 'product',
+    placeholder: () => 'Analyze our best-performing Meta ads and develop three new concepts…',
   },
   {
     id: 'localize', line: 'localize a video?', label: 'Localize a video',

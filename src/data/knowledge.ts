@@ -79,7 +79,7 @@ const LINES: Record<Topic, ((x: X) => string)[]> = {
   ],
   Pacing: [
     (x) => `The hook of ${x.title} lands by second ${x.n(1, 3)}.`,
-    (x) => `${x.who} found ${x.pick(SHOTS)} too long: trimmed by ${x.n(1, 4)} seconds.`,
+    (x) => `${x.who} found ${x.pick(SHOTS)} too long: trimmed by ${x.n(2, 4)} seconds.`,
     (x) => `${x.title} should run ${x.n(15, 90)} seconds, give or take two.`,
     (x) => `Hold ${x.pick(SHOTS)} for at least ${x.n(2, 4)} seconds in ${x.title}.`,
     (x) => `No cut faster than ${x.n(8, 16)} frames in ${x.title}.`,
@@ -151,13 +151,18 @@ function derived(s: State): Fact[] {
   const folders = (s.folders ?? []).filter((f) => f.workspaceId === s.workspaceId);
   const key = `${s.workspaceId}|${projects.map((p) => p.id).join(',')}|${folders.map((f) => f.id).join(',')}`;
   if (cache?.key === key) return cache.facts;
-  const people = s.people.filter((x) => x.id !== 'claude' && x.id !== 'ava');
+  // the studio's team and this organization's own people: nobody from another client's side
+  const people = s.people.filter((x) => x.id !== 'claude' && x.id !== 'ava' && (x.org === 'studio' || x.org === s.workspaceId));
   const now = Date.now();
   const out: Fact[] = [];
   const seen = new Set<string>();
+  /* each call for a level is its own batch: its own run of the dice and its own ids (the first keeps the level's) */
+  const batches = new Map<string, number>();
   const make = (level: Level, title: string, n: number, mix: FactOrigin[], real: { notes: { id: string; versionId: string; t: number; authorId: string }[]; versions: string[]; chat?: string }) => {
     const k = levelKey(s, level);
-    const r = rng(hash(k));
+    const b = batches.get(k) ?? 0;
+    batches.set(k, b + 1);
+    const r = rng(hash(b ? `${k}|${b}` : k));
     const where = levelName(s, level);
     for (let i = 0; i < n; i++) {
       const topic = TOPICS[Math.floor(r() * r() * TOPICS.length)];
@@ -178,7 +183,7 @@ function derived(s: State): Fact[] {
       else { const ch = INTEGRATIONS.find((g) => g.id === origin)?.channels; src.channel = ch ? ch[Math.floor(r() * ch.length)] : undefined; }
       const at = new Date(now - age * DAY - Math.floor(r() * DAY)).toISOString();
       out.push({
-        id: `k_${hash(`${k}|${i}`).toString(36)}`, text, topic, origin, level, key: k, at, src,
+        id: `k_${hash(b ? `${k}|${b}|${i}` : `${k}|${i}`).toString(36)}`, text, topic, origin, level, key: k, at, src,
         weight: r() * 10 - age / 60,
         review: age > 180 && roll < 0.34 ? 'old' : roll > 0.988 ? 'newer' : undefined,
         hay: `${text} ${person?.name ?? ''} ${where} ${src.channel ?? ''} ${src.doc ?? ''}`.toLowerCase(),
@@ -217,6 +222,13 @@ function derived(s: State): Fact[] {
   return out;
 }
 
+/** About how much was read to keep a set of lines, in tokens: a page of a document, a conversation, a render's words
+    and a channel's messages are many times longer than the one line kept from them. */
+export function tokensRead(facts: Fact[]): number {
+  const per = (o: FactOrigin) => (o === 'docs' ? 2400 : o === 'talks' ? 1100 : o === 'renders' ? 700 : o === 'comments' ? 180 : o === 'rules' ? 24 : 900);
+  return facts.reduce((n, f) => n + per(f.origin), 0);
+}
+
 const REAL: Record<string, FactOrigin> = { rules: 'rules', feedback: 'comments', talks: 'talks', files: 'docs', integrations: 'meta' };
 /** the lines the store keeps at one level, as facts */
 function kept(s: State, l: Level): Fact[] {
@@ -246,8 +258,20 @@ export function factsAt(s: State, level: Level): Fact[] {
     : [...chain(s, level)].reverse();
   const keys = new Set(levels.map((l) => levelKey(s, l)));
   const on = new Set<FactOrigin>(INTEGRATIONS.filter((i) => isConnected(s, i.id)).map((i) => i.id));
-  const real = levels.flatMap((l) => kept(s, l));
-  const more = derived(s).filter((f) => keys.has(f.key) && !off.has(`k:${f.id}`) && (!isIntegration(f.origin) || (on.has(f.origin) && !off.has(`ch:${f.origin}:${f.src.channel}`))));
+  /* what a place of a connection says can be given to one folder or project: it is kept there, not for everyone */
+  const map = new Map<string, string>();
+  (s.connections ?? []).forEach((c) => Object.entries(c.map ?? {}).forEach(([place, to]) => map.set(`${c.id}:${place}`, to)));
+  const placed = (f: Fact): Fact => {
+    const to = f.level.kind === 'org' && isIntegration(f.origin) ? map.get(`${f.origin}:${f.src.channel}`) : undefined;
+    if (!to) return f;
+    const level: Level | null = sel.folder(s, to) ? { kind: 'folder', id: to } : sel.project(s, to) ? { kind: 'project', id: to } : null;
+    return level ? { ...f, level, key: to } : f;
+  };
+  /* a source switched off (everywhere, or at one level) and a document taken out: their lines are not kept in mind */
+  const muted = (f: Fact) => off.has(`src:all:${f.origin}`) || off.has(`src:${f.key}:${f.origin}`) || (!!f.src.doc && off.has(`doc:${f.key}:${f.src.doc}`));
+  const real = levels.flatMap((l) => kept(s, l)).filter((f) => !muted(f));
+  const more = derived(s).filter((f) => !off.has(`k:${f.id}`) && (!isIntegration(f.origin) || (on.has(f.origin) && !off.has(`ch:${f.origin}:${f.src.channel}`))))
+    .map(placed).filter((f) => keys.has(f.key) && !muted(f));
   const own = levelKey(s, level);
   return [...real, ...more]
     .map((f) => { const review = off.has(`ok:${f.id}`) ? undefined : off.has(`old:${f.id}`) ? 'old' : f.review; return review === f.review ? f : { ...f, review }; })

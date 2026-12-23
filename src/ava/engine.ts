@@ -5,11 +5,11 @@
    Streaming text lives here, outside the app store, so a reply that types itself out re-renders one message,
    not the whole app. It is written to the store once, when the sentence is finished. */
 import { generate as widgetOf, needsOf } from '@/screens/home/widgets/generate';
-import { integration, isConnected } from '@/data/integrations';
+import { ADS, feed, integration, isConnected, placeSaid, placesOf } from '@/data/integrations';
 import { useSyncExternalStore } from 'react';
 import { actions, docText, fmtAgoLong, fmtDue, fmtTime, getState, KIND_LABEL, sel } from '@/data/store';
 import { media, POOLS } from '@/data/seed';
-import type { AvaMessage, AvaPart, AvaRef, AvaStep, AvaStepKind, Aspect, Board, DocBlock, GenKind, Library, LibraryItem, MomentLine, MomentRef, Note, Place, Project, ProjectKind, State, Talk, Version, Widget } from '@/data/types';
+import type { AvaMessage, AvaPart, AvaRef, AvaStep, AvaStepKind, Aspect, Board, DocBlock, GenKind, IntegrationId, Library, LibraryItem, MomentLine, MomentRef, Note, Place, Project, ProjectKind, State, Talk, Version, Widget } from '@/data/types';
 import { change, figure, fmtChange, fmtMetric, METRICS, series, shareOut, type MetricId } from '@/data/metrics';
 import { readTask, teamOf } from '@/screens/tasks/read';
 import { applyGroup, finishOrganize, messyFolders, planOrganize, startUndo, undoOrganize } from './organize';
@@ -501,6 +501,9 @@ async function route(c: Ctx) {
     if (BOARD_RE.test(L) && boardFor(c)) return boardStatus(c);
   }
   if (/\b(organi[sz]e|tidy|sort out|clean up|structure)\b/.test(L) && /\b(library|folders?|uploads?|uploaded|assets?|files?|footage|everything|this|here|there)\b/.test(L)) return organize(c);
+  // a place the organization connected, named in the line: read there, and act on what it says
+  if (FEED_RE.test(L)) return feedbackFrom(c);
+  if (BEST_ADS_RE.test(L)) return adsInsight(c);
   if (AD_RE.test(L)) return adAccount(c);
   if (TEAM_RE.test(L)) return teamPerformance(c);
   // A line that points at a moment or at footage is about that: an edit when it asks for one. With a moment, what
@@ -1539,6 +1542,76 @@ async function adAccount(c: Ctx) {
   ] });
   await answer(c, `${best ? `I would remix ${shortTitle(best)} into two new openers before the tired one drags the average down.\n\n` : ''}${SAMPLE}`, {
     suggestions: ['Add the ad account to my Home', best ? `Draft a brief to remix ${shortTitle(best)}` : 'How is the team doing this week?', 'How is the team doing this week?'].filter((x, i, a) => a.indexOf(x) === i),
+  });
+}
+
+const FEED_RE = /\b(slack|discord|whats ?app)\b|#[a-z][\w-]{2,}/;
+const BEST_ADS_RE = /\b(best|top|winning|strongest)\b.*\bads?\b|\bads?\b.*\b(best|top|insights?|worked|working)\b|\b(analy[sz]e|study|learn from)\b.*\bads?\b/;
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+/** "Review the latest client feedback in our Slack channel and apply those corrections to this video": read the
+    channel where it lives, show what was asked as moments of the video, and (when asked) put them on the render
+    as comments and make the next version from them. */
+async function feedbackFrom(c: Ctx) {
+  let s = getState();
+  const L = c.lower;
+  const id: IntegrationId = /discord/.test(L) ? 'discord' : /whats ?app/.test(L) ? 'whatsapp' : /slack/.test(L) ? 'slack' : (['slack', 'discord', 'whatsapp'] as IntegrationId[]).find((x) => isConnected(s, x) && placesOf(s, x).some((p) => L.includes(p.toLowerCase()))) ?? 'slack';
+  const i = integration(id);
+  if (!isConnected(s, id)) {
+    return answer(c, `I cannot read **${i.name}** yet: it is not connected. Connect it once for the organization, choose the ${i.place}s I may read, and I can fetch what was said there and act on it.`, {
+      link: { label: `Connect ${i.name}`, to: `/context?tab=sources&at=${id}` }, suggestions: c.here ? ['Summarise the open comments'] : ['What needs me today?'],
+    });
+  }
+  const place = placeSaid(s, id, c.text);
+  if (!place) return answer(c, `Every ${i.place} of ${i.name} is switched off, so there is nothing I may read there.`, { link: { label: `Open ${i.name}`, to: `/context?tab=sources&at=${id}` } });
+  const said = feed(id, place);
+  await step(c.run, 'read', `Reading ${place} in ${i.name}`, `Read ${place}: ${said.length} ${plural(said.length, 'message')}`, { ms: jitter(650, 950), detail: list(uniq(said.map((m) => personShort(s, m.who)))) });
+  // the video the feedback is about: this one, else the one the messages themselves point at
+  const p = c.here ?? sel.project(s, said.find((m) => m.projectId)?.projectId ?? '');
+  const mine = p ? said.filter((m) => m.projectId === p.id) : [];
+  if (!p || !mine.length) {
+    return answer(c, `The latest in ${place}:\n\n${said.slice(0, 4).map((m) => `- **${personShort(s, m.who)}**: ${m.text}`).join('\n')}\n\n${c.here ? `None of it is about ${c.here.title}.` : 'Name a project and I will check what applies to it.'}`, { suggestions: c.here ? ['Summarise the open comments'] : ['What needs me today?'] });
+  }
+  const tl = videoOf(s, c, p);
+  const v = sel.latest(s, p.id, tl);
+  const have = sel.notes(s, p.id);
+  const fresh = mine.filter((m) => !have.some((n) => n.body === m.text));
+  const names = list(uniq(mine.map((m) => personShort(s, m.who))));
+  await say(c.run, `${Num(mine.length)} ${plural(mine.length, 'correction')} for ${p.title}${v ? ` since v${v.n}` : ''}, from ${names}.${fresh.length === mine.length ? ' None of them is on the render yet.' : ''}`);
+  show(c.run, { k: 'moments', items: mine.map((m): MomentLine => ({ at: { projectId: p.id, tl, versionId: v?.id, t: m.t ?? 0 }, by: m.who, text: m.text, mark: i.name })) });
+  const apply = /\b(apply|fix|address|make|correct\w*|implement|do (it|them|those|these))\b/.test(L);
+  if (!apply || c.client || !v) {
+    return finish(c.run, { suggestions: c.client || !v ? [] : [`Apply the ${place} feedback to ${shortTitle(p)}`, 'Summarise the open comments'] });
+  }
+  // they go on the render as comments, each under its author's name, so the record of this video is in one place
+  fresh.forEach((m) => actions.addNote({ projectId: p.id, versionId: v.id, t: m.t ?? 0, body: m.text, by: m.who }));
+  s = getState();
+  if (fresh.length) await step(c.run, 'edit', `Putting them on v${v.n} as comments`, `Put ${fresh.length} ${plural(fresh.length, 'comment')} on v${v.n}`, { ms: jitter(400, 650), detail: `From ${place}` });
+  c.here = p;
+  return nextVersion(c);
+}
+
+/** "Analyze our best-performing Meta ads and use those insights to develop three new creative concepts" */
+async function adsInsight(c: Ctx) {
+  const s = getState();
+  const id: IntegrationId = /tiktok/.test(c.lower) ? 'tiktok' : 'meta';
+  const i = integration(id);
+  if (!isConnected(s, id)) {
+    return answer(c, `I cannot see the ads yet: **${i.name}** is not connected. Connect it once for the organization and I can read what each ad spent, what it brought, and where people stopped watching.`, {
+      link: { label: `Connect ${i.name}`, to: `/context?tab=sources&at=${id}` }, suggestions: ['How is the team doing this week?', 'What needs me today?'],
+    });
+  }
+  const place = placeSaid(s, id, c.text) ?? i.account;
+  await step(c.run, 'search', `Reading ${place} on ${i.name}`, `Read 30 days of ${ADS.length} ads`, { ms: jitter(700, 1000), detail: 'Sample numbers' });
+  await say(c.run, `Your ${num(ADS.length)} best ads of the last 30 days.`);
+  show(c.run, { k: 'videos', items: ADS.filter((a) => sel.project(s, a.projectId)).map((a) => ({ projectId: a.projectId, lead: `Hook ${pct(a.hook)} · hold ${pct(a.hold)} · ${a.results} results`, text: a.why })) });
+  await step(c.run, 'think', 'Looking for what they share', 'Found what they share', { ms: jitter(700, 1100) });
+  const share = 'What they share: a face or a question in the first second, the number on screen before it is said, and captions that carry the story with the sound off.';
+  if (!/\b(concepts?|ideas?|creatives?|new (ads?|videos?)|develop|briefs?)\b/.test(c.lower)) {
+    return answer(c, share, { suggestions: ['Develop three new concepts from our best ads', 'How is the ad account doing?'] });
+  }
+  await answer(c, `${share}\n\nThree concepts built on that:\n\n- **The question first.** A teen asks the camera where their $20 went, in second one. The answer is the app, by second four.\n- **The receipt.** One real week of spending counts up on screen, each number before the narrator says it. It ends on what was saved.\n- **Sound off.** A parent and a teen text each other. The whole story is captions and the app, with no voice at all.\n\nSay which one and I will draft its brief.`, {
+    suggestions: ['Draft a brief for the first one', 'How is the ad account doing?'],
   });
 }
 

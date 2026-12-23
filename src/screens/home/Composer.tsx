@@ -34,6 +34,8 @@ import { toast } from '@/ui/toast';
 import { AtMenu, atKey, atMatch, atQuery, sameName, type AtOption, type AtState } from '@/ui/AtMenu';
 import { RefPicker, type RefPickerClose } from '@/ui/RefPicker';
 import { namesIn, refInfo, refKey, refLink, searchRefs, type RefInfo } from '@/data/refs';
+import { integration, sourceId, sourceOf, sourceSaid } from '@/data/integrations';
+import { IntegrationMark } from '@/ui/IntegrationMark';
 import { flowBusy, registerDashboard, startFlow, useFlow, type StartOpts } from '@/flow/flow';
 import { analyze } from '@/flow/intent';
 import { avaSend } from '@/ava/engine';
@@ -92,7 +94,10 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const client = s.viewer.role !== 'studio';
   const me = sel.me(s);
   const [text, setText] = useState(() => readLS(DRAFT_KEY) ?? '');
-  const [refs, setRefs] = useState<Ref[]>([]);
+  const [refs, setRefs] = useState<Ref[]>(() => {
+    // a place brought over from Context ("Use with AVA") lies on the tray when Home opens
+    try { const w = new URLSearchParams(window.location.search).get('with'); return w && sourceOf(w) ? [{ kind: 'source', id: w }] : []; } catch { return []; }
+  });
   const [files, setFiles] = useState<Attached[]>([]);
   const [focused, setFocused] = useState(false);
   /** the picker is open; `at` is where in the sentence the name it returns goes */
@@ -135,6 +140,11 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const busy = lit || canSend || refs.length > 0;
 
   useEffect(() => { onBusy(busy); }, [busy, onBusy]);
+  useEffect(() => {
+    if (!/[?&]with=/.test(window.location.search)) return;
+    window.history.replaceState(window.history.state, '', window.location.pathname);
+    inputRef.current?.focus({ preventScroll: true });
+  }, [inputRef]);
   useEffect(() => { writeLS(DRAFT_KEY, text ? text : null); }, [text]);
 
   /* ---------- the light ---------- */
@@ -301,6 +311,17 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     return namesIn(text, [...infos, ...known]).find((m) => !keys.includes(m.info.key))?.info ?? null;
   }, [client, body, text, s, infos, keys.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // a place the organization connected, named in the sentence ("our Slack channel", "Meta ads"): offered the same way
+  const said = useMemo(() => (client || body.length < 4 ? null : sourceSaid(s, text)), [client, body, text, s]);
+  const saidKey = said?.connected && said.place ? `source:${sourceId(said.id, said.place)}` : null;
+  const srcOffer = said && (!said.connected || (saidKey && !keys.includes(saidKey))) ? said : null;
+  const takeSource = () => {
+    if (!srcOffer) return;
+    if (!srcOffer.connected || !srcOffer.place) { navigate(`${routes.context()}?tab=sources&at=${srcOffer.id}`); return; }
+    setRefs((r) => [...r, { kind: 'source', id: sourceId(srcOffer.id, srcOffer.place!) }]);
+    beat();
+  };
+
   /* ---------- "@": who it is for ---------- */
   const team = useMemo(() => s.people.filter((x) => x.org === 'studio' && x.id !== me.id && x.id !== 'claude' && x.id !== 'ava'), [s.people, me.id]);
   const atOptions = useMemo<AtOption[]>(() => {
@@ -326,6 +347,8 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   /* ---------- the sentence, as it is read ---------- */
   const marks = useMemo<Mark[]>(() => {
     const out: Mark[] = namesIn(text, infos).map((m) => ({ start: m.start, end: m.end, c: 'r' as const }));
+    // the word that named a source lights up once its place is on the tray
+    if (said && saidKey && keys.includes(saidKey)) out.push({ start: said.start, end: said.end, c: 'r' });
     for (const m of text.matchAll(/(^|[\s(])@([\p{L}]+)/gu)) {
       if (team.some((x) => sameName(x.short, m[2]))) out.push({ start: (m.index ?? 0) + m[1].length, end: (m.index ?? 0) + m[0].length, c: 'w' });
     }
@@ -335,7 +358,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
       analysis.matches.forEach(([a, b]) => out.push({ start: a + lead, end: b + lead, c: 'k' }));
     }
     return out;
-  }, [text, infos, team, skill, read, page.assignee, analysis]);
+  }, [text, infos, team, skill, read, page.assignee, analysis, said, saidKey, keys.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const pieces = useMemo(() => cut(text, marks), [text, marks]);
   // they show for a moment each time the place changes, as the needle moves; then the sentence is plain again
   const [why, setWhy] = useState(false);
@@ -395,6 +418,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
       void submit(e.altKey ? { slow: 4 } : undefined);
       return;
     }
+    if (e.key === 'Tab' && !e.shiftKey && srcOffer?.connected) { e.preventDefault(); takeSource(); return; }
     if (e.key === 'Tab' && !e.shiftKey && offer) {
       e.preventDefault();
       setRefs((r) => [...r, offer.ref]);
@@ -448,7 +472,8 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
       const id = actions.createTalk({ title: titleFrom(body, 'New chat') });
       reset();
       navigate(routes.talk(id));
-      avaSend(id, [body, ...things.map((i) => `${i.kind === 'skill' ? '/' : '@'}[${i.name}]`)].join(' '));
+      const places = others.filter((i) => i.source && !body.toLowerCase().includes(integration(i.source.id).name.toLowerCase().split(' ')[0])).map((i) => `(${i.name} in ${i.kind})`);
+      avaSend(id, [body, ...places, ...things.map((i) => `${i.kind === 'skill' ? '/' : '@'}[${i.name}]`)].join(' '));
       return;
     }
 
@@ -581,7 +606,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
             ) : null}
             {infos.map((it) => (
               <li key={it.key} className="hm-card" data-kind={it.ref.kind} data-tip={`${it.kind}${it.where ? `, ${it.where}` : ''}`}>
-                <span className="hm-card-m">{it.image ? <img src={it.image} alt="" draggable={false} /> : <Icon name={it.icon} size={16} />}</span>
+                <span className="hm-card-m">{it.source ? <IntegrationMark id={it.source.id} size={18} /> : it.image ? <img src={it.image} alt="" draggable={false} /> : <Icon name={it.icon} size={16} />}</span>
                 <span className="hm-card-t"><b className="ellipsis">{it.name}</b><span>{it.kind}</span></span>
                 <button type="button" className="hm-card-x" aria-label={`Remove ${it.name}`} onClick={() => { dropRef(it.key); focusInput(); }}><Icon name="close" size={11} /></button>
               </li>
@@ -641,7 +666,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
           </button>
           {!client ? (
             <>
-              <button type="button" className="hm-tool hm-ref" disabled={locked} aria-haspopup="dialog" aria-expanded={!!picker} onClick={() => (picker ? closePicker({}) : openPicker())} aria-label="Reference a project, a board or the Library" data-tip="A project, a board, the Library  /">
+              <button type="button" className="hm-tool hm-ref" disabled={locked} aria-haspopup="dialog" aria-expanded={!!picker} onClick={() => (picker ? closePicker({}) : openPicker())} aria-label="Reference a project, a board, the Library or a connected source" data-tip="A project, the Library, a Slack channel  /">
                 <KeyGlyph k="/" /><span>Reference</span>
               </button>
               <button type="button" className="hm-tool hm-who" disabled={locked} onPointerDown={(e) => e.preventDefault()} onClick={typeAt} aria-label="Give it to someone" data-tip="Give it to someone  @">
@@ -652,7 +677,11 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
           <span className="hm-bar-gap" />
 
           {/* what was understood, as it is understood */}
-          {offer && !picker ? (
+          {srcOffer && !picker ? (
+            <button type="button" className="hm-read hm-link hm-src" onPointerDown={(e) => e.preventDefault()} onClick={takeSource} data-tip={srcOffer.connected ? `Read ${srcOffer.place} in ${integration(srcOffer.id).name}  ⇥` : `${integration(srcOffer.id).name} is not connected yet`}>
+              <IntegrationMark id={srcOffer.id} size={14} /><span className="ellipsis">{srcOffer.connected ? srcOffer.place : `Connect ${integration(srcOffer.id).name}`}</span>{srcOffer.connected ? <kbd>⇥</kbd> : null}
+            </button>
+          ) : offer && !picker ? (
             <button type="button" className="hm-read hm-link" onPointerDown={(e) => e.preventDefault()} onClick={() => { setRefs((r) => [...r, offer.ref]); beat(); }} data-tip={`Bring ${offer.name} along  ⇥`}>
               <Icon name="link" size={13} /><span className="ellipsis">{offer.name}</span><kbd>⇥</kbd>
             </button>

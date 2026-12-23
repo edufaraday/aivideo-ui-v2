@@ -187,7 +187,7 @@ export interface ProjectContext {
   off?: string[];
 }
 /** Something that exists in the product and can be pointed at from a sentence ("/"): it rides along as context. */
-export type RefKind = 'project' | 'board' | 'thing' | 'talk' | 'folder';
+export type RefKind = 'project' | 'board' | 'thing' | 'talk' | 'folder' | 'source';
 export interface Ref { kind: RefKind; id: string }
 /** A document given to a context to read. `learned` lines are what AVA took from it. */
 export interface ContextFile {
@@ -200,7 +200,22 @@ export interface ContextFile {
 /* ---------- Integrations: what the organization has connected ---------- */
 export type IntegrationId = 'discord' | 'slack' | 'meta' | 'tiktok' | 'youtube' | 'github' | 'whatsapp' | 'drive' | 'notion';
 /** One connection, made once for the organization. Everything that needs its data asks for it by id. */
-export interface Connection { id: IntegrationId; at: string; by: string; account: string }
+export interface Connection {
+  id: IntegrationId; at: string; by: string; account: string;
+  /** where what a place says belongs: a folder's or a project's id; a place not named here serves the whole organization */
+  map?: Record<string, string>;
+}
+/** One change to what a level knows, written down as it happens: who, when, and what it said before. */
+export interface ContextChange {
+  id: string;
+  kind: 'added' | 'changed' | 'removed' | 'restored' | 'document' | 'forgot' | 'connected' | 'disconnected';
+  at: string; by: string;
+  /** the level it happened at: the organization's key, a folder's id or a project's id */
+  key: string;
+  text?: string; before?: string; entryId?: string;
+  /** a document's or an integration's name, and how many lines came or went with it */
+  name?: string; n?: number;
+}
 
 export type NoteStatus = 'open' | 'claude' | 'fixed' | 'resolved';
 
@@ -671,4 +686,8 @@ export interface State {
   home: Record<string, HomeSetup>;
   /** what the organization has connected (Context, Integrations) */
   connections: Connection[];
+  /** every change to what a level knows, newest first: the history of Context */
+  ctxLog?: ContextChange[];
+  /** each run of a skill: how many times, when last and by whom (Home puts the ones used last first) */
+  skillRuns?: Record<string, { n: number; at: string; by: string }>;
 }

@@ -1,0 +1,24 @@
+/* MiniPlayer (prefix mp-): a preview that plays. The frame takes whatever box it is given; the video sits whole
+   inside it over a blurred copy of its poster, so a tall clip in a wide box never shows black bars. */
+.mp { position: relative; overflow: hidden; border-radius: 12px; background: #000; isolation: isolate; min-width: 0; min-height: 0; }
+.mp-bg { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); object-fit: cover; filter: blur(22px) saturate(1.2); opacity: .5; }
+.mp-v { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.mp-play { position: absolute; inset: 0; display: grid; place-items: center; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+.mp-play > span {
+  width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: rgb(0 0 0 / .46); backdrop-filter: blur(10px);
+  transition: opacity 160ms var(--ease), transform 160ms var(--ease);
+}
+.mp[data-on] .mp-play > span { opacity: 0; transform: scale(.8); }
+.mp[data-on] .mp-play:hover > span { opacity: 1; transform: none; }
+.mp-ctl {
+  position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 26px 10px 9px 12px;
+  background: linear-gradient(to top, rgb(0 0 0 / .62), transparent); pointer-events: none;
+}
+.mp-time { font: 550 11px/1 var(--font-ui); color: #fff; font-variant-numeric: tabular-nums; letter-spacing: .01em; white-space: nowrap; }
+.mp-time i { font-style: normal; font-weight: 450; color: rgb(255 255 255 / .6); }
+.mp-scrub { position: relative; height: 12px; pointer-events: auto; cursor: pointer; touch-action: none; }
+.mp-scrub::before, .mp-scrub > i { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 2px; border-radius: 2px; background: rgb(255 255 255 / .26); transition: height var(--t-fast) var(--ease), top var(--t-fast) var(--ease); }
+.mp-scrub > i { background: #fff; transform-origin: 0 50%; }
+.mp-scrub:hover::before, .mp-scrub:hover > i { top: 4px; height: 4px; }
+.mp-snd { pointer-events: auto; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: rgb(255 255 255 / .82); cursor: pointer; }
+.mp-snd:hover { color: #fff; background: rgb(255 255 255 / .14); }
