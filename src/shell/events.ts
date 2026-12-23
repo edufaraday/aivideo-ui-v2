@@ -26,9 +26,10 @@ export const DOC_ADD = 'aivideo:doc-add';
 export type DocAdd = { id: string; kind: 'video' | 'image' | 'audio'; src: string; poster?: string; name: string; duration?: number; aspect?: Aspect };
 export const addToDoc = (items: DocAdd[]) => window.dispatchEvent(new CustomEvent<DocAdd[]>(DOC_ADD, { detail: items }));
 
-/** Words put into the chat's field from somewhere else (a clip's menu): the field takes them and the keys. */
+/** Words put into the chat's field from somewhere else (a clip's menu, a starting point): the field takes them and
+    the keys. With a thread, only that conversation's field takes them. */
 export const AVA_WRITE = 'aivideo:ava-write';
-export const writeToAva = (text: string) => window.dispatchEvent(new CustomEvent<{ text: string }>(AVA_WRITE, { detail: { text } }));
+export const writeToAva = (text: string, thread?: string) => window.dispatchEvent(new CustomEvent<{ text: string; thread?: string }>(AVA_WRITE, { detail: { text, thread } }));
 
 /** The Media Panel's console is set up from somewhere else (a clip's "Continue this shot"): the panel opens on it. */
 export const PROMPT_SEED = 'aivideo:prompt-seed';

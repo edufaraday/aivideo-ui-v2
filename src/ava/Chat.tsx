@@ -4,11 +4,12 @@
    Outside a project it is a conversation with AVA that needs no project (a Talk): it is made when the first words
    are sent, it is kept, and it can become a project later (screens/talk).
    On a computer it is a face of the side panel (shell/SidePanel.tsx) or a page of its own; on a phone, a sheet. */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type WheelEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type WheelEvent } from 'react';
 import { actions, getState, sel, useAppState } from '@/data/store';
 import type { AvaRef, Person, Place, State } from '@/data/types';
 import { navigate, useLocation } from '@/app/router';
 import { titleFrom } from '@/screens/home/intents';
+import { writeToAva } from '@/shell/events';
 import { avaSend, avaStop, NEW_TALK, readModel, settleOrphans, starters, threadKeyFor, useRunning, type AvaModel } from './engine';
 import { Thread } from './Thread';
 import { Composer } from './Composer';
@@ -16,6 +17,8 @@ import { ArrowDownGlyph } from './glyphs';
 import './ava.css';
 
 const reduced = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+/** where the field stood on a start (from the top of the window), and when that start was left (0 while it shows) */
+let stood: { top: number; left: number } | null = null;
 
 /** The people a message can be for: everyone on the project but you (Claude works through its own door). */
 export function chatPeople(s: State, projectId?: string): Person[] {
@@ -46,7 +49,7 @@ function namedIn(text: string, people: Person[]): { people: Person[]; ava: boole
   return { people: people.filter((x) => has(x.short)), ava: has('AVA') };
 }
 
-export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go = navigate }: {
+export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go = navigate, start }: {
   projectId?: string;
   /** a conversation without a project: its id, or null while nobody has said anything in it yet */
   talkId?: string | null;
@@ -57,6 +60,9 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
   autoFocus?: boolean;
   /** how the chat leaves for another place (a phone closes its sheet first) */
   go?: (to: string) => void;
+  /** what stands where the conversation will be while nothing has been said: it is given the way to say a line,
+      and the way to write one into the field to be finished. Without it, three lines in grey. */
+  start?: (say: (text: string) => void, write: (text: string) => void) => ReactNode;
 }) {
   const s = useAppState();
   const { query } = useLocation();
@@ -70,6 +76,7 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
 
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLElement>(null);
   const busyRef = useRef(busy);
   /** follow new content while the person is at the bottom; stop following once they scroll up */
   const stick = useRef(true);
@@ -114,6 +121,24 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
     ro.observe(el);
     return () => ro.disconnect();
   }, [setFresh]);
+
+  /* Nothing said yet, on a page with a start of its own: the field closes that start, in the middle of the page.
+     With the first line the conversation takes the page and the field goes to the foot. It is carried there, not
+     cut: where it stood is kept while the start shows, and it travels from there to where it stands next. The
+     conversation's page is a new one (it has its own address), so where the field stood is kept outside it. */
+  const starting = !!start && !msgs.length;
+  useLayoutEffect(() => {
+    const el = foot.current;
+    if (!el || !start) return;
+    const top = el.getBoundingClientRect().top;
+    if (starting) { stood = { top, left: 0 }; return; }
+    const from = stood;
+    stood = null;
+    if (!from || (from.left && performance.now() - from.left > 600) || Math.abs(from.top - top) < 12 || reduced()) return;
+    el.animate([{ transform: `translateY(${from.top - top}px)` }, { transform: 'translateY(0)' }], { duration: 460, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+  });
+  // the start was left: only a conversation that follows at once carries the field from it
+  useLayoutEffect(() => () => { if (stood && !stood.left) stood.left = performance.now(); }, []);
 
   const last = msgs[msgs.length - 1];
   const sig = `${thread}|${msgs.length}|${last?.id ?? ''}|${last?.text.length ?? 0}|${last?.steps?.length ?? 0}|${last?.link ? 1 : 0}`;
@@ -165,13 +190,13 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
   }, [thread, t, projectId, setFresh, free, talkId, place, onTalk]);
 
   return (
-    <div className="chat">
+    <div className="chat" data-start={starting || undefined}>
       <div className="av-body">
         <div ref={scroller} className="av-scroll" onScroll={onScroll} onWheel={onWheel} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
           <div ref={content} className="av-content">
             {msgs.length ? (
               <Thread msgs={msgs} thread={thread} projectId={project?.id} busy={busy} studio={studio} names={[...people.map((x) => x.short), sel.me(s).short]} onSend={send} go={go} />
-            ) : (
+            ) : start ? start((text) => send(text), (text) => writeToAva(text, thread)) : (
               <Empty thread={thread} people={people} where={project?.title} onSend={send} />
             )}
           </div>
@@ -182,7 +207,7 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
           </button>
         ) : null}
       </div>
-      <footer className="av-foot">
+      <footer className="av-foot" ref={foot}>
         <Composer
           key={thread}
           thread={thread}

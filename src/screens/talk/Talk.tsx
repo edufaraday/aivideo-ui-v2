@@ -18,6 +18,7 @@ import { Chat } from '@/ava/Chat';
 import { promoteTalk } from '@/ava/engine';
 import { isPhone, side } from '@/shell/side';
 import { ContextRing, TalkPanel, useMemory } from './Panel';
+import { Start } from './Start';
 import './talk.css';
 
 /** A conversation becomes a project, and you are taken to its page with the conversation beside it. */
@@ -133,7 +134,11 @@ export function TalkScreen({ id }: { id: string }) {
         ) : null}
       </header>
       <div className="talk-body" data-mode={mode} data-open={open || undefined}>
-        <Chat talkId={talk?.id ?? null} onTalk={(tid) => navigate(routes.talk(tid), { replace: true })} autoFocus />
+        <Chat
+          talkId={talk?.id ?? null} onTalk={(tid) => navigate(routes.talk(tid), { replace: true })} autoFocus
+          // nothing said yet: the page holds what there is to ask or hand over (a client keeps the three plain lines)
+          start={s.viewer.role === 'studio' ? (say, write) => <Start onSay={say} onWrite={write} /> : undefined}
+        />
         {talk && open && mode !== 'side' ? <div className="tp-veil" onClick={() => fold(false)} aria-hidden="true" /> : null}
         {talk && open ? <TalkPanel key={talk.id} talk={talk} msgs={msgs} memory={memory} onFold={() => fold(false)} /> : null}
       </div>

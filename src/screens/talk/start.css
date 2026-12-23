@@ -1,0 +1,102 @@
+/* The start of a chat (prefix ns-), drawn by Start.tsx where the conversation will be.
+
+   It is built upward from the field, as a conversation is: the field, over it the row of words that chooses an
+   area, over that the starting points of the chosen one. The words and the field never move; the starting points
+   stack above them, one row or two. Its sides line up with the field. No outlines: a starting point is a quiet
+   surface that lifts under the pointer. */
+.ns { container: start / inline-size; flex: 1; display: grid; align-content: end; gap: 12px; width: 100%; max-width: 760px; margin: 0 auto; padding: 20px 14px 10px; }
+
+/* On a computer the field closes the block: the words, the starting points and the field are one thing in the
+   middle of the page. With the first line the conversation takes the page and the field goes to the foot (Chat.tsx
+   carries it there). A window too short for all of it lets the starting points scroll above the field. */
+@media (min-width: 761px) {
+  .talk-body .chat[data-start] { justify-content: center; padding-bottom: 5vh; }
+  .talk-body .chat[data-start] .av-body { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  .talk-body .chat[data-start] .av-scroll { position: static; flex: 0 1 auto; min-height: 0; }
+  .talk-body .chat[data-start] .av-content { min-height: 0; }
+  .talk-body .chat[data-start] .ns { flex: none; padding-top: 4px; padding-bottom: 6px; }
+  .talk-body .chat[data-start] .av-foot { padding-bottom: 4px; }
+}
+
+/* the areas: words, as everywhere else in the product. The last one (what was said before) keeps to the far side. */
+.ns-sets { display: flex; align-items: center; gap: 22px; min-width: 0; padding: 2px 6px 0; overflow-x: auto; scrollbar-width: none; animation: ns-in 420ms var(--ease-out) backwards; }
+.ns-sets::-webkit-scrollbar { display: none; }
+.ns-set { flex: none; padding: 6px 0; border: 0; background: none; color: var(--mute); font: 600 15px/1.2 var(--font-ui); letter-spacing: -.01em; white-space: nowrap; cursor: pointer; transition: color var(--t-fast) var(--ease); }
+.ns-set:hover { color: var(--ink-2); }
+.ns-set[aria-selected="true"] { color: var(--ink); }
+.ns-set:focus-visible { outline: none; color: var(--ink); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1.5px; }
+.ns-set.is-end { margin-left: auto; }
+
+.ns-grid { --row: 142px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--row); align-content: end; gap: 10px; min-height: calc(var(--row) * 2 + 10px); transition: opacity var(--t-med) var(--ease); }
+
+/* a starting point: the thing it is about at the top, the sentence and its fact at the foot */
+.ns-t {
+  position: relative; display: grid; grid-template-rows: 40px minmax(0, 1fr); gap: 10px; min-width: 0; padding: 16px 16px 15px; border: 0; border-radius: 20px;
+  background: var(--surface); color: var(--ink-2); text-align: left; cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease-out);
+  animation: ns-in 460ms var(--ease-out) backwards; animation-delay: calc(60ms + var(--i, 0) * 34ms);
+}
+.ns-t:hover, .ns-t:focus-visible { background: var(--surface-2); color: var(--ink); outline: none; }
+.ns-t:focus-visible { box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+.ns-t:active { transform: scale(.985); transition-duration: 90ms; }
+.ns-b { align-self: end; display: grid; gap: 5px; min-width: 0; }
+.ns-say { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font: 600 15.5px/1.28 var(--font-ui); letter-spacing: -.013em; text-wrap: pretty; }
+.ns-fact { color: var(--mute); font: 500 12.5px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; }
+/* what pressing it does, said by a small sign that shows under the pointer: it is said, it is written into the
+   field, or it opens */
+.ns-go { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgb(255 255 255 / .08); color: var(--ink); opacity: 0; transform: translateY(3px); transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease-out); }
+.ns-t:hover .ns-go, .ns-t:focus-visible .ns-go { opacity: 1; transform: none; }
+
+/* ---------- the thing itself, small ---------- */
+.ns-tok { display: flex; align-items: center; height: 40px; min-width: 0; color: var(--ink-2); }
+.ns-shots { display: flex; gap: 4px; }
+.ns-shot, .ns-pic { position: relative; flex: none; height: 40px; overflow: hidden; background: rgb(255 255 255 / .06); }
+.ns-shot { width: 26px; border-radius: 7px; }
+.ns-pic { width: 40px; border-radius: 11px; }
+.ns-shot img, .ns-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* under the pointer the frames part a little, as if picked up */
+.ns-shot { transition: transform 240ms var(--ease-out); }
+.ns-t:hover .ns-shot:nth-child(1), .ns-t:focus-visible .ns-shot:nth-child(1) { transform: translateX(-1px) rotate(-4deg); }
+.ns-t:hover .ns-shot:nth-child(2), .ns-t:focus-visible .ns-shot:nth-child(2) { transform: translateY(-2px); }
+.ns-t:hover .ns-shot:nth-child(3), .ns-t:focus-visible .ns-shot:nth-child(3) { transform: translateX(1px) rotate(4deg); }
+.ns-bars { flex: none; display: block; fill: currentColor; }
+.ns-cols { display: flex; align-items: flex-start; gap: 4px; height: 34px; }
+.ns-cols > span { display: grid; align-content: start; gap: 3px; width: 13px; min-height: 7px; }
+.ns-cols i { display: block; height: 7px; border-radius: 2.5px; background: currentColor; opacity: .62; }
+.ns-cols > span:empty { height: 7px; border-radius: 2.5px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); }
+.ns-cols .is-done i { opacity: .24; }
+.ns-mark { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgb(255 255 255 / .06); color: var(--ink-2); }
+/* people stand side by side here, whole: at this size an overlap would cut their initials */
+.ns-tok .avs .av { width: 28px; height: 28px; font-size: 10.5px; box-shadow: none; }
+.ns-tok .avs .av + .av { margin-left: 4px; }
+
+/* the person is writing their own line: the starting points step back, and come forward again under the pointer */
+.talk-body:has(.av-ta:not(:placeholder-shown)) .ns-grid { opacity: .32; }
+.talk-body:has(.av-ta:not(:placeholder-shown)) .ns-grid:hover, .talk-body:has(.av-ta:not(:placeholder-shown)) .ns-grid:focus-within { opacity: 1; }
+
+@keyframes ns-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* ---------- less room: two across, then one under another with the thing at the side ---------- */
+@container start (max-width: 640px) {
+  .ns-grid { --row: 146px; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: calc(var(--row) * 3 + 20px); }
+}
+@container start (max-width: 430px) {
+  .ns-sets { gap: 18px; }
+  .ns-grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 8px; min-height: 0; }
+  .ns-t { grid-template-rows: none; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 68px; padding: 12px 14px; border-radius: 18px; }
+  .ns-b { align-self: center; gap: 3px; }
+  .ns-say { -webkit-line-clamp: 2; font-size: 15px; }
+  .ns-go { display: none; }
+  .ns-shot:nth-child(n + 3) { display: none; }
+  .ns-tok .avs .av:nth-child(n + 3) { display: none; }
+}
+@media (max-width: 760px) {
+  /* on a phone the field keeps to the foot, and the start rests on it */
+  .ns { padding: 10px 14px 6px; }
+  .ns-grid { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ns-sets, .ns-t { animation: none; }
+  .ns-t, .ns-go, .ns-grid, .ns-shot { transition: none; }
+  .ns-t:hover .ns-shot, .ns-t:focus-visible .ns-shot { transform: none; }
+}

@@ -503,6 +503,10 @@ async function route(c: Ctx) {
     if (TASK_RE.test(L)) return makeTask(c);
     if (BOARD_RE.test(L) && boardFor(c)) return boardStatus(c);
   }
+  // Two lines can name ads, or a folder of ads, without being about running them: a folder put in order by its
+  // name ("Organize Spring shoot", which AVA itself offers), and concepts drawn from what the best ads share.
+  if (!c.client && /^(?:please |can you |could you |ava,? )*(?:organi[sz]e|tidy(?: up)?|sort out|clean up)\b/.test(L) && getState().libraries.some((l) => l.workspaceId === getState().workspaceId && L.includes(l.name.toLowerCase()))) return organize(c);
+  if (!c.client && /\bconcepts?\b/.test(L) && BEST_ADS_RE.test(L)) return adsInsight(c);
   // ads: a campaign is prepared, reviewed, launched, read and changed from a conversation (ads/plans.ts)
   if (!c.client && !projectOfThread(c.run.thread) && await adsPlan({ thread: c.run.thread, text: c.text, lower: L, talk: c.talk, place: c.place, refs: c.refs }, adsKit(c))) return;
   if (/\b(organi[sz]e|tidy|sort out|clean up|structure)\b/.test(L) && /\b(library|folders?|uploads?|uploaded|assets?|files?|footage|everything|this|here|there)\b/.test(L)) return organize(c);
@@ -1742,6 +1746,9 @@ export function promoteTalk(id: string): string | null {
   if (pid) actions.avaPush(pid, { role: 'ava', text: `This conversation is now a project. ${d ? 'The brief I drafted is' : 'What you asked for is'} on its page, and the Canvas and the Editor are ready when you are.`, link: { label: 'Open the Doc', to: routes.doc(pid) } });
   return pid;
 }
+
+/** the one line that starts ads from where the person is, or nothing when ads cannot be started from there */
+export const adLine = (s: State, place?: Place): string | null => adStarter(s, place);
 
 /** what a conversation offers before anything is said, by where it is asked */
 export function freeStarters(s: State, place?: Place): string[] {

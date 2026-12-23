@@ -73,14 +73,15 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
   // words handed over from somewhere else (a clip's menu in the Editor): they are written here, ready to go on
   useEffect(() => {
     const on = (e: Event) => {
-      const t = (e as CustomEvent<{ text: string }>).detail?.text;
-      if (typeof t !== 'string') return;
+      const d = (e as CustomEvent<{ text: string; thread?: string }>).detail;
+      const t = d?.text;
+      if (typeof t !== 'string' || (d.thread && d.thread !== thread)) return;
       setText(t);
       requestAnimationFrame(() => { const el = ta.current; if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(t.length, t.length); } });
     };
     window.addEventListener(AVA_WRITE, on);
     return () => window.removeEventListener(AVA_WRITE, on);
-  }, []);
+  }, [thread]);
 
   // grow with the text, up to about seven lines
   useLayoutEffect(() => {
