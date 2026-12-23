@@ -12,7 +12,8 @@
 .talk-make { flex: none; gap: 8px; }
 .talk-make .navic { margin-left: -2px; }
 
-.talk-body { flex: 1; min-height: 0; }
+.talk-body { position: relative; flex: 1; min-height: 0; display: flex; }
+.talk-body > .chat { flex: 1 1 0; min-width: 0; height: auto; }
 /* the conversation keeps a reading width, and the field under it the same */
 .talk-body .av-thread, .talk-body .chat-empty, .talk-body .av-foot { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
 .talk-body .av-thread { gap: 16px; padding-top: 34px; padding-bottom: 44px; }

@@ -2,6 +2,7 @@
    the moment the seed is built, so "2m ago" stays true. */
 import type { Activity, AvaMessage, AvaStepKind, Board, ClaudeSession, Direction, Doc, DocBlock, DocMedia, Folder, Format, Generation, HomeSetup, Library, LibraryItem, Note, Person, Project, State, Talk, TaskPlace, Timeline, Version, Widget, Workspace } from './types';
 
+import { longTalk } from './seedTalk';
 const M = '/media';
 /** The shape of the saved demo. The seed and the store read the same number, so a saved demo is either
     current or replaced by a fresh one; bump it when the seed changes in a way saved demos should pick up. */
@@ -932,6 +933,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
       heard('am_c8b', 6 * D - 1, 'Sample numbers: deliveries are not counted for real in this prototype.', { suggestions: ['Add videos delivered per day to my Home', 'What needs me today?'] }),
     ],
   };
+  { const long = longTalk(ago); talks.unshift(long.talk); avaTalks[long.talk.id] = long.msgs; } // the conversation that ran for weeks (seedTalk.ts)
 
   /* Home, each person's own: the widgets they chose. Everyone starts with what the studio delivered next to what
      came back as comments, and the production board. */

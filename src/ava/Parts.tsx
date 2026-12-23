@@ -179,9 +179,9 @@ function Sheet({ p }: { p: Extract<AvaPart, { k: 'frames' }> }) {
       if (!g) return;
       out.push({ key: id, g, ready: g.status === 'ready', ref: { k: 'media', id: g.id, name: g.prompt, kind: g.kind, src: g.src, poster: g.poster, aspect: g.aspect, duration: g.duration } });
     });
-    (p.srcs ?? []).forEach((src, i) => out.push({ key: `${i}:${src}`, ready: true, ref: { k: 'media', name: nameOf(src), kind: 'image', src } }));
+    (p.srcs ?? []).forEach((src, i) => out.push({ key: `${i}:${src}`, ready: true, ref: mediaOf(src, p.names?.[i]) }));
     return out;
-  }, [p.gens, p.srcs, s.generations]);
+  }, [p.gens, p.srcs, p.names, s.generations]);
   if (!shots.length) return null;
   const ready = shots.filter((x) => x.ready);
   // one shape for the whole sheet, so it reads as a sheet: the shape of the footage, and a square for pictures
@@ -211,6 +211,12 @@ function Sheet({ p }: { p: Extract<AvaPart, { k: 'frames' }> }) {
   );
 }
 
+/** something made that is kept by its address: a clip plays (its picture lies beside it), anything else is a picture */
+export function mediaOf(src: string, name?: string): AvaRef & { k: 'media' } {
+  const clip = /\.(mp4|webm|mov)$/i.test(src);
+  const poster = clip ? src.replace('/video/', '/poster/').replace(/\.(mp4|webm|mov)$/i, '.jpg') : undefined;
+  return { k: 'media', name: name ?? nameOf(src), kind: clip ? 'video' : 'image', src, poster, aspect: clip ? (src.includes('/wide/') ? '16:9' : '9:16') : undefined };
+}
 const nameOf = (src: string) => (src.split('/').pop() ?? src).replace(/\.[a-z0-9]+$/i, '').replace(/^prop_/, '').replace(/[_-]+/g, ' ').replace(/\s\d+$/, '').trim() || 'Picture';
 
 /** Put one of AVA's shots on the timeline at the playhead (the Editor listens; it opens first when it is elsewhere). */
