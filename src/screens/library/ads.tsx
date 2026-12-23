@@ -4,19 +4,16 @@
    nothing else on the page changes. One pill in the folder's own line of facts (day, money spent, a dot when a
    decision is waiting) opens the campaign's conversation beside the folder. Each creative carries what one result
    costs and how it is doing, in the corner where a render carries its mark. */
-import { sel, useAppState } from '@/data/store';
-import type { Library, LibraryItem } from '@/data/types';
+import { sel, useAppState, useSel } from '@/data/store';
+import type { Campaign, Library, LibraryItem, State } from '@/data/types';
 import { IntegrationMark } from '@/ui/IntegrationMark';
 import { VERDICT, campaignOf, dayText, propose, stateOf, totalOf, usd, usd2, winnerOf } from '@/data/ads';
 import { standingOfItem } from '@/data/adsActions';
 import { isPhone, openChat, side } from '@/shell/side';
 import { navigate, routes } from '@/app/router';
 
-/** where the folder's campaign stands; pressing it brings the conversation that runs it */
-export function CampaignPill({ lib }: { lib: Library }) {
-  const s = useAppState();
-  const c = campaignOf(s, lib.id);
-  if (!c) return null;
+/** where a folder's campaign stands, in a few words, and whether something waits for the person */
+function lineOf(s: State, c: Campaign): { text: string; waiting: boolean } {
   const st = stateOf(c);
   const t = totalOf(c);
   const win = st === 'ended' ? winnerOf(s, c) : undefined;
@@ -26,7 +23,19 @@ export function CampaignPill({ lib }: { lib: Library }) {
         : st === 'paused' ? `Paused · ${usd(t.spend)} spent`
           : st === 'ended' ? (win ? `Test over · ${win.name} won` : 'Test over')
             : `${dayText(c)} · ${usd(t.spend)} spent`;
-  const waiting = st === 'draft' || st === 'round' || (st === 'live' && !c.auto && !!propose(s, c).p);
+  return { text, waiting: st === 'draft' || st === 'round' || (st === 'live' && !c.auto && !!propose(s, c).p) };
+}
+/** the same line for the folder's card in the Library, where it stands in place of the count of files */
+export function useCampaignLine(libId: string): { text: string; waiting: boolean } | null {
+  return useSel((s) => { const c = campaignOf(s, libId); return c ? lineOf(s, c) : null; }, [libId]);
+}
+
+/** where the folder's campaign stands; pressing it brings the conversation that runs it */
+export function CampaignPill({ lib }: { lib: Library }) {
+  const s = useAppState();
+  const c = campaignOf(s, lib.id);
+  if (!c) return null;
+  const { text, waiting } = lineOf(s, c);
   const open = () => {
     // the conversation that runs it, when it is this person's; otherwise a new one, which starts from the folder
     const found = c.talkId ? sel.talk(s, c.talkId) : undefined;

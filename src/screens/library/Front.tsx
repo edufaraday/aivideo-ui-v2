@@ -26,6 +26,8 @@ import { oneWord } from './Create';
 import { carryFolder, isInside, moveThings, nestFolder, PickBar, sectionFolder, useCarry, useOver, usePicked, usePicking, zone } from './dnd';
 import { fileUnplaced, unplaced } from './model';
 import { AddRenderDialog } from './AddRender';
+import { useCampaignLine } from './ads';
+import { IntegrationMark } from '@/ui/IntegrationMark';
 import { Bars, bringFiles, FolderActions, ItemPanel, keepFiles, MakeSheet, NewMenu, NewTile, PeekSheet, SPACE, startMaking, ThingGrid, type Making } from './parts';
 import { deepItems, everyFolderIn, faceOf, foldersIn, holds, peekOf, rememberScope, SHELVES, spaceKey, thingsIn, useScope, type Scope } from './space';
 import { InlineTitle } from './bits';
@@ -360,6 +362,8 @@ export function FolderCard({ lib, items, team, onFiles, menu }: { lib: Library; 
   const over = useOver()?.key === key;
   const carry = useCarry();
   const follows = (lib.syncProjectIds ?? []).length > 0;
+  // a folder that runs as a campaign says where the campaign stands
+  const ad = useCampaignLine(lib.id);
   // a folder takes files, things and other folders dropped on it, and is itself picked up and put somewhere else
   const hands = onFiles ? {
     ...zone(key, {
@@ -388,8 +392,9 @@ export function FolderCard({ lib, items, team, onFiles, menu }: { lib: Library; 
       </span>
       <span className="lf-folder-front">
         <b className="ellipsis">{lib.name}</b>
-        <span className="lf-folder-m ellipsis">{over ? 'Drop to put it here' : items.length ? holds(items, 2) : 'Empty'}</span>
-        {follows ? <span className="lf-folder-by" title="New renders of a project arrive here by themselves"><Icon name="link" size={13} /></span>
+        <span className="lf-folder-m ellipsis">{over ? 'Drop to put it here' : ad ? ad.text : items.length ? holds(items, 2) : 'Empty'}</span>
+        {ad ? <span className="lf-folder-by" title={ad.waiting ? 'Runs as ads on Meta. Something is waiting for you.' : 'Runs as ads on Meta'}><IntegrationMark id="meta" size={14} />{ad.waiting ? <i className="lf-ads-dot" /> : null}</span>
+          : follows ? <span className="lf-folder-by" title="New renders of a project arrive here by themselves"><Icon name="link" size={13} /></span>
           : team ? null : <span className="lf-folder-by"><Icon name="lock" size={13} /></span>}
       </span>
     </Link>
