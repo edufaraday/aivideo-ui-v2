@@ -1,5 +1,6 @@
 /* What the Library's front page and a folder share (prefix lf-): a grid of things, the panel a thing opens in, the
    sheet a new thing is made in, the four things a folder is filled with, and the words Personal and Team. */
+import { VoiceMaker } from './VoiceMaker';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Library, LibraryItem, LibraryKind } from '@/data/types';
 import { actions, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
@@ -224,10 +225,19 @@ export const startMaking = (kind: LibraryKind, libId: string, secId?: string): M
 
 /** One sheet for every kind, over the page. Where the thing will live is said on the sheet, and can be changed
     there: a folder of the team's, or one of your own. */
-export function MakeSheet({ making, onChange, onDone }: {
+export function MakeSheet(props: {
   making: Making;
   onChange: (m: Making | null) => void;
   /** the new thing's id, and where it went */
+  onDone: (id: string, libId: string) => void;
+}) {
+  // a voice is made its own way: cloned from a sound, or generated from a description
+  if (props.making.draft.kind === 'voice') return <VoiceMaker libId={props.making.libId} secId={props.making.secId} onClose={() => props.onChange(null)} onDone={props.onDone} />;
+  return <MakeSheetAny {...props} />;
+}
+function MakeSheetAny({ making, onChange, onDone }: {
+  making: Making;
+  onChange: (m: Making | null) => void;
   onDone: (id: string, libId: string) => void;
 }) {
   const s = useAppState();

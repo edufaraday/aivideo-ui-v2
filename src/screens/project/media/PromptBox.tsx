@@ -1,9 +1,9 @@
-/* The console at the foot of the media panel: what the shot starts on, what it follows and what it ends on, the
-   prompt, what to make and with which model, its settings in one line, an honest credit estimate and the pink send
-   (the panel's one primary action). Results land in the grid right above.
-   Three slots carry every kind of reference the models take: First frame, References (pictures, clips and sound, by
-   what is put in) and Last frame. A clip put in First frame is continued. The slots and the settings follow the
-   model (console.ts), so nothing is offered that the model would ignore.
+/* The console at the foot of the media panel, on the plan of the product's own: one row of small square slots, the
+   prompt, then one row of controls (what to make, the model, settings, how many takes, an honest credit estimate and
+   the pink send, the panel's one primary action). Results land in the grid right above.
+   A slot is named by its drawing and its tooltip, never by words: first frame, last frame, images, videos, audio and
+   a clip to extend. Filled, it shows what is in it. The row follows the model (console.ts): a slot the model has no
+   use for is not there, and a clip to extend stands alone, as in the catalog.
    "@" reaches the Library from inside the sentence: a character to cast, a product to place, a style to apply
    become references the take follows (the name stays in the words); a voice becomes the voice that reads the line. */
 import {
@@ -19,8 +19,8 @@ import { CON_KINDS, conKindMeta, genKindOf, joinRefs, modelLabel, MODELS, surpri
 import { isAssetDrag, readDrag, stillOf, type AssetRef, type DrawerAsset } from './assets';
 import { AtMenu, atKey, atQuery, type AtOption, type AtState } from '@/ui/AtMenu';
 import { libraryAt } from '@/screens/library/at';
-import { AddRefIcon, CreditsIcon, FirstFrameIcon, LastFrameIcon } from './icons';
-import { capsOf, creditsFor, EXPANSIONS, followsLine, IMAGE_REFS, lengthFor, MAX_TAKES, resFor, shapeFor, SHAPE_WORD, type Expansion, type RefType } from './console';
+import { AudioRefIcon, CreditsIcon, ExtendIcon, FirstFrameIcon, ImageRefIcon, LastFrameIcon, SlidersIcon, VideoRefIcon } from './icons';
+import { capsOf, creditsFor, EXPANSIONS, IMAGE_REFS, lengthFor, MAX_TAKES, resFor, shapeFor, SHAPE_WORD, type Expansion, type RefType } from './console';
 import { MiniLibrary, Wave } from './MiniLibrary';
 import { LS, type PromptApi, type PromptPrefill, type PromptRef } from './shared';
 
@@ -42,11 +42,17 @@ function loadSaved(): Saved {
 }
 
 const PLACEHOLDER: Record<ConKind, string> = {
-  video: 'Describe a shot… @ for the Library',
-  image: 'Describe an image… @ for the Library',
+  video: 'Describe your video idea…',
+  image: 'Describe your image…',
   voice: 'Type the line to read…',
 };
-type SlotId = 'first' | 'refs' | 'last';
+type SlotId = 'first' | 'last' | RefType | 'extend';
+const REF_SLOT: Record<RefType, { name: string; icon: ReactNode }> = {
+  image: { name: 'Images', icon: <ImageRefIcon /> },
+  video: { name: 'Videos', icon: <VideoRefIcon /> },
+  audio: { name: 'Audio', icon: <AudioRefIcon /> },
+};
+const isRefSlot = (x: unknown): x is RefType => x === 'image' || x === 'video' || x === 'audio';
 type Sheet = SlotId | 'settings' | null;
 const typeOf = (r: PromptRef): RefType => r.type ?? 'image';
 const TYPE_WORD: Record<RefType, [string, string]> = { image: ['picture', 'pictures'], video: ['clip', 'clips'], audio: ['sound', 'sounds'] };
@@ -75,6 +81,8 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
   const [first, setFirst] = useState<PromptRef | null>(null);
   const [last, setLast] = useState<PromptRef | null>(null);
   const [refs, setRefs] = useState<PromptRef[]>([]);
+  /* a clip to extend: it stands alone */
+  const [ext, setExt] = useState<PromptRef | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [at, setAt] = useState<AtState | null>(null);
   const [over, setOver] = useState<SlotId | 'box' | null>(null);
@@ -96,8 +104,7 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
   const length = caps ? lengthFor(caps, len) : 0;
   const quality = caps ? resFor(caps, res) : '';
   const shape: Aspect = caps ? shapeFor(caps, aspect) : '1:1';
-  /* a clip in First frame is continued, where the model can; that stands alone */
-  const extending = !!caps?.extend && first?.type === 'video';
+  const extending = !!caps?.extend && !!ext;
   const limit: Record<RefType, number> & { all: number } = caps ? caps.refs : kind === 'image' ? { image: IMAGE_REFS, video: 0, audio: 0, all: IMAGE_REFS } : { image: 0, video: 0, audio: 0, all: 0 };
   const refTypes = (['image', 'video', 'audio'] as RefType[]).filter((t) => limit[t] > 0);
   /* the references this model follows, of the ones put in */
@@ -141,7 +148,13 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
       if (x.kind) setKind(x.kind);
       if (x.model) setModels((m) => ({ ...m, [k]: x.model! }));
       if (x.prompt !== undefined) setPrompt(x.prompt);
-      if (x.first) { setFirst(x.first); setSheet(null); }
+      if (x.first) {
+        // a clip is continued where the model can; elsewhere its still is the frame the shot starts on
+        const c = k === 'video' ? capsOf(x.model ?? models.video) : null;
+        if (x.first.type === 'video' && c?.extend) setExt(x.first);
+        else setFirst(x.first.type === 'video' ? { ...x.first, type: 'image', name: `${x.first.name}, frame` } : x.first);
+        setSheet(null);
+      }
       focusEnd();
     },
     focus: focusEnd,
@@ -210,7 +223,8 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
     if (!model) { toast('Add a voice to the Library first.'); return; }
     const gk = genKindOf(kind);
     const names = caps ? [
-      ...(extending && first ? [`Continues ${first.name}`] : first ? [`First frame ${first.name}`] : []),
+      ...(extending && ext ? [`Continues ${ext.name}`] : []),
+      ...(!extending && first ? [`First frame ${first.name}`] : []),
       ...(!extending && last ? [`Last frame ${last.name}`] : []),
       ...sent.map((r) => r.name),
     ] : sent.map((r) => r.name);
@@ -254,12 +268,16 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
 
   /* ---------- putting things in the slots ---------- */
   const refOf = (a: AssetRef & { label?: string }): PromptRef => ({ id: a.id, name: a.label ?? a.name, thumb: stillOf(a), type: a.kind });
-  /** a frame is a picture; a clip in First frame is continued where the model can, else its still is the frame */
+  /** a frame is a picture; of a clip, its still */
   const setFrame = (which: 'first' | 'last', r: PromptRef): boolean => {
     const t = typeOf(r);
-    if (t === 'audio' || (t === 'video' && !(which === 'first' && caps?.extend) && !r.thumb)) { toast('A frame is a picture'); return false; }
-    if (which === 'first') setFirst(t === 'video' && !caps?.extend ? { ...r, type: 'image', name: `${r.name}, frame` } : r);
-    else setLast(t === 'video' ? { ...r, type: 'image', name: `${r.name}, frame` } : r);
+    if (t === 'audio' || (t === 'video' && !r.thumb)) { toast('A frame is a picture'); return false; }
+    (which === 'first' ? setFirst : setLast)(t === 'video' ? { ...r, type: 'image', name: `${r.name}, frame` } : r);
+    return true;
+  };
+  const setExtend = (r: PromptRef): boolean => {
+    if (typeOf(r) !== 'video') { toast('Only a clip can be extended'); return false; }
+    setExt(r);
     return true;
   };
   const slotAt = (e: DragEvent<HTMLElement>): SlotId | null => ((e.target as HTMLElement).closest<HTMLElement>('[data-slot]')?.dataset.slot as SlotId | undefined) ?? null;
@@ -277,56 +295,59 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
     if (!a || !canRef) return;
     e.preventDefault();
     const r = refOf(a);
-    if (slot === 'first' || slot === 'last') { if (caps) setFrame(slot, r); } else addRefs([r]);
+    if (slot === 'first' || slot === 'last') { if (caps) setFrame(slot, r); } else if (slot === 'extend') setExtend(r); else addRefs([r]);
     focusEnd();
   };
 
   const surpriseMe = () => { setPrompt(surprise(getState(), p, kind, prompt)); focusEnd(); };
 
   /* ---------- the slots ---------- */
-  const noRefs = !!caps && limit.all === 0;
-  const refsTip = extending ? 'A continued clip takes nothing else' : noRefs ? `${short} takes frames only` : caps ? followsLine(caps) : `Up to ${IMAGE_REFS} pictures`;
-  const frameTip = (which: 'first' | 'last') => (which === 'last' && extending ? 'A continued clip takes nothing else'
-    : (which === 'first' ? first : last) ? (which === 'first' ? first : last)!.name
-      : which === 'first' ? (caps?.extend ? 'The picture the shot starts on, or a clip to continue' : 'The picture the shot starts on') : 'The picture the shot ends on');
-  const slots: ReactNode = canRef ? (
-    <div className={`md-slots${caps ? '' : ' is-one'}${over ? ' is-drop' : ''}`}>
-      {caps ? (
-        <Slot
-          id="first" open={sheet === 'first'} over={over === 'first'} tip={frameTip('first')}
-          label={extending ? 'Continue' : 'First frame'} icon={<FirstFrameIcon size={17} />}
-          thumb={first ? thumbOf(first) : null}
-          onOpen={(el) => open('first', el)}
-          onClear={first ? () => setFirst(null) : undefined} clearLabel={extending ? 'Stop continuing this clip' : 'Remove the first frame'}
-        />
-      ) : null}
+  const of = (t: RefType) => refs.filter((r) => typeOf(r) === t);
+  const alone = 'Extending a clip takes nothing else';
+  const frame = (which: 'first' | 'last') => {
+    const cur = which === 'first' ? first : last;
+    return (
       <Slot
-        id="refs" open={sheet === 'refs'} over={over === 'refs' || over === 'box'} off={extending || noRefs} tip={refsTip}
-        label="References" icon={<AddRefIcon size={17} />}
-        thumb={refs.length ? (
-          <span className="md-stack" aria-hidden="true">
-            {refs.slice(0, 3).map((r, i) => <span key={r.id} className={`md-stack-i${limit[typeOf(r)] > 0 ? '' : ' is-off'}`} style={{ '--i': i } as CSSProperties}>{thumbOf(r)}</span>)}
-          </span>
-        ) : null}
-        count={refs.length && limit.all > 0 && !extending ? `${sent.length}/${limit.all}` : undefined}
-        hideLabel={refs.length > 0}
-        onOpen={(el) => open('refs', el)}
-        onClear={refs.length ? () => setRefs([]) : undefined} clearLabel="Remove every reference"
+        key={which} id={which} open={sheet === which} over={over === which} off={extending}
+        name={which === 'first' ? 'First frame' : 'Last frame'}
+        tip={extending ? alone : cur ? cur.name : which === 'first' ? 'First frame' : 'Last frame'}
+        icon={which === 'first' ? <FirstFrameIcon /> : <LastFrameIcon />}
+        thumbs={cur ? [cur] : []}
+        onOpen={(el) => open(which, el)}
+        onClear={cur ? () => (which === 'first' ? setFirst : setLast)(null) : undefined}
       />
-      {caps ? (
+    );
+  };
+  const slots: ReactNode = canRef ? (
+    <div className={`md-slots${over ? ' is-drop' : ''}`}>
+      {caps?.first ? frame('first') : null}
+      {caps?.last ? frame('last') : null}
+      {refTypes.map((t) => {
+        const xs = of(t);
+        return (
+          <Slot
+            key={t} id={t} open={sheet === t} over={over === t} off={extending}
+            name={REF_SLOT[t].name} icon={REF_SLOT[t].icon}
+            tip={extending ? alone : `${REF_SLOT[t].name} · up to ${limit[t]}`}
+            thumbs={xs} count={`${xs.length}/${limit[t]}`}
+            onOpen={(el) => open(t, el)}
+            onClear={xs.length ? () => setRefs(refs.filter((r) => typeOf(r) !== t)) : undefined}
+          />
+        );
+      })}
+      {caps?.extend ? (
         <Slot
-          id="last" open={sheet === 'last'} over={over === 'last'} off={extending} tip={frameTip('last')}
-          label="Last frame" icon={<LastFrameIcon size={17} />}
-          thumb={last ? thumbOf(last) : null}
-          onOpen={(el) => open('last', el)}
-          onClear={last ? () => setLast(null) : undefined} clearLabel="Remove the last frame"
+          id="extend" open={sheet === 'extend'} over={over === 'extend'}
+          name="Extend video" tip={ext ? `Extending ${ext.name}` : 'Extend video'} icon={<ExtendIcon />}
+          thumbs={ext ? [ext] : []}
+          onOpen={(el) => open('extend', el)}
+          onClear={ext ? () => setExt(null) : undefined}
         />
       ) : null}
     </div>
   ) : null;
 
-  const summary = kind === 'video' ? `${shape} · ${length} s` : kind === 'image' ? 'Square' : '';
-  const settingsLabel = [kind === 'video' ? `${SHAPE_WORD[shape]} ${shape}` : '', kind === 'video' ? `${length} seconds` : '', kind === 'video' ? quality : '', `${count} ${count === 1 ? 'take' : 'takes'}`].filter(Boolean).join(', ');
+  const settingsLabel = caps ? [`${SHAPE_WORD[shape]} ${shape}`, `${length} s`, quality].join(' · ') : '';
 
   return (
     <form
@@ -341,20 +362,25 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
     >
       {slots}
 
-      {sheet === 'refs' || sheet === 'first' || sheet === 'last' ? (
+      {sheet && sheet !== 'settings' ? (
         <MiniLibrary
           key={sheet}
           project={p}
           assets={assets}
           folders={folders}
           folderOf={folderOf}
-          types={sheet === 'refs' ? refTypes : sheet === 'first' && caps?.extend ? ['image', 'video'] : ['image']}
-          picked={sheet === 'refs' ? refs.map((r) => r.id) : sheet === 'first' ? (first ? [first.id] : []) : last ? [last.id] : []}
-          tray={sheet === 'refs' ? refs : undefined}
-          multi={sheet === 'refs' ? { n: refs.length, max: limit.all } : undefined}
-          label={sheet === 'refs' ? 'References' : sheet === 'first' ? 'First frame' : 'Last frame'}
+          types={isRefSlot(sheet) ? [sheet] : sheet === 'extend' ? ['video'] : ['image']}
+          picked={isRefSlot(sheet) ? of(sheet).map((r) => r.id) : sheet === 'extend' ? (ext ? [ext.id] : []) : sheet === 'first' ? (first ? [first.id] : []) : last ? [last.id] : []}
+          tray={isRefSlot(sheet) ? of(sheet) : undefined}
+          multi={isRefSlot(sheet) ? { n: of(sheet).length, max: limit[sheet] } : undefined}
+          label={isRefSlot(sheet) ? REF_SLOT[sheet].name : sheet === 'extend' ? 'Extend video' : sheet === 'first' ? 'First frame' : 'Last frame'}
           onPick={(r) => {
-            if (sheet === 'refs') { toggleRef(r); return; }
+            if (isRefSlot(sheet)) { toggleRef(r); return; }
+            if (sheet === 'extend') {
+              if (ext?.id === r.id) { setExt(null); return; }
+              if (setExtend(r)) { setSheet(null); focusEnd(); }
+              return;
+            }
             const cur = sheet === 'first' ? first : last;
             if (cur?.id === r.id) { (sheet === 'first' ? setFirst : setLast)(null); return; }
             if (setFrame(sheet, r)) { setSheet(null); focusEnd(); }
@@ -402,14 +428,6 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
               <Segmented size="sm" label="Prompt expansion" value={expansion} onChange={setExpansion} options={EXPANSIONS} />
             </div>
           ) : null}
-          <div className="md-set-r">
-            <span className="md-set-l">Takes</span>
-            <span className="md-step" role="group" aria-label="Takes">
-              <button type="button" className="ib sm" onClick={() => setCount((n) => Math.max(1, n - 1))} disabled={count <= 1} aria-label="One take fewer"><Icon name="minus" size={14} /></button>
-              <output className="mono" aria-live="polite">{count}</output>
-              <button type="button" className="ib sm" onClick={() => setCount((n) => Math.min(MAX_TAKES, n + 1))} disabled={count >= MAX_TAKES} aria-label="One take more"><Icon name="plus" size={14} /></button>
-            </span>
-          </div>
         </div>
       ) : null}
 
@@ -435,8 +453,8 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
           placement="top"
           items={[{ header: 'Make' }, ...CON_KINDS.map((k) => ({ label: k.label, icon: k.icon, checked: k.value === kind, onSelect: () => { setKind(k.value); focusEnd(); } }))]}
           trigger={(t) => (
-            <button type="button" className="md-ctl" {...t} aria-label={`Make: ${meta.label}`} title={`Make: ${meta.label}`}>
-              <Icon name={meta.icon} size={16} /><span className="md-ctl-l md-ctl-kind">{meta.label}</span>
+            <button type="button" className="md-ctl md-ctl-kind" {...t} aria-label={`Make: ${meta.label}`} title={meta.label}>
+              <Icon name={meta.icon} size={17} /><Icon name="chevronDown" size={12} />
             </button>
           )}
         />
@@ -452,17 +470,22 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
             })),
           ] : [{ header: 'No voices in the Library yet' }]}
           trigger={(t) => (
-            <button type="button" className="md-ctl md-ctl-model" {...t} aria-label={`Model: ${model ? short : 'none'}`} title={model ? short : 'No model'}>
+            <button type="button" className="md-ctl md-ctl-model" {...t} aria-label={`Model: ${model ? short : 'none'}`} title={kind === 'voice' ? 'Voice' : 'Model'}>
               <span className="ellipsis">{model ? short.replace(/^Voice · /, '') : 'No voices'}</span>
-              <Icon name="chevronDown" size={13} />
+              <Icon name="chevronDown" size={12} />
             </button>
           )}
         />
-        <button type="button" className="md-ctl md-ctl-set" aria-haspopup="dialog" aria-expanded={sheet === 'settings'} aria-label={`Settings: ${settingsLabel}`} title="Settings" onClick={(e) => open('settings', e.currentTarget)}>
-          {kind === 'video' ? <ShapeGlyph a={shape} /> : null}
-          {summary ? <span className="md-ctl-l">{summary}</span> : null}
-          {!summary ? <span className="md-ctl-l">{count} {count === 1 ? 'take' : 'takes'}</span> : count > 1 ? <span className="md-ctl-l md-ctl-x">×{count}</span> : null}
-        </button>
+        {caps ? (
+          <button type="button" className="md-ctl md-ctl-set" aria-haspopup="dialog" aria-expanded={sheet === 'settings'} aria-label={`Settings: ${settingsLabel}`} data-tip={settingsLabel} onClick={(e) => open('settings', e.currentTarget)}>
+            <SlidersIcon size={17} />
+          </button>
+        ) : null}
+        <span className="md-step" role="group" aria-label="Takes">
+          <button type="button" className="md-step-b" onClick={() => setCount((n) => Math.max(1, n - 1))} disabled={count <= 1} aria-label="One take fewer" title="Fewer"><Icon name="minus" size={13} /></button>
+          <output className="mono" aria-live="polite" aria-label={`${count} ${count === 1 ? 'take' : 'takes'}`}>{count}</output>
+          <button type="button" className="md-step-b" onClick={() => setCount((n) => Math.min(MAX_TAKES, n + 1))} disabled={count >= MAX_TAKES} aria-label="One take more" title="More"><Icon name="plus" size={13} /></button>
+        </span>
         <span className="spacer" />
         <span className="md-cr" title={`About ${credits} credits for ${count} ${noun}`} aria-label={`About ${credits} credits`}>
           <CreditsIcon /><span className="mono">{credits}</span>
@@ -484,21 +507,22 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
 
 const thumbOf = (r: PromptRef): ReactNode => (r.thumb ? <img src={r.thumb} alt="" loading="lazy" decoding="async" draggable={false} /> : typeOf(r) === 'audio' ? <Wave seed={r.id} n={7} /> : <Icon name={typeOf(r) === 'video' ? 'film' : 'image'} size={13} />);
 
-/** One place a reference goes. Empty it says what it is for; filled it shows what is in it; pressed it opens the
-    small Library on what it takes. Something dragged over the console can be let go on it. */
-function Slot({ id, label, icon, thumb, count, hideLabel, open, over, off, tip, onOpen, onClear, clearLabel }: {
-  id: SlotId; label: string; icon: ReactNode; thumb: ReactNode; count?: string; hideLabel?: boolean;
+/** One place a reference goes: a small square named by its drawing and its tooltip. Filled, it shows what is in it
+    (several stand as a small stack); pressed, it opens the small Library on what it takes; something carried over
+    the console can be let go on it. */
+function Slot({ id, name, icon, thumbs, count, open, over, off, tip, onOpen, onClear }: {
+  id: SlotId; name: string; icon: ReactNode; thumbs: PromptRef[]; count?: string;
   open: boolean; over: boolean; off?: boolean; tip: string;
-  onOpen: (el: HTMLElement) => void; onClear?: () => void; clearLabel: string;
+  onOpen: (el: HTMLElement) => void; onClear?: () => void;
 }) {
+  const full = thumbs.length > 0;
   return (
-    <div className={`md-slot${thumb ? ' is-full' : ''}${over && !off ? ' is-over' : ''}${off ? ' is-off' : ''}`} data-slot={id}>
-      <button type="button" className="md-slot-b" aria-haspopup="dialog" aria-expanded={open} aria-disabled={off || undefined} aria-label={`${label}${count ? `, ${count}` : ''}`} data-tip={tip} onClick={(e) => { if (!off) onOpen(e.currentTarget); }}>
-        {thumb ? (id === 'refs' ? thumb : <span className="md-slot-th">{thumb}</span>) : icon}
-        {hideLabel ? null : <span className="md-slot-l ellipsis">{label}</span>}
-        {count ? <span className="md-slot-n mono">{count}</span> : null}
+    <div className={`md-slot${full ? ' is-full' : ''}${thumbs.length > 1 ? ' is-many' : ''}${over && !off ? ' is-over' : ''}${off ? ' is-off' : ''}`} data-slot={id}>
+      <button type="button" className="md-slot-b" aria-haspopup="dialog" aria-expanded={open} aria-disabled={off || undefined} aria-label={`${name}${count ? `, ${count}` : full ? `, ${thumbs[0].name}` : ''}`} data-tip={tip} onClick={(e) => { if (!off) onOpen(e.currentTarget); }}>
+        {full ? <span className="md-slot-th">{thumbOf(thumbs[thumbs.length - 1])}</span> : icon}
+        {count ? <span className="md-slot-n mono" aria-hidden="true">{count}</span> : null}
       </button>
-      {onClear && !off ? <button type="button" className="md-slot-x" onClick={onClear} aria-label={clearLabel} title={clearLabel}><Icon name="close" size={11} /></button> : null}
+      {onClear && !off ? <button type="button" className="md-slot-x" onClick={onClear} aria-label={`Clear ${name.toLowerCase()}`} title="Clear"><Icon name="close" size={10} /></button> : null}
     </div>
   );
 }

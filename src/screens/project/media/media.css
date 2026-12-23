@@ -308,44 +308,40 @@
 }
 .md-pb:focus-within { box-shadow: inset 0 0 0 1px var(--line-2); }
 .md-pb.drop { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); }
-/* The three slots: what the shot starts on, what it follows, what it ends on. One row, the middle one a little
-   wider. Empty, a slot says what it is for; filled, it shows what is in it. */
-.md-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; min-width: 0; }
-.md-slots.is-one { grid-template-columns: minmax(0, max-content); }
-.md-slot { position: relative; min-width: 0; }
+/* The slots: one row of small squares, each named by its drawing and its tooltip. Empty, a dashed outline; filled,
+   the thing itself. The small figure is how many of how many the model follows. */
+.md-slots { display: flex; gap: 6px; min-width: 0; padding-bottom: 3px; }
+.md-slot { position: relative; flex: 0 1 44px; min-width: 30px; }
 .md-slot-b {
-  display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; height: 36px; padding: 0 7px 0 8px; border: 1px dashed var(--line-2);
-  border-radius: 10px; background: none; color: var(--mute); font: 500 12.5px/1 var(--font-ui); white-space: nowrap;
-  transition: color var(--t-fast), border-color var(--t-fast), background var(--t-fast) var(--ease);
+  position: relative; display: grid; place-items: center; width: 100%; height: 40px; padding: 0; border: 1px dashed var(--line-2);
+  border-radius: 11px; background: none; color: var(--mute);
+  transition: color var(--t-fast), border-color var(--t-fast), background var(--t-fast) var(--ease), opacity var(--t-fast);
 }
-.md-slot-b .ic { flex: none; }
-.md-slot-l { min-width: 0; }
+.md-si { stroke-width: 1.5; }
 .md-slot-b:hover { border-color: var(--ink-2); color: var(--ink); }
 .md-slot-b[aria-expanded="true"] { border-style: solid; border-color: var(--ink-2); background: var(--surface-2); color: var(--ink); }
-.md-slot.is-full .md-slot-b { padding-left: 4px; border-style: solid; border-color: transparent; background: var(--surface-2); color: var(--ink); }
-.md-slot.is-full .md-slot-b:hover, .md-slot.is-full .md-slot-b[aria-expanded="true"] { border-color: var(--line-2); background: var(--surface-3); }
-.md-slot.is-off .md-slot-b { border-color: var(--line); color: var(--faint); cursor: default; }
-.md-slot.is-off.is-full .md-slot-b { background: none; border-style: dashed; }
-.md-slot.is-off .md-stack, .md-slot.is-off .md-slot-th { opacity: .35; }
-.md-slot-th { position: relative; display: grid; flex: none; place-items: center; width: 26px; height: 26px; overflow: hidden; border-radius: 7px; background: var(--surface-3); color: var(--mute); animation: md-pop var(--t-fast) var(--spring); }
-.md-slot-th img, .md-stack-i img { width: 100%; height: 100%; max-width: none; object-fit: cover; }
-.md-slot-n { margin-left: auto; color: var(--mute); font-size: 11px; }
-.md-stack { display: flex; flex: none; padding-left: 2px; }
-.md-stack-i {
-  position: relative; z-index: calc(3 - var(--i)); display: grid; place-items: center; width: 26px; height: 26px; margin-left: calc(min(var(--i), 1) * -9px); overflow: hidden;
-  border-radius: 7px; background: var(--surface-3); color: var(--mute); box-shadow: 0 0 0 1.5px var(--surface-2); animation: md-pop var(--t-fast) var(--spring);
+.md-slot.is-full .md-slot-b { border-style: solid; border-color: transparent; background: var(--surface-2); color: var(--ink); }
+.md-slot.is-full .md-slot-b:hover, .md-slot.is-full .md-slot-b[aria-expanded="true"] { border-color: var(--ink-2); }
+.md-slot.is-off .md-slot-b { border-color: var(--line); color: var(--faint); cursor: default; opacity: .45; }
+.md-slot-th { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: var(--surface-3); color: var(--mute); animation: md-pop var(--t-fast) var(--spring); }
+.md-slot-th img { width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.md-slot-th .ml-wave { width: 20px; height: 14px; }
+/* several in one slot: the newest stands on the edge of the one before */
+.md-slot.is-many .md-slot-b::before { content: ''; position: absolute; left: 6px; right: 6px; top: -4px; height: 10px; border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--ink) 34%, var(--surface)); }
+.md-slot-n {
+  position: absolute; right: -4px; bottom: -5px; z-index: 2; padding: 2px 3px 1.5px; border-radius: 5px; background: var(--surface); color: var(--mute);
+  font-size: 9.5px; line-height: 1; letter-spacing: -.02em; pointer-events: none;
 }
-.md-stack-i.is-off { opacity: .35; }
-.md-stack-i .ml-wave, .md-slot-th .ml-wave { width: 16px; height: 12px; }
+.md-pb.drop .md-slot-n { background: var(--surface-2); }
+.md-slot.is-full .md-slot-n { color: var(--ink); }
 .md-slot-x {
-  position: absolute; right: -4px; top: -4px; z-index: 4; display: grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%;
+  position: absolute; right: -5px; top: -5px; z-index: 4; display: grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%;
   background: var(--ink); color: var(--bg); opacity: 0; transform: scale(.8); transition: opacity var(--t-fast), transform var(--t-fast) var(--ease);
 }
 .md-slot:hover .md-slot-x, .md-slot-x:focus-visible { opacity: 1; transform: none; }
 /* something is carried over the console: every slot that can take it stands ready, the one under it lights */
 .md-slots.is-drop .md-slot:not(.is-off) .md-slot-b { border-style: dashed; border-color: var(--ink-2); color: var(--ink); }
 .md-slots.is-drop .md-slot.is-over .md-slot-b { border-style: solid; border-color: var(--pink); background: var(--pink-soft); color: var(--ink); }
-.md-pb-hint { min-width: 0; overflow: hidden; color: var(--faint); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
 
 .md-pb-in { position: relative; }
 .md-pb-in textarea {
@@ -366,15 +362,21 @@
 }
 .md-ctl:hover, .md-ctl[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
 .md-ctl .ic { width: 16px; height: 16px; }
-.md-ctl-model { flex: 0 1 auto; min-width: 0; max-width: 160px; padding-right: 6px; }
-.md-ctl-model .ic { width: 13px; height: 13px; color: var(--mute); }
+.md-ctl-model { flex: 0 1 auto; min-width: 0; max-width: 150px; padding-right: 6px; }
+.md-ctl-model .ic, .md-ctl-kind .ic:last-child { width: 12px; height: 12px; color: var(--mute); }
+.md-ctl-kind { gap: 2px; padding: 0 5px 0 7px; }
+.md-ctl-kind .ic:first-child { width: 17px; height: 17px; }
 .md-ctl-l.mono { font-size: 11.5px; }
-.md-ctl-set { gap: 6px; font-variant-numeric: tabular-nums; }
-.md-ctl-set .md-ctl-x { color: var(--mute); }
-@container md-pb (max-width: 345px) { .md-slot.is-full[data-slot="first"] .md-slot-l, .md-slot.is-full[data-slot="last"] .md-slot-l { display: none; } }
+.md-ctl-set { width: 30px; padding: 0; justify-content: center; }
+.md-ctl-set .ic { width: 17px; height: 17px; stroke-width: 1.5; }
+/* how many takes: fewer, the number, more */
+.md-pb-row .md-step { display: inline-flex; flex: none; align-items: center; gap: 2px; margin-left: 3px; }
+.md-pb-row .md-step output { min-width: 15px; color: var(--ink); font-size: 12.5px; text-align: center; }
+.md-step-b { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 1px solid var(--line-2); border-radius: 50%; background: none; color: var(--ink-2); transition: color var(--t-fast), border-color var(--t-fast), opacity var(--t-fast); }
+.md-step-b .ic { width: 13px; height: 13px; }
+.md-step-b:hover:not([disabled]) { border-color: var(--ink-2); color: var(--ink); }
+.md-step-b[disabled] { opacity: .38; cursor: default; }
 .md-shape-g rect { fill: none; stroke: currentColor; stroke-width: 1.5; }
-.md-ctl-kind { display: none; }
-@container md-pb (min-width: 350px) { .md-ctl-kind { display: inline; } }
 .md-cr { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 0 6px 0 4px; color: var(--mute); font-size: 12px; }
 .md-cr .ic { color: var(--faint); }
 .md-pb .md-send { width: 32px; height: 32px; margin-left: 2px; background: var(--surface-3); color: var(--faint); transition: background var(--t-fast) var(--ease), color var(--t-fast), transform var(--t-fast) var(--ease); }
