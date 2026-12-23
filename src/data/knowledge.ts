@@ -163,7 +163,8 @@ function derived(s: State): Fact[] {
       const topic = TOPICS[Math.floor(r() * r() * TOPICS.length)];
       const person = people[Math.floor(r() * people.length)];
       const x: X = { title, who: person?.short ?? 'The team', n: (a, b) => a + Math.floor(r() * (b - a + 1)), pick: (xs) => xs[Math.floor(r() * xs.length)] };
-      const text = LINES[topic][Math.floor(r() * LINES[topic].length)](x);
+      const said = LINES[topic][Math.floor(r() * LINES[topic].length)](x);
+      const text = said.charAt(0).toUpperCase() + said.slice(1);
       const origin = mix[Math.floor(r() * mix.length)];
       const age = Math.floor(r() * r() * 420);
       const roll = r();
@@ -185,12 +186,15 @@ function derived(s: State): Fact[] {
     }
   };
   const base: FactOrigin[] = ['comments', 'comments', 'comments', 'renders', 'talks', 'talks', 'docs'];
-  const per = Math.max(120, Math.min(520, Math.round(3100 / Math.max(1, projects.length))));
+  // A fixed amount per project: what AVA knows about one project must not move when another is made.
+  const per = 380;
   projects.forEach((p) => {
     const h = hash(p.id);
     const notes = s.notes.filter((n) => n.projectId === p.id).map((n) => ({ id: n.id, versionId: n.versionId, t: n.t, authorId: n.authorId }));
     const versions = s.versions.filter((v) => v.projectId === p.id).map((v) => v.id);
     const real = { notes, versions, chat: s.ava?.[p.id]?.length ? p.id : undefined };
+    // A project nobody has worked on yet has taught AVA nothing of its own: it only inherits.
+    if (!notes.length && !versions.length) return;
     const level: Level = { kind: 'project', id: p.id };
     make(level, p.title, per - 30 + (h % 60), base, real);
     make(level, p.title, 14 + (h % 12), ['slack'], real);
