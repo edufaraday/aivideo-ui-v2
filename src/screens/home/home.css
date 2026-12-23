@@ -244,25 +244,6 @@
 .hm-link kbd { display: inline-grid; place-items: center; flex: none; min-width: 17px; height: 17px; margin-left: 2px; padding: 0 4px; border-radius: 5px; background: rgb(255 255 255 / .1); color: var(--mute); font: 550 10.5px/1 var(--font-ui); }
 .hm-to { margin-right: 10px; font-size: 13px; color: var(--mute); white-space: nowrap; }
 
-/* where it opens: four places, and a needle that follows the sentence */
-.hm-dest { position: relative; display: flex; align-items: center; flex: none; height: 34px; margin-right: 8px; padding: 2px; border-radius: 12px; background: rgb(255 255 255 / .045); transition: opacity var(--t-med) var(--ease); }
-.hm-dest-b { position: relative; z-index: 1; display: grid; place-items: center; width: 34px; height: 30px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--faint); transition: color 240ms var(--ease); }
-.hm-dest-b:hover, .hm-dest-b:focus-visible { color: var(--ink-2); outline: none; }
-.hm-dest-b[aria-checked="true"] { color: var(--ink); }
-.hm-dest-b:disabled { pointer-events: none; }
-.hm-dest-on {
-  position: absolute; left: 2px; top: 2px; width: 34px; height: 30px; border-radius: 10px;
-  background: rgb(255 255 255 / .12); box-shadow: inset 0 1px 0 rgb(255 255 255 / .09), 0 1px 3px rgb(0 0 0 / .3);
-  transform: translateX(calc(var(--i) * 34px)); transition: transform 460ms var(--spring), background 240ms var(--ease);
-  animation: hm-needle 380ms var(--ease-out);
-}
-@keyframes hm-needle { from { opacity: 0; scale: .7; } }
-.hm-dest[data-pin] .hm-dest-on { background: var(--ink); }
-.hm-dest[data-pin] .hm-dest-b[aria-checked="true"] { color: var(--bg); }
-.hm-dest-l { display: block; width: 58px; overflow: hidden; white-space: nowrap; font: 550 12.5px/30px var(--font-ui); color: var(--ink); }
-.hm-dest-l > span { display: block; padding-left: 9px; animation: hm-ph-in 360ms var(--ease-out); }
-.hm-dest-l > .is-auto { color: var(--mute); font-weight: 500; }
-
 .hm-comp .hm-send { position: relative; flex: none; width: 40px; height: 40px; margin: 0 2px 0 0; border-radius: 50%; transition: background 260ms var(--ease), color 260ms var(--ease), transform 320ms var(--spring), box-shadow 320ms var(--ease); }
 .hm-send .ic { stroke-width: 2; transition: transform 320ms var(--spring); }
 .hm-comp .hm-send:not(:disabled) { box-shadow: 0 6px 20px rgb(255 35 109 / .36); }
@@ -283,41 +264,98 @@
   transform-origin: 50% 0; animation: hm-sug-in 460ms var(--ease-out) both;
 }
 @keyframes hm-sug-in { from { opacity: 0; transform: translateY(-12px) scale(.985); } }
-.hm-sug-b {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto 14px; align-items: center; gap: 12px; width: 100%; height: 50px; padding: 0 14px 0 8px;
-  border: 0; border-radius: 16px; background: none; color: var(--ink-2); font: 450 15px/1.2 var(--font-ui); letter-spacing: -.006em; text-align: left;
-  animation: hm-sug-row 520ms var(--ease-out) backwards; animation-delay: calc(90ms + var(--n) * 50ms);
+.hm-sug-h { padding: 9px 12px 7px; font: 600 10.5px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+/* a skill: its mark, its name with the version set quietly, what it makes, and the view it works in */
+.hm-sk {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 13px; width: 100%; height: 58px; padding: 0 10px 0 9px;
+  border: 0; border-radius: 16px; background: none; color: var(--ink-2); text-align: left; cursor: pointer;
+  animation: hm-sug-row 520ms var(--ease-out) backwards; animation-delay: calc(80ms + var(--n) * 45ms);
 }
 @keyframes hm-sug-row { from { opacity: 0; transform: translateY(8px); } }
-.hm-sug-b[aria-selected="true"] { background: rgb(255 255 255 / .07); color: var(--ink); }
-.hm-sug-m { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; overflow: hidden; background: rgb(255 255 255 / .06); color: var(--mute); }
-.hm-sug-m img { width: 100%; height: 100%; object-fit: cover; }
-.hm-sug-b[aria-selected="true"] .hm-sug-m { color: var(--ink); }
-.hm-sug-t b { font-weight: 600; color: var(--ink); }
-.hm-sug-t i { font-style: normal; color: var(--mute); }
-.hm-sug-r { font: 450 12.5px/1 var(--font-ui); color: var(--faint); white-space: nowrap; }
-.hm-sug-go { color: var(--mute); opacity: 0; transform: translateX(-5px); transition: opacity var(--t-fast) var(--ease), transform var(--t-med) var(--ease-out); }
-.hm-sug-b[data-kind="start"] .hm-sug-go { transform: translateY(4px); }
-.hm-sug-b[aria-selected="true"] .hm-sug-go { opacity: 1; transform: none; }
+.hm-sk[aria-selected="true"] { background: rgb(255 255 255 / .07); }
+.hm-sk-g {
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: rgb(255 255 255 / .055); color: var(--ink-2);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .04) inset; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.hm-sk[aria-selected="true"] .hm-sk-g { background: rgb(255 255 255 / .1); color: var(--ink); }
+.hm-skg { display: block; width: 20px; height: 20px; }
+.hm-sk-t { display: grid; gap: 5px; min-width: 0; }
+.hm-sk-t b { font: 550 15px/1.15 var(--font-ui); letter-spacing: -.008em; color: var(--ink); }
+.hm-sk-t b i { margin-left: 8px; font: 500 11.5px/1 var(--font-ui); font-style: normal; letter-spacing: .01em; color: var(--faint); }
+.hm-sk-t > span { font: 450 13px/1.15 var(--font-ui); color: var(--mute); }
+.hm-sk-in { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: var(--faint); transition: color var(--t-fast) var(--ease); }
+.hm-sk[aria-selected="true"] .hm-sk-in { color: var(--ink-2); }
+.hm-card.is-skill .hm-card-m { color: var(--ink); }
+
+/* ---------- straight in: Doc, Canvas, Editor, under the console and outside it ---------- */
+.hm-con:has(+ .hm-start) { margin-bottom: 0; }
+.hm-start {
+  position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; margin-top: -8px;
+  transition: opacity 560ms var(--ease-out), transform 700ms var(--ease-out);
+}
+/* they step back with the rest of Home while the console is on */
+.hm-page[data-lit] .hm-start { opacity: .3; transform: translateY(26px); }
+.hm-page[data-lit] .hm-start:hover { opacity: 1; transition-delay: 140ms; }
+.hm-go {
+  position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; height: 70px; padding: 0 16px 0 10px; border: 0; border-radius: 20px; overflow: hidden;
+  background: rgb(255 255 255 / .03); box-shadow: 0 0 0 1px rgb(255 255 255 / .055) inset;
+  color: var(--ink-2); font: 550 15px/1 var(--font-ui); letter-spacing: -.008em; text-align: left; cursor: pointer;
+  transition: background 320ms var(--ease), box-shadow 320ms var(--ease), color 240ms var(--ease), transform 320ms var(--spring);
+}
+/* the light comes on in it */
+.hm-go::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(120% 170% at 0% 0%, rgb(255 255 255 / .1), transparent 62%); opacity: 0; transition: opacity 420ms var(--ease-out);
+}
+.hm-go:hover, .hm-go:focus-visible { background: rgb(255 255 255 / .05); color: var(--ink); box-shadow: 0 0 0 1px rgb(255 255 255 / .11) inset, 0 16px 36px -18px rgb(0 0 0 / .8); outline: none; }
+.hm-go:hover::before, .hm-go:focus-visible::before { opacity: 1; }
+.hm-go:focus-visible { box-shadow: 0 0 0 1.5px var(--ink-2) inset; }
+.hm-go:active { transform: scale(.985); }
+.hm-go:disabled { pointer-events: none; }
+.hm-go-art {
+  position: relative; display: grid; place-items: center; flex: none; width: 76px; height: 52px; border-radius: 13px;
+  background: rgb(0 0 0 / .26); box-shadow: 0 0 0 1px rgb(255 255 255 / .045) inset; color: var(--mute); transition: color 320ms var(--ease);
+}
+.hm-go:hover .hm-go-art, .hm-go:focus-visible .hm-go-art { color: var(--ink); }
+.hm-art { display: block; width: 64px; height: 44px; overflow: visible; }
+.hm-go-n { position: relative; flex: 1; min-width: 0; }
+.hm-go-plus { position: relative; flex: none; color: var(--mute); opacity: 0; transform: scale(.7) rotate(-90deg); transition: opacity 240ms var(--ease), transform 420ms var(--spring); }
+.hm-go:hover .hm-go-plus, .hm-go:focus-visible .hm-go-plus { opacity: 1; transform: none; }
+/* each one moves the way it is used: a caret, cards that part, a playhead that runs */
+.hm-art-caret { opacity: 0; }
+.hm-go:hover .hm-art-caret, .hm-go:focus-visible .hm-art-caret { animation: hm-caret 1s steps(1) infinite; }
+@keyframes hm-caret { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+.hm-art-c, .hm-art-w { transition: transform 460ms var(--spring), opacity 320ms var(--ease); }
+.hm-go:hover .hm-art-c.c1, .hm-go:focus-visible .hm-art-c.c1 { transform: translate(-1.5px, .5px); }
+.hm-go:hover .hm-art-c.c2, .hm-go:focus-visible .hm-art-c.c2 { transform: translate(1.5px, -1px); }
+.hm-go:hover .hm-art-c.c3, .hm-go:focus-visible .hm-art-c.c3 { transform: translate(2px, 1.5px); }
+.hm-art-ph { transition: transform 420ms var(--ease-out); }
+.hm-go:hover .hm-art-ph, .hm-go:focus-visible .hm-art-ph { transform: translateX(24px); transition: transform 1600ms linear; }
+@media (max-width: 760px) {
+  .hm-start { gap: 8px; margin-top: -14px; }
+  .hm-go { flex-direction: column; justify-content: center; gap: 9px; height: auto; padding: 10px 6px 12px; border-radius: 18px; font-size: 13.5px; text-align: center; }
+  .hm-go-art { width: 100%; max-width: 92px; }
+  .hm-go-n { flex: none; }
+  .hm-go-plus { display: none; }
+  /* a skill says what it makes in full, on two lines */
+  .hm-sk { height: auto; min-height: 58px; padding-block: 9px; }
+  .hm-sk-t > span.ellipsis { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.3; }
+}
 
 /* a narrow console: the tools keep their marks and drop their words */
 @container hm-comp (max-width: 560px) {
   .hm-tool { padding: 0 8px; }
   .hm-tool > span { display: none; }
   .hm-hand { margin: 0; }
-  .hm-dest-l { display: none; }
   .hm-link { max-width: 120px; }
   .hm-ta, .hm-mirror, .hm-ph { font-size: 17px; }
 }
 @container hm-comp (max-width: 400px) {
   .hm-read-who > span, .hm-link { display: none; }
-  .hm-dest-b { width: 30px; }
-  .hm-dest-on { width: 30px; transform: translateX(calc(var(--i) * 30px)); }
 }
-@container hm (max-width: 560px) { .hm-sug-r { display: none; } .hm-sug-b { grid-template-columns: auto minmax(0, 1fr) 14px; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .hm-ph-l, .hm-ph-l.is-out, .hm-card, .hm-read, .hm-sug, .hm-sug-b, .hm-ignite, .hm-mirror .hm-m-r, .hm-dest-on, .hm-dest-l > span { animation: none; }
+  .hm-ph-l, .hm-ph-l.is-out, .hm-card, .hm-read, .hm-sug, .hm-sk, .hm-ignite, .hm-mirror .hm-m-r, .hm-go .hm-art-caret { animation: none; }
   .hm-ph-l.is-out, .hm-ignite { display: none; }
   .hm-con[data-lit] .hm-edge::after, .hm-con[data-lit] > .hm-aura::before { animation: none; }
   .hm-aura, .hm-floor, .hm-below, .hm-field { transition-duration: 1ms; }

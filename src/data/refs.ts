@@ -16,6 +16,11 @@ export interface RefInfo {
   kind: string;
   icon: string;
   image?: string;
+  /** it moves, or it sounds: the picker plays it (a clip, a project's latest render, a voice) */
+  video?: string;
+  audio?: string;
+  /** one quiet line that its row in a list does not already say */
+  note?: string;
   aspect?: Aspect;
   /** where it lives or stands */
   where?: string;
@@ -50,8 +55,11 @@ export function refInfo(s: State, ref: Ref): RefInfo | null {
     const col = board?.columns.find((c) => c.id === p.task?.col);
     const open = sel.openNotes(s, p.id).length;
     const renders = p.versionIds.length;
+    const last = sel.versions(s, p.id).reduce<{ n: number; src: string } | undefined>((a, v) => (!a || v.n > a.n ? v : a), undefined);
     return {
       ref, key, name: p.title, kind: 'Project', icon: 'projects', image: p.poster || undefined, aspect: p.aspect,
+      video: last?.src || undefined,
+      note: [last ? `Render ${last.n}` : '', open ? count(open, 'open comment') : ''].filter(Boolean).join(' · ') || undefined,
       where: board && col ? `${col.name} · ${board.name}` : sel.folder(s, p.folderId)?.name ?? sel.statusLabel(s, p),
       facts: [renders ? count(renders, 'render') : 'No render yet', ...(open ? [count(open, 'open comment')] : []), p.aspect],
       updatedAt: p.updatedAt, href: `/p/${p.id}`,
@@ -77,6 +85,8 @@ export function refInfo(s: State, ref: Ref): RefInfo | null {
     const dur = it.file?.duration;
     return {
       ref, key, name: it.name, kind: thingWord(it), icon: thingIcon(it), image: it.images[0],
+      video: it.video || undefined, audio: it.audio ?? it.voice?.takes[0]?.src,
+      note: it.usedIn.length ? `Used in ${count(it.usedIn.length, 'project')}` : undefined,
       where: lib?.name ?? 'Library',
       facts: [
         ...(dur ? [`${Math.floor(dur / 60)}:${String(Math.round(dur % 60)).padStart(2, '0')}`] : []),

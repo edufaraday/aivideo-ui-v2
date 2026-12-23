@@ -419,6 +419,45 @@ Installed at \`~/.claude/skills/video-effects\`. Prep the speaker once (cut-out,
 - \`paper_cut\`, \`clone_chorus\`, \`comic_panel\`, \`kinetic_captions\`, \`photo_collage\`, \`before_after\` …
 
 Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, board: { x: 1540, y: 1120, w: 280 } }),
+    // Skills that make something: Home's console offers them as places to start (screens/home/skills.ts). The tag
+    // names the view each one works in.
+    lib({ id: 'lib_sk_vsl', kind: 'skill', name: 'Create VSL video v1', tags: ['run', 'editor'], by: 'eduardo', updatedAt: ago(1 * D),
+      description: 'A sales video from a product page: script, voice and a first cut.',
+      skill: { trigger: 'A product or an offer that needs a video sales letter.', body: `# Create VSL video
+
+1. Read the product page and the brand rules.
+2. Write the script: hook, problem, proof, offer, call to action.
+3. Pick a voice from the Library and record the read.
+4. Lay the first cut on the timeline with captions, then ask for comments.` }, board: { x: 1240, y: 1410, w: 280 } }),
+    lib({ id: 'lib_sk_ugc', kind: 'skill', name: 'UGC ad from a product page v2', tags: ['run', 'editor'], by: 'ana', updatedAt: ago(2 * D),
+      description: 'Three creator-style hooks and a 20-second vertical ad.',
+      skill: { trigger: 'A product page and a creator from the Library.', body: `# UGC ad from a product page
+
+1. Pull the claims and the price from the page.
+2. Write three hooks a creator would say out loud.
+3. Generate the takes with a character from the Library.
+4. Cut the strongest hook to 20 seconds, 9:16, with captions.` }, board: { x: 1540, y: 1410, w: 280 } }),
+    lib({ id: 'lib_sk_story', kind: 'skill', name: 'Storyboard from a script v1', tags: ['run', 'canvas'], by: 'eduardo', updatedAt: ago(4 * D),
+      description: 'One frame for every line of a script, laid out in order.',
+      skill: { trigger: 'A script that is ready to be seen.', body: `# Storyboard from a script
+
+1. Split the script into scenes, one per sentence.
+2. Draw one frame per scene in the project's style.
+3. Lay the frames on the Canvas in order, each with its line under it.` }, board: { x: 1240, y: 1700, w: 280 } }),
+    lib({ id: 'lib_sk_teaser', kind: 'skill', name: 'Cut a teaser from an interview v1', tags: ['run', 'editor'], by: 'marco', updatedAt: ago(5 * D),
+      description: 'The three strongest moments of a long take, cut to 30 seconds.',
+      skill: { trigger: 'Long footage of someone talking.', body: `# Cut a teaser from an interview
+
+1. Transcribe the footage and mark the strongest lines.
+2. Keep three moments that stand on their own.
+3. Cut them to 30 seconds with captions and a title card.` }, board: { x: 1540, y: 1700, w: 280 } }),
+    lib({ id: 'lib_sk_recap', kind: 'skill', name: 'Weekly performance recap v1', tags: ['run', 'doc'], by: 'eduardo', updatedAt: ago(6 * D),
+      description: 'One page on what was made, reviewed and shipped this week.',
+      skill: { trigger: 'The end of a week.', body: `# Weekly performance recap
+
+1. Count the renders, the comments answered and what moved to Done.
+2. Name what is waiting, and on whom.
+3. Write it as one page a client can read in a minute.` }, board: { x: 1240, y: 1990, w: 280 } }),
   ];
 
   /* Libraries are canvases made of sections. Greenlight has its brand kit and a board of holiday references. */

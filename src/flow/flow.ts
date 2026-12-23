@@ -110,6 +110,8 @@ export interface ArriveCtx {
   prompt: string;
   files: FlowFile[];
   analysis: Analysis;
+  /** AVA's first words, when the start gave them (StartOpts.opening) */
+  opening?: { reply: string; suggestions?: string[] };
   /** the project screen (.prj), its header (.ptb) and its body (.prj-body) */
   root: HTMLElement;
   header: HTMLElement | null;
@@ -188,6 +190,8 @@ export interface StartOpts {
   members?: string[];
   /** what the sentence pointed at ("/"): it becomes the first thing the project knows */
   refs?: Parameters<typeof actions.createProject>[0]['refs'];
+  /** what AVA says first when the start knows it better than the view does (a skill that was run: its first step) */
+  opening?: { reply: string; suggestions?: string[] };
   /** called once the flow has settled (the dashboard is gone) / once Esc has put everything back */
   onSettle?: () => void;
   onCancel?: () => void;
@@ -553,7 +557,7 @@ function mount(r: Run) {
 function ctxFor(r: Run, tl: FlowTimeline, layer: HTMLElement, root: HTMLElement, dock: HTMLElement | null): ArriveCtx {
   const qa = <E extends HTMLElement = HTMLElement>(sel: string) => [...root.querySelectorAll<E>(sel)];
   return {
-    tl, T, E: EASE, mode: r.mode, view: r.view, projectId: r.projectId!, prompt: r.o.prompt, files: r.o.files ?? [], analysis: r.analysis,
+    tl, T, E: EASE, mode: r.mode, view: r.view, projectId: r.projectId!, prompt: r.o.prompt, files: r.o.files ?? [], analysis: r.analysis, opening: r.o.opening,
     root, header: root.querySelector<HTMLElement>('.ptb'), body: root.querySelector<HTMLElement>('.prj-body') ?? root,
     dock, dockNew: !r.dockBefore, thread: r.thread, messageId: r.messageId, dest: r.dest, dash: r.dash, layer, travelers: r.travelers,
     morph: (src, dst, o) => morph(tl, layer, src, dst, o),

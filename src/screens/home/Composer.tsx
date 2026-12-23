@@ -1,17 +1,24 @@
 /* The console. Everything starts here, and nothing has to be set up first.
 
    At rest it is one quiet slab of glass under the greeting. Stepping up to it turns it on: light comes up behind
-   it from where it was touched, the rest of Home steps back, and under it a few sentences appear that are made
-   from this person's own work. From there it is one sentence away from anything:
+   it from where it was touched, the rest of Home steps back, and under it the workspace's Skills appear: things
+   that can be run now, each with what it makes and the view it works in. From there it is one sentence away from
+   anything:
 
-   - words, and what they mean is shown while they are typed: the place they will open (a conversation, the Doc, the
-     Canvas, the Editor) follows the sentence, and the words that decided it carry a fine line. A press on one of
-     the four pins it.
+   - a skill: a press takes it. It lies on the tray, the field asks for the one thing it needs, and Enter runs it
+     in a new project with AVA already on its first step. One that needs nothing runs on the press. A few typed
+     words narrow the list (skills.ts).
+   - words: the sentence alone decides where it opens (a conversation, the Doc, the Canvas, the Editor), and the
+     words that decided it carry a fine line for a moment. There is no place to choose in here.
    - material: files are dropped anywhere on Home, pasted, or picked; they lie on a tray over the words.
    - what already exists: "/" opens one searchable window on every project, board, Library thing, conversation and
      folder (ui/RefPicker). What is picked lies on the tray too, and where its name stands in the sentence it
      lights up. A name typed by hand is offered the same way (Tab links it).
    - people: "@Marco … by Friday" gives the work to Marco: the sentence is the form (assign.ts).
+
+   Under the console, and outside it, stand the three surfaces themselves: Doc, Canvas, Editor. A press on one
+   opens a new project in it at once, with no conversation: AVA is there to make the work easier, not to stand in
+   the doorway.
 
    Enter asks AVA. The Flow (src/flow) takes the slab from there. For a client the console is a brief to the studio. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
@@ -32,8 +39,8 @@ import { analyze } from '@/flow/intent';
 import { avaSend } from '@/ava/engine';
 import { titleFrom, wantsProject, type Intent } from './intents';
 import { pageFrom, withLibrary, withRefs } from './assign';
-import { startsFor, type Start } from './starts';
-import { DEST, DestGlyph, HandGlyph, KeyGlyph, type Dest } from './glyphs';
+import { matchSkills, runSkills, type RunSkill } from './skills';
+import { DEST, DestGlyph, EntryArt, HandGlyph, KeyGlyph, SkillGlyph, type Dest } from './glyphs';
 
 type Attached = { id: string; name: string; type: string; file?: File; /** a picture of itself, for the tray: an image or a clip */ url?: string };
 type Mark = { start: number; end: number; c: 'r' | 'w' | 'k' };
@@ -90,8 +97,8 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const [focused, setFocused] = useState(false);
   /** the picker is open; `at` is where in the sentence the name it returns goes */
   const [picker, setPicker] = useState<{ at: number } | null>(null);
-  /** the place it opens, when it was chosen by hand */
-  const [pin, setPin] = useState<Dest | null>(null);
+  /** the skill that was taken: it lies on the tray, and the field asks for the one thing it needs */
+  const [skillId, setSkillId] = useState<string | null>(null);
   const [dropping, setDropping] = useState(false);
   const [at, setAt] = useState<AtState | null>(null);
   const [sug, setSug] = useState(-1);
@@ -119,9 +126,11 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const read: Dest | null = !body ? (files.length ? 'editor' : null)
     : page.assignee ? 'doc'
     : wantsProject(body, { files: files.length > 0, assignee: false }) ? analysis.view : 'chat';
-  const dest: Dest | null = client ? null : pin ?? read;
-  // words, or material alone, or a place chosen for a blank start: any of them is enough to begin
-  const canSend = body.length > 0 || files.length > 0 || (!!pin && pin !== 'chat');
+  const skills = useMemo(() => (client ? [] : runSkills(s)), [client, s]);
+  const skill = skills.find((k) => k.id === skillId) ?? null;
+  const dest: Dest | null = client ? null : skill ? skill.view : read;
+  // words, or material alone, or a skill that was taken: any of them is enough to begin
+  const canSend = body.length > 0 || files.length > 0 || !!skill;
   const lit = focused || !!picker;
   const busy = lit || canSend || refs.length > 0;
 
@@ -321,12 +330,12 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
       if (team.some((x) => sameName(x.short, m[2]))) out.push({ start: (m.index ?? 0) + m[1].length, end: (m.index ?? 0) + m[0].length, c: 'w' });
     }
     // the words that decided where it opens, while AVA is the one deciding
-    if (!pin && read && read !== 'chat' && !page.assignee) {
+    if (!skill && read && read !== 'chat' && !page.assignee) {
       const lead = text.length - text.trimStart().length;
       analysis.matches.forEach(([a, b]) => out.push({ start: a + lead, end: b + lead, c: 'k' }));
     }
     return out;
-  }, [text, infos, team, pin, read, page.assignee, analysis]);
+  }, [text, infos, team, skill, read, page.assignee, analysis]);
   const pieces = useMemo(() => cut(text, marks), [text, marks]);
   // they show for a moment each time the place changes, as the needle moves; then the sentence is plain again
   const [why, setWhy] = useState(false);
@@ -334,23 +343,26 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   useEffect(() => {
     if (read === readWas.current) return;
     readWas.current = read;
-    if (!read || read === 'chat' || pin) { setWhy(false); return; }
+    if (!read || read === 'chat' || skill) { setWhy(false); return; }
     setWhy(true);
     const id = window.setTimeout(() => setWhy(false), 1500);
     return () => window.clearTimeout(id);
-  }, [read, pin]);
+  }, [read, skill]);
 
-  /* ---------- starts: what the console offers when it is on and empty ---------- */
-  const starts = useMemo(() => (client ? [] : startsFor(s)), [client, s]);
-  const offering = lit && !picker && !at && !locked && !body && !files.length && !refs.length && starts.length > 0;
+  /* ---------- skills: what the console offers when it is entered ---------- */
+  // every skill while nothing has been said; a few typed words narrow them (and a sentence is left alone)
+  const shown = useMemo(() => (skill ? [] : matchSkills(skills, body)), [skill, skills, body]);
+  const offering = lit && !picker && !at && !locked && !skill && !files.length && !refs.length && shown.length > 0;
   useEffect(() => { if (!offering) setSug(-1); }, [offering]);
-  const takeStart = (st: Start) => {
-    if (st.kind === 'continue' && st.to) { navigate(st.to); return; }
-    setText(st.text);
-    setRefs((cur) => [...cur, ...st.refs.filter((r) => !cur.some((c) => refKey(c) === refKey(r)))]);
-    setPin(null);
+  useEffect(() => { setSug((i) => (i >= shown.length ? -1 : i)); }, [shown.length]);
+  const takeSkill = (sk: RunSkill) => {
+    // the words that found it were a search, not a brief
+    setText('');
     beat();
-    focusInput(st.text.length);
+    // one that needs nothing is run by the press
+    if (!sk.needs) { runSkill(sk, ''); return; }
+    setSkillId(sk.id);
+    focusInput(0);
   };
 
   const onChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
@@ -373,12 +385,12 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     if (atKey(e, at, atOptions, setAt, pickAt)) return;
     if (offering && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       e.preventDefault();
-      setSug((i) => (e.key === 'ArrowDown' ? (i + 1) % starts.length : i <= 0 ? -1 : i - 1));
+      setSug((i) => (e.key === 'ArrowDown' ? (i + 1) % shown.length : i <= 0 ? -1 : i - 1));
       return;
     }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      if (offering && sug >= 0) { takeStart(starts[sug]); return; }
+      if (offering && sug >= 0 && shown[sug]) { takeSkill(shown[sug]); return; }
       // motion lab: hold Option to watch the flow at quarter speed
       void submit(e.altKey ? { slow: 4 } : undefined);
       return;
@@ -389,6 +401,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
       beat();
       return;
     }
+    if (e.key === 'Backspace' && skill && !text) { e.preventDefault(); setSkillId(null); return; }
     if (e.key === 'Escape') {
       if (sug >= 0) { e.preventDefault(); setSug(-1); return; }
       e.currentTarget.blur();
@@ -403,7 +416,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const reset = () => {
     setText('');
     setRefs([]);
-    setPin(null);
+    setSkillId(null);
     files.forEach((f) => { if (f.url) URL.revokeObjectURL(f.url); });
     setFiles([]);
     writeLS(DRAFT_KEY, null);
@@ -411,9 +424,9 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
 
   async function submit(lab?: Pick<StartOpts, 'slow' | 'hold' | 'view' | 'lab'>) {
     if (flowBusy()) return;
-    const view: ProjectView | undefined = pin && pin !== 'chat' ? pin : undefined;
-    // material and no words opens in the Editor, where material goes; a place and no words opens it blank
-    if (!body) { if (!client && (files.length || view)) start(view ?? 'editor'); return; }
+    if (skill && !client) { runSkill(skill, body); return; }
+    // material and no words opens in the Editor, where material goes
+    if (!body) { if (!client && files.length) start('editor'); return; }
     const st = getState();
     const things = infos.filter((i) => i.ref.kind === 'thing').map((i) => sel.libraryItem(st, i.ref.id)).filter((i): i is LibraryItem => !!i);
     const others = infos.filter((i) => i.ref.kind !== 'thing');
@@ -429,8 +442,8 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
 
     // A question, or something for AVA to do somewhere in the product, needs no project: it is a conversation, kept
     // under Chats, and it can become a project later. Only a sentence that clearly asks for something to be made
-    // (or brings files, or hands work to someone) starts the project. A pinned place decides either way.
-    const talk = pin ? pin === 'chat' : !wantsProject(body, { files: files.length > 0, assignee: !!made.assignee });
+    // (or brings files, or hands work to someone) starts the project.
+    const talk = !wantsProject(body, { files: files.length > 0, assignee: !!made.assignee });
     if (!client && !lab && talk) {
       const id = actions.createTalk({ title: titleFrom(body, 'New chat') });
       reset();
@@ -445,8 +458,8 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     if (!client) {
       const started = startFlow({
         prompt: body, files, heroIntent: intent, brief, poster, blocks: made.blocks, members: made.members, refs,
-        // work given to someone opens on the page that holds their task; a pinned place is where it opens
-        ...(made.assignee ? { view: 'doc' as const, title } : view ? { view } : null),
+        // work given to someone opens on the page that holds their task
+        ...(made.assignee ? { view: 'doc' as const, title } : null),
         ...lab, onSettle: () => writeLS(DRAFT_KEY, null),
       });
       if (started) return;
@@ -459,8 +472,30 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
       navigate(routes.project(id));
       return;
     }
-    navigate(view ? viewPath(id, view) : intent.canvas ? routes.canvas(id) : routes.project(id));
+    navigate(intent.canvas ? routes.canvas(id) : routes.project(id));
     toast('Project created');
+  }
+
+  /** A skill, run: a project in the view it works in, with what it was given, and AVA already on its first step. */
+  function runSkill(sk: RunSkill, given: string) {
+    if (flowBusy()) return;
+    const st = getState();
+    const things = infos.filter((i) => i.ref.kind === 'thing').map((i) => sel.libraryItem(st, i.ref.id)).filter((i): i is LibraryItem => !!i);
+    const others = infos.filter((i) => i.ref.kind !== 'thing');
+    const made = withRefs(withLibrary(pageFrom(st, given, files, sk.title(given)), things), others.map((i) => ({ name: i.name, link: refLink(i) })));
+    const title = sk.title(given);
+    const withSkill: Ref[] = [{ kind: 'thing', id: sk.id }, ...refs.filter((r) => !(r.kind === 'thing' && r.id === sk.id))];
+    const brief = [`Made with the skill ${sk.full}.`, given, files.length ? `Files: ${files.map((f) => f.name).join(', ')}.` : ''].filter(Boolean).join('\n\n');
+    const prompt = given ? `/${sk.full} ${given}` : `/${sk.full}`;
+    const blocks = made.blocks.length ? made.blocks : undefined;
+    const started = startFlow({
+      prompt, files, view: sk.view, title, brief, blocks, members: made.members, refs: withSkill, opening: sk.opening(given),
+      onSettle: () => writeLS(DRAFT_KEY, null),
+    });
+    if (started) return;
+    const id = actions.createProject({ title, kind: 'ad', brief, canvas: sk.view === 'canvas', blocks, members: made.members, refs: withSkill });
+    reset();
+    navigate(viewPath(id, sk.view));
   }
 
   /** Doc, Canvas or Editor with no sentence: a project in that view, now. Blank, or holding what is on the tray. */
@@ -491,18 +526,19 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   }, []);
 
   // what the empty field says: one idea after another, and while something is carried over the page, where it goes
-  const ph = dropping ? 'Drop it anywhere' : intent.placeholder(s);
+  const ph = dropping ? 'Drop it anywhere' : skill?.needs ?? intent.placeholder(s);
   const [line, setLine] = useState<{ now: string; was?: string }>({ now: ph });
   useEffect(() => { setLine((l) => (l.now === ph ? l : { now: ph, was: l.now })); }, [ph]);
 
   const into = DEST.find((d) => d.id === dest);
   const sendLabel = client ? 'Send brief to AIVideo Studio'
-    : !body && (files.length || (pin && pin !== 'chat')) ? `Open ${files.length ? 'it in' : 'a blank project in'} ${DEST.find((d) => d.id === (pin && pin !== 'chat' ? pin : 'editor'))?.into}`
+    : skill ? `Run ${skill.name} in ${into?.into ?? 'a project'}`
+    : !body && files.length ? 'Open it in the Editor'
     : into ? `Send, opens in ${into.into}` : 'Send';
-  const onTray = infos.length + files.length;
-  const di = dest ? DEST.findIndex((d) => d.id === dest) : -1;
+  const onTray = infos.length + files.length + (skill ? 1 : 0);
 
   return (
+    <>
     <div
       ref={conRef}
       className="hm-con"
@@ -536,6 +572,13 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
 
         {onTray ? (
           <ul className="hm-tray" aria-label="On the table">
+            {skill ? (
+              <li className="hm-card is-skill" data-tip={skill.makes}>
+                <span className="hm-card-m"><SkillGlyph id={skill.mark} /></span>
+                <span className="hm-card-t"><b className="ellipsis">{skill.name}</b><span>Skill{skill.version ? ` ${skill.version}` : ''}</span></span>
+                <button type="button" className="hm-card-x" aria-label={`Remove ${skill.name}`} onClick={() => { setSkillId(null); focusInput(); }}><Icon name="close" size={11} /></button>
+              </li>
+            ) : null}
             {infos.map((it) => (
               <li key={it.key} className="hm-card" data-kind={it.ref.kind} data-tip={`${it.kind}${it.where ? `, ${it.where}` : ''}`}>
                 <span className="hm-card-m">{it.image ? <img src={it.image} alt="" draggable={false} /> : <Icon name={it.icon} size={16} />}</span>
@@ -589,7 +632,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
               <span key={line.now} className="hm-ph-l">{line.now}</span>
             </span>
           ) : null}
-          <span id="hm-comp-hint" className="vh">Enter to send, Shift and Enter for a new line. Type a slash to bring in a project, a board or something from the Library, and @ to give the work to someone. Paste or drop files to attach them. With the field empty, the down arrow walks the suggestions.</span>
+          <span id="hm-comp-hint" className="vh">Enter to send, Shift and Enter for a new line. Type a slash to bring in a project, a board or something from the Library, and @ to give the work to someone. Paste or drop files to attach them. With the field empty, the down arrow walks the skills that can be run.</span>
         </div>
 
         <div className="hm-bar">
@@ -620,28 +663,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
             </span>
           ) : null}
 
-          {!client ? (
-            <div className="hm-dest" role="radiogroup" aria-label="Opens in" data-pin={pin ? '' : undefined} style={{ ['--i' as string]: di } as CSSProperties}>
-              <i className="hm-dest-on" aria-hidden="true" hidden={di < 0} />
-              {DEST.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={dest === d.id}
-                  aria-label={d.label}
-                  className="hm-dest-b"
-                  disabled={locked}
-                  data-tip={pin === d.id ? 'Let the words decide' : `Open in ${d.into}`}
-                  onPointerDown={(e) => e.preventDefault()}
-                  onClick={() => setPin((cur) => (cur === d.id ? null : d.id))}
-                >
-                  <DestGlyph id={d.id} />
-                </button>
-              ))}
-              <span className="hm-dest-l" aria-hidden="true"><span key={into?.id ?? 'auto'} className={into ? undefined : 'is-auto'}>{into ? into.label : 'Auto'}</span></span>
-            </div>
-          ) : <span className="hm-to">To AIVideo Studio</span>}
+          {client ? <span className="hm-to">To AIVideo Studio</span> : null}
 
           <button type="submit" className="ib pri lg hm-send" disabled={!canSend} aria-label={sendLabel} data-tip={`${sendLabel}  ↵`}>
             <Icon name="arrowUp" />
@@ -664,42 +686,48 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
 
       {picker ? <RefPicker anchor={formRef.current} width={formRef.current?.offsetWidth} picked={keys} onPick={pickRef} onClose={closePicker} /> : null}
 
-      {/* a few sentences made from this person's own work */}
+      {/* skills: each one a thing that can be run now */}
       {offering ? (
-        <ul className="hm-sug" aria-label="Suggestions">
-          {starts.map((st, i) => (
-            <li key={st.id}>
-              <button
-                type="button"
-                className="hm-sug-b"
-                data-kind={st.kind}
-                aria-selected={i === sug}
-                tabIndex={-1}
-                style={{ ['--n' as string]: i } as CSSProperties}
-                onPointerDown={(e) => e.preventDefault()}
-                onPointerMove={() => { if (sug !== i) setSug(i); }}
-                onPointerLeave={() => setSug(-1)}
-                onClick={() => takeStart(st)}
-              >
-                <span className="hm-sug-m">{st.image ? <img src={st.image} alt="" draggable={false} /> : <DestGlyph id={st.dest} />}</span>
-                <span className="hm-sug-t ellipsis">
-                  {st.kind === 'continue' ? <><i>Continue</i> <b>{st.text}</b></> : <StartText st={st} names={st.refs.map((r) => refInfo(s, r)?.name ?? '')} />}
-                </span>
-                <span className="hm-sug-r">{st.kind === 'continue' ? st.note : DEST.find((d) => d.id === st.dest)?.label}</span>
-                <Icon name={st.kind === 'continue' ? 'arrowRight' : 'arrowUp'} size={14} className="hm-sug-go" />
-              </button>
-            </li>
+        <div className="hm-sug" role="listbox" aria-label="Skills">
+          <div className="hm-sug-h" aria-hidden="true">Skills</div>
+          {shown.map((sk, i) => (
+            <button
+              key={sk.id}
+              type="button"
+              role="option"
+              className="hm-sk"
+              aria-selected={i === sug}
+              tabIndex={-1}
+              style={{ ['--n' as string]: i } as CSSProperties}
+              onPointerDown={(e) => e.preventDefault()}
+              onPointerMove={() => { if (sug !== i) setSug(i); }}
+              onPointerLeave={() => setSug(-1)}
+              onClick={() => takeSkill(sk)}
+            >
+              <span className="hm-sk-g"><SkillGlyph id={sk.mark} /></span>
+              <span className="hm-sk-t">
+                <b className="ellipsis">{sk.name}{sk.version ? <i>{sk.version}</i> : null}</b>
+                <span className="ellipsis">{sk.makes}</span>
+              </span>
+              <span className="hm-sk-in" data-tip={`Works in ${DEST.find((d) => d.id === sk.view)?.into}`}><DestGlyph id={sk.view} /></span>
+            </button>
           ))}
-        </ul>
+        </div>
       ) : null}
     </div>
-  );
-}
 
-/** a start's sentence with the names of what it points at set in ink */
-function StartText({ st, names }: { st: Start; names: string[] }) {
-  const name = names.find((n) => n && st.text.includes(n));
-  if (!name) return <>{st.text}</>;
-  const at = st.text.indexOf(name);
-  return <>{st.text.slice(0, at)}<b>{name}</b>{st.text.slice(at + name.length)}</>;
+    {/* straight in, without a word: the three surfaces themselves */}
+    {!client ? (
+      <div className="hm-start" role="group" aria-label="Start in">
+        {(['doc', 'canvas', 'editor'] as const).map((v) => (
+          <button key={v} type="button" className="hm-go" data-view={v} disabled={locked} aria-label={`New ${DEST.find((d) => d.id === v)?.label}`} onClick={() => start(v)}>
+            <span className="hm-go-art"><EntryArt id={v} /></span>
+            <span className="hm-go-n">{DEST.find((d) => d.id === v)?.label}</span>
+            <Icon name="plus" size={15} className="hm-go-plus" />
+          </button>
+        ))}
+      </div>
+    ) : null}
+    </>
+  );
 }

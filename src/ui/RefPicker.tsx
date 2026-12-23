@@ -2,10 +2,11 @@
 
    One small window for every place that asks "which one?": projects, boards, the Library, conversations, folders.
    It is searched the moment it opens (the caret is already in its field), narrowed by kind with Tab, walked with
-   the arrows, and what the arrows stand on shows itself on the right: its picture, where it lives, what it carries.
+   the arrows, and what the arrows stand on shows itself on the right, as the thing it is: a clip or a render
+   plays, a picture is the picture, a voice is a wave that can be heard. Nothing the list already says is repeated.
    Enter takes it. With hundreds of projects and thousands of files it works the same way; only the counts grow.
    `multi` keeps it open and ticks what is chosen (the references of a generation). */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { sel, useAppState } from '@/data/store';
 import { REF_KINDS, refInfo, searchRefs, type RefInfo } from '@/data/refs';
@@ -56,9 +57,12 @@ export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Sea
       setPos({ left, top: up ? Math.max(8, above) : below, w, up });
     };
     put();
+    // the field it hangs from can still be growing as it opens (a console that has just been entered): it follows
+    const ro = anchor && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(put) : null;
+    if (anchor) ro?.observe(anchor);
     window.addEventListener('resize', put);
     window.addEventListener('scroll', put, true);
-    return () => { window.removeEventListener('resize', put); window.removeEventListener('scroll', put, true); };
+    return () => { ro?.disconnect(); window.removeEventListener('resize', put); window.removeEventListener('scroll', put, true); };
   }, [anchor, place, width, items.length === 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { input.current?.focus({ preventScroll: true }); }, []);
@@ -202,11 +206,12 @@ function Preview({ s, info }: { s: State; info: RefInfo }) {
   const most = board ? Math.max(1, ...board.columns.map((c) => cards.filter((p) => p.task?.col === c.id).length)) : 1;
   const talk = info.ref.kind === 'talk' ? sel.avaThread(s, info.ref.id).slice(0, 2) : [];
   const inside = info.ref.kind === 'folder' ? sel.projects(s).filter((p) => p.folderId === info.ref.id && p.poster).slice(0, 3) : [];
+  const media = !board && !inside.length && !talk.length;
   return (
-    <div className="rp-pre" aria-hidden="true" key={info.key}>
-      <div className={`rp-pre-m is-${info.ref.kind}`}>
+    <div className="rp-pre" key={info.key}>
+      <div className={`rp-pre-m is-${info.ref.kind}${media && info.video ? ' is-media is-video' : media && info.audio ? ' is-sound' : media && info.image ? ' is-media' : ''}`}>
         {board ? (
-          <div className="rp-cols">
+          <div className="rp-cols" aria-hidden="true">
             {board.columns.map((c) => {
               const n = cards.filter((p) => p.task?.col === c.id).length;
               return (
@@ -219,9 +224,13 @@ function Preview({ s, info }: { s: State; info: RefInfo }) {
             })}
           </div>
         ) : inside.length ? (
-          <div className="rp-fan">{inside.map((p, n) => <img key={p.id} src={p.poster} alt="" style={{ ['--n' as string]: n - (inside.length - 1) / 2 }} />)}</div>
+          <div className="rp-fan" aria-hidden="true">{inside.map((p, n) => <img key={p.id} src={p.poster} alt="" style={{ ['--n' as string]: n - (inside.length - 1) / 2 }} />)}</div>
         ) : talk.length ? (
-          <div className="rp-talk">{talk.map((m) => <p key={m.id} className={m.role === 'user' ? 'is-me' : undefined}>{m.text}</p>)}</div>
+          <div className="rp-talk" aria-hidden="true">{talk.map((m) => <p key={m.id} className={m.role === 'user' ? 'is-me' : undefined}>{m.text}</p>)}</div>
+        ) : info.video ? (
+          <Player src={info.video} poster={info.image} />
+        ) : info.audio ? (
+          <Sound src={info.audio} seed={info.key} />
         ) : info.image ? (
           <>
             <img className="rp-pre-bg" src={info.image} alt="" />
@@ -231,10 +240,98 @@ function Preview({ s, info }: { s: State; info: RefInfo }) {
           <Icon name={info.icon as IconName} size={34} />
         )}
       </div>
-      <b className="rp-pre-n">{info.name}</b>
-      <span className="rp-pre-k">{[info.kind, info.where].filter(Boolean).join(' · ')}</span>
-      {info.facts.length ? <ul className="rp-pre-f">{info.facts.slice(0, 3).map((f) => <li key={f}>{f}</li>)}</ul> : null}
+      {media && info.note ? <span className="rp-pre-k">{info.note}</span> : null}
     </div>
+  );
+}
+
+const clock = (t: number) => (Number.isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '0:00');
+const PlayMark = ({ on }: { on: boolean }) => (
+  <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+    {on ? <path d="M6.6 4.6v10.8M13.4 4.6v10.8" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /> : <path d="M7 4.3v11.4l9-5.7Z" fill="currentColor" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />}
+  </svg>
+);
+
+/** where in it the pointer is, as a share of its length */
+function useScrub(length: number, to: (t: number) => void) {
+  const at = (e: RPointerEvent<HTMLDivElement>) => {
+    if (!length) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    to(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * length);
+  };
+  return {
+    onPointerDown: (e: RPointerEvent<HTMLDivElement>) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.setPointerCapture?.(e.pointerId); at(e); },
+    onPointerMove: (e: RPointerEvent<HTMLDivElement>) => { if (e.buttons & 1) at(e); },
+  };
+}
+
+/** a clip or a render, playing: without sound once the arrows have rested on it; a press pauses it, the line seeks */
+function Player({ src, poster }: { src: string; poster?: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [on, setOn] = useState(false);
+  const [t, setT] = useState(0);
+  const [d, setD] = useState(0);
+  useEffect(() => {
+    const id = window.setTimeout(() => { void ref.current?.play().catch(() => undefined); }, 240);
+    return () => window.clearTimeout(id);
+  }, [src]);
+  const toggle = () => {
+    const v = ref.current;
+    if (!v) return;
+    if (v.paused) void v.play().catch(() => undefined); else v.pause();
+  };
+  const scrub = useScrub(d, (x) => { if (ref.current) { ref.current.currentTime = x; setT(x); } });
+  return (
+    <>
+      {poster ? <img className="rp-pre-bg" src={poster} alt="" /> : null}
+      <video
+        ref={ref} className="rp-vid" src={src} poster={poster} muted loop playsInline preload="metadata"
+        onPlay={() => setOn(true)} onPause={() => setOn(false)}
+        onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => setD(e.currentTarget.duration)}
+      />
+      <button type="button" className="rp-play" tabIndex={-1} aria-label={on ? 'Pause' : 'Play'} data-on={on || undefined} onPointerDown={(e) => e.preventDefault()} onClick={toggle}>
+        <span><PlayMark on={on} /></span>
+      </button>
+      <div className="rp-ctl">
+        <span className="rp-time">{clock(t)}<i> / {clock(d)}</i></span>
+        <div className="rp-scrub" role="slider" aria-label="Position" aria-valuemin={0} aria-valuemax={Math.round(d)} aria-valuenow={Math.round(t)} {...scrub}><i style={{ transform: `scaleX(${d ? Math.min(1, t / d) : 0})` }} /></div>
+      </div>
+    </>
+  );
+}
+
+/** a voice or a sound: its wave, and a press to hear it (it never starts by itself) */
+function Sound({ src, seed }: { src: string; seed: string }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  const [on, setOn] = useState(false);
+  const [t, setT] = useState(0);
+  const [d, setD] = useState(0);
+  const bars = useMemo(() => {
+    let h = 7;
+    for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return Array.from({ length: 40 }, (_, i) => {
+      h = (h * 1664525 + 1013904223) >>> 0;
+      const env = 0.35 + 0.65 * Math.sin((i / 39) * Math.PI);
+      return Math.max(0.1, (((h >>> 9) % 100) / 100) * 0.75 * env + 0.25 * env);
+    });
+  }, [seed]);
+  const toggle = () => {
+    const a = ref.current;
+    if (!a) return;
+    if (a.paused) void a.play().catch(() => undefined); else a.pause();
+  };
+  const scrub = useScrub(d, (x) => { if (ref.current) { ref.current.currentTime = x; setT(x); } });
+  const share = d ? t / d : 0;
+  return (
+    <>
+      <audio ref={ref} src={src} preload="metadata" onPlay={() => setOn(true)} onPause={() => setOn(false)} onEnded={() => { setOn(false); setT(0); }} onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} onLoadedMetadata={(e) => setD(e.currentTarget.duration)} />
+      <div className="rp-wave" {...scrub}>{bars.map((b, i) => <i key={i} className={i / bars.length < share ? 'is-on' : undefined} style={{ height: `${Math.round(b * 100)}%` }} />)}</div>
+      <div className="rp-snd">
+        <button type="button" className="rp-snd-b" tabIndex={-1} aria-label={on ? 'Pause' : 'Play'} onPointerDown={(e) => e.preventDefault()} onClick={toggle}><PlayMark on={on} /></button>
+        <span className="rp-time">{clock(t)}<i> / {clock(d)}</i></span>
+      </div>
+    </>
   );
 }
 
