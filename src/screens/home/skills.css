@@ -157,7 +157,7 @@
 .sk-name { margin: 2px 0 0; font: 600 19px/1.22 var(--font-ui); letter-spacing: -.014em; color: var(--ink); text-wrap: balance; }
 .sk-name i { margin-left: 8px; font: 500 11.5px/1 var(--font-ui); font-style: normal; letter-spacing: .01em; color: var(--faint); white-space: nowrap; }
 .sk-back { flex: none; margin: -3px -2px 0 0; color: var(--mute); }
-.sk-makes { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 6px 0 0; font: 400 14px/1.45 var(--font-ui); color: var(--ink-2); }
+.sk-makes { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 6px 0 0; font: 400 14px/1.45 var(--font-ui); color: var(--ink-2); }
 /* what comes out, part by part: the one playing is marked, a press goes there */
 .sk-parts { display: grid; gap: 1px; margin: 12px 0 0 -8px; padding: 0; list-style: none; }
 .sk-parts button {

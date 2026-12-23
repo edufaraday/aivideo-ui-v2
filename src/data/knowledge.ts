@@ -209,9 +209,9 @@ function derived(s: State): Fact[] {
   const none = { notes: [], versions: [] };
   folders.forEach((f) => {
     const level: Level = { kind: 'folder', id: f.id };
-    make(level, `every ${f.name} video`, 34 + (hash(f.id) % 20), ['docs', 'talks', 'comments'], none);
-    make(level, `every ${f.name} video`, 9, ['slack'], none);
-    make(level, `every ${f.name} video`, 7, ['discord'], none);
+    make(level, `every video in ${f.name}`, 34 + (hash(f.id) % 20), ['docs', 'talks', 'comments'], none);
+    make(level, `every video in ${f.name}`, 9, ['slack'], none);
+    make(level, `every video in ${f.name}`, 7, ['discord'], none);
   });
   const org: Level = { kind: 'org' };
   make(org, 'every video', 96, ['docs', 'docs', 'talks'], none);

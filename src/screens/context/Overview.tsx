@@ -57,7 +57,7 @@ function digest(s: State, topic: Topic, facts: Fact[]): ReactNode {
     const run = first(/(\d+) to (\d+) seconds/i) ?? first(/land at (\d+) seconds|run (\d+) seconds/i);
     const marks = [
       hook ? { at: 6, label: `${hook[1] === 'two' ? 2 : hook[1] === 'three' ? 3 : hook[1] ?? hook[2]} s` } : null,
-      mid ? { at: 46, label: `0:${mid[1]}` } : null,
+      mid ? { at: 40, label: `0:${mid[1]}` } : null,
       run ? { at: 100, label: run[2] ? `${run[1]}–${run[2]} s` : `${run[1] ?? run[2]} s` } : null,
     ].filter((x): x is { at: number; label: string } => !!x);
     return <span className="ov-dg ov-dg--pace">{marks.map((m) => <i key={m.at} style={{ left: `${m.at}%` }}><em>{m.label}</em></i>)}</span>;

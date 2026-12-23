@@ -257,6 +257,9 @@
 .ov-dg--pace i:last-child { translate: -2px 0; }
 .ov-dg--pace i em { position: absolute; bottom: 16px; left: 0; }
 .ov-dg--pace i:last-child em { left: auto; right: 0; }
+/* a narrow tile keeps the first and the last word; the middle mark stays as a mark */
+.ov-topic { container-type: inline-size; }
+@container (max-width: 190px) { .ov-dg--pace i:not(:first-child):not(:last-child) em { display: none; } }
 .ov-dg--cap { flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; }
 .ov-dg--cap i { height: 7px; border-radius: 3px; background: var(--ink-2); width: 74%; }
 .ov-dg--cap i + i { width: 48%; background: var(--surface-3); }

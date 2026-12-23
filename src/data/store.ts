@@ -1798,7 +1798,11 @@ export const actions = {
     const index = state.talks.findIndex((x) => x.id === id);
     if (index < 0) return null;
     const out = { talk: structuredClone(state.talks[index]), index, msgs: structuredClone(state.ava[id] ?? []) };
-    update((s) => { s.talks.splice(index, 1); delete s.ava[id]; });
+    update((s) => {
+      s.talks.splice(index, 1); delete s.ava[id];
+      // a pin on it goes with it
+      Object.keys(s.pins).forEach((k) => { if (s.pins[k].includes(id)) s.pins[k] = s.pins[k].filter((x) => x !== id); });
+    });
     return out;
   },
   restoreTalk(d: { talk: Talk; index: number; msgs: AvaMessage[] }) {

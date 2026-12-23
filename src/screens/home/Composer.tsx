@@ -44,7 +44,7 @@ import { titleFrom, wantsProject, type Intent } from './intents';
 import { pageFrom, withLibrary, withRefs } from './assign';
 import { matchSkills, runSkills, type RunSkill, type SkillShow } from './skills';
 import { SkillShelf, SkillStage } from './SkillShelf';
-import { DEST, DestGlyph, EntryArt, HandGlyph, KeyGlyph, SkillGlyph, type Dest } from './glyphs';
+import { DEST, DestGlyph, HandGlyph, KeyGlyph, SkillGlyph, type Dest } from './glyphs';
 
 type Attached = { id: string; name: string; type: string; file?: File; /** a picture of itself, for the tray: an image or a clip */ url?: string };
 type Mark = { start: number; end: number; c: 'r' | 'w' | 'k' };

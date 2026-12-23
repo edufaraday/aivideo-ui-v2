@@ -122,6 +122,7 @@ export function TalkScreen({ id }: { id: string }) {
             width={200}
             items={[
               ...(msgs.length ? [{ label: 'Make it a project', icon: 'projects', onSelect: () => makeProject(talk.id) }, 'sep' as const] : []),
+              { label: sel.isTalkPinned(s, talk.id) ? 'Unpin' : 'Pin', icon: 'pin', onSelect: () => actions.toggleTalkPin(talk.id) },
               { label: 'Rename', icon: 'text', onSelect: () => setRenaming(true) },
               'sep',
               { label: 'Delete chat', icon: 'trash', danger: true, onSelect: remove },

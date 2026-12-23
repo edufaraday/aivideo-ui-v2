@@ -66,8 +66,6 @@ export function DestGlyph({ id }: { id: Dest }) {
   );
 }
 
-/** The three doors draw themselves now (Doors.tsx). Kept as a name only until the console's import of it is dropped. */
-export const EntryArt = (_: { id: Exclude<Dest, 'chat'> }) => null;
 
 /* ---------- a skill's mark: what it makes, in one small drawing (20 grid, the console's line) ---------- */
 export function SkillGlyph({ id }: { id: 'vsl' | 'ugc' | 'story' | 'teaser' | 'recap' | 'skill' }) {
