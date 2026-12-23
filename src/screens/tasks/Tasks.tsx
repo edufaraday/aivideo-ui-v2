@@ -109,7 +109,7 @@ function BoardTile({ board: b }: { board: Board }) {
           return <span key={c.id} className="bd-btile-col">{Array.from({ length: Math.min(n, 5) }, (_, i) => <i key={i} className={c.done ? 'done' : ''} />)}</span>;
         })}
       </span>
-      <b className="ellipsis">{b.name}</b>
+      <b className="ellipsis" title={b.name}>{b.name}</b>
       <span className="bd-btile-m">
         <span>{cards.length} {cards.length === 1 ? 'task' : 'tasks'}</span>
         <span className="bd-btile-p">{people.slice(0, 4).map((id) => <Avatar key={id} person={sel.person(s, id)} size="xs" />)}</span>
@@ -216,7 +216,7 @@ export function BoardScreen({ id }: { id: string }) {
             onBlur={(e) => { actions.renameBoard(board.id, e.currentTarget.value); setRenaming(false); }}
             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); setRenaming(false); } }}
           />
-        ) : <h1 className="bd-title bd-title-b ellipsis" onDoubleClick={() => setRenaming(true)} title="Double-click to rename">{board.name}</h1>}
+        ) : <h1 className="bd-title bd-title-b ellipsis" onDoubleClick={() => setRenaming(true)} title={board.name}>{board.name}</h1>}
         <Menu
           width={210}
           items={[
@@ -258,7 +258,7 @@ export function BoardScreen({ id }: { id: string }) {
                     onBlur={(e) => { actions.renameColumn(board.id, col.id, e.currentTarget.value); setColName(null); }}
                     onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); setColName(null); } }}
                   />
-                ) : <h2 onDoubleClick={() => setColName(col.id)} title="Double-click to rename">{col.name}</h2>}
+                ) : <h2 onDoubleClick={() => setColName(col.id)} title={col.name}>{col.name}</h2>}
                 <span className="n">{cards.length}</span>
                 <span className="spacer" />
                 <button type="button" className="ib sm bd-col-b" onClick={() => setAdding(col.id)} aria-label={`New task in ${col.name}`} title={`New task in ${col.name}`}><Icon name="plus" /></button>

@@ -226,7 +226,7 @@ export function Menu({ items, trigger, align = 'start', placement = 'bottom', wi
                     onClick={() => { step.current = true; setInside(it.label); }}
                   >
                     {it.icon ? <Icon name={it.icon} /> : null}
-                    <span className="ellipsis">{it.label}</span>
+                    <span className="ellipsis" title={it.label}>{it.label}</span>
                     {it.hint ? <small>{it.hint}</small> : null}
                     <Icon name="chevronRight" className="menu-go" />
                   </button>
@@ -241,7 +241,7 @@ export function Menu({ items, trigger, align = 'start', placement = 'bottom', wi
                     onClick={() => { setOpen(false); it.onSelect(); }}
                   >
                     {it.glyph ?? (it.icon ? <Icon name={it.icon} /> : null)}
-                    <span className="ellipsis">{it.label}</span>
+                    <span className="ellipsis" title={it.label}>{it.label}</span>
                     {it.hint ? <small>{it.hint}</small> : null}
                   </button>
                 ),

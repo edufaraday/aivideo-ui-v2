@@ -278,8 +278,8 @@ function TasksNav({ path }: { path: string }) {
             const n = sel.cards(s, b.id).filter((p) => !done.has(p.task!.col)).length;
             return (
               <li key={b.id}>
-                <Link to={routes.tasks(b.id)} className="sb-i sb-p sb-b" aria-current={path === `/tasks/${b.id}` ? 'page' : undefined} title={b.name} data-id={b.id}>
-                  <span className="sb-l ellipsis">{b.name}</span>
+                <Link to={routes.tasks(b.id)} className="sb-i sb-p sb-b" aria-current={path === `/tasks/${b.id}` ? 'page' : undefined} data-id={b.id}>
+                  <span className="sb-l ellipsis" title={b.name}>{b.name}</span>
                   {n ? <span className="sb-n" aria-label={`${n} open`}>{n}</span> : null}
                 </Link>
               </li>

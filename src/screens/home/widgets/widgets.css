@@ -73,7 +73,10 @@
 .wg-part { min-width: 5px; border-radius: 4px; }
 .wg-part.is-none { flex: 1; background: var(--surface-3); }
 .wg-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; overflow: hidden; max-height: 36px; }
-.wg-legend li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--mute); font: 400 12px/16px var(--font-ui); }
+.wg-legend li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; color: var(--mute); font: 400 12px/16px var(--font-ui); }
+/* a long column name is cut, so the legend keeps its two lines; the tooltip says all of it */
+.wg-legend li > .ellipsis { max-width: 132px; }
+.wg-label > .ellipsis { min-width: 0; }
 .wg-legend i { flex: none; width: 8px; height: 8px; border-radius: 2px; }
 .wg-legend b { color: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; }
 
@@ -216,18 +219,11 @@ button.wm-chip:hover, .wm-chip[aria-expanded="true"] { background: var(--surface
 }
 .wm-ready button .ic { color: var(--mute); }
 .wm-ready button:hover { background: var(--surface-2); color: var(--ink); }
-.wm-rules { list-style: none; width: 100%; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 32px; align-self: center; animation: bn-in var(--t-med) var(--ease-out); }
-.wm-rules li { display: grid; gap: 5px; }
-.wm-rules b { font: 600 15px/1.2 var(--font-ui); }
-.wm-rules span { color: var(--mute); font: 400 14px/1.45 var(--font-ui); text-wrap: pretty; }
-.wm-f { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px 18px 24px; }
+.wm-f { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 18px 18px 24px; }
 .wm-f-r { display: flex; gap: 8px; }
-.wm-rules-b { padding: 6px 0; border: 0; background: none; color: var(--mute); font: 500 13px/1 var(--font-ui); }
-.wm-rules-b:hover, .wm-rules-b[aria-pressed="true"] { color: var(--ink); }
 @media (max-width: 700px) {
   .wm-say textarea { font-size: 17px; line-height: 26px; }
   .wm-stage { min-height: 320px; padding: 16px 16px 4px; }
   .wm-live[data-size="m"], .wm-live[data-size="l"] { zoom: .58; }
-  .wm-rules { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .wg-col, .wg-line, .wg-wash, .wg-rank-bar i, .wm-live { animation: none; } }

@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { actions, fmtAgo, fmtAgoLong, sel, useAppState } from '@/data/store';
 import type { Project, State, Timeline, Version } from '@/data/types';
 import { navigate, routes, setQuery, useLocation } from '@/app/router';
+import { TkIcon } from './video/icons';
 import { Icon } from '@/ui/Icon';
 import { Dialog, Menu } from '@/ui/parts';
 import { toast } from '@/ui/toast';
@@ -101,8 +102,8 @@ export function RenderMenu({ project: p, timeline: tl, clean }: { project: Proje
   return (
     <div className="rh" ref={root}>
       <button type="button" className="ed-render rh-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={`v${latest.n}${clean ? ', rendered' : ''}. Renders`} title="Renders">
-        {clean ? <Icon name="check" /> : null}v{latest.n}
-        <Icon name="chevronUp" className="ed-tl-c" />
+        {clean ? <TkIcon name="check" /> : null}v{latest.n}
+        <TkIcon name="caretUp" size={14} className="ed-tl-c" />
       </button>
       {open ? (
         <div className="rh-pop" role="dialog" aria-label="Renders">

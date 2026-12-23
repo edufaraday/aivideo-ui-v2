@@ -71,18 +71,17 @@
 }
 .tk-toggle:only-child { border-radius: 9px; }
 .tk-toggle:hover { background: var(--surface-3); }
-/* the little window: a line at its foot, a raised block while the timeline is open */
-.tk-dock { width: 17px; height: 17px; stroke-width: 1.6; color: var(--ink-2); overflow: visible; }
-.tk-dock-s {
-  fill: currentColor; stroke: none; transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(.3);
-  transition: transform var(--t-med) var(--spring);
-}
+/* the mark of the timeline: three clips on three tracks. Folded, they lie closer together; open, they spread. */
+.tk-dock { color: var(--ink-2); }
+.tk-dock path { transition: transform var(--t-med) var(--spring); }
+.tk-toggle[aria-expanded="false"] .tk-dock .tki-a { transform: translateY(1.5px); }
+.tk-toggle[aria-expanded="false"] .tk-dock .tki-c { transform: translateY(-1.5px); }
 .tk-toggle[aria-expanded="true"] .tk-dock { color: var(--ink); }
-.tk-toggle[aria-expanded="true"] .tk-dock-s { transform: none; }
 @media (hover: hover) {
-  .tk-toggle[aria-expanded="false"]:hover .tk-dock-s { transform: scaleY(.62); }
-  .tk-toggle[aria-expanded="true"]:hover .tk-dock-s { transform: scaleY(.66); }
+  .tk-toggle[aria-expanded="false"]:hover .tk-dock .tki-a { transform: translateY(.5px); }
+  .tk-toggle[aria-expanded="false"]:hover .tk-dock .tki-c { transform: translateY(-.5px); }
 }
+@media (prefers-reduced-motion: reduce) { .tk-dock path { transition: none; } }
 .tk-ctl-sep { flex: none; width: 1px; height: 14px; margin: 0 4px; border-radius: 1px; background: var(--line-2); transform: rotate(18deg); }
 
 .ed-tls { display: flex; flex: none; min-width: 0; }
@@ -92,7 +91,7 @@
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 .ed-tl > .ellipsis { line-height: 16px; }
-.ed-tl-c { width: 14px; height: 14px; color: var(--mute); }
+.ed-tl-c { color: var(--mute); }
 .ed-tl .ed-tl-c { color: var(--faint); transition: color var(--t-fast) var(--ease); }
 .ed-tl:hover, .ed-tl[aria-expanded="true"] { background: var(--surface-3); color: var(--ink); }
 .ed-tl:hover .ed-tl-c, .ed-tl[aria-expanded="true"] .ed-tl-c { color: var(--ink-2); }
@@ -122,7 +121,7 @@
   background: none; color: var(--mute); font: 550 12.5px/1 var(--font-ui); white-space: nowrap;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
-.ed-render .ic { width: 15px; height: 15px; }
+.ed-render .tki { width: 15px; height: 15px; }
 button.ed-render:hover { background: var(--surface-2); color: var(--ink); }
 .ed-render.is-due { background: var(--ink); color: var(--bg); }
 button.ed-render.is-due:hover { background: var(--ink-2); color: var(--bg); }

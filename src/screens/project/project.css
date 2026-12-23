@@ -33,7 +33,11 @@
 .bc-board, .bc-stage { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 28px; border: 0; background: none; font: 500 12.5px/1 var(--font-ui); white-space: nowrap; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .bc-board { padding: 0 8px; border-radius: 9px 5px 5px 9px; color: var(--mute); }
 .bc-board > .ic { flex: none; }
-.bc-board > span, .bc-stage > span { line-height: 16px; max-width: 22ch; }
+/* a long name never widens the bar: it is cut here, and the tooltip says all of it */
+.bc-board > span, .bc-stage > span { line-height: 16px; min-width: 0; }
+.bc-board > span { max-width: 132px; }
+.bc-stage > span { max-width: 148px; }
+@media (max-width: 1180px) { .bc-board > span { max-width: 96px; } .bc-stage > span { max-width: 120px; } }
 .bc-stage { padding: 0 5px 0 7px; border-radius: 5px 9px 9px 5px; color: var(--ink); font-weight: 550; }
 .bc[data-fit="stage"] .bc-board > span, .bc[data-fit="marks"] .bc-board > span, .bc[data-fit="marks"] .bc-stage > span { display: none; }
 .bc-board:hover { background: var(--surface-3); color: var(--ink); }

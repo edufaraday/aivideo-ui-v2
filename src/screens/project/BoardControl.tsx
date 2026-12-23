@@ -39,8 +39,7 @@ function useFit(...deps: unknown[]) {
   useLayoutEffect(() => {
     const el = ref.current, host = el?.parentElement;
     if (!el || !host) return;
-    const fit = () => {
-      if (host.querySelector('.ptb-name-in')) return;   // the name is being written: nothing moves under the hand
+    const room = () => {
       const name = host.querySelector<HTMLElement>('.ptb-name > span');
       const short = () => (name ? name.scrollWidth - name.clientWidth : 0);
       el.dataset.fit = 'full';
@@ -48,6 +47,20 @@ function useFit(...deps: unknown[]) {
       el.dataset.fit = 'stage';
       if (short() <= 0 || (name?.clientWidth ?? 0) >= 160) return;
       el.dataset.fit = 'marks';
+    };
+    /* A long name is cut with an ellipsis and never widens the bar. Whatever is not readable in full is said in full
+       by the tooltip: the column's whole name when it is cut or put away, what a press does when it is all there. */
+    const say = () => {
+      const stage = el.querySelector<HTMLElement>('.bc-stage'), words = stage?.querySelector<HTMLElement>('.ellipsis');
+      if (!stage || !words) return;
+      const away = el.dataset.fit === 'marks', cut = !away && words.scrollWidth > words.clientWidth + 1;
+      // (put away, the name is still the button's text, so the tip is told apart from it by a mark nobody sees)
+      stage.setAttribute('data-tip', away ? `${stage.dataset.name ?? ''}\u200b` : cut ? stage.dataset.name ?? '' : 'Move to another column');
+    };
+    const fit = () => {
+      if (host.querySelector('.ptb-name-in')) return;   // the name is being written: nothing moves under the hand
+      room();
+      say();
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -135,7 +148,7 @@ function OnBoard({ project: p, board, boards, cards, put }: { project: Project; 
           },
         ]}
         trigger={(m) => (
-          <button type="button" className="bc-stage" {...m} aria-label={`${col?.name ?? 'Stage'}. Move to another column`} title="Move to another column">
+          <button type="button" className="bc-stage" {...m} aria-label={`${col?.name ?? 'Stage'}. Move to another column`} data-name={col?.name ?? ''}>
             <StageGlyph i={i} n={board.columns.length} done={col?.done} /><span className="ellipsis">{col?.name}</span><Icon name="selector" className="ed-tl-c" />
           </button>
         )}

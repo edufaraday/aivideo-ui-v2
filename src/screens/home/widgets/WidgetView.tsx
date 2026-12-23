@@ -206,7 +206,9 @@ function BoardW({ w, demo }: { w: Draft; demo?: boolean }) {
   const soon = open.filter((p) => p.task!.due).sort((x, y) => x.task!.due!.localeCompare(y.task!.due!));
   const first = soon[0];
   const due = first ? fmtDue(first.task!.due) : null;
-  const head = demo ? <span className="wg-label">{board.name}</span> : <Link to={routes.tasks(board.id)} className="wg-label wg-go">{board.name}<Icon name="arrowRight" size={12} /></Link>;
+  const head = demo
+    ? <span className="wg-label"><span className="ellipsis" title={board.name}>{board.name}</span></span>
+    : <Link to={routes.tasks(board.id)} className="wg-label wg-go"><span className="ellipsis" title={board.name}>{board.name}</span><Icon name="arrowRight" size={12} /></Link>;
   return (
     <div className={`wg-col1 wg-board${w.size === 'l' ? ' is-l' : ''}`}>
       <div className="wg-stat">
@@ -223,7 +225,7 @@ function BoardW({ w, demo }: { w: Draft; demo?: boolean }) {
         <Parts parts={parts} name={`${board.name}, tasks by column`} />
         {w.size !== 's' ? (
           <ul className="wg-legend">
-            {parts.map((p) => <li key={p.key}><i style={{ background: p.color }} aria-hidden="true" /><span className="ellipsis">{p.label}</span><b>{p.n}</b></li>)}
+            {parts.map((p) => <li key={p.key}><i style={{ background: p.color }} aria-hidden="true" /><span className="ellipsis" title={p.label}>{p.label}</span><b>{p.n}</b></li>)}
           </ul>
         ) : null}
       </div>

@@ -4,7 +4,9 @@
    widget is made of: what is counted, what it stands next to, over how long, in which form, at which size. The
    person decides what to see; the form it takes is the platform's, so every widget looks like it belongs here.
 
-   THE RULES every generated widget follows (also what `notes` reports when a request had to be bent to fit):
+   THE RULES every generated widget follows. They are instructions for this file, applied without a word: the
+   person never reads them, in the maker or anywhere else. (`notes` carries only a fact about the request itself,
+   in plain words, when what is shown differs from what was asked.)
    1. One of five forms: a number, columns by day, a line by day, a ranking by person, a board's stages. Counts are
       columns, rates are lines; a pie is never drawn (parts of a whole are one bar).
    2. Two numbers at most, and never on one axis: each gets its own figure and its own chart on the same days.
@@ -20,6 +22,7 @@ import { METRICS, type MetricId } from '@/data/metrics';
 import { missingFor } from '@/data/integrations';
 import type { Draft } from './model';
 
+/** The same rules, as data. Internal: for the generator and its tests, never for the interface. */
 export const RULES: { t: string; d: string }[] = [
   { t: 'Five forms', d: 'A number, columns by day, a line by day, a ranking, a board’s stages' },
   { t: 'Two numbers at most', d: 'Each on its own chart, never two scales on one' },
@@ -75,15 +78,14 @@ export function generate(text: string, s: State): Made | null {
 
   /* over how long */
   let days: 7 | 14 | 30 = 7;
-  if (/\b(?:quarter|90 days|ninety days|three months|3 months|year|12 months|six months|6 months)\b/.test(lower)) { days = 30; notes.push('Shown over the last 30 days: a chart holds 30 at most'); }
+  if (/\b(?:quarter|90 days|ninety days|three months|3 months|year|12 months|six months|6 months)\b/.test(lower)) { days = 30; notes.push('Showing the last 30 days'); }
   else if (/\b(?:30|thirty) days\b|\bmonth(?:ly)?\b|\b4 weeks\b|\bfour weeks\b/.test(lower)) days = 30;
   else if (/\b(?:14|fourteen) days\b|\btwo weeks\b|\b2 weeks\b|\bfortnight\b/.test(lower)) days = 14;
 
   /* at which size */
   const size: WidgetSize = /\b(?:small|tiny|compact|little)\b|\bjust (?:the|a|one) number\b|\bone number\b|\bin total\b/.test(lower) ? 's' : /\b(?:large|big|detailed|detail)\b/.test(lower) ? 'l' : 'm';
 
-  if (/\bpie\b|\bdonut\b|\bdoughnut\b/.test(lower)) notes.push('Drawn by day: there are no pies here');
-  if (ids.length > 2) notes.push(`A widget holds two numbers: ${METRICS[ids[0]].label.toLowerCase()} and ${METRICS[ids[1]].label.toLowerCase()}`);
+  // rules 1 and 2 are applied silently: a pie becomes columns by day, a third number is left out (the chips say what is shown)
 
   const done = (draft: Draft): Made => ({ draft: { ...draft, prompt: text.trim() || undefined }, notes, needs: needsOf(s, draft) });
 
@@ -92,10 +94,8 @@ export function generate(text: string, s: State): Made | null {
     const who = /\bwho\b|\b(?:per|by|each|every) (?:person|editor|member|teammate|creator)\b|\bleaderboard\b|\branking\b|\btop (?:editors?|people|creators?)\b/.test(lower);
     if (who) {
       if (METRICS[metric].sum && METRICS[metric].group !== 'Ad account') return done({ kind: 'rank', size: size === 's' ? 'm' : size, metric, days });
-      notes.push('Shown by day: this number is not split by person');
     }
     const compare = ids[1] && ids[1] !== metric ? ids[1] : undefined;
-    if (compare && size === 's') notes.push('Medium, so both numbers fit');
     const line = /\b(?:trend|line|curve|over time|evolution|evolv\w*)\b/.test(lower);
     return done({ kind: 'metric', size: compare && size === 's' ? 'm' : size, metric, ...(compare ? { compare } : null), days, ...(line && METRICS[metric].sum ? { form: 'line' as const } : null) });
   }

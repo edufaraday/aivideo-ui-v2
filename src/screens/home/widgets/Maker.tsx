@@ -2,8 +2,10 @@
 
    One field. As the sentence is typed it is read (generate.ts) and the widget takes shape under it at its real
    size, so there is nothing to configure before seeing it. Under the widget, what was understood stands as a few
-   chips; each one can be changed with a press when the sentence was read differently than meant. When the platform
-   had to bend the request to its rules (two numbers at most, thirty days at most, no pies) it says so in a line.
+   chips; each one can be changed with a press when the sentence was read differently than meant. How a widget is
+   drawn (its forms, sizes, type and colour) is the platform's own business: generate.ts applies those rules to
+   every widget, and nothing here explains them. The one thing said is a fact about the request itself, when what
+   is shown differs from what was asked (a year was asked for, and the last 30 days are shown).
    A widget that needs a source nobody connected shows the shape it will take and the press that connects it; it
    can also be added as it is, and fills in the day the source is connected.
 
@@ -20,7 +22,7 @@ import { IntegrationMark } from '@/ui/IntegrationMark';
 import { Menu, Sheet } from '@/ui/parts';
 import { toast } from '@/ui/toast';
 import { WidgetView } from './WidgetView';
-import { generate, needsOf, RULES, sentenceOf } from './generate';
+import { generate, needsOf, sentenceOf } from './generate';
 import { METRIC_GROUPS, nameOf, PERIODS, presets, SIZES, type Draft } from './model';
 
 const strip = ({ id: _id, ...rest }: Widget): Draft => rest;
@@ -33,12 +35,11 @@ export function WidgetMaker({ open, editId, onClose }: { open: boolean; editId?:
   const [say, setSay] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
-  const [rules, setRules] = useState(false);
   const area = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setRules(false); setNotes([]);
+    setNotes([]);
     if (editing) { setDraft(strip(editing)); setSay(editing.prompt ?? sentenceOf(s, editing)); }
     else { setDraft(null); setSay(''); }
   }, [open, editId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -100,11 +101,7 @@ export function WidgetMaker({ open, editId, onClose }: { open: boolean; editId?:
       </label>
 
       <div className="wm-stage" data-has={draft ? 'true' : undefined}>
-        {rules ? (
-          <ul className="wm-rules">
-            {RULES.map((r) => <li key={r.t}><b>{r.t}</b><span>{r.d}</span></li>)}
-          </ul>
-        ) : draft ? (
+        {draft ? (
           <>
             <div className="wm-live-box" data-size={draft.size}>
               <div className="wg wm-live" key={key} data-size={draft.size} data-kind={draft.kind} aria-label="How it will look"><WidgetView w={draft} demo /></div>
@@ -169,7 +166,6 @@ export function WidgetMaker({ open, editId, onClose }: { open: boolean; editId?:
       </div>
 
       <footer className="wm-f">
-        <button type="button" className="wm-rules-b" aria-pressed={rules} onClick={() => setRules((x) => !x)}>Design rules</button>
         <span className="wm-f-r">
           <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
           <button type="button" className="btn ink" onClick={save} disabled={!draft}>{editing ? 'Done' : 'Add to Home'}</button>

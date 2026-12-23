@@ -26,15 +26,26 @@
 /* an action that cannot be taken now still says what it is: the pointer reaches it, so its tooltip shows */
 .tk-bar .ib:disabled { opacity: .3; cursor: default; }
 .tk-bar .ib:disabled:hover { background: none; color: inherit; }
-.tk-sep { flex: none; width: 1px; height: 16px; margin: 0 8px; background: var(--line-2); }
+/* groups are told apart by air, not by lines */
+.tk-sep { flex: none; width: 10px; height: 1px; }
+/* the timeline's own marks (icons.tsx): one line weight everywhere; what plays is solid */
+.tki { flex: none; display: block; overflow: visible; }
+.tki .tki-s { fill: currentColor; stroke-width: 1.2; }
+.tki .tki-f { fill: currentColor; stroke: none; }
+/* in a track's own menu they stand where a menu's icons stand, as quiet as those */
+.menu .tki { margin: 0 1px; color: var(--mute); }
+.menu .menu-i:hover .tki { color: var(--ink-2); }
 /* the two tools, side by side: the one in the hand is lit */
-.tk-tools { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--surface); }
-.tk-tools .ib.sm { width: 30px; height: 24px; border-radius: 7px; color: var(--mute); }
-.tk-tools .ib.sm:hover { background: none; color: var(--ink); }
-.tk-tools .ib.sm[aria-checked="true"] { background: var(--surface-3); color: var(--ink); }
-.tk-snap { color: var(--faint); }
-.tk-snap[aria-pressed="true"] { background: var(--surface); color: var(--ink); }
-.tk-snap[aria-pressed="true"]:hover { background: var(--surface-2); }
+.tk-tools { display: inline-flex; gap: 2px; }
+.tk-tools .ib.sm { color: var(--faint); }
+.tk-tools .ib.sm:hover { color: var(--ink); }
+.tk-tools .ib.sm[aria-checked="true"] { background: var(--surface-2); color: var(--ink); }
+.tk-edit .ib.sm, .tk-view .ib.sm { color: var(--mute); }
+.tk-edit .ib.sm:hover:not(:disabled), .tk-view .ib.sm:hover:not(:disabled) { color: var(--ink); }
+/* the magnet: lit while it holds, faint while it does not */
+.tk-edit .tk-snap { color: var(--faint); }
+.tk-edit .tk-snap[aria-pressed="true"] { background: none; color: var(--ink); }
+.tk-edit .tk-snap[aria-pressed="true"]:hover { background: var(--surface-2); }
 /* how close */
 .tk-zoom { -webkit-appearance: none; appearance: none; flex: none; width: 88px; height: 20px; margin: 0 2px; padding: 0; background: none; cursor: pointer; }
 .tk-zoom::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(to right, var(--ink-2) var(--v, 0%), var(--surface-3) var(--v, 0%)); }
@@ -49,7 +60,8 @@
 .tr { display: flex; align-items: center; gap: 2px; }
 .tr .ib:disabled { opacity: .3; pointer-events: none; }
 .tr-play { width: 34px; height: 34px; color: var(--ink); }
-.tr-play .ic { width: 20px; height: 20px; }
+.tr .ib.sm { color: var(--mute); }
+.tr .ib.sm:hover:not(:disabled) { color: var(--ink); }
 .tr-time { flex: none; display: inline-flex; gap: 5px; min-width: 86px; justify-content: center; padding: 0 8px; color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums; }
 .tr-time b { font-weight: 500; color: var(--ink); }
 .tr-time i { font-style: normal; color: var(--faint); }
@@ -70,38 +82,39 @@
 .tk-fold:hover .tk-seg, .tk-fold:hover .tk-fold-f { top: 3px; height: 6px; }
 
 /* what was said about the cut: a dot at its moment (on the folded line, and on the ruler) */
-.tk-mark { position: absolute; z-index: 3; top: 6px; width: 8px; height: 8px; margin: -4px 0 0 -4px; padding: 0; border: 2px solid var(--bg); border-radius: 50%; background: var(--mute); box-sizing: content-box; cursor: pointer; transition: transform var(--t-fast) var(--ease); }
+.tk-mark { position: absolute; z-index: 3; top: 6px; width: 6px; height: 6px; margin: -3px 0 0 -3px; padding: 0; border: 2px solid var(--bg); border-radius: 50%; background: var(--mute); box-sizing: content-box; cursor: pointer; transition: transform var(--t-fast) var(--ease); }
 .tk-mark::before { content: ''; position: absolute; inset: -6px; }
 .tk-mark.is-open { background: var(--yellow); }
 .tk-mark:hover, .tk-mark.is-on { transform: scale(1.3); }
 .tk-mark.is-on { background: var(--pink); }
-.tk-ruler-lane .tk-mark { top: auto; bottom: 0; margin-top: 0; border-color: var(--bg); }
+/* on the ruler they are small and quiet until the pointer is near */
+.tk-ruler-lane .tk-mark { top: auto; bottom: 1px; width: 5px; height: 5px; margin: 0 0 0 -2.5px; border: 0; opacity: .6; transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease); }
+.tk-ruler-lane .tk-mark:hover, .tk-ruler-lane .tk-mark:focus-visible, .tk-ruler-lane .tk-mark.is-on { opacity: 1; transform: scale(1.6); }
 
 /* ---------- unfolded: the ruler and the bands ---------- */
 .tk-body { position: relative; overflow: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; }
 .tk-in { position: relative; width: calc(var(--tk-head) + var(--tk-w) + 12px); min-width: 100%; min-height: 100%; padding-bottom: 12px; }
-.tk-ruler { position: sticky; top: 0; z-index: 4; display: flex; height: 28px; background: var(--bg); }
+.tk-ruler { position: sticky; top: 0; z-index: 4; display: flex; height: 24px; background: var(--bg); }
 .tk-head { position: sticky; left: 0; z-index: 6; flex: none; display: flex; width: var(--tk-head); padding: 0 4px 0 12px; background: var(--bg); }
-.tk-ruler-lane {
-  position: relative; flex: none; width: var(--tk-w); overflow: hidden; cursor: ew-resize; touch-action: none;
-  background: repeating-linear-gradient(to right, var(--line-2) 0 1px, transparent 1px var(--tk-minor, 20px)) left bottom / 100% 4px no-repeat;
-}
-.tk-tick { position: absolute; top: 5px; bottom: 0; padding-left: 6px; border-left: 1px solid var(--line-2); font-size: 10px; line-height: 11px; color: var(--faint); pointer-events: none; }
+.tk-ruler-lane { position: relative; flex: none; width: var(--tk-w); overflow: hidden; cursor: ew-resize; touch-action: none; }
+/* looking closely, the ruler counts between its labels, barely */
+.tk-ruler-lane[data-minor] { background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px var(--tk-minor, 40px)) left bottom / 100% 3px no-repeat; }
+/* a time, said only where there is room for it: a faint figure and a hair of a tick */
+.tk-tick { position: absolute; top: 0; bottom: 0; padding-left: 5px; font-size: 10px; line-height: 19px; letter-spacing: .01em; color: var(--faint); opacity: .85; pointer-events: none; }
+.tk-tick::before { content: ''; position: absolute; left: 0; bottom: 0; width: 1px; height: 4px; background: var(--line-2); }
 
 .tk-row { display: flex; margin-top: 4px; }
 /* the head of a track: what it is and which one, and what can be done to all of it */
 .tk-tile {
-  position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 0; border: 0; border-radius: 8px;
-  background: var(--tk-tile); color: var(--mute); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+  position: relative; flex: 1; display: flex; align-items: center; justify-content: flex-start; gap: 5px; min-width: 0; padding: 0 0 0 7px; border: 0; border-radius: 8px;
+  background: none; color: var(--mute); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
-.tk-tile b { font: 600 9px/1 var(--font-mono); letter-spacing: .05em; }
-.tk-row[data-kind="text"] .tk-tile { flex-direction: row; gap: 4px; }
-.tk-row[data-kind="text"] .tk-tile .ic { width: 12px; height: 12px; }
-.tk-row[data-kind="text"] .tk-tile b { font-size: 9.5px; }
+.tk-tile b { font: 500 10px/1 var(--font-mono); letter-spacing: .02em; color: var(--faint); transition: color var(--t-fast) var(--ease); }
+.tk-tile.is-new { justify-content: center; padding: 0; }
 button.tk-tile { cursor: pointer; }
-button.tk-tile:hover, button.tk-tile[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+button.tk-tile:hover, button.tk-tile[aria-expanded="true"] { background: var(--surface); color: var(--ink); }
+button.tk-tile:hover b, button.tk-tile[aria-expanded="true"] b { color: var(--ink-2); }
 button.tk-tile:focus-visible { outline: 2px solid var(--line-2); outline-offset: 1px; }
-.tk-tile-k { position: absolute; right: 3px; top: 3px; width: 9px; height: 9px; color: var(--ink-2); stroke-width: 2.6; }
 .tk-lane { position: relative; flex: none; width: var(--tk-w); border-radius: 8px; background: var(--tk-band); touch-action: none; transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease); }
 .tk-body.is-carrying .tk-row:not(.is-fresh) .tk-lane { background: #15151a; }
 .tk-body[data-carry="media"] .tk-row[data-kind="media"] .tk-lane,
@@ -139,7 +152,7 @@ button.tk-tile:focus-visible { outline: 2px solid var(--line-2); outline-offset:
 .tk-clip-l em { flex: none; margin-left: auto; font-style: normal; font-size: 10.5px; font-weight: 500; opacity: .85; }
 .tk-clip[data-kind="text"] .tk-clip-l { top: 50%; translate: 0 -50%; color: var(--ink); text-shadow: none; }
 .tk-clip[data-kind="audio"] .tk-clip-l { top: 4px; font-size: 11px; color: var(--ink-2); text-shadow: none; }
-.tk-clip-k { position: absolute; right: 6px; bottom: 5px; color: #fff; stroke-width: 2.2; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .6)); pointer-events: none; }
+.tk-clip-k { position: absolute; right: 6px; bottom: 5px; color: #fff; stroke-width: 1.8; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .6)); pointer-events: none; }
 .tk-clip[data-kind="text"] .tk-clip-k { bottom: auto; top: 50%; translate: 0 -50%; }
 .tk-wave { position: absolute; left: 0; right: 0; bottom: 3px; top: 17px; width: 100%; height: calc(100% - 20px); fill: color-mix(in srgb, var(--claude) 78%, var(--ink)); opacity: .75; pointer-events: none; }
 .tk-h { position: absolute; top: 0; bottom: 0; width: 9px; cursor: ew-resize; touch-action: none; }
@@ -174,14 +187,13 @@ button.tk-tile:focus-visible { outline: 2px solid var(--line-2); outline-offset:
   transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
 .tk-gap span { display: inline-flex; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
-.tk-row[data-kind="media"] .tk-gap span { opacity: .7; }
 .tk-gap:hover, .tk-gap:focus-visible { background-color: var(--pink-soft); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pink) 55%, transparent); outline: none; }
 .tk-gap:hover span, .tk-gap:focus-visible span { opacity: 1; }
 
 /* the playhead: a line, and the time on it */
 .tk-playhead { position: absolute; top: 0; bottom: 0; left: 0; width: 0; z-index: 5; pointer-events: none; will-change: transform; }
-.tk-playhead i { position: absolute; top: 5px; bottom: 0; left: -.75px; width: 1.5px; background: var(--pink); }
-.tk-playhead b { position: absolute; top: 5px; left: -.75px; height: 15px; padding: 0 5px; border-radius: 0 5px 5px 0; background: var(--pink); color: #fff; font-size: 10px; font-weight: 600; line-height: 15px; white-space: nowrap; }
+.tk-playhead i { position: absolute; top: 4px; bottom: 0; left: -.75px; width: 1.5px; background: var(--pink); }
+.tk-playhead b { position: absolute; top: 4px; left: -.75px; height: 16px; padding: 0 5px; border-radius: 0 5px 5px 0; background: var(--pink); color: #fff; font-size: 10px; font-weight: 600; line-height: 16px; white-space: nowrap; }
 
 /* ---------- unfolding: the line swells into its bands; folding: they go, and the line is back ---------- */
 @keyframes tk-unfold { from { height: 4px; opacity: 0; } 35% { opacity: 1; } }

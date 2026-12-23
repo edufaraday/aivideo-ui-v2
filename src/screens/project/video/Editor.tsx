@@ -41,6 +41,7 @@ import { Clock, editor, useClock } from './clock';
 import { hist } from './history';
 import { CompStage, type Ghost } from './CompStage';
 import { Tracks, type ClipAsk } from './Tracks';
+import { TkIcon } from './icons';
 import { NOT_OURS } from './keys';
 import { addAt, clipFromAdd, compFromRender, compOf, cutGaps, cutsOf, closeGaps, dupClip, endOf, findClip, fitClip, isBlank, lenOf, mainTrack, mark, patchClip, putClip, removeClip, splitClip, clipAt, trackKind, type Target } from './comp';
 import { aspectRatio, isOpen, pickTimeline } from './model';
@@ -441,7 +442,7 @@ export function Editor({ project: p, floor }: { project: Project; /** where the 
                   <span className="ed-render is-busy" role="status"><i className="ed-spin" aria-hidden="true" />Rendering</span>
                 ) : dirty || !latest ? (
                   <button type="button" className="ed-render is-due" onClick={render} disabled={blank} title={latest ? `Render this timeline as v${latest.n + 1}` : 'Render this timeline as v1'}>
-                    <Icon name="render" />Render{latest ? ` v${latest.n + 1}` : ''}
+                    <TkIcon name="render" />Render{latest ? ` v${latest.n + 1}` : ''}
                   </button>
                 ) : null}
               </>
@@ -532,11 +533,11 @@ function Transport({ clock, comp, disabled }: { clock: Clock; comp: Composition;
   const next = () => { clock.pause(); clock.seek(cuts.find((x) => x > clock.t + 0.05) ?? clock.len); };
   return (
     <div className="tr" role="group" aria-label="Playback">
-      <button type="button" className="ib sm" onClick={prev} disabled={disabled} aria-label="Previous cut" title="Previous cut  ↑"><Icon name="prevCut" /></button>
+      <button type="button" className="ib sm" onClick={prev} disabled={disabled} aria-label="Previous cut" title="Previous cut  ↑"><TkIcon name="prev" /></button>
       <button type="button" className="ib tr-play" onClick={() => clock.toggle()} disabled={disabled} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause  Space' : 'Play  Space'}>
-        <Icon name={playing ? 'pause' : 'play'} />
+        <TkIcon name={playing ? 'pause' : 'play'} size={18} />
       </button>
-      <button type="button" className="ib sm" onClick={next} disabled={disabled} aria-label="Next cut" title="Next cut  ↓"><Icon name="nextCut" /></button>
+      <button type="button" className="ib sm" onClick={next} disabled={disabled} aria-label="Next cut" title="Next cut  ↓"><TkIcon name="next" /></button>
       <span className="tr-time mono" aria-label={`${fmtTime(t)} of ${fmtTime(len)}`}><b>{fmtTime(t)}</b><i>/</i><span>{fmtTime(len)}</span></span>
       <Menu
         placement="top" width={132}
@@ -544,7 +545,7 @@ function Transport({ clock, comp, disabled }: { clock: Clock; comp: Composition;
         trigger={(m) => <button type="button" className={`tr-rate${rate !== 1 ? ' is-set' : ''}`} {...m} aria-label={`Speed, ${rate}×`} title="Speed">{rate}×</button>}
       />
       <button type="button" className="ib sm" onClick={() => clock.set({ muted: !muted })} aria-label={muted ? 'Turn sound on' : 'Mute'} title={muted ? 'Sound on  M' : 'Mute  M'}>
-        <Icon name={muted ? 'mute' : 'volume'} />
+        <TkIcon name={muted ? 'muted' : 'sound'} />
       </button>
     </div>
   );
@@ -592,7 +593,7 @@ function TimelineMenu({ project: p, current }: { project: Project; current: Time
     <div className="ed-tls" ref={root}>
       <button type="button" className="ed-tl" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={`${current.name}. Timelines`} title={open ? undefined : 'Timelines'}>
         <span className="ellipsis">{current.name}</span>
-        <Icon name="selector" className="ed-tl-c" />
+        <TkIcon name="chooser" size={14} className="ed-tl-c" />
       </button>
       {open ? (
         <div className="ed-tls-pop" role="dialog" aria-label="Timelines">
@@ -610,14 +611,14 @@ function TimelineMenu({ project: p, current }: { project: Project; current: Time
                         />
                       ) : (
                         <button type="button" className="ed-tls-b" onClick={() => pick(t)} aria-current={on ? 'true' : undefined}>
-                          <span className="ed-tls-ck" aria-hidden="true">{on ? <Icon name="check" size={14} /> : null}</span>
+                          <span className="ed-tls-ck" aria-hidden="true">{on ? <TkIcon name="check" size={14} /> : null}</span>
                           <span className="ed-tls-n ellipsis">{t.name}</span>
                           <span className="ed-tls-m">{shapes ? `${t.aspect}  ` : ''}{isBlank(c) ? '' : fmtTime(lenOf(c))}</span>
                         </button>
                       )}
                       <Menu
                         align="end" placement="top" width={220}
-                        trigger={(props) => <button type="button" className="ib sm ed-tls-more" aria-label={`More for ${t.name}`} {...props}><Icon name="more" /></button>}
+                        trigger={(props) => <button type="button" className="ib sm ed-tls-more" aria-label={`More for ${t.name}`} {...props}><TkIcon name="dots" /></button>}
                         items={[
                           { label: 'Rename', icon: 'edit', onSelect: () => setRenaming(t.id) },
                           { label: 'Duplicate', icon: 'copy', hint: 'A variation', onSelect: () => duplicate(t) },
@@ -632,7 +633,7 @@ function TimelineMenu({ project: p, current }: { project: Project; current: Time
                   );
                 })}
           </div>
-          <button type="button" className="ed-tls-new" onClick={fresh}><Icon name="plus" size={15} />New timeline</button>
+          <button type="button" className="ed-tls-new" onClick={fresh}><TkIcon name="plus" />New timeline</button>
         </div>
       ) : null}
     </div>

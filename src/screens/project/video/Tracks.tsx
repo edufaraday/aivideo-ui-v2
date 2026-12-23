@@ -16,7 +16,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as RDragEvent, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { fmtTime } from '@/data/store';
 import type { Clip, Composition, Note, Track, TrackKind } from '@/data/types';
-import { Icon } from '@/ui/Icon';
 import { Menu, type MenuItem } from '@/ui/parts';
 import { isAssetDrag, isFileDrag, dragged } from '../media/assets';
 import { Clock, useClock } from './clock';
@@ -26,17 +25,20 @@ import {
 } from './comp';
 import { clamp, isOpen, wavePath, waveSamples } from './model';
 import { NOT_OURS } from './keys';
+import { TkIcon, type TkName } from './icons';
 import './tracks.css';
 
 const HEAD = 60; // the column of track heads: 12 of air, the tile, 4 before the lane
 const EDGE = 12; // air after the lanes
 const TAIL = 120; // room after the last clip while looking closely, to drop things
-const BAR = 44, RULER = 28, FOLD = 18;
+const BAR = 44, RULER = 24, FOLD = 18;
 const ROW: Record<TrackKind, number> = { text: 30, media: 56, audio: 40 };
 const SNAP_PX = 7;
 const ZMAX = 14;
 const STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120];
-const ICON: Record<TrackKind, string> = { text: 'text', media: 'film', audio: 'wave' };
+const ICON: Record<TrackKind, TkName> = { text: 'text', media: 'video', audio: 'audio' };
+/** the ruler says a time only where it has room to: its labels stand at least this far apart */
+const LABEL_PX = 150;
 const LETTER: Record<TrackKind, string> = { text: 'T', media: 'V', audio: 'A' };
 
 /** what the person dragged the timeline's top edge to, kept while the page lives */
@@ -144,7 +146,9 @@ export const Tracks = memo(function Tracks({ open, onToggle, lead, tail, transpo
   const pps = fit * zoom;
   // fitted, the lane is exactly its room; closer, it runs on past the end
   const laneW = Math.max(w - HEAD - EDGE, Math.ceil(len * pps) + (zoom > 1.01 ? TAIL : 0));
-  const step = STEPS.find((x) => x * pps >= 72) ?? 300;
+  const step = STEPS.find((x) => x * pps >= LABEL_PX) ?? 300;
+  // looking closely (zoomed in to a label every second or two), the ruler also counts between its labels; otherwise it stays bare
+  const minor = zoom > 1.5 && step <= 2 ? (step * pps) / (step === 2 ? 4 : 5) : 0;
   const ticks = useMemo(() => { const out: number[] = []; for (let t = 0; t * pps < laneW - 8; t += step) out.push(t); return out; }, [pps, laneW, step]);
 
   const live = useRef({ comp, pps, picked, snap, tool, zoom });
@@ -391,13 +395,13 @@ export const Tracks = memo(function Tracks({ open, onToggle, lead, tail, transpo
   /** unfolded, the floor is as tall as its bands need (and one more, to drop a new track): the room above keeps the rest */
   const need = BAR + RULER + rows.reduce((h, r) => h + Math.max(1, r.tracks.length) * (ROW[r.kind] + 4), 0) + 22;
   const tall = height ? `${height}px` : `clamp(196px, ${need}px, min(46dvh, 440px))`;
-  const style = { '--tk-w': `${laneW}px`, '--tk-head': `${HEAD}px`, '--tk-h': open ? tall : `${BAR + FOLD}px`, '--tk-minor': `${(step * pps) / 5}px` } as CSSProperties;
+  const style = { '--tk-w': `${laneW}px`, '--tk-head': `${HEAD}px`, '--tk-h': open ? tall : `${BAR + FOLD}px`, ...(minor ? { '--tk-minor': `${minor}px` } : null) } as CSSProperties;
 
   const fresh = (kind: TrackKind, base: boolean) => {
     const g = ghost && 'fresh' in ghost.target && ghost.kind === kind ? ghost : null;
     return (
       <div className={`tk-row is-fresh${base ? ' is-base' : ''}${g ? ' is-over' : ''}`} data-kind={kind} key={`fresh-${kind}`} style={{ height: base ? ROW[kind] : 24 }}>
-        <div className="tk-head"><span className="tk-tile" aria-hidden="true">{base ? <>{kind === 'text' ? null : <Icon name={ICON[kind]} size={14} />}<b>{LETTER[kind]}1</b></> : <Icon name="plus" size={13} />}</span></div>
+        <div className="tk-head"><span className={`tk-tile${base ? '' : ' is-new'}`} aria-hidden="true">{base ? <><TkIcon name={ICON[kind]} /><b>{LETTER[kind]}1</b></> : <TkIcon name="plus" size={14} />}</span></div>
         <div className="tk-lane" data-fresh={kind} data-kind={kind} onPointerDown={scrub} aria-label={base ? `${KIND_NAME[kind]} track, empty` : `New ${KIND_NAME[kind].toLowerCase()} track`}>
           {g ? <div className="tk-ghost" style={{ left: g.start * pps, width: Math.max(8, g.dur * pps) }} /> : null}
         </div>
@@ -417,21 +421,21 @@ export const Tracks = memo(function Tracks({ open, onToggle, lead, tail, transpo
           {/* one control: the timeline itself (unfold it, fold it), and after the slash which timeline this is */}
           <div className="tk-ctl">
             <button type="button" className="tk-toggle" aria-expanded={open} aria-controls={open ? 'vv-timeline' : undefined} onClick={onToggle} title={open ? 'Hide the timeline  T' : 'Show the timeline  T'}>
-              <DockGlyph /><span>Timeline</span>
+              <TkIcon name="timeline" className="tk-dock" /><span>Timeline</span>
             </button>
             {lead ? <><i className="tk-ctl-sep" aria-hidden="true" />{lead}</> : null}
           </div>
           {unfolded ? (
             <div className="tk-edit">
               <div className="tk-tools" role="radiogroup" aria-label="Tool">
-                <button type="button" role="radio" aria-checked={tool === 'select'} className="ib sm" onClick={() => setTool('select')} aria-label="Select" title="Select  V"><Icon name="cursor" /></button>
-                <button type="button" role="radio" aria-checked={tool === 'split'} className="ib sm" onClick={() => setTool('split')} aria-label="Split" title="Split where you click  B"><Icon name="scissors" /></button>
+                <button type="button" role="radio" aria-checked={tool === 'select'} className="ib sm" onClick={() => setTool('select')} aria-label="Select" title="Select  V"><TkIcon name="select" /></button>
+                <button type="button" role="radio" aria-checked={tool === 'split'} className="ib sm" onClick={() => setTool('split')} aria-label="Split" title="Split where you click  B"><TkIcon name="split" /></button>
               </div>
               <i className="tk-sep" aria-hidden="true" />
-              <button type="button" className="ib sm" onClick={onUndo} disabled={!canUndo} aria-label="Undo" title="Undo  ⌘Z"><Icon name="undo" /></button>
-              <button type="button" className="ib sm" onClick={onRedo} disabled={!canRedo} aria-label="Redo" title="Redo  ⇧⌘Z"><Icon name="redo" /></button>
+              <button type="button" className="ib sm" onClick={onUndo} disabled={!canUndo} aria-label="Undo" title="Undo  ⌘Z"><TkIcon name="undo" /></button>
+              <button type="button" className="ib sm" onClick={onRedo} disabled={!canRedo} aria-label="Redo" title="Redo  ⇧⌘Z"><TkIcon name="redo" /></button>
               <i className="tk-sep" aria-hidden="true" />
-              <button type="button" className="ib sm tk-snap" aria-pressed={snap} onClick={() => setSnap((x) => !x)} aria-label="Snap" title={snap ? 'Snapping is on  N' : 'Snapping is off  N'}><Icon name="magnet" /></button>
+              <button type="button" className="ib sm tk-snap" aria-pressed={snap} onClick={() => setSnap((x) => !x)} aria-label="Snap" title={snap ? 'Snapping is on  N' : 'Snapping is off  N'}><TkIcon name="snap" /></button>
             </div>
           ) : null}
         </div>
@@ -439,13 +443,13 @@ export const Tracks = memo(function Tracks({ open, onToggle, lead, tail, transpo
         <div className="tk-r">
           {unfolded ? (
             <div className="tk-view">
-              <button type="button" className="ib sm" onClick={() => zoomTo(zoom / 1.5)} disabled={zoom <= 1.001} aria-label="Zoom out" title="Zoom out"><Icon name="zoomOut" /></button>
+              <button type="button" className="ib sm" onClick={() => zoomTo(zoom / 1.5)} disabled={zoom <= 1.001} aria-label="Zoom out" title="Zoom out"><TkIcon name="less" /></button>
               <input
                 className="tk-zoom" type="range" min={0} max={100} value={slider} aria-label="Zoom" title="Zoom  ⌘ scroll"
                 style={{ '--v': `${slider}%` } as CSSProperties} onChange={(e) => zoomTo(Math.pow(ZMAX, Number(e.currentTarget.value) / 100))}
               />
-              <button type="button" className="ib sm" onClick={() => zoomTo(zoom * 1.5)} disabled={zoom >= ZMAX - 0.001} aria-label="Zoom in" title="Zoom in"><Icon name="zoomIn" /></button>
-              <button type="button" className="ib sm" onClick={() => { setZoom(1); if (body.current) body.current.scrollLeft = 0; }} disabled={zoom <= 1.001} aria-label="Fit the whole timeline" title="Fit the whole timeline"><Icon name="fit" /></button>
+              <button type="button" className="ib sm" onClick={() => zoomTo(zoom * 1.5)} disabled={zoom >= ZMAX - 0.001} aria-label="Zoom in" title="Zoom in"><TkIcon name="more" /></button>
+              <button type="button" className="ib sm" onClick={() => { setZoom(1); if (body.current) body.current.scrollLeft = 0; }} disabled={zoom <= 1.001} aria-label="Fit the whole timeline" title="Fit the whole timeline"><TkIcon name="fit" /></button>
               <i className="tk-sep" aria-hidden="true" />
             </div>
           ) : null}
@@ -457,7 +461,7 @@ export const Tracks = memo(function Tracks({ open, onToggle, lead, tail, transpo
           <div className="tk-in">
             <div className="tk-ruler">
               <div className="tk-head tk-corner" />
-              <div className="tk-ruler-lane" onPointerDown={scrub}>
+              <div className="tk-ruler-lane" data-minor={minor ? '' : undefined} onPointerDown={scrub}>
                 {ticks.map((x) => <span key={x} className="tk-tick mono" style={{ left: x * pps }}>{fmtTime(x)}</span>)}
                 {marks?.map((n) => (
                   <button
@@ -491,17 +495,6 @@ export const Tracks = memo(function Tracks({ open, onToggle, lead, tail, transpo
     </div>
   );
 });
-
-/** A small picture of the window: its frame, and the timeline at its foot. A line while the timeline is folded,
-    a raised block while it is open (the block rises and settles with it: tracks.css, .tk-dock). */
-function DockGlyph() {
-  return (
-    <svg className="ic tk-dock" viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="3.75" y="5" width="16.5" height="14" rx="3.4" />
-      <rect className="tk-dock-s" x="6.9" y="10.9" width="10.2" height="5" rx="1.3" />
-    </svg>
-  );
-}
 
 /** The line that shows where the frame is, with the time on it. It moves on every frame, so it is a component of
     its own. */
@@ -577,13 +570,12 @@ const Row = memo(function Row({ tr, comp, n, pps, picked, moving, writing, ghost
           width={196}
           items={[
             { header: `${KIND_NAME[tr.kind]} track ${n}` },
-            { label: `${off} track`, icon: sound ? (tr.hidden ? 'volume' : 'mute') : (tr.hidden ? 'eye' : 'eyeOff'), onSelect: () => onTrack({ hidden: !tr.hidden }) },
-            { label: tr.locked ? 'Unlock track' : 'Lock track', icon: tr.locked ? 'unlock' : 'lock', onSelect: () => onTrack({ locked: !tr.locked }) },
+            { label: `${off} track`, glyph: <TkIcon name={sound ? (tr.hidden ? 'sound' : 'muted') : (tr.hidden ? 'shown' : 'hidden')} />, onSelect: () => onTrack({ hidden: !tr.hidden }) },
+            { label: tr.locked ? 'Unlock track' : 'Lock track', glyph: <TkIcon name={tr.locked ? 'unlocked' : 'locked'} />, onSelect: () => onTrack({ locked: !tr.locked }) },
           ]}
           trigger={(m) => (
             <button type="button" className="tk-tile" {...m} aria-label={`${KIND_NAME[tr.kind]} track ${n}${tr.hidden ? (sound ? ', muted' : ', hidden') : ''}${tr.locked ? ', locked' : ''}`} title={`${KIND_NAME[tr.kind]} track ${n}`}>
-              {tr.kind === 'text' && !tr.hidden ? null : <Icon name={tr.hidden ? (sound ? 'mute' : 'eyeOff') : ICON[tr.kind]} size={14} />}<b>{name}</b>
-              {tr.locked ? <Icon name="lock" size={9} className="tk-tile-k" /> : null}
+              <TkIcon name={tr.locked ? 'locked' : tr.hidden ? (sound ? 'muted' : 'hidden') : ICON[tr.kind]} /><b>{name}</b>
             </button>
           )}
         />
@@ -595,7 +587,7 @@ const Row = memo(function Row({ tr, comp, n, pps, picked, moving, writing, ghost
             onPointerDown={(e) => e.stopPropagation()} onClick={() => onCloseGap(g)}
             aria-label={`Close the ${(g.end - g.start).toFixed(1)} second gap`} title={`Close gap · ${(g.end - g.start).toFixed(1)} s`}
           >
-            <span><Icon name="tk-gaps" size={13} /></span>
+            <span><TkIcon name="gap" size={14} /></span>
           </button>
         ))}
         {tr.clips.map((c) => (
@@ -709,7 +701,7 @@ const ClipBox = memo(function ClipBox({ clip, pps, on, away, fixed, writing, onG
           {on && width > 120 ? <em className="mono">{clip.dur.toFixed(1)} s</em> : null}
         </span>
       ) : null}
-      {clip.locked ? <Icon name="lock" size={11} className="tk-clip-k" /> : null}
+      {clip.locked ? <TkIcon name="locked" size={12} className="tk-clip-k" /> : null}
       {fixed ? null : <><i className="tk-h l" onPointerDown={(e) => onGrab(e, clip, 'l')} aria-hidden="true" /><i className="tk-h r" onPointerDown={(e) => onGrab(e, clip, 'r')} aria-hidden="true" /></>}
     </div>
   );
