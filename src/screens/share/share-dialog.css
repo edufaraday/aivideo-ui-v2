@@ -7,9 +7,10 @@
 
 /* one draft (and the brief): the thing itself, then what it is */
 .shd-draft { display: flex; align-items: center; gap: 18px; min-width: 0; min-height: 132px; padding: 2px 0; }
-.shd-poster { position: relative; flex: none; height: 132px; max-width: 200px; overflow: hidden; border-radius: 10px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+/* the render's own shape, as large as fits 200 by 132 */
+.shd-poster { --shd-h: 132px; position: relative; flex: none; width: min(200px, calc(var(--shd-h) * var(--ar, .5625))); aspect-ratio: var(--ar, .5625); overflow: hidden; border-radius: 10px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 .shd-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.shd-poster.page { display: grid; place-items: center; width: 99px; color: var(--mute); }
+.shd-poster.page { display: grid; place-items: center; width: 99px; height: var(--shd-h); aspect-ratio: auto; color: var(--mute); }
 .shd-draft-b { display: grid; justify-items: start; gap: 9px; min-width: 0; }
 .shd-name { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: 600 17px/1.25 var(--font-ui); letter-spacing: -.01em; text-align: left; }
 .shd-name .ic { flex: none; color: var(--mute); }
@@ -44,7 +45,7 @@ button.shd-ck[aria-checked="true"]:hover, button.shd-ck[aria-checked="mixed"]:ho
 .shd-v { display: flex; align-items: center; gap: 10px; min-height: 46px; min-width: 0; }
 .shd-v.in { padding-left: 28px; }
 .shd-v-main { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 4px 0; border: 0; background: none; color: var(--ink); font: 500 14px/1.3 var(--font-ui); text-align: left; }
-.shd-th { position: relative; flex: none; height: 38px; max-width: 64px; overflow: hidden; border-radius: 6px; background: var(--surface-2); transition: opacity var(--t-fast) var(--ease); }
+.shd-th { position: relative; flex: none; width: min(64px, calc(38px * var(--ar, .5625))); aspect-ratio: var(--ar, .5625); overflow: hidden; border-radius: 6px; background: var(--surface-2); transition: opacity var(--t-fast) var(--ease); }
 .shd-th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .shd-v-n { min-width: 0; transition: opacity var(--t-fast) var(--ease); }
 .shd-v.out .shd-th { opacity: .4; }
@@ -79,6 +80,6 @@ button.shd-ck[aria-checked="true"]:hover, button.shd-ck[aria-checked="mixed"]:ho
 
 @media (max-width: 560px) {
   .shd-draft { gap: 14px; }
-  .shd-poster { height: 112px; }
+  .shd-poster { --shd-h: 112px; }
   .shd-v.in { padding-left: 16px; }
 }

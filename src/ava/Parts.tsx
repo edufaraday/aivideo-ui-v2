@@ -15,7 +15,7 @@ import { Icon } from '@/ui/Icon';
 import { Avatar } from '@/ui/parts';
 import { toast } from '@/ui/toast';
 import { addToTimeline } from '@/shell/events';
-import { arOf } from '@/screens/project/media/frame';
+import { arOf, useTrueShape } from '@/screens/project/media/frame';
 import { endOf, lenOf, mainTrack, tracksOf } from '@/screens/project/video/comp';
 import { commitOutside } from '@/screens/project/video/history';
 import { editor } from '@/screens/project/video/clock';
@@ -103,7 +103,7 @@ function Videos({ p }: { p: Extract<AvaPart, { k: 'videos' }> }) {
         const open = () => (v ? setQuery({ render: v.id, t: null, note: null, v: null, compare: null }, { push: true }) : go(routes.project(pr.id)));
         return (
           <li key={`${it.projectId}:${i}`} className="pt-video">
-            <MediaFrame kind="video" src={v?.src ?? ''} poster={v?.poster ?? pr.poster} ar={arOf(tl?.aspect ?? pr.aspect)} className="pt-video-f" onOpen={open} label={v ? `Play ${pr.title}` : `Open ${pr.title}`} />
+            <MediaFrame kind="video" src={v?.src ?? ''} poster={v?.poster ?? pr.poster} ar={arOf(v?.aspect ?? tl?.aspect ?? pr.aspect)} whole={!v?.fill} className="pt-video-f" onOpen={open} label={v ? `Play ${pr.title}` : `Open ${pr.title}`} />
             <div className="pt-video-t">
               {it.lead ? <span className="pt-lead">{it.lead}</span> : null}
               <button type="button" className="pt-video-n" onClick={() => go(routes.project(pr.id))}>{pr.title}</button>
@@ -370,6 +370,8 @@ function Compare({ p }: { p: Extract<AvaPart, { k: 'compare' }> }) {
   const [playing, setPlaying] = useState(false);
   const [t, setT] = useState(first);
   const [live, setLive] = useState(false);
+  // the footage's own shape: a render of other dimensions that did not fill its frame shows it whole
+  const own = useTrueShape(b?.poster ?? a?.poster, 0);
   /** the moment both sides should show, and whether they should be running */
   const pos = useRef(first), run = useRef(false);
   // the two files are fetched when the comparison comes into view: a long conversation holds no video it is not showing
@@ -383,7 +385,7 @@ function Compare({ p }: { p: Extract<AvaPart, { k: 'compare' }> }) {
   }, [live]);
   if (!a || !b || !pr) return null;
   const tl = sel.timeline(s, b.timelineId);
-  const ar = arOf(tl?.aspect ?? pr.aspect);
+  const ar = arOf((a.n <= b.n ? b : a).aspect ?? tl?.aspect ?? pr.aspect);
   const dur = Math.min(a.duration, b.duration);
   const both = (f: (v: HTMLVideoElement) => void) => { [va.current, vb.current].forEach((v) => { if (v) f(v); }); };
   const put = (v: HTMLVideoElement, at: number) => { try { v.currentTime = at; } catch { /* not ready yet: it is put there when the file answers */ } };
@@ -441,9 +443,10 @@ function Compare({ p }: { p: Extract<AvaPart, { k: 'compare' }> }) {
     window.addEventListener('pointercancel', up);
   };
   const older = a.n <= b.n ? a : b, newer = a.n <= b.n ? b : a;
+  const whole = (v: Version) => (!v.fill && own.ar > 0 && Math.abs(own.ar / ar - 1) > 0.04 ? 'is-whole' : undefined);
   const film = (v: Version, ref: typeof va, main: boolean) => live
-    ? <video ref={ref} src={v.src} poster={v.poster} muted={!main} playsInline preload="auto" onLoadedMetadata={(e) => loaded(e.currentTarget)} onTimeUpdate={main ? tick : undefined} onEnded={main ? stop : undefined} />
-    : <img src={v.poster} alt="" draggable={false} />;
+    ? <video ref={ref} className={whole(v)} src={v.src} poster={v.poster} muted={!main} playsInline preload="auto" onLoadedMetadata={(e) => { loaded(e.currentTarget); if (main) own.measure(e); }} onTimeUpdate={main ? tick : undefined} onEnded={main ? stop : undefined} />
+    : <img className={whole(v)} src={v.poster} alt="" draggable={false} onLoad={main ? own.measure : undefined} />;
   return (
     <div ref={root} className={`pt-cmp${ar < 1 ? ' is-tall' : ''}`}>
       <div className="pt-cmp-view" style={{ '--ar': String(ar) } as CSSProperties}>
@@ -492,12 +495,12 @@ function Slate({ p }: { p: Extract<AvaPart, { k: 'slate' }> }) {
   const here = getLocation().path.startsWith(`/p/${pr.id}`);
   return (
     <div className="pt-slate">
-      <MediaFrame kind="video" src={v.src} poster={v.poster} ar={arOf(tl?.aspect ?? pr.aspect)} className="pt-slate-f" onOpen={open} label={`Play v${v.n}`}>
+      <MediaFrame kind="video" src={v.src} poster={v.poster} ar={arOf(v.aspect ?? tl?.aspect ?? pr.aspect)} whole={!v.fill} className="pt-slate-f" onOpen={open} label={`Play v${v.n}`}>
         <span className="fr-mark" aria-hidden="true"><Icon name="play" /></span>
       </MediaFrame>
       <div className="pt-slate-t">
         <span className="pt-slate-v" aria-label={`Version ${v.n}`}>v{v.n}</span>
-        <span className="pt-slate-d">{[here ? '' : pr.title, tl?.name, fmtTime(v.duration), tl?.aspect ?? pr.aspect].filter(Boolean).join(' · ')}</span>
+        <span className="pt-slate-d">{[here ? '' : pr.title, tl?.name, fmtTime(v.duration), v.aspect ?? tl?.aspect ?? pr.aspect].filter(Boolean).join(' · ')}</span>
         {changes ? <span className="pt-slate-d">{changes} {changes === 1 ? 'change' : 'changes'}{before ? ` since v${before.n}` : ''}</span> : null}
         <span className="pt-slate-acts">
           <button type="button" className="pt-word" onClick={open}>Open</button>

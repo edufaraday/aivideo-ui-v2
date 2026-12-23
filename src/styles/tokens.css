@@ -82,6 +82,10 @@
   --tabbar-h: 64px;
   --sidebar-w-collapsed: 0px;
   --topbar-h: 64px;
+  /* one line across the top of every screen: the first row of a page, the navigation's own top and its button are
+     all centred on half of --topbar-h. --nav-slot is where a page begins when that button stands in the corner
+     (the button's 14 + 34, and 6: its sign and the first word are then 14 apart, as in a project's bar). */
+  --nav-slot: 54px;
   --gut: 40px;
   --maxw: 1240px;
 }

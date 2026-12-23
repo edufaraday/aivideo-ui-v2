@@ -9,13 +9,13 @@ import type { Project, Timeline } from '@/data/types';
 import { navigate, routes, siteRoot } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { AvatarStack, Dialog, Menu } from '@/ui/parts';
+import { arOf, arStyle, RenderPic } from '@/screens/project/media/frame';
 import { copyText } from '@/ui/toast';
 import { BRIEF, hasBrief } from './brief';
 import { notesOn } from './model';
 import './share-dialog.css';
 
 type What = 'brief' | 'draft' | 'all';
-const ratio = (a: string) => a.replace(':', ' / ');
 const notes = (n: number) => `${n} ${n === 1 ? 'comment' : 'comments'}`;
 
 export function ShareDialog(props: {
@@ -81,7 +81,7 @@ function Sharing({ project: p, onClose, view, timelineId, versionN }: Parameters
 
       {what === 'draft' && tl && v ? (
         <div className="shd-draft" data-id={v.id}>
-          <span className="shd-poster" style={{ aspectRatio: ratio(tl.aspect) }}>{v.poster ? <img src={v.poster} alt="" /> : null}</span>
+          <span className="shd-poster" style={arStyle(arOf(v.aspect ?? tl.aspect))}>{v.poster ? <RenderPic v={v} aspect={v.aspect ?? tl.aspect} /> : null}</span>
           <div className="shd-draft-b">
             {cut.length > 1 ? (
               <Menu
@@ -171,13 +171,13 @@ function AllVideos({ project: p, videos, readOnly }: { project: Project; videos:
             <li key={t.id} className={`shd-v${now ? '' : ' out'}`} data-id={t.id}>
               {readOnly ? (
                 <span className="shd-v-main">
-                  <span className="shd-th" style={{ aspectRatio: ratio(t.aspect) }}>{shown?.poster ? <img src={shown.poster} alt="" loading="lazy" /> : null}</span>
+                  <span className="shd-th" style={arStyle(arOf(shown?.aspect ?? t.aspect))}>{shown?.poster ? <RenderPic v={shown} aspect={shown.aspect ?? t.aspect} /> : null}</span>
                   <span className="shd-v-n ellipsis">{t.name}</span>
                 </span>
               ) : (
                 <button type="button" role="checkbox" className="shd-v-main" aria-checked={!!now} onClick={() => toggle(t)}>
                   <span className="shd-ck" aria-hidden="true"><Icon name="check" size={12} /></span>
-                  <span className="shd-th" style={{ aspectRatio: ratio(t.aspect) }}>{shown?.poster ? <img src={shown.poster} alt="" loading="lazy" /> : null}</span>
+                  <span className="shd-th" style={arStyle(arOf(shown?.aspect ?? t.aspect))}>{shown?.poster ? <RenderPic v={shown} aspect={shown.aspect ?? t.aspect} /> : null}</span>
                   <span className="shd-v-n ellipsis">{t.name}</span>
                 </button>
               )}

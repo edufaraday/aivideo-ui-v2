@@ -4,10 +4,12 @@
 
 .lbb { position: relative; outline: none; }
 .lbb-head {
-  position: sticky; top: 0; z-index: 20; display: grid; gap: 14px; padding: 20px var(--gut) 14px;
+  position: sticky; top: 0; z-index: 20; display: grid; gap: 14px; padding: calc((var(--topbar-h) - 44px) / 2) var(--gut) 14px;
   background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4);
 }
 .lbb-bar { display: flex; align-items: center; gap: 12px; min-width: 0; }
+/* the way back has no box, so its sign stands on the page's edge (as on a kind's page) */
+.lbb-back { margin: 0 -4px 0 -10px; }
 
 /* the field */
 .lbb-search {

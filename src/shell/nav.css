@@ -22,7 +22,8 @@
 .sb ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
 .sb li { min-width: 0; }
 
-.sb-top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 36px; margin-bottom: 14px; padding: 0 2px 0 10px; }
+/* its top row is on the line of every page's first row: 12 + 40 / 2 = half of --topbar-h */
+.sb-top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 40px; margin-bottom: 10px; padding: 0 2px 0 10px; }
 .sb-logo { display: flex; align-items: center; height: 32px; color: var(--ink); opacity: .94; transition: opacity var(--t-fast) var(--ease); }
 .sb-logo:hover { opacity: 1; }
 /* the way to put it away is there when the pointer is */
@@ -115,7 +116,12 @@
 .nav-edge { position: fixed; z-index: 129; left: 0; top: 0; bottom: 0; width: 6px; }
 .nav-toggle { flex: none; color: var(--mute); }
 .nav-toggle:hover, .nav-toggle[aria-expanded="true"] { color: var(--ink); }
-.nav-float { position: fixed; z-index: 35; left: 14px; top: 14px; }
+/* put away beside the dashboard: the button stands where it stands in a project's bar, on the same line */
+.nav-float { position: fixed; z-index: 35; left: 14px; top: calc((var(--topbar-h) - 34px) / 2); }
+/* and every page begins after it: its gutter is the button's slot, so nothing a page starts with can sit under it */
+@media (min-width: 761px) {
+  .app:not(.nav-docked):not(.in-prj):not(.bare) > .main { --gut: var(--nav-slot); }
+}
 
 /* ---------- phones: no column; a strip with the mark and you, and a tab bar ---------- */
 .top, .tabbar { display: none; }

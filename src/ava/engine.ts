@@ -903,7 +903,7 @@ async function nextVersion(c: Ctx) {
     const plan = notePlan(n, who);
     await step(c.run, 'edit', plan.doing, plan.did, { detail: `${tcText(n)} · ${who}`, ms: jitter(450, 900) });
   }
-  await step(c.run, 'render', `Rendering v${next}`, `Rendered v${next}`, { detail: `${fmtTime(v.duration)} · ${p.aspect} · 1080p`, ms: 1500 });
+  await step(c.run, 'render', `Rendering v${next}`, `Rendered v${next}`, { detail: `${fmtTime(v.duration)} · ${sel.timeline(s, tl)?.aspect ?? p.aspect} · 1080p`, ms: 1500 });
 
   ensureAlive(c.run);
   const id = actions.simulateDelivery(p.id, 'AVA', tl);

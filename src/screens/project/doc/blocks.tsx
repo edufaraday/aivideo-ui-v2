@@ -10,6 +10,7 @@ import { Icon } from '@/ui/Icon';
 import { Menu } from '@/ui/parts';
 import { toast } from '@/ui/toast';
 import { pathLabel } from '../media/folders';
+import { RenderPic } from '../media/frame';
 import { ingest, useLocal, UPLOADS } from '../media/local';
 
 type Item = { id: string; kind: 'video' | 'image' | 'audio'; src: string; poster?: string; name: string; duration?: number; aspect?: string };
@@ -150,14 +151,16 @@ export function CutBlock({ project, block, ro }: { project: Project; block: DocB
   const open = v ? sel.notes(s, project.id, v.id).filter((n) => n.status !== 'resolved').length : 0;
   const many = tls.length > 1;
   const name = many && tl ? tl.name : 'The video';
-  const aspect = tl?.aspect ?? project.aspect;
-  const wide = aspect === '16:9';
+  // the render it shows keeps the dimensions it was made at
+  const aspect = v?.aspect ?? tl?.aspect ?? project.aspect;
+  const [aw, ah] = aspect.split(':').map(Number);
+  const wide = aw / ah >= 1.5;
   return (
     <figure className={`dv-cut${wide ? ' wide' : ''}`} contentEditable={false}>
       <div className="dv-cut-pic" style={{ aspectRatio: aspect.replace(':', ' / ') }}>
-        {v ? (on ? <video src={v.src} poster={v.poster} controls autoPlay playsInline /> : (
+        {v ? (on ? <video className={v.fill ? undefined : 'is-whole'} src={v.src} poster={v.poster} controls autoPlay playsInline /> : (
           <>
-            <img src={v.poster} alt="" draggable={false} />
+            <RenderPic v={v} aspect={aspect} />
             <button type="button" className="dv-cut-play" aria-label={`Play ${name}, version ${v.n}`} onClick={() => setOn(true)}><Icon name="play" size={20} /></button>
           </>
         )) : <span className="dv-cut-none">No video yet</span>}

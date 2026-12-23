@@ -13,6 +13,11 @@
 /* ---------- head: where you are ---------- */
 .bn-h { display: flex; align-items: center; gap: 10px; padding: 16px 16px 0 22px; min-width: 0; }
 .bn--page .bn-h { padding-top: 28px; }
+@media (min-width: 761px) {
+  .bn--page .bn-h { padding-top: 0; min-height: var(--topbar-h); }
+  /* 44px: the page's 16, the header's 22 and the first name's own 6 */
+  .app:not(.nav-docked) .bn--page { width: min(1080px, calc(100% - 2 * (var(--nav-slot) - 44px))); }
+}
 .bn-crumb { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 1; }
 .bn-crumb-i { display: flex; align-items: center; gap: 2px; min-width: 0; color: var(--faint); }
 .bn-crumb-i:first-child { flex: none; }

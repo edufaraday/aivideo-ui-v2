@@ -62,7 +62,7 @@ export function buildPrompt(s: State, items: TrayItem[], message = ''): string {
     const p = sel.project(s, pid); if (!p) return;
     const latest = sel.latest(s, pid);
     L.push('', `## Project: ${p.title}`, `- project_id: \`${p.id}\``, `- Link: ${origin()}/p/${p.id}${latest ? `?v=${latest.n}` : ''}`);
-    if (latest) L.push(`- Latest version: v${latest.n} (\`${latest.id}\`), ${fmtTime(latest.duration)}, ${p.aspect}`);
+    if (latest) L.push(`- Latest version: v${latest.n} (\`${latest.id}\`), ${fmtTime(latest.duration)}, ${latest.aspect ?? sel.timeline(s, latest.timelineId)?.aspect ?? p.aspect}`);
     L.push(`- Brief: ${p.brief}`);
   });
 

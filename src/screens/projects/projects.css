@@ -241,7 +241,8 @@
    to find something), then the work itself, large. No counts, no section labels where there is one section.
    ==================================================================================================== */
 @media (min-width: 761px) {
-  .pj-in.page-in { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding-top: 30px; }
+  /* the first row is as high as a bar, so the name of the place sits on the line every screen's first row shares */
+  .pj-in.page-in { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(var(--topbar-h), auto); align-items: center; column-gap: 12px; padding-top: 0; }
   .pj-head { grid-column: 1; grid-row: 1; margin: 0; align-items: center; justify-content: flex-start; gap: 16px; }
   .pj-bar { grid-column: 2; grid-row: 1; position: static; padding: 0; }
   .pj-bar::before { display: none; }

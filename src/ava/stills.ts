@@ -22,6 +22,8 @@ export interface Spot {
   len: number;
   /** width ÷ height of the video */
   ar: number;
+  /** its pictures were cut to fill that shape (else footage of another shape sits whole inside it) */
+  fill?: boolean;
   clip?: Clip;
   /** the file and the second in it that shows this moment (footage), or the picture itself */
   src?: string;
@@ -42,13 +44,15 @@ export function spotOf(s: State, at: MomentRef): Spot | null {
   const t = Math.max(0, Math.min(at.t, Math.max(0, len - 0.05)));
   const main = mainTrack(comp);
   const clip = main ? clipAt(main, t) ?? main.clips.find((c) => c.start >= t) ?? main.clips[main.clips.length - 1] : undefined;
-  const ar = arOf(timeline?.aspect ?? project.aspect);
+  // a moment of a render has the render's own dimensions; a moment of the cut has the timeline's, as they are now
+  const ar = arOf((at.versionId ? version?.aspect : undefined) ?? timeline?.aspect ?? project.aspect);
+  const fill = at.versionId && version?.aspect ? version.fill : timeline?.fill;
   const poster = clip?.poster ?? version?.poster ?? latest?.poster ?? project.poster;
-  if (clip?.kind === 'video' && clip.src) return { project, timeline, version: version ?? latest, comp, len, ar, clip, src: clip.src, time: (clip.in ?? 0) + Math.max(0, t - clip.start), poster };
-  if (clip?.src) return { project, timeline, version: version ?? latest, comp, len, ar, clip, img: clip.src, time: 0, poster: clip.src };
+  if (clip?.kind === 'video' && clip.src) return { project, timeline, version: version ?? latest, comp, len, ar, fill, clip, src: clip.src, time: (clip.in ?? 0) + Math.max(0, t - clip.start), poster };
+  if (clip?.src) return { project, timeline, version: version ?? latest, comp, len, ar, fill, clip, img: clip.src, time: 0, poster: clip.src };
   // nothing cut yet: the render's own file, if there is one
   const v = version ?? latest;
-  return { project, timeline, version: v, comp, len, ar, clip, src: v?.src || undefined, time: t, poster };
+  return { project, timeline, version: v, comp, len, ar, fill, clip, src: v?.src || undefined, time: t, poster };
 }
 
 /** "0:14", or "0:14–0:18" for a stretch */

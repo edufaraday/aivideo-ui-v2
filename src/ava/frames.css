@@ -16,9 +16,10 @@
 button.fr { padding: 0; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .fr-go:hover > img { transform: scale(1.035); }
 .fr-go:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-/* frames that are given a height take their width from their own shape */
+/* frames that are given a height take their width from their own shape, up to the share of the conversation's
+   width their place allows (--w): past it a wide picture gets lower, so the words beside it keep their room */
 .cm-ref-f, .pt-moment-f, .pt-video-f, .pt-slate-f, .av-tok-f {
-  width: calc(var(--h) * var(--ar, 1)); height: auto; max-width: 100%;
+  width: min(calc(var(--h) * var(--ar, 1)), var(--w, 100cqw)); height: auto; max-width: 100%;
   transition: width 320ms var(--ease-out, var(--ease));
 }
 
@@ -77,7 +78,7 @@ button.fr { padding: 0; border: 0; color: inherit; font: inherit; text-align: le
 /* ---------- videos, each as itself ---------- */
 .pt-videos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: 100%; margin: 2px 0 0; padding: 0; list-style: none; }
 .pt-video { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 13px; align-items: center; min-width: 0; }
-.pt-video-f { --h: 92px; }
+.pt-video-f { --h: 92px; --w: 40cqw; }
 .pt-video-t { display: grid; gap: 4px; justify-items: start; min-width: 0; }
 /* what kind of thing this is, in the small capitals a slate is written in */
 .pt-lead { color: var(--faint); font: 500 10px/1.2 var(--font-mono); letter-spacing: .07em; text-transform: uppercase; }
@@ -105,21 +106,22 @@ button.fr { padding: 0; border: 0; color: inherit; font: inherit; text-align: le
 /* ---------- moments: a list you can watch ---------- */
 .pt-moments { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: 100%; margin: 2px 0 0; padding: 0; list-style: none; }
 .pt-moment { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 13px; align-items: center; min-width: 0; }
-.pt-moment-f { --h: 76px; border-radius: 7px; }
-.pt-moments.is-one .pt-moment-f { --h: 124px; border-radius: 8px; }
+.pt-moment-f { --h: 76px; --w: 38cqw; border-radius: 7px; }
+.pt-moments.is-one .pt-moment-f { --h: 124px; --w: 46cqw; border-radius: 8px; }
 .pt-moment-f .fr-mark { width: 24px; height: 24px; margin: -12px; }
 .pt-moment-f .fr-mark .ic { width: 11px; height: 11px; }
 /* watched here (no Editor beside the conversation): the frame grows over its line, plays, and goes back */
 .pt-moment:has(.fr.is-here) { grid-template-columns: minmax(0, 1fr); gap: 9px; }
-.pt-moment-f.is-here, .pt-moments.is-one .pt-moment-f.is-here { --h: 264px; border-radius: 10px; }
+.pt-moment-f.is-here, .pt-moments.is-one .pt-moment-f.is-here { --h: 264px; --w: 100cqw; border-radius: 10px; }
 .pt-moment-t {
   display: grid; gap: 5px; min-width: 0; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
-.pt-moment-h { display: flex; align-items: center; gap: 8px; min-width: 0; line-height: 1; }
+/* when, who and how it was said: on one line while there is room, on two before a word of it is cut */
+.pt-moment-h { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; min-width: 0; line-height: 1; }
 .pt-moment-h .tc { flex: none; height: 20px; padding: 0 6px; font-size: 11.5px; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .pt-moment-t:hover .tc, .pt-moment-t:focus-visible .tc { background: var(--yellow); color: var(--on-yellow, #1a1400); }
 .pt-moment-who { flex: none; color: var(--ink); font-size: 13px; font-weight: 600; }
-.pt-moment-mark { flex: none; color: var(--faint); font-size: 11.5px; }
+.pt-moment-mark { flex: 0 1 auto; min-width: 0; color: var(--faint); font-size: 11.5px; line-height: 1.3; white-space: nowrap; }
 .pt-moment-where { min-width: 0; color: var(--faint); font-size: 11.5px; }
 .pt-moment-d { color: var(--ink-2); font-size: 13.5px; line-height: 1.45; text-wrap: pretty; transition: color var(--t-fast) var(--ease); }
 .pt-moment-t:hover .pt-moment-d { color: var(--ink); }

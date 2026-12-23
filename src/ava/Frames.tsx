@@ -11,7 +11,7 @@ import type { Aspect, GenKind, MomentRef } from '@/data/types';
 import { Icon } from '@/ui/Icon';
 import { CompStage } from '@/screens/project/video/CompStage';
 import { Clock, useClock } from '@/screens/project/video/clock';
-import { arOf } from '@/screens/project/media/frame';
+import { arOf, useWhole } from '@/screens/project/media/frame';
 import { editorFor, momentText, momentWhere, playStretch, playingKey, spotOf, stopStretch, subscribePlaying, useStill } from './stills';
 import './frames.css';
 
@@ -24,9 +24,10 @@ export function Still({ at, className = '' }: { at: MomentRef; className?: strin
   const s = useAppState();
   const sp = spotOf(s, at);
   const still = useStill(sp, at.still);
+  const fit = useWhole(still ?? undefined, sp?.ar ?? 9 / 16, sp?.fill);
   return (
     <span className={`fr ${className}`} style={shape(sp?.ar ?? 9 / 16)}>
-      {still ? <img src={still} alt="" draggable={false} /> : null}
+      {still ? <img className={fit.whole ? 'is-whole' : undefined} src={still} alt="" draggable={false} onLoad={fit.measure} /> : null}
     </span>
   );
 }
@@ -43,6 +44,7 @@ export function MomentFrame({ at, className = '', label }: { at: MomentRef; clas
   const s = useAppState();
   const sp = spotOf(s, at);
   const still = useStill(sp, at.still);
+  const fit = useWhole(still ?? undefined, sp?.ar ?? 9 / 16, sp?.fill);
   const key = momentKey(at);
   const playing = usePlayingKey() === key;
   const [own, setOwn] = useState<Clock | null>(null);
@@ -63,8 +65,8 @@ export function MomentFrame({ at, className = '', label }: { at: MomentRef; clas
   const what = label ?? `${momentText(at)}${momentWhere(sp, at) ? `, ${momentWhere(sp, at)}` : ''}`;
   return (
     <button type="button" className={`fr fr-go${playing ? ' is-playing' : ''}${playing && own ? ' is-here' : ''} ${className}`} style={shape(sp.ar)} onClick={press} aria-label={`${playing ? 'Stop' : 'Play'} ${what}`} aria-pressed={playing} data-moment={at.t}>
-      {still ? <img src={still} alt="" draggable={false} /> : null}
-      {own ? <span className="fr-live"><CompStage comp={sp.comp} clock={own} /></span> : null}
+      {still ? <img className={fit.whole ? 'is-whole' : undefined} src={still} alt="" draggable={false} onLoad={fit.measure} /> : null}
+      {own ? <span className="fr-live"><CompStage comp={sp.comp} clock={own} fill={sp.fill} /></span> : null}
       <span className="fr-mark" aria-hidden="true"><Icon name={playing ? 'pause' : 'play'} /></span>
       {playing && (own || onEditor) ? <Progress clock={(own ?? onEditor)!} from={at.t} to={to} /> : null}
     </button>
@@ -72,8 +74,10 @@ export function MomentFrame({ at, className = '', label }: { at: MomentRef; clas
 }
 
 /** A piece of footage or a picture. Footage moves under the pointer, silently. */
-export function MediaFrame({ kind, src, poster, aspect, ar, className = '', children, onOpen, label, 'data-id': dataId }: {
-  kind: GenKind; src: string; poster?: string; aspect?: Aspect; ar?: number; className?: string; children?: ReactNode; onOpen?: () => void; label?: string; 'data-id'?: string;
+export function MediaFrame({ kind, src, poster, aspect, ar, whole, className = '', children, onOpen, label, 'data-id': dataId }: {
+  kind: GenKind; src: string; poster?: string; aspect?: Aspect; ar?: number;
+  /** a render that did not fill its frame: footage of another shape than `ar` sits whole inside it */
+  whole?: boolean; className?: string; children?: ReactNode; onOpen?: () => void; label?: string; 'data-id'?: string;
 }) {
   const [over, setOver] = useState(false);
   const [box, setBox] = useState<number | null>(null);
@@ -81,10 +85,11 @@ export function MediaFrame({ kind, src, poster, aspect, ar, className = '', chil
   // a shape that was given holds; without one, a picture takes its own once it has loaded
   const natural = ar ?? box ?? (kind === 'image' && !aspect ? 1 : arOf(aspect));
   const measure = (w: number, h: number) => { if (w && h) setBox(w / h); };
+  const fit = whole && ar !== undefined && box !== null && Math.abs(box / ar - 1) > 0.04 ? 'is-whole' : undefined;
   const inner = (
     <>
-      {still ? <img src={still} alt="" draggable={false} loading="lazy" decoding="async" onLoad={(e) => measure(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)} /> : <span className="fr-blank" />}
-      {kind === 'video' && over && src ? <video className="fr-live" src={src} muted loop playsInline autoPlay preload="auto" /> : null}
+      {still ? <img className={fit} src={still} alt="" draggable={false} loading="lazy" decoding="async" onLoad={(e) => measure(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)} /> : <span className="fr-blank" />}
+      {kind === 'video' && over && src ? <video className={fit ? `fr-live ${fit}` : 'fr-live'} src={src} muted loop playsInline autoPlay preload="auto" /> : null}
       {children}
     </>
   );

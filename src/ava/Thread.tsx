@@ -122,7 +122,7 @@ function Refs({ refs }: { refs: AvaRef[] }) {
         const name = r.tl && tl && sel.timelines(s, p.id).length > 1 ? tl.name : p.title;
         return (
           <figure key={i} className="cm-ref">
-            <MediaFrame kind="video" src={v?.src ?? ''} poster={v?.poster ?? p.poster} aspect={tl?.aspect ?? p.aspect} className="cm-ref-f" onOpen={() => go(`/p/${p.id}${r.tl && tl && tl.id !== sel.mainTimeline(s, p.id)?.id ? `?tl=${tl.id}` : ''}`)} label={`Open ${name}`} />
+            <MediaFrame kind="video" src={v?.src ?? ''} poster={v?.poster ?? p.poster} aspect={v?.aspect ?? tl?.aspect ?? p.aspect} className="cm-ref-f" onOpen={() => go(`/p/${p.id}${r.tl && tl && tl.id !== sel.mainTimeline(s, p.id)?.id ? `?tl=${tl.id}` : ''}`)} label={`Open ${name}`} />
             <figcaption className="ellipsis" title={name}>{name}</figcaption>
           </figure>
         );

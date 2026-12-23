@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { actions, fmtAgo, fmtTime, getState, sel, useAppState } from '@/data/store';
 import type { Library, Project, State, Version } from '@/data/types';
 import { navigate, routes } from '@/app/router';
+import { arOf, arStyle, RenderPic } from '@/screens/project/media/frame';
 import { Icon } from '@/ui/Icon';
 import { Dialog, Menu, Switch } from '@/ui/parts';
 import { toast } from '@/ui/toast';
@@ -119,7 +120,7 @@ export function AddRenderDialog({ open, onClose, libraryId, sectionId, scope }: 
                         return (
                           <button key={v.id} type="button" role="checkbox" aria-checked={has || on} disabled={has} className={`lar-r${on ? ' is-on' : ''}`} onClick={() => toggle(v.id)}>
                             <i className="lar-ck" aria-hidden="true">{has || on ? <Icon name="check" size={13} /> : null}</i>
-                            <span className="lar-pic" style={{ aspectRatio: g.tl.aspect.replace(':', ' / ') }}>{v.poster ? <img src={v.poster} alt="" /> : <Icon name="film" size={15} />}</span>
+                            <span className="lar-pic" style={arStyle(arOf(v.aspect ?? g.tl.aspect))}>{v.poster ? <RenderPic v={v} aspect={v.aspect ?? g.tl.aspect} /> : <Icon name="film" size={15} />}</span>
                             <span className="lar-rb">
                               <b>{groups.length > 1 ? '' : `${g.tl.name} `}v{v.n}{i === 0 ? <em>Latest</em> : null}</b>
                               <span>{fmtAgo(v.createdAt)} · {fmtTime(v.duration)}{notes ? ` · ${notes} ${notes === 1 ? 'comment' : 'comments'}` : ''}</span>

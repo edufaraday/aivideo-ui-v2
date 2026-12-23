@@ -150,7 +150,7 @@ export function madeIn(s: State, talk: Talk | undefined, msgs: AvaMessage[]): Ma
       } else if (p.k === 'slate') {
         const v = sel.version(s, p.versionId);
         const pr = v ? sel.project(s, v.projectId) : undefined;
-        if (v && pr) out.push({ id, msgId: m.id, at: m.createdAt, kind: 'video', title: `${pr.title}, v${v.n}`, src: v.src, poster: v.poster, ar: AR[pr.aspect], href: `/p/${pr.id}?v=${v.n}`, ref: { k: 'video', projectId: pr.id } });
+        if (v && pr) out.push({ id, msgId: m.id, at: m.createdAt, kind: 'video', title: `${pr.title}, v${v.n}`, src: v.src, poster: v.poster, ar: AR[v.aspect ?? sel.timeline(s, v.timelineId)?.aspect ?? pr.aspect], href: `/p/${pr.id}?v=${v.n}`, ref: { k: 'video', projectId: pr.id } });
       } else if (p.k === 'cut') {
         const pr = sel.project(s, p.projectId);
         out.push({ id, msgId: m.id, at: m.createdAt, kind: 'cut', title: p.what, poster: pr?.poster, href: `/p/${p.projectId}` });

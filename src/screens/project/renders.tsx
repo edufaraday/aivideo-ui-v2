@@ -18,6 +18,7 @@ import { TkIcon } from './video/icons';
 import { Icon } from '@/ui/Icon';
 import { Dialog, Menu } from '@/ui/parts';
 import { toast } from '@/ui/toast';
+import { arOf, arStyle, RenderPic } from './media/frame';
 import { VideoView } from './video/VideoView';
 import './renders.css';
 
@@ -58,7 +59,7 @@ function RenderList({ project: p, list, named, onPick }: { project: Project; lis
         return (
           <li key={v.id} className={`rh-row${showing === v.id ? ' is-on' : ''}`} data-id={v.id}>
             <button type="button" className="rh-open" onClick={() => { onPick(); openRender(v.id); }} aria-label={`Open ${name}`}>
-              <span className="rh-pic" style={{ aspectRatio: (tl?.aspect ?? p.aspect).replace(':', ' / ') }}>{v.poster ? <img src={v.poster} alt="" loading="lazy" /> : <Icon name="film" size={16} />}</span>
+              <span className="rh-pic" style={arStyle(arOf(v.aspect ?? tl?.aspect ?? p.aspect))}>{v.poster ? <RenderPic v={v} aspect={v.aspect ?? tl?.aspect ?? p.aspect} /> : <Icon name="film" size={16} />}</span>
               <span className="rh-b">
                 <span className="rh-t">{named ? <span className="ellipsis">{tl?.name ?? 'Timeline'}</span> : null}<b>v{v.n}</b>{st ? <em>{st}</em> : null}</span>
                 {what ? <span className="rh-c ellipsis">{what}</span> : null}

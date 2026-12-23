@@ -32,14 +32,14 @@
 .lb-canvas.is-resizing, .lb-canvas.is-resizing * { cursor: nwse-resize !important; }
 .lb-canvas.is-dragging, .lb-canvas.is-dragging * { cursor: grabbing !important; }
 /* the kit's tool hint sits under the top bar */
-.lb-stage { --ck2-hint-top: 68px; }
+.lb-stage { --ck2-hint-top: calc(var(--topbar-h) - 4px); }
 /* with any tool but Select, tiles let a press through to the canvas: comment, stamp or draw over them */
 .lb-stage .ck2-vp:not(.t-select) .lb-it { pointer-events: none; }
 
 /* ---------- top: the library switcher (left) and search (right) ---------- */
 .lb-top {
   /* along the top of the canvas: which canvas on the left; search and the three views on the right */
-  position: absolute; z-index: 41; top: 20px; left: var(--gut); right: calc(var(--gut) + var(--lb-right)); height: 40px;
+  position: absolute; z-index: 41; top: calc((var(--topbar-h) - 40px) / 2); left: var(--gut); right: calc(var(--gut) + var(--lb-right)); height: 40px;
   display: flex; align-items: center; gap: 12px; min-width: 0; pointer-events: none;
 }
 .lb-top > * { pointer-events: auto; }
@@ -76,7 +76,7 @@
 
 /* what search found (or didn't), under the top bar; lower when a tool's hint is there */
 .lb-nomatch {
-  position: absolute; z-index: 21; top: 68px; left: calc((100% - var(--lb-right)) / 2); translate: -50% 0;
+  position: absolute; z-index: 21; top: calc(var(--topbar-h) - 4px); left: calc((100% - var(--lb-right)) / 2); translate: -50% 0;
   display: inline-flex; align-items: center; gap: 8px; max-width: min(600px, calc(100% - var(--lb-right) - 48px)); padding: 5px 5px 5px 16px;
   border-radius: var(--r-pill); border: 1px solid var(--line); box-shadow: var(--shadow-1); font-size: 13px; color: var(--ink-2);
   animation: lb-rise var(--t-med) var(--ease);

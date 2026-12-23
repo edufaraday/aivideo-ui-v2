@@ -3,9 +3,8 @@
 .bd-page { display: flex; flex-direction: column; }
 .bd-in { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 var(--gut) 96px; display: grid; gap: 44px; align-content: start; }
 .bd-top { flex: none; display: flex; align-items: center; gap: 10px; min-height: var(--topbar-h); min-width: 0; }
-.bd-in > .bd-top { padding-top: 36px; min-height: 0; }
+@media (max-width: 760px) { .bd-in > .bd-top { padding-top: 36px; min-height: 0; } }
 .bd-board > .bd-top { padding: 0 var(--gut); }
-.app:not(.nav-docked) .bd-board > .bd-top { padding-left: 58px; }
 .bd-title { margin: 0; min-width: 0; color: var(--ink); font: 400 40px/1.1 var(--font-display); letter-spacing: -.02em; }
 .bd-title.bd-title-b { font: 600 15px/1.3 var(--font-ui); letter-spacing: -.01em; }
 .bd-title-in { flex: 0 1 320px; min-width: 120px; height: 32px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--surface-2); color: var(--ink); font: 600 15px/1 var(--font-ui); letter-spacing: -.01em; outline: 2px solid var(--pink); outline-offset: -2px; }

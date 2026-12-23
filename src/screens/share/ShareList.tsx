@@ -15,7 +15,7 @@ import { prefersReducedMotion, versionsFor } from '@/screens/project/video/model
 import { usePhone } from '@/screens/project/video/hooks';
 import { BriefLink, hasBrief } from './brief';
 import { notesOn, tally } from './model';
-import { arOf, arStyle, useTrueShape } from '@/screens/project/media/frame';
+import { arOf, arStyle, RenderPic, useTrueShape } from '@/screens/project/media/frame';
 
 type Item = { t: Timeline; v?: Version; notes: Note[]; href: string };
 
@@ -110,7 +110,7 @@ function Talk({ items: every }: { items: Item[] }) {
       {items.map((it) => (
         <section key={it.t.id} className="sh-tk" aria-label={`Comments on ${it.t.name}`}>
           <Link to={it.href} className="sh-tk-h">
-            <span className="sh-tk-th" style={arStyle(arOf(it.t.aspect))}>{it.v?.poster ? <img src={it.v.poster} alt="" loading="lazy" /> : null}</span>
+            <span className="sh-tk-th" style={arStyle(arOf(it.v?.aspect ?? it.t.aspect))}>{it.v?.poster ? <RenderPic v={it.v} aspect={it.v.aspect ?? it.t.aspect} /> : null}</span>
             <span className="sh-tk-n ellipsis">{it.t.name}</span>
             {it.v ? <span className="sh-tk-v">v{it.v.n}</span> : null}
           </Link>
@@ -150,7 +150,7 @@ function Card({ it }: { it: Item }) {
   const [hot, setHot] = useState(false);
   const [live, setLive] = useState(false);
   const timer = useRef(0);
-  const { ar, measure } = useTrueShape(it.v?.poster, arOf(it.t.aspect));
+  const { ar, measure } = useTrueShape(it.v?.poster, arOf(it.v?.aspect ?? it.t.aspect));
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const enter = (e: PointerEvent) => {
     if (e.pointerType !== 'mouse' || !it.v || prefersReducedMotion()) return;

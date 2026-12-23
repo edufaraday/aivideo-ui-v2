@@ -4,7 +4,7 @@
    expect and correcting itself once the file says what it really is. Used by the media panel, the Playground and
    the review link's card page; each styles the frame with its own prefix. */
 import { useCallback, useMemo, useState, type CSSProperties, type SyntheticEvent } from 'react';
-import type { Aspect } from '@/data/types';
+import type { Aspect, Version } from '@/data/types';
 import { waveBars, type ConKind } from '../playground/model';
 
 /** width ÷ height of a shape (9:16 when unknown, the shape most of the work has) */
@@ -29,6 +29,22 @@ export function useTrueShape(key: string | undefined, guess: number) {
     setM((p) => (p && p.key === key && Math.abs(p.ar - r) < 0.01 ? p : { key, ar: r }));
   }, [key]);
   return { ar, measure };
+}
+
+/**
+ * Whether a picture is shown whole inside its frame. A render's frame has the render's dimensions: footage of another
+ * shape sits whole inside it, on black, as the Editor showed it, unless the render filled its frame (then it is cut
+ * to it, as it was). `key` and `measure` as above.
+ */
+export function useWhole(key: string | undefined, frame: number, fill?: boolean) {
+  const { ar, measure } = useTrueShape(key, frame);
+  return { whole: !fill && Math.abs(ar / frame - 1) > 0.04, measure };
+}
+
+/** The picture of a render, for a frame that has the render's dimensions. */
+export function RenderPic({ v, aspect }: { v: Pick<Version, 'poster' | 'fill'>; aspect: Aspect }) {
+  const f = useWhole(v.poster, arOf(aspect), v.fill);
+  return <img className={f.whole ? 'is-whole' : undefined} src={v.poster} alt="" loading="lazy" draggable={false} onLoad={f.measure} />;
 }
 
 /** the nearest familiar name for a shape (a 420×560 still reads as 3:4), for the viewer's details */

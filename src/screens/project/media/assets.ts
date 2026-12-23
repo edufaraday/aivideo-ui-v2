@@ -78,7 +78,7 @@ export function useProjectAssets(project: Project): DrawerAsset[] {
         label: many && tl ? `${tl.name} v${v.n}` : `v${v.n}`,
         from: many && tl ? `Versions · ${tl.name}` : 'Versions',
         group: 'versions', href: routes.project(project.id, { tl: many ? tl?.id : undefined, v: v.n }), duration: v.duration,
-        aspect: tl?.aspect ?? project.aspect, createdAt: v.createdAt,
+        aspect: v.aspect ?? tl?.aspect ?? project.aspect, createdAt: v.createdAt,
       }));
     });
     return out;
