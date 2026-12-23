@@ -682,7 +682,7 @@ const ClipBox = memo(function ClipBox({ clip, pps, on, away, fixed, writing, onG
   const words = clip.kind === 'text' && !captions;
   return (
     <div
-      className={`tk-clip${on ? ' is-on' : ''}${away ? ' is-away' : ''}${clip.off ? ' is-off' : ''}${fixed ? ' is-fixed' : ''}`} data-kind={clip.kind} data-clip={clip.id}
+      className={`tk-clip${on ? ' is-on' : ''}${away ? ' is-away' : ''}${clip.off ? ' is-off' : ''}${fixed ? ' is-fixed' : ''}${clip.locked ? ' is-locked' : ''}`} data-kind={clip.kind} data-clip={clip.id}
       style={{ left: clip.start * pps, width, ...(still && clip.kind !== 'audio' && clip.kind !== 'text' ? { '--tk-still': `url("${still}")` } : null) } as CSSProperties}
       onPointerDown={(e) => onGrab(e, clip)} onDoubleClick={words && !fixed ? () => onWrite(clip.id) : undefined}
       role="button" tabIndex={-1} aria-label={`${label}, ${clip.dur.toFixed(1)} seconds${clip.off ? ', off' : ''}${clip.locked ? ', locked' : ''}`} aria-pressed={on}

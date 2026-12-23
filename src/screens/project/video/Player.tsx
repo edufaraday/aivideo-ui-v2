@@ -2,7 +2,7 @@
    work is height-limited and nothing is cropped. Drawings sit exactly over the displayed frame.
    On a phone it plays one version at a time (compare flips between them), and taps work like every phone player:
    tap to play or pause, double-tap the left or right half to jump 5 seconds. */
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject, type PointerEvent as RPointerEvent, type SyntheticEvent } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject, type PointerEvent as RPointerEvent, type ReactNode, type SyntheticEvent } from 'react';
 import type { Stroke, Version } from '@/data/types';
 import { Icon } from '@/ui/Icon';
 import { DrawingLayer } from './Drawing';
@@ -49,7 +49,7 @@ function Vid({ vref, v, label, ...handlers }: { vref: MutableRefObject<HTMLVideo
 
 export const Player = memo(function Player({
   v, cmpV, aspect, mainRef, cmpRef, handlers, onCmpMeta, playing, atStart, drawMode, shown, draft, onStroke,
-  onToggle, onSkip, onExitCompare, onPickVersion, loadErr, onRetry, onWidth, title, compact, muted, onUnmute,
+  onToggle, onSkip, onExitCompare, onPickVersion, loadErr, onRetry, onWidth, title, compact, muted, onUnmute, over,
 }: {
   v: Version;
   cmpV?: Version;
@@ -78,6 +78,8 @@ export const Player = memo(function Player({
   compact: boolean;
   muted: boolean;
   onUnmute: () => void;
+  /** drawn over the picture: a platform's interface (Preview.tsx) */
+  over?: ReactNode;
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -209,6 +211,7 @@ export const Player = memo(function Player({
           {v.comp
             ? <CompVideo key={v.id} vref={mainRef} comp={v.comp} aspect={aspect} label={`${title}, v${v.n}`} {...handlers} />
             : <Vid key={v.id} vref={mainRef} v={v} label={`${title}, v${v.n}`} {...handlers} />}
+          {over}
           <DrawingLayer shown={shown} draft={draft} active={drawMode} onStroke={onStroke} />
           {sideBySide ? <span className="pill-dark vv-flabel">v{v.n}</span> : null}
           {atStart && !playing && !drawMode && !loadErr ? (

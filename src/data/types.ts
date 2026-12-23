@@ -648,7 +648,8 @@ export interface State {
   directions: Direction[];
   activity: Activity[];
   sessions: ClaudeSession[];
-  /** pinned projects, each person's own (person id → project ids): a pin never changes anyone else's view */
+  /** what each person pinned, projects and conversations in one list, in the order they pinned them (person id →
+      project and talk ids): a pin never changes anyone else's view */
   pins: Record<string, string[]>;
   favorites: string[];
   recent: string[]; // project ids, most recent first

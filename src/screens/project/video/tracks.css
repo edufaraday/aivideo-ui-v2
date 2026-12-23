@@ -121,10 +121,27 @@ button.tk-tile:focus-visible { outline: 2px solid var(--line-2); outline-offset:
 .tk-body[data-carry="audio"] .tk-row[data-kind="audio"] .tk-lane,
 .tk-body[data-carry="text"] .tk-row[data-kind="text"] .tk-lane { box-shadow: inset 0 0 0 1px var(--line-2); }
 .tk-lane.is-over { background: color-mix(in srgb, var(--pink) 8%, var(--tk-band)) !important; }
-/* a track that is left out: its band steps back. A locked one keeps a fine grain over it. */
+/* a track that is left out: its band steps back, and nothing else about it changes. */
 .tk-row.is-hidden .tk-lane { opacity: .36; }
 .tk-row.is-hidden .tk-tile { color: var(--faint); }
-.tk-row.is-locked .tk-lane::after { content: ''; position: absolute; inset: 0; z-index: 3; border-radius: inherit; background: repeating-linear-gradient(-45deg, transparent 0 7px, rgb(255 255 255 / .035) 7px 8px); pointer-events: none; }
+/* A locked track is behind a grille: the whole lane is hatched from end to end, over its clips too; the clips lose
+   their colour and their depth, so they read as fixed; the head keeps its lock lit; and the pointer refuses. It is
+   all still there at full strength, which is how it differs from a hidden one. */
+.tk-row.is-locked .tk-lane { background: #0e0e11; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07); cursor: not-allowed; }
+.tk-row.is-locked .tk-lane::after {
+  content: ''; position: absolute; inset: 0; z-index: 4; border-radius: inherit; pointer-events: none;
+  background: repeating-linear-gradient(-45deg, transparent 0 5px, rgb(255 255 255 / .1) 5px 6px);
+}
+.tk-row.is-locked .tk-clip { cursor: not-allowed; filter: grayscale(1) brightness(.62) contrast(.92); box-shadow: none; }
+.tk-row.is-locked .tk-clip:hover { box-shadow: none; }
+.tk-row.is-locked .tk-clip.is-on { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .4); }
+.tk-row.is-locked .tk-clip-l { opacity: .7; }
+.tk-row.is-locked .tk-h, .tk-row.is-locked .tk-gap { display: none; }
+.tk-row.is-locked button.tk-tile { background: rgb(255 255 255 / .08); color: var(--ink); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08); }
+.tk-row.is-locked button.tk-tile b { color: var(--ink-2); }
+/* one clip locked by itself says it the same way, at its own size */
+.tk-clip.is-locked { cursor: not-allowed; filter: grayscale(1) brightness(.66); }
+.tk-clip.is-locked::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: repeating-linear-gradient(-45deg, transparent 0 5px, rgb(255 255 255 / .1) 5px 6px); }
 
 /* the dashed band that makes a new track, while something is carried */
 .tk-row.is-fresh:not(.is-base) .tk-lane { background: none; outline: 1px dashed var(--line-2); outline-offset: -1px; animation: tk-fade var(--t-fast) var(--ease); }

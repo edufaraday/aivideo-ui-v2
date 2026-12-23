@@ -956,7 +956,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     projects: projects.map((p) => ({ ...p, ...(OWNER[p.id] ? { by: OWNER[p.id] } : null), ...(folderSeed.assign[p.id] ? { folderId: folderSeed.assign[p.id] } : null), ...(TASK[p.id] ? { task: TASK[p.id] } : null) })),
     folders: folderSeed.folders,
     // every person has their own pins, also inside a folder the team shares
-    pins: { eduardo: ['prj_money_lesson', 'prj_hub_ugc'], sofia: ['prj_spend', 'prj_safekids'], marco: ['prj_spend'], ana: ['prj_holiday'] },
+    pins: { eduardo: ['prj_money_lesson', 'c_money_cmp', 'prj_hub_ugc'], sofia: ['prj_spend', 'prj_safekids'], marco: ['prj_spend'], ana: ['prj_holiday'] },
     favorites: ['prj_money_lesson'],
     recent: ['prj_money_lesson', 'prj_holiday', 'prj_hub_launch', 'prj_hub_ugc', 'prj_spend', 'prj_safekids'],
     tray: [],

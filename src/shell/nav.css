@@ -79,6 +79,26 @@
 .sb-thumb { flex: none; width: 18px; height: 18px; border-radius: 5px; background: var(--surface-2) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--line); opacity: .82; transition: opacity var(--t-fast) var(--ease); }
 .sb-p:hover .sb-thumb, .sb-p[aria-current="page"] .sb-thumb { opacity: 1; }
 
+/* a row that can be pinned: the pin is at its end, there when the pointer is (or the keyboard) */
+.sb-rowp > .sb-i { padding-right: 10px; }
+.sb-rowp:hover > .sb-i, .sb-rowp:focus-within > .sb-i { padding-right: 32px; }
+.sb-rowp:hover > .sb-i:not([aria-current="page"]) { background: var(--sb-hover); color: var(--ink); }
+.sb-pin {
+  position: absolute; right: 4px; top: 4px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 7px;
+  background: none; color: var(--faint); cursor: pointer; opacity: 0;
+  transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.sb-rowp:hover > .sb-pin, .sb-pin:focus-visible { opacity: 1; }
+.sb-pin:hover { background: var(--sb-on); color: var(--ink); }
+.sb-pin:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
+/* on a pinned row it is lit: a press takes the row off the list */
+.sb-pin.is-on { color: var(--ink-2); }
+.sb-pin.is-on .ic { fill: currentColor; fill-opacity: .9; }
+@media (hover: none) { .sb-pins .sb-pin { opacity: 1; } .sb-pins .sb-rowp > .sb-i { padding-right: 32px; } }
+/* a pinned row being carried to another place in the list */
+.sb-rowp.is-drag { opacity: .4; }
+.sb-rowp.is-over::before { content: ""; position: absolute; left: 10px; right: 10px; top: -1px; height: 2px; border-radius: 2px; background: var(--ink-2); }
+
 .sb-foot { flex: none; margin-top: 8px; }
 .sb-me { height: 40px; gap: 9px; color: var(--ink-2); }
 .sb-me .av { flex: none; }

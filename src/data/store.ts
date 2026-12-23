@@ -413,9 +413,12 @@ export const sel = {
   talks: (s: State, workspaceId = s.workspaceId): Talk[] =>
     (s.talks ?? []).filter((t) => t.workspaceId === workspaceId && t.by === s.viewer.personId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
   talk: (s: State, id?: string | null): Talk | undefined => (id ? (s.talks ?? []).find((t) => t.id === id) : undefined),
-  /** this person's pinned projects: a pin is personal, also in a folder the whole team shares */
+  /** what this person pinned, projects and conversations, in the order they pinned them: a pin is personal, also in
+      a folder the whole team shares */
   pins: (s: State): string[] => s.pins?.[s.viewer.personId] ?? [],
   isPinned: (s: State, id: string) => sel.pins(s).includes(id),
+  /** a conversation is pinned the same way a project is */
+  isTalkPinned: (s: State, id: string) => sel.pins(s).includes(id),
   isFavorite: (s: State, id: string) => s.favorites.includes(id),
 };
 
@@ -571,6 +574,24 @@ export const actions = {
       const me = s.viewer.personId;
       const mine = (s.pins ??= {})[me] ?? [];
       s.pins[me] = mine.includes(id) ? mine.filter((x) => x !== id) : [...mine, id];
+    });
+  },
+  /** pin or unpin a conversation for the person looking: it joins the pinned projects, last in the list */
+  toggleTalkPin(id: string) {
+    update((s) => {
+      const me = s.viewer.personId;
+      const mine = (s.pins ??= {})[me] ?? [];
+      s.pins[me] = mine.includes(id) ? mine.filter((x) => x !== id) : [...mine, id];
+    });
+  },
+  /** put a pinned thing where another one is (the list is each person's own to order) */
+  movePin(id: string, before: string | null) {
+    update((s) => {
+      const me = s.viewer.personId;
+      const mine = ((s.pins ??= {})[me] ?? []).filter((x) => x !== id);
+      const at = before ? mine.indexOf(before) : -1;
+      if (at < 0) mine.push(id); else mine.splice(at, 0, id);
+      s.pins[me] = mine;
     });
   },
   toggleFavorite(id: string) { update((s) => { s.favorites = s.favorites.includes(id) ? s.favorites.filter((x) => x !== id) : [...s.favorites, id]; }); },

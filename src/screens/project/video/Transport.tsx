@@ -12,7 +12,7 @@ import { Scrubber } from './Scrubber';
 
 export const RATES = [0.5, 1, 1.5, 2];
 
-export function Transport({ width, compact, playing, time, duration, notes, selectedId, rate, muted, fullscreen, onToggle, onSeek, onSelectNote, onRate, onMute, onFullscreen, extra, mid }: {
+export function Transport({ width, compact, playing, time, duration, notes, selectedId, rate, muted, fullscreen, onToggle, onSeek, onSelectNote, onRate, onMute, onFullscreen, extra, mid, preview }: {
   width: number;
   compact: boolean;
   playing: boolean;
@@ -33,6 +33,8 @@ export function Transport({ width, compact, playing, time, duration, notes, sele
   extra?: ReactNode;
   /** desktop: stands in for the scrubber (the timeline is open and is the scrubber) */
   mid?: ReactNode;
+  /** how it is watched: a platform's overlay, the quality (Preview.tsx) */
+  preview?: ReactNode;
 }) {
   const playBtn = (
     <button type="button" className="ib vv-play" onClick={onToggle} aria-label={playing ? 'Pause' : 'Play'} title={compact ? undefined : playing ? 'Pause  Space' : 'Play  Space'}>
@@ -54,6 +56,7 @@ export function Transport({ width, compact, playing, time, duration, notes, sele
         <span className="vv-time-m mono" aria-hidden="true">{fmtTime(time)}</span>
         {scrubber}
         <span className="vv-time-m end mono" aria-hidden="true">{fmtTime(duration)}</span>
+        {preview}
         {fsBtn}
       </div>
     );
@@ -74,6 +77,7 @@ export function Transport({ width, compact, playing, time, duration, notes, sele
       <button type="button" className="ib" data-keep onClick={onMute} aria-label={muted ? 'Turn sound on' : 'Mute'} title={muted ? 'Sound on  M' : 'Mute  M'}>
         <Icon name={muted ? 'mute' : 'volume'} />
       </button>
+      {preview}
       {fsBtn}
     </div>
   );

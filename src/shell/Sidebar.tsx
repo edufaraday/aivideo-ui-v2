@@ -3,7 +3,7 @@
    Beside Home, Projects and the Library it is docked. Inside a project the work has the whole width, and the same
    navigation comes over it when asked for: the button at the left of the project's bar (hover to look, click to
    keep), the window's left edge, or ⌘\. Choosing a place puts it away again. */
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
 import { actions, sel, useAppState, VIEWERS } from '@/data/store';
 import type { Project, Talk } from '@/data/types';
 import { Link, navigate, routes, useLocation } from '@/app/router';
@@ -74,7 +74,14 @@ export function Sidebar() {
   const docked = !inProject && !s.sidebarCollapsed;
   const ws = sel.workspace(s);
   const mine = (p: Project | undefined): p is Project => !!p && p.workspaceId === ws.id && sel.canSee(s, p);
-  const pinned = sel.pins(s).map((id) => sel.project(s, id)).filter(mine);
+  // what was pinned, projects and conversations in one list, in the order they were pinned
+  const talks = studio ? sel.talks(s) : [];
+  const pinned = sel.pins(s).map((id): Pin | null => {
+    const p = sel.project(s, id);
+    if (mine(p)) return { kind: 'project', id, p };
+    const t = talks.find((x) => x.id === id);
+    return t ? { kind: 'talk', id, t } : null;
+  }).filter((x): x is Pin => !!x);
   const recent = s.recent.map((id) => sel.project(s, id)).filter(mine).filter((p) => !sel.pins(s).includes(p.id)).slice(0, 6);
   const at = (to: string) => (to === '/' ? path === '/' : path.startsWith(to));
   const dropKey = useOver()?.key;
@@ -184,8 +191,8 @@ export function Sidebar() {
         </div>
 
         <div className="sb-scroll">
+          {pinned.length ? <PinnedList items={pinned} path={path} /> : null}
           {studio ? <ChatList path={path} /> : null}
-          {pinned.length ? <ProjectList title="Pinned" items={pinned} path={path} /> : null}
           {recent.length ? <ProjectList title="Recent" items={recent} path={path} /> : null}
         </div>
 
@@ -196,6 +203,7 @@ export function Sidebar() {
             items={[
               ...(studio ? [
                 { label: 'Organization context', icon: 'context', hint: orgKnows(s) ? String(orgKnows(s)) : undefined, onSelect: () => navigate(routes.context()) },
+                { label: 'Integrations', icon: 'link', hint: (s.connections ?? []).length ? String((s.connections ?? []).length) : undefined, onSelect: () => navigate(`${routes.context()}?tab=sources`) },
                 { label: 'Organization settings', icon: 'settings', onSelect: () => setSettings(true) },
                 'sep' as const,
               ] : []),
@@ -230,8 +238,82 @@ export function Sidebar() {
   );
 }
 
+/* ---------- Pinned: what a person keeps at hand, projects and conversations in one list ----------
+   Each keeps the mark it has everywhere else: a project its picture, a conversation the conversation mark. So the
+   two are told apart at a glance and nothing has to be explained. The order is the order of pinning, and a row can
+   be dragged to another place. The pin at the end of a row takes it off the list. */
+type Pin = { kind: 'project'; id: string; p: Project } | { kind: 'talk'; id: string; t: Talk };
+
+/** the pin at the end of a row: under the pointer, or when the row is reached with the keyboard */
+function PinButton({ on, name, onToggle }: { on: boolean; name: string; onToggle: () => void }) {
+  return (
+    <button type="button" className={`sb-pin${on ? ' is-on' : ''}`} onClick={onToggle} aria-pressed={on} aria-label={on ? `Unpin ${name}` : `Pin ${name}`} data-tip={on ? 'Unpin' : 'Pin'} data-tip-side="right">
+      <Icon name="pin" size={14} />
+    </button>
+  );
+}
+
+/** the row's own menu, on a right click: open it, pin it, or take the pin off */
+function useRowMenu() {
+  const s = useAppState();
+  const [at, setAt] = useState<{ x: number; y: number; id: string; talk: boolean; to: string } | null>(null);
+  const ask = (id: string, talk: boolean, to: string) => (e: ReactMouseEvent) => { e.preventDefault(); setAt({ x: e.clientX, y: e.clientY, id, talk, to }); };
+  const on = !!at && sel.pins(s).includes(at.id);
+  const menu = (
+    <Menu
+      at={at} onClose={() => setAt(null)} width={176}
+      items={at ? [
+        { label: 'Open', icon: 'arrowRight', onSelect: () => navigate(at.to) },
+        { label: on ? 'Unpin' : 'Pin', icon: 'pin', onSelect: () => (at.talk ? actions.toggleTalkPin(at.id) : actions.togglePin(at.id)) },
+      ] : []}
+    />
+  );
+  return { ask, menu };
+}
+
+function PinnedList({ items, path }: { items: Pin[]; path: string }) {
+  const s = useAppState();
+  const row = useRowMenu();
+  const [drag, setDrag] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const drop = (before: string | null) => { if (drag && drag !== before) actions.movePin(drag, before); setDrag(null); setOver(null); };
+  return (
+    <div className="sb-sec sb-pins">
+      <div className="sb-h">Pinned</div>
+      <ul onDragOver={(e) => { if (drag) e.preventDefault(); }} onDrop={(e) => { if (drag && e.target === e.currentTarget) { e.preventDefault(); drop(null); } }}>
+        {items.map((it) => {
+          const p = it.kind === 'project' ? it.p : it.t.projectId ? sel.project(s, it.t.projectId) : undefined;
+          const title = it.kind === 'project' ? it.p.title : it.t.title;
+          const to = it.kind === 'project' ? openPath(s, it.p) : p ? openPath(s, p) : routes.talk(it.id);
+          const active = it.kind === 'project' ? path === `/p/${it.id}` || path.startsWith(`/p/${it.id}/`) : path === `/c/${it.id}`;
+          return (
+            <li
+              key={it.id} className={`sb-row sb-rowp${drag === it.id ? ' is-drag' : ''}${over === it.id && drag !== it.id ? ' is-over' : ''}`} data-pin={it.kind}
+              draggable onDragStart={(e) => { setDrag(it.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('application/x-pin', it.id); }}
+              onDragEnd={() => { setDrag(null); setOver(null); }}
+              onDragOver={(e) => { if (!drag) return; e.preventDefault(); if (over !== it.id) setOver(it.id); }}
+              onDrop={(e) => { if (!drag) return; e.preventDefault(); e.stopPropagation(); drop(it.id); }}
+              onContextMenu={row.ask(it.id, it.kind === 'talk', to)}
+            >
+              <Link to={to} className={`sb-i sb-p${it.kind === 'talk' ? ' sb-c' : ''}`} aria-current={active ? 'page' : undefined} title={title} data-id={it.id} draggable={false}>
+                {it.kind === 'project' || p?.poster
+                  ? <span className="sb-thumb" style={{ backgroundImage: p?.poster ? `url(${p.poster})` : undefined } as CSSProperties} aria-hidden="true" />
+                  : <NavIcon name={p ? 'projects' : 'chat'} active={active} size={16} />}
+                <span className="sb-l ellipsis">{title}</span>
+              </Link>
+              <PinButton on name={title} onToggle={() => (it.kind === 'project' ? actions.togglePin(it.id) : actions.toggleTalkPin(it.id))} />
+            </li>
+          );
+        })}
+      </ul>
+      {row.menu}
+    </div>
+  );
+}
+
 function ProjectList({ title, items, path }: { title: string; items: Project[]; path: string }) {
   const s = useAppState();
+  const row = useRowMenu();
   return (
     <div className="sb-sec">
       <div className="sb-h">{title}</div>
@@ -239,15 +321,17 @@ function ProjectList({ title, items, path }: { title: string; items: Project[]; 
         {items.map((p) => {
           const active = path === `/p/${p.id}` || path.startsWith(`/p/${p.id}/`);
           return (
-            <li key={p.id}>
+            <li key={p.id} className="sb-row sb-rowp" onContextMenu={row.ask(p.id, false, openPath(s, p))}>
               <Link to={openPath(s, p)} className="sb-i sb-p" aria-current={active ? 'page' : undefined} title={p.title} data-id={p.id}>
                 <span className="sb-thumb" style={{ backgroundImage: p.poster ? `url(${p.poster})` : undefined } as CSSProperties} aria-hidden="true" />
                 <span className="sb-l ellipsis">{p.title}</span>
               </Link>
+              <PinButton on={false} name={p.title} onToggle={() => actions.togglePin(p.id)} />
             </li>
           );
         })}
       </ul>
+      {row.menu}
     </div>
   );
 }
@@ -302,8 +386,11 @@ function TasksNav({ path }: { path: string }) {
 const CHATS_SHOWN = 5;
 function ChatList({ path }: { path: string }) {
   const s = useAppState();
-  const all = sel.talks(s);
+  // a pinned conversation is in Pinned, above: it is not listed twice
+  const pins = sel.pins(s);
+  const all = sel.talks(s).filter((t) => !pins.includes(t.id));
   const [more, setMore] = useLocalFlag('aivideo.nav.chats.more');
+  const row = useRowMenu();
   const shown = more ? all : all.slice(0, CHATS_SHOWN);
   const to = (t: Talk) => { const p = t.projectId ? sel.project(s, t.projectId) : undefined; return p ? openPath(s, p) : routes.talk(t.id); };
   return (
@@ -318,11 +405,12 @@ function ChatList({ path }: { path: string }) {
             const p = t.projectId ? sel.project(s, t.projectId) : undefined;
             const active = path === `/c/${t.id}`;
             return (
-              <li key={t.id}>
+              <li key={t.id} className="sb-row sb-rowp" onContextMenu={row.ask(t.id, true, to(t))}>
                 <Link to={to(t)} className="sb-i sb-p sb-c" aria-current={active ? 'page' : undefined} title={p ? `${t.title} (now the project ${p.title})` : t.title} data-id={t.id}>
                   {p?.poster ? <span className="sb-thumb" style={{ backgroundImage: `url(${p.poster})` } as CSSProperties} aria-hidden="true" /> : <NavIcon name={p ? 'projects' : 'chat'} active={active} size={16} />}
                   <span className="sb-l ellipsis">{t.title}</span>
                 </Link>
+                <PinButton on={false} name={t.title} onToggle={() => actions.toggleTalkPin(t.id)} />
               </li>
             );
           })}
@@ -331,6 +419,7 @@ function ChatList({ path }: { path: string }) {
       {all.length > CHATS_SHOWN ? (
         <button type="button" className="sb-i sb-p sb-more" onClick={() => setMore(!more)}>{more ? 'Show fewer' : `${all.length - CHATS_SHOWN} more`}</button>
       ) : null}
+      {row.menu}
     </div>
   );
 }

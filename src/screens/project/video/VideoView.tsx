@@ -16,6 +16,7 @@ import { toast } from '@/ui/toast';
 import { side, useSide } from '@/shell/side';
 import { Player, type MediaHandlers } from './Player';
 import { DrawBar, Transport } from './Transport';
+import { PlatformOverlay, PreviewMenu } from './Preview';
 import { NotesPanel } from './NotesPanel';
 import { Composer, type Visibility } from './Composer';
 import { TimelineTabs } from './TimelineTabs';
@@ -716,6 +717,7 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, inline, 
           compact={phone}
           muted={muted}
           onUnmute={unmute}
+          over={drawMode || cmpV ? null : <PlatformOverlay projectId={p.id} aspect={ar} />}
         />
         <div className="vv-tr-row">
           {drawMode ? (
@@ -746,6 +748,7 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, inline, 
               onRate={setRate}
               onMute={toggleMute}
               onFullscreen={toggleFs}
+              preview={<PreviewMenu projectId={p.id} aspect={ar} look="ic" compact={phone} />}
             />
           )}
         </div>

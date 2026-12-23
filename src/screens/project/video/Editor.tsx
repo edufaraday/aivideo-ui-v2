@@ -22,7 +22,7 @@
    Clients, review links and phones never see this: they watch renders (VideoView). */
 import './video.css';
 import './editor.css';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as RDragEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as RDragEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { actions, fmtTime, getState, sel, useAppState } from '@/data/store';
 import type { Aspect, Clip, Composition, Note, Project, Stroke, Timeline, Version } from '@/data/types';
@@ -45,6 +45,7 @@ import { TkIcon } from './icons';
 import { NOT_OURS } from './keys';
 import { addAt, clipFromAdd, compFromRender, compOf, cutGaps, cutsOf, closeGaps, dupClip, endOf, findClip, fitClip, isBlank, lenOf, mainTrack, mark, patchClip, putClip, removeClip, splitClip, clipAt, trackKind, type Target } from './comp';
 import { aspectRatio, isOpen, pickTimeline } from './model';
+import { PlatformOverlay, PreviewMenu } from './Preview';
 import { DrawingLayer } from './Drawing';
 import { NotesPanel } from './NotesPanel';
 import { selectTimeline } from './TimelineTabs';
@@ -401,10 +402,12 @@ export function Editor({ project: p, floor }: { project: Project; /** where the 
               <button type="button" className="ed-frame ed-blank" onClick={openMedia} aria-label="Add a clip">
                 <span className="vv-start-plus" aria-hidden="true"><Icon name="plus" size={22} /></span>
                 <span className="vv-start-frame-l">Drag a clip here</span>
+                <PlatformOverlay projectId={p.id} aspect={ar} />
               </button>
             ) : (
               <div className={`ed-frame${pen ? ' is-pen' : ''}`} onClick={pen ? undefined : () => { setSeen(null); clock.toggle(); }} role="button" tabIndex={-1} aria-label={pen ? `${tl?.name ?? 'Timeline'}: drag to draw, click to play or pause` : `${tl?.name ?? 'Timeline'}: play or pause`}>
                 <CompStage comp={comp} clock={clock} ghost={ghost} />
+                <PlatformOverlay projectId={p.id} aspect={ar} />
                 <BigPlay clock={clock} />
                 <FrameDrawings clock={clock} comments={comments} seen={seen} draft={strokes} active={pen} onStroke={(st) => { clock.pause(); setStrokes((x) => [...x, st]); }} onTap={() => { setSeen(null); clock.toggle(); }} />
               </div>
@@ -434,7 +437,7 @@ export function Editor({ project: p, floor }: { project: Project; /** where the 
           <Tracks
             open={tlOpen} onToggle={() => actions.setTimelineOpen(!tlOpen)}
             lead={tl ? <TimelineMenu project={p} current={tl} /> : null}
-            transport={<Transport clock={clock} comp={comp} disabled={blank} />}
+            transport={<Transport clock={clock} comp={comp} disabled={blank} preview={<PreviewMenu projectId={p.id} aspect={ar} />} />}
             tail={(
               <>
                 {tl ? <RenderMenu project={p} timeline={tl} clean={!dirty && !rendering} /> : null}
@@ -522,7 +525,7 @@ function BigPlay({ clock }: { clock: Clock }) {
 /** Play, in the middle of the timeline's row: the cut before and the cut after on either side of it, the time,
     how fast, and the sound. */
 const RATES = [0.5, 0.75, 1, 1.5, 2];
-function Transport({ clock, comp, disabled }: { clock: Clock; comp: Composition; disabled: boolean }) {
+function Transport({ clock, comp, disabled, preview }: { clock: Clock; comp: Composition; disabled: boolean; /** how it is watched: a platform's overlay, the quality */ preview?: ReactNode }) {
   const playing = useClock(clock, (c) => c.playing);
   const muted = useClock(clock, (c) => c.muted);
   const rate = useClock(clock, (c) => c.rate);
@@ -547,6 +550,7 @@ function Transport({ clock, comp, disabled }: { clock: Clock; comp: Composition;
       <button type="button" className="ib sm" onClick={() => clock.set({ muted: !muted })} aria-label={muted ? 'Turn sound on' : 'Mute'} title={muted ? 'Sound on  M' : 'Mute  M'}>
         <TkIcon name={muted ? 'muted' : 'sound'} />
       </button>
+      {preview}
     </div>
   );
 }
