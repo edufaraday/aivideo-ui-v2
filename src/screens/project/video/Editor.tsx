@@ -45,7 +45,7 @@ import { TkIcon } from './icons';
 import { NOT_OURS } from './keys';
 import { addAt, clipFromAdd, compFromRender, compOf, cutGaps, cutsOf, closeGaps, dupClip, endOf, findClip, fitClip, isBlank, lenOf, mainTrack, mark, patchClip, putClip, removeClip, splitClip, clipAt, trackKind, type Target } from './comp';
 import { aspectRatio, isOpen, pickTimeline } from './model';
-import { PlatformOverlay, PreviewMenu } from './Preview';
+import { FormatMenu, PlatformOverlay, PreviewMenu, PreviewScreen, toggleOverlay } from './Preview';
 import { DrawingLayer } from './Drawing';
 import { NotesPanel } from './NotesPanel';
 import { selectTimeline } from './TimelineTabs';
@@ -145,9 +145,10 @@ export function Editor({ project: p, floor }: { project: Project; /** where the 
   const openMedia = useCallback(() => setMediaOpen(true), []);
 
   const latest = tl ? sel.latest(s, p.id, tl.id) : undefined;
-  /** the composition has changed since its last render (or was never rendered) */
+  /** the composition has changed since its last render (or was never rendered), or its dimensions have */
   const dirty = useMemo(
-    () => !blank && (!latest || (!!tlId && !!s.comps?.[tlId] && pictureOf(s.comps[tlId]) !== pictureOf(compFromRender(s, p, tl, latest)))),
+    () => !blank && (!latest || (!!tlId && !!s.comps?.[tlId] && pictureOf(s.comps[tlId]) !== pictureOf(compFromRender(s, p, tl, latest)))
+      || (!!tl && ((latest.aspect ?? tl.aspect) !== tl.aspect || !!latest.fill !== !!tl.fill))),
     [blank, latest, tlId, s, p, tl],
   );
   const side = useSide();
@@ -338,6 +339,7 @@ export function Editor({ project: p, floor }: { project: Project; /** where the 
   }, [commit, undo, p.id]);
 
   /* ---------- keys ---------- */
+  const arRef = useRef(9 / 16);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -359,6 +361,7 @@ export function Editor({ project: p, floor }: { project: Project; /** where the 
         case 't': e.preventDefault(); actions.setTimelineOpen(!getState().timelineOpen); break;
         case 'a': e.preventDefault(); toggleMedia(); break;
         case 'm': e.preventDefault(); clock.set({ muted: !clock.muted }); break;
+        case 'o': e.preventDefault(); toggleOverlay(p.id, arRef.current); break;
         case 's': { const m = mainTrack(c); const got = findClip(c, id); const hit = got && !got.clip.locked && !got.track.locked ? got.clip : m && !m.locked ? clipAt(m, clock.t) : undefined; if (hit && !hit.locked) { e.preventDefault(); commit(splitClip(c, hit.id, clock.t)); } break; }
         case 'backspace': case 'delete': { const got = findClip(c, id); if (got && !got.clip.locked && !got.track.locked) { e.preventDefault(); commit(removeClip(c, got.clip.id)); setPicked(null); } break; }
         case 'arrowup': e.preventDefault(); clock.pause(); clock.seek([...cutsOf(c)].reverse().find((x) => x < clock.t - 0.05) ?? 0); break;
@@ -374,7 +377,7 @@ export function Editor({ project: p, floor }: { project: Project; /** where the 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [clock, commit, undo, redo, toggleMedia, startPen, stopPen]);
+  }, [clock, commit, undo, redo, toggleMedia, startPen, stopPen, p.id]);
 
   /* ---------- Render: the composition, frozen as the next version of this timeline ---------- */
   const [rendering, setRendering] = useState(false);
@@ -394,6 +397,7 @@ export function Editor({ project: p, floor }: { project: Project; /** where the 
   };
 
   const ar = aspectRatio(tl?.aspect ?? p.aspect);
+  arRef.current = ar;
   const media = <AssetsDrawer project={p} open={mediaOpen} onToggle={toggleMedia} floating tabsHead />;
 
   return (
@@ -401,20 +405,22 @@ export function Editor({ project: p, floor }: { project: Project; /** where the 
       <section className={`vv-stage ed-stage tl-open${mediaOpen ? ' ed-media' : ''}${side.open ? ' ed-side' : ''}`} aria-label="Editor">
         <div className={`vv-area ed-area${ghost ? ' is-over' : ''}`} onDragEnter={overStage} onDragOver={overStage} onDragLeave={leaveStage} onDrop={dropStage}>
           <div className="ed-fit" style={{ '--ar': ar.toFixed(4) } as CSSProperties}>
+           <PreviewScreen projectId={p.id} aspect={ar} at={clock}>
             {blank && !ghost ? (
               <button type="button" className="ed-frame ed-blank" onClick={openMedia} aria-label="Add a clip">
                 <span className="vv-start-plus" aria-hidden="true"><Icon name="plus" size={22} /></span>
                 <span className="vv-start-frame-l">Drag a clip here</span>
-                <PlatformOverlay projectId={p.id} aspect={ar} />
+                <PlatformOverlay projectId={p.id} aspect={ar} screens />
               </button>
             ) : (
               <div className={`ed-frame${pen ? ' is-pen' : ''}`} onClick={pen ? undefined : () => { setSeen(null); clock.toggle(); }} role="button" tabIndex={-1} aria-label={pen ? `${tl?.name ?? 'Timeline'}: drag to draw, click to play or pause` : `${tl?.name ?? 'Timeline'}: play or pause`}>
-                <CompStage comp={comp} clock={clock} ghost={ghost} />
-                <PlatformOverlay projectId={p.id} aspect={ar} />
+                <CompStage comp={comp} clock={clock} ghost={ghost} fill={!!tl?.fill} />
+                <PlatformOverlay projectId={p.id} aspect={ar} screens />
                 <BigPlay clock={clock} />
                 <FrameDrawings clock={clock} comments={comments} seen={seen} draft={strokes} active={pen} onStroke={(st) => { clock.pause(); setStrokes((x) => [...x, st]); }} onTap={() => { setSeen(null); clock.toggle(); }} />
               </div>
             )}
+           </PreviewScreen>
           </div>
         </div>
         <div className="vv-tools">
@@ -440,7 +446,7 @@ export function Editor({ project: p, floor }: { project: Project; /** where the 
           <Tracks
             open={tlOpen} onToggle={() => actions.setTimelineOpen(!tlOpen)}
             lead={tl ? <TimelineMenu project={p} current={tl} /> : null}
-            transport={<Transport clock={clock} comp={comp} disabled={blank} preview={<PreviewMenu projectId={p.id} aspect={ar} />} />}
+            transport={<Transport clock={clock} comp={comp} disabled={blank} preview={<>{tl ? <FormatMenu value={tl.aspect} fill={!!tl.fill} onChange={(a) => actions.setTimelineAspect(tl.id, a)} onFill={(on) => actions.setTimelineFill(tl.id, on)} /> : null}<PreviewMenu projectId={p.id} aspect={ar} screens /></>} />}
             tail={(
               <>
                 {tl ? <RenderMenu project={p} timeline={tl} clean={!dirty && !rendering} /> : null}
@@ -528,7 +534,7 @@ function BigPlay({ clock }: { clock: Clock }) {
 /** Play, in the middle of the timeline's row: the cut before and the cut after on either side of it, the time,
     how fast, and the sound. */
 const RATES = [0.5, 0.75, 1, 1.5, 2];
-function Transport({ clock, comp, disabled, preview }: { clock: Clock; comp: Composition; disabled: boolean; /** how it is watched: a platform's overlay, the quality */ preview?: ReactNode }) {
+function Transport({ clock, comp, disabled, preview }: { clock: Clock; comp: Composition; disabled: boolean; /** how it is watched: its dimensions, a platform's overlay, the quality */ preview?: ReactNode }) {
   const playing = useClock(clock, (c) => c.playing);
   const muted = useClock(clock, (c) => c.muted);
   const rate = useClock(clock, (c) => c.rate);
@@ -559,7 +565,6 @@ function Transport({ clock, comp, disabled, preview }: { clock: Clock; comp: Com
 }
 
 /* ---------- the project's timelines: which one this is, the others, a new one ---------- */
-const SHAPES: Aspect[] = ['9:16', '16:9', '1:1', '4:5'];
 
 function TimelineMenu({ project: p, current }: { project: Project; current: Timeline }) {
   const s = useAppState();
@@ -629,9 +634,6 @@ function TimelineMenu({ project: p, current }: { project: Project; current: Time
                         items={[
                           { label: 'Rename', icon: 'edit', onSelect: () => setRenaming(t.id) },
                           { label: 'Duplicate', icon: 'copy', hint: 'A variation', onSelect: () => duplicate(t) },
-                          'sep',
-                          { header: 'Shape' },
-                          ...SHAPES.map((a) => ({ label: a, checked: t.aspect === a, onSelect: () => actions.setTimelineAspect(t.id, a) })),
                           'sep',
                           { label: 'Delete timeline', icon: 'trash', danger: true, disabled: every.length < 2, onSelect: () => remove(t) },
                         ]}

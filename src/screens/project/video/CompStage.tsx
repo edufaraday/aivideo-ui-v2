@@ -62,7 +62,7 @@ function Words({ clip, t }: { clip: Clip; t: number }) {
 /** What is being dragged over the frame, shown in it before it is dropped. */
 export type Ghost = { kind: 'video' | 'image' | 'audio'; still?: string; name: string };
 
-export function CompStage({ comp, clock, ghost }: { comp: Composition; clock: Clock; ghost?: Ghost | null }) {
+export function CompStage({ comp, clock, ghost, fill }: { comp: Composition; clock: Clock; ghost?: Ghost | null; /** its pictures fill the frame (cropped to it) instead of fitting inside it */ fill?: boolean }) {
   const t = useClock(clock, (c) => c.t);
   const playing = useClock(clock, (c) => c.playing);
   const muted = useClock(clock, (c) => c.muted);
@@ -78,7 +78,7 @@ export function CompStage({ comp, clock, ghost }: { comp: Composition; clock: Cl
   const next = main && !main.hidden ? main.clips.find((c) => c.kind === 'video' && !c.off && !!c.src && c.start >= (cur ? endOf(cur) - 0.01 : at) && c.src !== cur?.src) : undefined;
   const fadeOf = (c: Clip) => (c.tr ? Math.min(1, Math.max(0.02, (at - c.start) / 0.45)) : 1);
   return (
-    <div className="cs">
+    <div className={fill ? 'cs is-fill' : 'cs'}>
       {[...media].reverse().map((tr) => {
         const clip = liveAt(tr, at);
         const wait = tr === main && next ? <Footage key={`${tr.id}:${next.src}`} clip={next} run={run} on={false} fade={1} /> : null;
@@ -103,7 +103,7 @@ export function CompStage({ comp, clock, ghost }: { comp: Composition; clock: Cl
 type Handlers = Partial<Record<'onLoadedMetadata' | 'onPlay' | 'onPause' | 'onTimeUpdate' | 'onSeeked' | 'onEnded' | 'onError', (e: SyntheticEvent<HTMLVideoElement>) => void>>;
 
 /** Stands where the player expects a <video>: the same members, driven by the composition's clock. */
-export function CompVideo({ vref, comp, aspect, label, ...handlers }: { vref: MutableRefObject<HTMLVideoElement | null>; comp: Composition; aspect: number; label: string } & Handlers) {
+export function CompVideo({ vref, comp, aspect, label, fill, ...handlers }: { vref: MutableRefObject<HTMLVideoElement | null>; comp: Composition; aspect: number; label: string; fill?: boolean } & Handlers) {
   // one clock for as long as this render is on screen (the store hands out a fresh copy of `comp` on every change)
   const clock = useMemo(() => new Clock(), []);
   const len = lenOf(comp);
@@ -148,5 +148,5 @@ export function CompVideo({ vref, comp, aspect, label, ...handlers }: { vref: Mu
     });
     return () => { off(); clock.pause(); if (vref.current === el) vref.current = null; };
   }, [clock, video, vref]);
-  return <div className="vv-video cs-host" role="img" aria-label={label}><CompStage comp={comp} clock={clock} /></div>;
+  return <div className="vv-video cs-host" role="img" aria-label={label}><CompStage comp={comp} clock={clock} fill={fill} /></div>;
 }

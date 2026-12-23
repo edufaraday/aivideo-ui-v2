@@ -238,7 +238,7 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, inline, 
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(() => readLS('aivideo.video.muted') === '1');
   const [rate, setRate] = useState(1);
-  const [ar, setAr] = useState(() => aspectRatio(tl?.aspect ?? p.aspect));
+  const [ar, setAr] = useState(() => aspectRatio(v.aspect ?? tl?.aspect ?? p.aspect));
   const [loadErr, setLoadErr] = useState(false);
   const [fs, setFs] = useState(false);
   const [frameW, setFrameW] = useState(0);
@@ -382,6 +382,8 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, inline, 
       prevV.current = v.id;
       durRef.current = v.duration;
       setDur(v.duration);
+      // a render made in the Editor keeps its own dimensions (a plain video says its own when it loads)
+      if (v.aspect) setAr(aspectRatio(v.aspect));
       setPlaying(false);
       setLoadErr(false);
       setDrawMode(false);
@@ -394,7 +396,7 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, inline, 
     const tNum = tParam !== null && tParam !== '' && isFinite(Number(tParam)) ? Number(tParam) : null;
     const target = tNum ?? n?.t ?? (vChanged ? 0 : null);
     if (target !== null) seek(target);
-  }, [v.id, v.duration, noteParam, tParam, seek]);
+  }, [v.id, v.duration, v.aspect, noteParam, tParam, seek]);
 
   const writeQuery = useCallback((patch: { note?: string | null; t?: number | null }) => {
     const cur = new URLSearchParams(window.location.search);
@@ -717,7 +719,7 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, inline, 
           compact={phone}
           muted={muted}
           onUnmute={unmute}
-          over={drawMode || cmpV ? null : <PlatformOverlay projectId={p.id} aspect={ar} />}
+          over={drawMode || cmpV ? null : <PlatformOverlay projectId={p.id} aspect={ar} at={{ t: time, len: dur }} />}
         />
         <div className="vv-tr-row">
           {drawMode ? (

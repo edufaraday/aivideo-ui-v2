@@ -125,6 +125,8 @@ export interface Timeline {
   projectId: string;
   name: string;
   aspect: Aspect;
+  /** its pictures fill the frame (cropped to it) instead of fitting inside it */
+  fill?: boolean;
   order: number;
   createdAt: string;
   /** the version of this video that the link to all videos shows; none = the video is not in that link */
@@ -151,6 +153,9 @@ export interface Version {
   changes: VersionChange[];
   /** a render made in the Editor keeps the composition it was made from, and plays it */
   comp?: Composition;
+  /** the dimensions it was rendered at, and whether its pictures filled them: a render keeps both when its timeline changes */
+  aspect?: Aspect;
+  fill?: boolean;
 }
 
 /* ---------- Project context: what a project has learned ---------- */

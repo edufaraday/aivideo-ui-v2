@@ -209,7 +209,7 @@ export const Player = memo(function Player({
           onClick={onFrameClick}
         >
           {v.comp
-            ? <CompVideo key={v.id} vref={mainRef} comp={v.comp} aspect={aspect} label={`${title}, v${v.n}`} {...handlers} />
+            ? <CompVideo key={v.id} vref={mainRef} comp={v.comp} aspect={aspect} fill={v.fill} label={`${title}, v${v.n}`} {...handlers} />
             : <Vid key={v.id} vref={mainRef} v={v} label={`${title}, v${v.n}`} {...handlers} />}
           {over}
           <DrawingLayer shown={shown} draft={draft} active={drawMode} onStroke={onStroke} />

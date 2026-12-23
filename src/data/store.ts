@@ -823,7 +823,15 @@ export const actions = {
   },
   renameTimeline(id: string, name: string) { update((s) => { const t = s.timelines.find((x) => x.id === id); if (t && name.trim()) t.name = name.trim(); }); },
   /** the shape of a timeline's frame (a variation of a 9:16 video can be 16:9) */
-  setTimelineAspect(id: string, aspect: Aspect) { update((s) => { const t = s.timelines.find((x) => x.id === id); if (t) t.aspect = aspect; }); },
+  /** The timeline's dimensions. What was already rendered keeps the dimensions it was rendered at. */
+  setTimelineAspect(id: string, aspect: Aspect) {
+    update((s) => {
+      const t = s.timelines.find((x) => x.id === id); if (!t || t.aspect === aspect) return;
+      s.versions.forEach((v) => { if (v.timelineId === id && !v.aspect) v.aspect = t.aspect; });
+      t.aspect = aspect;
+    });
+  },
+  setTimelineFill(id: string, fill: boolean) { update((s) => { const t = s.timelines.find((x) => x.id === id); if (t) t.fill = fill || undefined; }); },
   /** Take a timeline out of its project, with its renders and their notes. Returns what was taken, for Undo. */
   deleteTimeline(id: string): DeletedTimeline | null {
     let out: DeletedTimeline | null = null;
@@ -905,9 +913,10 @@ export const actions = {
       const clips = comp.tracks.reduce((n, t) => n + t.clips.length, 0);
       const d = last ? Math.round(length - last.duration) : 0;
       const what = !last ? `First render: ${clips} ${clips === 1 ? 'clip' : 'clips'}, ${fmtTime(length)}.`
+        : (last.aspect ?? tl.aspect) !== tl.aspect ? `Rendered from the timeline at ${tl.aspect}: ${fmtTime(length)}.`
         : d ? `Rendered from the timeline: ${fmtTime(length)}, ${Math.abs(d)} s ${d > 0 ? 'longer' : 'shorter'} than v${last.n}.` : `Rendered from the timeline: ${fmtTime(length)}.`;
       const id = uid('ver');
-      const v: Version = { id, projectId, timelineId, n: (last?.n ?? 0) + 1, src: media.find((c) => c.kind === 'video' && c.src)?.src ?? last?.src ?? '', poster, duration: length, createdAt: nowIso(), by: s.viewer.personId, changes: [{ text: what }], comp: structuredClone(comp) };
+      const v: Version = { id, projectId, timelineId, n: (last?.n ?? 0) + 1, src: media.find((c) => c.kind === 'video' && c.src)?.src ?? last?.src ?? '', poster, duration: length, createdAt: nowIso(), by: s.viewer.personId, changes: [{ text: what }], comp: structuredClone(comp), aspect: tl.aspect, ...(tl.fill ? { fill: true } : null) };
       s.versions.push(v);
       p.versionIds.push(id);
       // comments made on this cut before it was rendered belong to this render from now on

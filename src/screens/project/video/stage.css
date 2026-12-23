@@ -1,6 +1,8 @@
 /* The frame that plays a composition (CompStage). It fills the box it is given; the box has the timeline's shape. */
 .cs { position: absolute; inset: 0; background: #000; overflow: hidden; border-radius: inherit; container-type: size; }
 .cs-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+/* the timeline's pictures fill its frame */
+.cs.is-fill .cs-layer { object-fit: cover; }
 .cs-blank { display: grid; place-items: center; background: #101012; color: rgba(255, 255, 255, 0.5); font-size: 13px; }
 
 /* text clips: sized by the frame, never by the window */
