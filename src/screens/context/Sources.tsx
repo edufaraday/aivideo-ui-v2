@@ -9,8 +9,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { actions, fmtAgo, sel } from '@/data/store';
 import type { ContextFile, IntegrationId, State } from '@/data/types';
 import { ADS, feed, INTEGRATIONS, integration, isAds, isConnected, isMessages, placesOf, sourceId, type Integration } from '@/data/integrations';
-import { CAPS, usd } from '@/data/ads';
-import { ads } from '@/data/adsActions';
+import { CAPS, usd } from '@/ads/model';
+import { ads } from '@/ads/actions';
 import type { Fact, FactOrigin } from '@/data/knowledge';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Avatar, Menu, Switch, type MenuItem } from '@/ui/parts';
@@ -270,12 +270,12 @@ export function IntegrationPane({ s, id, level, all, onList, onUse }: {
       )}
 
       {id === 'meta' ? (
-        // what AVA may do in the ad account besides reading it: asked for once, with the first launch
+        // what AVA may do in the ad account besides reading it. The figure bounds only what it changes by itself.
         <div className="ip-here">
-          <span>{c.manage ? `AVA may launch and change ads, up to ${usd(c.manage.cap)} a day` : 'AVA only reads this account. The first launch asks for more.'}</span>
+          <span>{c.manage ? `AVA creates what you launch. By itself it takes budgets up to ${usd(c.manage.cap)} a day` : 'AVA only reads this account. Launching a campaign lets it create it.'}</span>
           <Menu
             align="end" width={230}
-            items={[...CAPS.map((cap): MenuItem => ({ label: `Up to ${usd(cap)} a day`, checked: c.manage?.cap === cap, onSelect: () => ads.allow(cap) })), 'sep', { label: 'Only read', checked: !c.manage, onSelect: () => ads.disallow() }]}
+            items={[...[...new Set([...CAPS, ...(c.manage ? [c.manage.cap] : [])])].sort((x, y) => x - y).map((cap): MenuItem => ({ label: `By itself, up to ${usd(cap)} a day`, checked: c.manage?.cap === cap, onSelect: () => ads.allow(cap) })), 'sep', { label: 'Only read', checked: !c.manage, onSelect: () => ads.disallow() }]}
             trigger={(props) => <button type="button" className="ip-to" {...props}><span>{c.manage ? 'Change' : 'Allow'}</span><Icon name={'chevronDown' as IconName} size={14} /></button>}
           />
         </div>

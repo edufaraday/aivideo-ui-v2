@@ -104,7 +104,7 @@ export function PickBar() {
   const team = list('team');
   const mine = list('mine');
   const renders = items.every((i) => i.renderId);
-  // videos of one folder can run against each other as ads: AVA plans it beside the folder
+  // videos of one folder can become the ads of a campaign: AVA prepares it beside the folder
   const ads = s.viewer.role === 'studio' && isConnected(s, 'meta') ? testable(items) : null;
   return createPortal(
     <div className="lf-pickbar" role="toolbar" aria-label="Selection">
@@ -118,7 +118,7 @@ export function PickBar() {
           trigger={(t) => <button type="button" className="btn sm ghost" {...t}><Icon name="folder" size={15} />Move to</button>}
         />
       ) : null}
-      {ads ? <button type="button" className="btn sm ghost" onClick={() => askBeside('Launch a Meta Ads campaign with the selected videos and test them against each other.', { kind: 'library', id: ads })}><IntegrationMark id="meta" size={16} />Test on Meta</button> : null}
+      {ads ? <button type="button" className="btn sm ghost" onClick={() => askBeside(`Launch ${items.length === 1 ? 'the selected creative' : `the ${items.length} selected creatives`} on Meta using the same configuration as our best campaign from last month.`, { kind: 'library', id: ads })}><IntegrationMark id="meta" size={16} />Launch on Meta</button> : null}
       <button type="button" className="btn sm ghost" onClick={deletePicked}><Icon name="trash" size={15} />{renders ? 'Remove' : 'Delete'}</button>
     </div>,
     document.body,

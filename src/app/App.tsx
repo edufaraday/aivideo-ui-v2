@@ -15,6 +15,7 @@ import { TabBar } from '@/shell/TabBar';
 import { AvaPanel } from '@/ava/AvaPanel';
 import { Toasts } from '@/ui/toast';
 import { KeepHost } from '@/screens/library/Keep';
+import { AdsReview } from '@/ads/Review';
 import { SaveFormatDialog } from '@/formats/SaveFormatDialog';
 import { Home } from '@/screens/home/Home';
 import { Projects } from '@/screens/projects/Projects';
@@ -150,6 +151,7 @@ export function App() {
       <CommandK />
       <SaveFormatDialog />
       <KeepHost />
+      <AdsReview />
       <Toasts />
     </>
   );

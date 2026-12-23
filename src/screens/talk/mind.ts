@@ -9,7 +9,7 @@ import type { AvaMessage, AvaRef, Ref, State, Talk } from '@/data/types';
 import { refInfo, type RefInfo } from '@/data/refs';
 import { factsAt } from '@/data/knowledge';
 import { feed, sourceOf } from '@/data/integrations';
-import { campaignById, itemOf } from '@/data/ads';
+import { campaignById, itemOf } from '@/ads/model';
 import { routes } from '@/app/router';
 import { mediaOf } from '@/ava/Parts';
 import { titleFrom } from '@/screens/home/intents';

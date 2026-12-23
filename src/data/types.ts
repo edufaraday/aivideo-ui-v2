@@ -557,7 +557,9 @@ export type AvaPart =
   | { k: 'slate'; versionId: string }
   /** a campaign: its creatives with what each one costs, and the one thing to decide. It shows the campaign as it
       stands now; once a later answer shows it again, this one keeps only what it said (`was`). */
-  | { k: 'campaign'; id: string; was?: string };
+  | { k: 'campaign'; id: string; was?: string }
+  /** folders to choose from, when a request for ads does not say which videos (ads/Pick.tsx) */
+  | { k: 'folders'; ids: string[] };
 
 export interface AvaMessage {
   id: string;
@@ -650,67 +652,9 @@ export interface Widget {
     lessons they have been through */
 export interface HomeSetup { widgets: Widget[]; order: string[]; hidden: string[]; learned: string[] }
 
-/* ---------- Ads: a campaign is a Library folder with numbers on it ----------
-   Every creative of a campaign is a video in that folder. It is planned, launched, read and changed from a
-   conversation; the folder shows the same numbers on its tiles. In this prototype the ad account is a sample:
-   nothing is created or spent anywhere, and `day` is moved by hand. */
-export type AdGoal = 'signups' | 'purchases' | 'visits';
-/** One creative, running as one ad with its own daily money, so each is tested fairly. */
-export interface CampaignAd {
-  id: string; // ad_…
-  /** the video in the folder that it shows */
-  itemId: string;
-  /** the words that run with it */
-  text: string;
-  headline: string;
-  /** its money per day, by the day each amount began (0: stopped). Empty until it is launched. */
-  pay: { from: number; daily: number }[];
-  /** DEMO ONLY: how it turns out to do, which is what the sample account answers with */
-  q: { hook: number; hold: number; ctr: number; cvr: number };
-}
-/** What is proposed and not launched yet: the first test, or a next round against the winner. */
-export interface CampaignPlan { ads: string[]; days: number; daily: number }
-export interface CampaignEvent {
-  day: number; at: string; by: string;
-  what: 'launched' | 'changed' | 'paused' | 'resumed' | 'kept' | 'ended' | 'undone' | 'added';
-  text: string;
-}
-export interface Campaign {
-  id: string; // cmp_…
-  workspaceId: string;
-  /** the folder it is */
-  libraryId: string;
-  /** the conversation it is run from */
-  talkId?: string;
-  by: string;
-  createdAt: string;
-  /** the ad account it runs in */
-  account: string;
-  /** what it sells (a product of the Library), what counts as a result, and where a tap leads */
-  productId?: string;
-  goal: AdGoal;
-  page: string;
-  cta: string;
-  /** who sees it and where, in a line */
-  audience: string;
-  /** declared to Meta as a special category (financial products): it limits who an ad can be aimed at */
-  special?: string;
-  ads: CampaignAd[];
-  plan?: CampaignPlan;
-  status: 'draft' | 'live' | 'paused' | 'ended';
-  launchedAt?: string;
-  /** the last day of the test that is running (none: it runs until it is stopped) */
-  until?: number;
-  /** DEMO ONLY: how many days of results there are. The sample control moves it. */
-  day: number;
-  log: CampaignEvent[];
-  /** AVA makes each day's change by itself, inside what was agreed, and says what it did */
-  auto?: boolean;
-  /** what each ad was paid before everything was paused, so it can go on as it was */
-  held?: Record<string, number>;
-  /** the state before the last change, kept until the next day so the change can be undone */
-  undo?: { day: number; ads: CampaignAd[]; status: Campaign['status']; until?: number; plan?: CampaignPlan; text: string };
-}
+/* ---------- Ads: the ad account and the campaigns run from here (the shapes are in ads/types.ts) ---------- */
+export type { AdAccount, Campaign, CampaignAd } from '@/ads/types';
+import type { AdAccount, Campaign } from '@/ads/types';
 
 /** a place in the product a conversation can be about */
 export type Place = { kind: 'library'; id: string } | { kind: 'board'; id: string };
@@ -770,8 +714,10 @@ export interface State {
   home: Record<string, HomeSetup>;
   /** what the organization has connected (Context, Integrations) */
   connections: Connection[];
-  /** campaigns: each is a Library folder running as ads (data/ads.ts) */
+  /** campaigns prepared or launched from here, the sample ad account AVA reads, and the version of that sample */
   campaigns?: Campaign[];
+  adAccount?: AdAccount;
+  adsV?: number;
   /** every change to what a level knows, newest first: the history of Context */
   ctxLog?: ContextChange[];
   /** each run of a skill: how many times, when last and by whom (Home puts the ones used last first) */

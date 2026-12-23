@@ -21,9 +21,9 @@ import { compOf, endOf, lenOf, mainTrack, tracksOf } from '@/screens/project/vid
 import { commitOutside } from '@/screens/project/video/history';
 import { isEdit, planEdit } from './edits';
 import { editorFor, momentText, spotOf } from './stills';
-import { adsPlan, adStarter, type AdsKit } from './adsPlans';
-import { campaigns, folderOf, propose, summaryOf } from '@/data/ads';
-import { freezeEarlier } from '@/data/adsActions';
+import { adsPlan, adsUnclear, adStarter, type AdsKit } from '@/ads/plans';
+import { campaigns, folderOf, nameOf, propose, summaryOf } from '@/ads/model';
+import { freezeEarlier } from '@/ads/actions';
 
 /* ====================================================================================================
    threads
@@ -497,13 +497,13 @@ async function route(c: Ctx) {
   if (c.refs.length) await readRefs(c);
   if (!L) return c.points.length ? aboutPoints(c) : aboutRefs(c);
   // things AVA does anywhere, project or not
-  if (/^(undo|put (it|them|that|everything) back|take (it|that) (back|off))\b/.test(L) && undoers.has(c.run.thread)) return undoLast(c);
+  if (/^(undo|put (it|them|that|everything) back(?! on)|take (it|that) (back|off))\b/.test(L) && undoers.has(c.run.thread)) return undoLast(c);
   if (!c.client) {
     if (HOME_RE.test(L)) return addToHome(c);
     if (TASK_RE.test(L)) return makeTask(c);
     if (BOARD_RE.test(L) && boardFor(c)) return boardStatus(c);
   }
-  // ads: a campaign is a Library folder, planned, launched, read and changed from a conversation (adsPlans.ts)
+  // ads: a campaign is prepared, reviewed, launched, read and changed from a conversation (ads/plans.ts)
   if (!c.client && !projectOfThread(c.run.thread) && await adsPlan({ thread: c.run.thread, text: c.text, lower: L, talk: c.talk, place: c.place, refs: c.refs }, adsKit(c))) return;
   if (/\b(organi[sz]e|tidy|sort out|clean up|structure)\b/.test(L) && /\b(library|folders?|uploads?|uploaded|assets?|files?|footage|everything|this|here|there)\b/.test(L)) return organize(c);
   // a place the organization connected, named in the line: read there, and act on what it says
@@ -636,8 +636,10 @@ async function help(c: Ctx) {
   if (c.client) {
     return answer(c, `I can summarise the comments, explain what changed between versions and draft a comment for the studio${c.here ? '' : ', on any project you name'}. The studio makes the changes.`, { suggestions: clientSuggestions(c) });
   }
+  // a line about ads that nothing could read gets one short question (ads/plans.ts), never a refusal
+  if (!projectOfThread(c.run.thread) && await adsUnclear({ thread: c.run.thread, text: c.text, lower: c.lower, talk: c.talk, place: c.place, refs: c.refs }, adsKit(c))) return;
   if (c.talk) {
-    return answer(c, 'That one is beyond what I can do in this prototype. Here I can run a folder of videos as a campaign on Meta and read how each one does, look at the ad account, tell you how the team is doing, put a Library folder in order, tell you what needs you, and draft a brief when this turns into a video.', { suggestions: starters(s, c.run.thread).slice(0, 3) });
+    return answer(c, 'I did not follow that one. What I can do here: put a folder of videos on Meta as ads and read how each one does, look at the ad account, tell you how the team is doing, put a Library folder in order, tell you what needs you, and draft a brief when this turns into a video. Which of those is it closest to?', { suggestions: starters(s, c.run.thread).slice(0, 3) });
   }
   if (c.here) {
     return answer(c, `I work inside ${c.here.title}. Ask me to summarise the comments, make the next version from them, generate shots onto the Canvas, write the brief, draft a reply, or send the cut for review.`, { suggestions: starters(s, c.run.thread).slice(0, 3) });
@@ -1299,7 +1301,7 @@ async function status(c: Ctx) {
     if (waiting.length) out.push('Waiting for review:', ...waitLines);
   }
   if (working.length) out.push(...(out.length ? [''] : []), ...working.map((p) => `${p.working!.by === 'claude' ? 'Claude' : sel.person(s, p.working!.by).short} is working on ${link(p.title, routes.project(p.id))}: ${p.working!.what.charAt(0).toLowerCase()}${p.working!.what.slice(1)}.`));
-  if (ads.length) out.push(...(out.length ? [''] : []), ...ads.map(({ k, p }) => `On Meta, ${link(folderOf(s, k)?.name ?? 'a campaign', k.talkId ? routes.talk(k.talkId) : routes.library(k.libraryId))} has a change waiting for your yes. ${p.text}`));
+  if (ads.length) out.push(...(out.length ? [''] : []), ...ads.map(({ k, p }) => `On Meta, ${link(nameOf(s, k), k.talkId ? routes.talk(k.talkId) : routes.library(k.libraryId))} has a change waiting for your yes. ${p.text}`));
   const first = waitingFirst ? waiting[0] ?? needs[0] : needs[0];
   if (out.length) await say(c.run, out.join('\n'));
   finish(c.run, {

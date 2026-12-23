@@ -2,7 +2,7 @@
    they change things only through the actions exported here, so every mutation has a name Claude could call. */
 import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
 import { POOLS, STATE_VERSION, media, seed, seedFolders } from './seed';
-import { withAds } from './adsSeed';
+import { withAds } from '@/ads/seed';
 import type {
   AvaMessage, AvaStep, GenKind, Generation, Timeline, Folder, Format, Library, LibrarySection,
   Activity, ClaudeTarget, Direction, Doc, DocBlock, LibraryItem, LibraryKind, Note, NoteStatus, Permissions, Person, Project,
