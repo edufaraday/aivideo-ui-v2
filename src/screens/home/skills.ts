@@ -51,6 +51,8 @@ export interface RunSkill {
   opening: (given: string) => { reply: string; suggestions: string[] };
   title: (given: string) => string;
   show: SkillShow;
+  /** what it does, step by step, as it is written in the skill */
+  steps: string[];
   /** who wrote it, how many times it was run, and when last */
   by: string;
   runs: number;
@@ -78,7 +80,7 @@ const SHOWS: Record<string, SkillShow> = {
     kind: 'video', src: media.video('money_v3'), poster: media.poster('money_v2'), seconds: 92, projectId: 'prj_money_lesson', minutes: 9,
     parts: [{ at: 0, label: 'Title card' }, { at: 3, label: 'What a fixed cost is' }, { at: 22, label: 'Three examples' }, { at: 44, label: 'The monthly total' }, { at: 58, label: 'Fixed against flexible' }, { at: 77, label: 'Recap and end card' }],
     facts: ['Frames', 'Motion', 'Narration', 'Captions', '9:16'],
-    tries: [project('prj_spring_goal', 'Spring savings: the goal jar'), project('prj_money_lesson', 'Money lesson: Fixed costs')],
+    tries: [project('prj_spring_goal', 'The goal jar'), project('prj_money_lesson', 'Fixed costs')],
   },
   lib_sk_ugc: {
     kind: 'video', src: media.video('creator'), poster: media.poster('creator'), seconds: 15, projectId: 'prj_hub_ugc', minutes: 3,
@@ -99,7 +101,7 @@ const SHOWS: Record<string, SkillShow> = {
       clip('clip_canvas', 'Add yours up once, then spend the rest with a plan.'),
     ],
     parts: [], facts: ['One frame per line', 'In your style', 'On the Canvas'],
-    tries: [project('prj_money_lesson', 'Money lesson: Fixed costs'), project('prj_spring_goal', 'Spring savings: the goal jar')],
+    tries: [project('prj_money_lesson', 'Fixed costs'), project('prj_spring_goal', 'The goal jar')],
   },
   lib_sk_teaser: {
     kind: 'video', src: media.video('teen'), poster: media.poster('teen'), seconds: 15, projectId: 'prj_safekids', minutes: 3,
@@ -164,14 +166,15 @@ const KNOWN: Record<string, Pick<RunSkill, 'mark' | 'needs' | 'opening'>> = {
   },
 };
 
+const stepsOf = (it: LibraryItem) => [...(it.skill?.body ?? '').matchAll(/^\s*\d+\.\s*(.+)$/gm)].map((m) => m[1].replace(/\.$/, ''));
+
 /** a skill someone wrote shows what it carries: its video, its pictures as a board, or its steps as a page */
 function showOf(it: LibraryItem): SkillShow {
   const known = SHOWS[it.id];
   if (known) return known;
   if (it.video) return { kind: 'video', src: it.video, poster: it.images[0], parts: [], facts: [], tries: [], minutes: 3 };
   if (it.images.length) return { kind: 'board', frames: it.images.map((image) => ({ image, line: '' })), parts: [], facts: [], tries: [], minutes: 3 };
-  const steps = [...(it.skill?.body ?? '').matchAll(/^\s*\d+\.\s*(.+)$/gm)].map((m) => m[1].replace(/\.$/, ''));
-  return { kind: 'page', page: { over: 'Skill', title: it.name, figures: [], days: [], waiting: steps.slice(0, 4) }, parts: [], facts: [], tries: [], minutes: 3 };
+  return { kind: 'page', page: { over: 'Skill', title: it.name, figures: [], days: [], waiting: stepsOf(it).slice(0, 4) }, parts: [], facts: [], tries: [], minutes: 3 };
 }
 
 function toRun(it: LibraryItem, runs?: State['skillRuns']): RunSkill | null {
@@ -186,7 +189,7 @@ function toRun(it: LibraryItem, runs?: State['skillRuns']): RunSkill | null {
     mark: known?.mark ?? 'skill', needs: known?.needs,
     opening: known?.opening ?? ((g) => ({ reply: `Running **${name}**${about(g)}.${first ? `\nStep 1: ${first.replace(/\.$/, '')}.` : ''}`, suggestions: [] })),
     title: (g) => (g ? short(g.replace(/^https?:\/\/(www\.)?/i, '').replace(/[.?!]+$/, ''), 48) : name.replace(/^Create\s+/i, '').replace(/^./, (c) => c.toUpperCase())),
-    show: showOf(it), by: it.by, runs: runs?.[it.id]?.n ?? 0, usedAt: runs?.[it.id]?.at,
+    show: showOf(it), steps: stepsOf(it), by: it.by, runs: runs?.[it.id]?.n ?? 0, usedAt: runs?.[it.id]?.at,
   };
 }
 
@@ -205,6 +208,9 @@ export function skillById(s: State, id: string): RunSkill | null {
   const it = sel.libraryItem(s, id);
   return it && it.kind === 'skill' ? toRun(it, s.skillRuns) : null;
 }
+
+/** the same, from the item alone: the Library draws its tile and its page from it */
+export const skillOf = (it: LibraryItem): RunSkill | null => (it.kind === 'skill' ? toRun(it) : null);
 
 export const skillLength = (sec?: number) => (!sec ? '' : `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`);
 

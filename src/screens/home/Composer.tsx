@@ -42,7 +42,8 @@ import { analyze } from '@/flow/intent';
 import { avaSend } from '@/ava/engine';
 import { titleFrom, wantsProject, type Intent } from './intents';
 import { pageFrom, withLibrary, withRefs } from './assign';
-import { matchSkills, runSkills, type RunSkill } from './skills';
+import { matchSkills, runSkills, type RunSkill, type SkillShow } from './skills';
+import { SkillShelf, SkillStage } from './SkillShelf';
 import { DEST, DestGlyph, EntryArt, HandGlyph, KeyGlyph, SkillGlyph, type Dest } from './glyphs';
 
 type Attached = { id: string; name: string; type: string; file?: File; /** a picture of itself, for the tray: an image or a clip */ url?: string };
@@ -104,7 +105,12 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   /** the picker is open; `at` is where in the sentence the name it returns goes */
   const [picker, setPicker] = useState<{ at: number } | null>(null);
   /** the skill that was taken: it lies on the tray, and the field asks for the one thing it needs */
-  const [skillId, setSkillId] = useState<string | null>(null);
+  const [skillId, setSkillId] = useState<string | null>(() => {
+    // the Library's "Use" opens Home with the skill already taken (/?skill=<id>)
+    try { return new URLSearchParams(window.location.search).get('skill'); } catch { return null; }
+  });
+  /** where the card of the skill that was taken stood, so its picture grows from there */
+  const [peek, setPeek] = useState<DOMRect | null>(null);
   const [dropping, setDropping] = useState(false);
   const [at, setAt] = useState<AtState | null>(null);
   const [sug, setSug] = useState(-1);
@@ -142,7 +148,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
 
   useEffect(() => { onBusy(busy); }, [busy, onBusy]);
   useEffect(() => {
-    if (!/[?&]with=/.test(window.location.search)) return;
+    if (!/[?&](with|skill)=/.test(window.location.search)) return;
     window.history.replaceState(window.history.state, '', window.location.pathname);
     inputRef.current?.focus({ preventScroll: true });
   }, [inputRef]);
@@ -284,6 +290,9 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   };
   const pickRef = (info: RefInfo) => {
     const p = picker;
+    // a skill that can be run is taken, not attached: the picker closes on the skill, large
+    const asSkill = info.ref.kind === 'thing' ? skills.find((k) => k.id === info.ref.id) : undefined;
+    if (asSkill) { setPicker(null); takeSkill(asSkill, null, true); return; }
     if (keys.includes(info.key)) { setRefs((r) => r.filter((x) => refKey(x) !== info.key)); return; }
     setRefs((r) => [...r, info.ref]);
     if (!p) return;
@@ -379,14 +388,31 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const offering = lit && !picker && !at && !locked && !skill && !files.length && !refs.length && shown.length > 0;
   useEffect(() => { if (!offering) setSug(-1); }, [offering]);
   useEffect(() => { setSug((i) => (i >= shown.length ? -1 : i)); }, [shown.length]);
-  const takeSkill = (sk: RunSkill) => {
-    // the words that found it were a search, not a brief
-    setText('');
+  // A press takes it and shows it large. Nothing runs on the press, not even a skill that needs nothing: looking
+  // closer and running are one place, and Enter (or Run) is what runs it.
+  const takeSkill = (sk: RunSkill, from: DOMRect | null = null, keep = false) => {
+    // the words that found it on the shelf were a search, not a brief (from the picker, the sentence stays)
+    if (!keep) setText('');
     beat();
-    // one that needs nothing is run by the press
-    if (!sk.needs) { runSkill(sk, ''); return; }
+    setPeek(from);
     setSkillId(sk.id);
-    focusInput(0);
+    focusInput(keep ? undefined : 0);
+  };
+  // what was put on the tray to try it on leaves with it
+  const leaveSkill = () => {
+    const tried = (skill?.show.tries ?? []).flatMap((x) => (x.ref ? [refKey(x.ref)] : []));
+    if (tried.length) setRefs((r) => r.filter((x) => !tried.includes(refKey(x))));
+    setPeek(null); setSkillId(null); focusInput();
+  };
+  /** something to run it on: a press puts it on the tray, another takes it off */
+  const tryWith = (t: SkillShow['tries'][number]) => {
+    if (t.ref) {
+      const k = refKey(t.ref);
+      setRefs((r) => (r.some((x) => refKey(x) === k) ? r.filter((x) => refKey(x) !== k) : [...r, t.ref!]));
+    }
+    if (t.text) setText(t.text);
+    beat();
+    focusInput();
   };
 
   const onChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
@@ -407,14 +433,23 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) return;
     if (atKey(e, at, atOptions, setAt, pickAt)) return;
+    // the shelf lies sideways under the field: Down steps onto it, Left and Right walk it, Up comes back
     if (offering && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       e.preventDefault();
-      setSug((i) => (e.key === 'ArrowDown' ? (i + 1) % shown.length : i <= 0 ? -1 : i - 1));
+      setSug((i) => (e.key === 'ArrowUp' ? -1 : i < 0 ? 0 : (i + 1) % shown.length));
+      return;
+    }
+    if (offering && sug >= 0 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+      e.preventDefault();
+      setSug((i) => Math.max(0, Math.min(shown.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1))));
       return;
     }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      if (offering && sug >= 0 && shown[sug]) { takeSkill(shown[sug]); return; }
+      if (offering && sug >= 0 && shown[sug]) {
+        takeSkill(shown[sug], conRef.current?.querySelector(`.sk-card[data-i="${sug}"] .sk-card-m`)?.getBoundingClientRect() ?? null);
+        return;
+      }
       // motion lab: hold Option to watch the flow at quarter speed
       void submit(e.altKey ? { slow: 4 } : undefined);
       return;
@@ -426,7 +461,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
       beat();
       return;
     }
-    if (e.key === 'Backspace' && skill && !text) { e.preventDefault(); setSkillId(null); return; }
+    if (e.key === 'Backspace' && skill && !text) { e.preventDefault(); leaveSkill(); return; }
     if (e.key === 'Escape') {
       if (sug >= 0) { e.preventDefault(); setSug(-1); return; }
       e.currentTarget.blur();
@@ -505,6 +540,8 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   /** A skill, run: a project in the view it works in, with what it was given, and AVA already on its first step. */
   function runSkill(sk: RunSkill, given: string) {
     if (flowBusy()) return;
+    // it counts, and it comes first on the shelf the next time
+    actions.ranSkill(sk.id);
     const st = getState();
     const things = infos.filter((i) => i.ref.kind === 'thing').map((i) => sel.libraryItem(st, i.ref.id)).filter((i): i is LibraryItem => !!i);
     const others = infos.filter((i) => i.ref.kind !== 'thing');
@@ -554,7 +591,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   }, []);
 
   // what the empty field says: one idea after another, and while something is carried over the page, where it goes
-  const ph = dropping ? 'Drop it anywhere' : skill?.needs ?? intent.placeholder(s);
+  const ph = dropping ? 'Drop it anywhere' : skill ? skill.needs ?? 'Press Enter to run it' : intent.placeholder(s);
   const [line, setLine] = useState<{ now: string; was?: string }>({ now: ph });
   useEffect(() => { setLine((l) => (l.now === ph ? l : { now: ph, was: l.now })); }, [ph]);
 
@@ -574,6 +611,9 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
       data-live={canSend || onTray > 0 || undefined}
       data-drop={dropping || undefined}
       data-dest={dest ?? undefined}
+      // the shelf and the stage belong to the console: the light stays on while the caret or a press is in any of them
+      onFocus={(e) => { if (e.currentTarget.contains(e.target as Node)) setFocused(true); }}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
     >
       {/* the light: behind the slab, and under it on the floor */}
       <span ref={auraRef} className="hm-aura" aria-hidden="true" />
@@ -592,8 +632,6 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
           e.preventDefault();
           inputRef.current?.focus({ preventScroll: true });
         }}
-        onFocus={() => setFocused(true)}
-        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
       >
         <i className="hm-edge" aria-hidden="true" />
         <i className="hm-clip" aria-hidden="true">{ignite.n ? <i key={ignite.n} className="hm-ignite" style={{ left: `${ignite.x * 100}%`, top: `${ignite.y * 100}%` } as CSSProperties} /> : null}</i>
@@ -602,9 +640,11 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
           <ul className="hm-tray" aria-label="On the table">
             {skill ? (
               <li className="hm-card is-skill" data-tip={skill.makes}>
-                <span className="hm-card-m"><SkillGlyph id={skill.mark} /></span>
+                <span className="hm-card-m">{skill.show.poster ?? skill.show.frames?.[0]?.image
+                  ? <img src={skill.show.poster ?? skill.show.frames?.[0]?.image} alt="" draggable={false} />
+                  : <SkillGlyph id={skill.mark} />}</span>
                 <span className="hm-card-t"><b className="ellipsis">{skill.name}</b><span>Skill{skill.version ? ` ${skill.version}` : ''}</span></span>
-                <button type="button" className="hm-card-x" aria-label={`Remove ${skill.name}`} onClick={() => { setSkillId(null); focusInput(); }}><Icon name="close" size={11} /></button>
+                <button type="button" className="hm-card-x" aria-label={`Remove ${skill.name}`} onClick={leaveSkill}><Icon name="close" size={11} /></button>
               </li>
             ) : null}
             {infos.map((it) => (
@@ -718,33 +758,10 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
 
       {picker ? <RefPicker anchor={formRef.current} width={formRef.current?.offsetWidth} picked={keys} onPick={pickRef} onClose={closePicker} /> : null}
 
-      {/* skills: each one a thing that can be run now */}
-      {offering ? (
-        <div className="hm-sug" role="listbox" aria-label="Skills">
-          <div className="hm-sug-h" aria-hidden="true">Skills</div>
-          {shown.map((sk, i) => (
-            <button
-              key={sk.id}
-              type="button"
-              role="option"
-              className="hm-sk"
-              aria-selected={i === sug}
-              tabIndex={-1}
-              style={{ ['--n' as string]: i } as CSSProperties}
-              onPointerDown={(e) => e.preventDefault()}
-              onPointerMove={() => { if (sug !== i) setSug(i); }}
-              onPointerLeave={() => setSug(-1)}
-              onClick={() => takeSkill(sk)}
-            >
-              <span className="hm-sk-g"><SkillGlyph id={sk.mark} /></span>
-              <span className="hm-sk-t">
-                <b className="ellipsis">{sk.name}{sk.version ? <i>{sk.version}</i> : null}</b>
-                <span className="ellipsis">{sk.makes}</span>
-              </span>
-              <span className="hm-sk-in" data-tip={`Works in ${DEST.find((d) => d.id === sk.view)?.into}`}><DestGlyph id={sk.view} /></span>
-            </button>
-          ))}
-        </div>
+      {/* skills, as what they make: the shelf while nothing has been said, the stage once one is taken */}
+      {offering ? <SkillShelf skills={shown} index={sug} onIndex={setSug} onTake={takeSkill} /> : null}
+      {skill && lit && !picker && !at && !locked ? (
+        <SkillStage key={skill.id} sk={skill} from={peek} tried={keys} canRun={!flowBusy()} onBack={leaveSkill} onTry={tryWith} onRun={() => { void submit(); }} />
       ) : null}
     </div>
 

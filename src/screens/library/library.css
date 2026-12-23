@@ -968,3 +968,8 @@
   .lb-m-head { padding-top: calc(var(--topbar-h) + 6px); }
   .lb-m-k { display: none; }
 }
+
+/* a skill that can be run: its tile is what it makes (SkillShelf's picture), cut to the square */
+.lb-tv-sk .sk-face.is-board { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 12px 10px; }
+.lb-tv-sk .sk-pg { left: 16%; right: 16%; top: 12%; }
+.lb-tv-sk .sk-face.is-video { inset: 12px auto; left: 50%; width: auto; height: calc(100% - 24px); aspect-ratio: 9 / 16; transform: translateX(-50%); border-radius: 6px; box-shadow: 0 1px 2px rgb(0 0 0 / .18); }

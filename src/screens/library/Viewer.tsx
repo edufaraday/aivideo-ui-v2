@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import type { LibraryItem, LibraryKind, Project } from '@/data/types';
 import { actions, fmtAgoLong, fmtTime, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
-import { Link } from '@/app/router';
+import { Link, navigate, routes } from '@/app/router';
 import { openPath } from '@/app/open';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
@@ -21,6 +21,8 @@ import { BigSwatches, SkillEditor, Specimens, Tags, VoiceStudio } from './Inspec
 import { fromFiles, isSessionItem } from './intake';
 import { kindsFor, sectionOf } from './model';
 import { Img, LiveWave, PlayButton } from './Tiles';
+import { skillOf } from '@/screens/home/skills';
+import { SkillPicture, SkillPlayer } from '@/screens/home/SkillShelf';
 import './viewer.css';
 
 type MenuItems = Parameters<typeof Menu>[0]['items'];
@@ -186,6 +188,8 @@ export function ItemViewer({ item, siblings, onStep, onClose, onAskAva, onMoveKi
   useEffect(() => { frame.current?.focus({ preventScroll: true }); }, []);
 
   const k = kindOf(item);
+  // a skill that can be run carries an example of what it makes
+  const run = useMemo(() => skillOf(item), [item]);
   const head = (
       <header className="lv-rh">
         <span className="lv-kind"><Icon name={k.icon} size={15} /><span className="label">{k.word}</span></span>
@@ -236,7 +240,15 @@ export function ItemViewer({ item, siblings, onStep, onClose, onAskAva, onMoveKi
         ) : kind === 'voice' ? (
           <div className="lv-tools" key={item.id}><VoiceStudio item={item} studio={studio} /></div>
         ) : kind === 'skill' ? (
-          <div className="lv-tools" key={item.id}><SkillEditor item={item} studio={studio} /></div>
+          <div className={`lv-tools${run ? ' lv-skill' : ''}`} key={item.id}>
+            {run ? (
+              <div className="lv-sk" data-kind={run.show.kind}>
+                <div className="lv-sk-pic">{run.show.kind === 'video' ? <SkillPlayer show={run.show} /> : <SkillPicture sk={run} play big />}</div>
+                {studio ? <button type="button" className="btn pri lv-sk-use" onClick={() => navigate(`${routes.home()}?skill=${item.id}`)}>Use</button> : null}
+              </div>
+            ) : null}
+            {run ? <div className="lv-sk-ed"><SkillEditor item={item} studio={studio} /></div> : <SkillEditor item={item} studio={studio} />}
+          </div>
         ) : kind === 'brand' ? (
           <div className="lv-tools" key={item.id}>
             {item.colors?.length ? <BigSwatches item={item} /> : null}

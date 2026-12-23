@@ -126,3 +126,19 @@
   .sheet.lv .lv-reads { font-size: 16px; }
   .lv-step { opacity: .9; }
 }
+
+/* a skill's page: the example it makes beside its instructions, and the way to use it */
+.lv-tools.lv-skill { grid-template-columns: auto minmax(0, 1fr); gap: 32px; align-items: start; }
+.lv-sk { position: sticky; top: 0; display: grid; gap: 14px; width: max-content; max-width: 100%; }
+.lv-sk-ed { display: grid; align-content: start; gap: 26px; min-width: 0; }
+.lv-sk-pic { position: relative; height: min(440px, 56vh); overflow: hidden; border-radius: 14px; box-shadow: 0 0 0 1px rgb(255 255 255 / .06); }
+.lv-sk[data-kind="video"] .lv-sk-pic { aspect-ratio: 9 / 16; }
+.lv-sk[data-kind="board"] .lv-sk-pic { width: 380px; }
+.lv-sk[data-kind="page"] .lv-sk-pic { aspect-ratio: 4 / 5; }
+.lv-sk-use { justify-self: stretch; }
+@media (max-width: 1100px) {
+  .lv-tools.lv-skill { grid-template-columns: minmax(0, 1fr); }
+  .lv-sk { position: static; justify-self: center; }
+  .lv-sk-pic { height: 320px; }
+  .lv-sk[data-kind="board"] .lv-sk-pic { width: min(380px, 100%); }
+}

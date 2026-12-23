@@ -8,9 +8,8 @@
      goes there), beside who wrote it, how often it is run, and something to try it on. The console above it already
      asks for the one thing it needs, so looking closer and running it are the same place;
    - the Library, where a skill's tile and its page show the same example. */
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type RefObject } from 'react';
 import { fmtAgo, sel, useAppState } from '@/data/store';
-import type { Ref } from '@/data/types';
 import { Link, routes } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { Avatar } from '@/ui/parts';
@@ -18,6 +17,8 @@ import { PlayMark, clock, useScrub } from '@/ui/MiniPlayer';
 import { skillLength, type RunSkill, type SkillShow } from './skills';
 import './skills.css';
 
+/** "2h ago", "just now", "yesterday": when it was last run, as words */
+const used = (at: string) => { const a = fmtAgo(at); return /now|ago|yesterday|today/i.test(a) ? a : `${a} ago`; };
 const still = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- the picture of a skill: what it makes ---------- */
@@ -118,7 +119,7 @@ export function SkillShelf({ skills, index, onIndex, onTake }: {
     <div className="sk-shelf" role="listbox" aria-label="Skills" aria-orientation="horizontal" onPointerDown={(e) => e.preventDefault()}>
       <div className="sk-shelf-h">
         <span>Skills</span>
-        <Link to={routes.library('skills')} className="sk-all" tabIndex={-1}>All {skills.length}<Icon name="arrowRight" size={13} /></Link>
+        <Link to={routes.library('skill')} className="sk-all" tabIndex={-1}>All {skills.length}<Icon name="arrowRight" size={13} /></Link>
       </div>
       <div className="sk-row" ref={row} onScroll={measure} data-start={edge.start || undefined} data-end={edge.end || undefined}>
         {skills.map((sk, i) => (
@@ -157,6 +158,8 @@ export function SkillStage({ sk, from, tried, canRun, onBack, onTry, onRun }: {
   const s = useAppState();
   const show = sk.show;
   const pic = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [t, setT] = useState(0);
   const by = sel.person(s, sk.by);
   const example = show.projectId ? sel.project(s, show.projectId) : undefined;
   // the picture grows out of the card that was pressed
@@ -165,16 +168,19 @@ export function SkillStage({ sk, from, tried, canRun, onBack, onTry, onRun }: {
     if (!el || !from || still() || !el.animate) return;
     const to = el.getBoundingClientRect();
     if (!to.width || !to.height) return;
-    el.animate([
+    const grow = el.animate([
       { transformOrigin: '0 0', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})` },
       { transformOrigin: '0 0', transform: 'none' },
-    ], { duration: 480, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+    ], { duration: 520, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    // the effect can run twice: a second run must measure the picture at rest, not mid-flight
+    return () => grow.cancel();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const key = (r?: Ref) => (r ? `${r.kind}:${r.id}` : '');
+  const go = (x: number) => { const v = video.current; if (!v) return; v.currentTime = x; setT(x); void v.play().catch(() => undefined); };
+  const now = show.parts.reduce((k, p, i) => (t + 0.05 >= p.at ? i : k), 0);
   return (
-    <div className="sk-stage" data-kind={show.kind} role="group" aria-label={sk.full} onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('a')) e.preventDefault(); }}>
+    <div className="sk-stage" data-kind={show.kind} data-grow={from && !still() ? '' : undefined} role="group" aria-label={sk.full} onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('a')) e.preventDefault(); }}>
       <div className="sk-pic" ref={pic}>
-        {show.kind === 'video' ? <SkillPlayer show={show} /> : <SkillPicture sk={sk} play big />}
+        {show.kind === 'video' ? <SkillPlayer show={show} vref={video} t={t} onTime={setT} /> : <SkillPicture sk={sk} play big />}
       </div>
       <div className="sk-about">
         <div className="sk-about-h">
@@ -182,6 +188,21 @@ export function SkillStage({ sk, from, tried, canRun, onBack, onTry, onRun }: {
           <button type="button" className="ib sm sk-back" tabIndex={-1} onClick={onBack} aria-label="All skills" data-tip="All skills  ⌫"><Icon name="close" size={15} /></button>
         </div>
         <p className="sk-makes">{sk.makes}.</p>
+        {show.parts.length ? (
+          <ol className="sk-parts" aria-label="What it makes, part by part">
+            {show.parts.map((p, i) => (
+              <li key={p.at}>
+                <button type="button" tabIndex={-1} aria-current={i === now || undefined} onClick={() => go(p.at)}>
+                  <time>{clock(p.at)}</time><span className="ellipsis">{p.label}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        ) : sk.steps.length ? (
+          <ol className="sk-steps" aria-label="What it does">
+            {sk.steps.slice(0, 4).map((x, i) => <li key={x}><i>{i + 1}</i><span>{x}</span></li>)}
+          </ol>
+        ) : null}
         {show.facts.length ? (
           <ul className="sk-facts">
             {show.facts.map((f) => <li key={f}>{f}</li>)}
@@ -193,12 +214,12 @@ export function SkillStage({ sk, from, tried, canRun, onBack, onTry, onRun }: {
           <div className="sk-try">
             <span className="sk-lab">Try it on</span>
             <div className="sk-try-row">
-              {show.tries.map((t) => {
-                const img = t.ref?.kind === 'thing' ? sel.libraryItem(s, t.ref.id)?.images[0] : t.ref?.kind === 'project' ? sel.project(s, t.ref.id)?.poster : undefined;
-                const on = !!t.ref && tried.includes(key(t.ref));
+              {show.tries.map((x) => {
+                const img = x.ref?.kind === 'thing' ? sel.libraryItem(s, x.ref.id)?.images[0] : x.ref?.kind === 'project' ? sel.project(s, x.ref.id)?.poster : undefined;
+                const on = !!x.ref && tried.includes(`${x.ref.kind}:${x.ref.id}`);
                 return (
-                  <button key={t.label} type="button" tabIndex={-1} className="sk-try-c" aria-pressed={on} onClick={() => onTry(t)}>
-                    {img ? <img src={img} alt="" draggable={false} /> : null}<span className="ellipsis">{t.label}</span>
+                  <button key={x.label} type="button" tabIndex={-1} className="sk-try-c" aria-pressed={on} onClick={() => onTry(x)}>
+                    {img ? <img src={img} alt="" draggable={false} /> : null}<span className="ellipsis">{x.label}</span>
                   </button>
                 );
               })}
@@ -208,73 +229,70 @@ export function SkillStage({ sk, from, tried, canRun, onBack, onTry, onRun }: {
         <div className="sk-foot">
           <span className="sk-meta">
             <Avatar person={by} size="xs" />
-            <span className="ellipsis">{by.short}{sk.runs ? ` · ${sk.runs} runs` : ''}{sk.usedAt ? ` · last ${fmtAgo(sk.usedAt)}` : ''}</span>
+            <span className="ellipsis">{by.short}{sk.runs ? ` · ${sk.runs} runs` : ''}{sk.usedAt ? ` · used ${used(sk.usedAt)}` : ''}</span>
           </span>
           <button type="button" className="sk-run" tabIndex={-1} disabled={!canRun} onClick={onRun}>Run<kbd>↵</kbd></button>
         </div>
-        {example ? <Link to={routes.project(example.id)} className="sk-from" tabIndex={-1}><span className="ellipsis">The example is {example.title}</span><Icon name="arrowRight" size={13} /></Link> : null}
+        {example ? <Link to={routes.project(example.id)} className="sk-from" tabIndex={-1}><span className="ellipsis">Made with it: {example.title}</span><Icon name="arrowRight" size={13} /></Link> : null}
       </div>
     </div>
   );
 }
 
 /** the example, playing: its parts lie along the line, and each one can be gone to */
-function SkillPlayer({ show }: { show: SkillShow }) {
-  const ref = useRef<HTMLVideoElement>(null);
+export function SkillPlayer({ show, vref, t, onTime, quiet }: {
+  show: SkillShow;
+  vref?: RefObject<HTMLVideoElement | null>;
+  /** where it is, when someone outside keeps the time (the stage, for its list of parts) */
+  t?: number;
+  onTime?: (t: number) => void;
+  /** it waits for a press instead of playing by itself */
+  quiet?: boolean;
+}) {
+  const own = useRef<HTMLVideoElement>(null);
+  const ref = vref ?? own;
   const [on, setOn] = useState(false);
-  const [t, setT] = useState(0);
+  const [mine, setMine] = useState(0);
   const [d, setD] = useState(show.seconds ?? 0);
   const [muted, setMuted] = useState(true);
+  const at = t ?? mine;
+  const tell = (x: number) => { setMine(x); onTime?.(x); };
   useEffect(() => {
-    if (still()) return;
+    if (still() || quiet) return;
     const id = window.setTimeout(() => { void ref.current?.play().catch(() => undefined); }, 200);
     return () => window.clearTimeout(id);
-  }, [show.src]);
-  const go = (x: number) => { const v = ref.current; if (!v) return; v.currentTime = x; setT(x); };
+  }, [show.src]); // eslint-disable-line react-hooks/exhaustive-deps
+  const go = (x: number) => { const v = ref.current; if (!v) return; v.currentTime = x; tell(x); };
   const toggle = () => { const v = ref.current; if (!v) return; if (v.paused) void v.play().catch(() => undefined); else v.pause(); };
   const scrub = useScrub(d, go);
   const parts = show.parts.length ? show.parts : [{ at: 0, label: '' }];
-  const now = parts.reduce((k, p, i) => (t + 0.05 >= p.at ? i : k), 0);
   const stop = (e: RPointerEvent) => e.stopPropagation();
   return (
-    <>
-      <div className="sk-player" data-on={on || undefined}>
-        {show.poster ? <img className="sk-player-p" src={show.poster} alt="" /> : null}
-        <video
-          ref={ref} src={show.src} muted={muted} loop playsInline preload="auto"
-          onPlay={() => setOn(true)} onPause={() => setOn(false)}
-          onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
-          onLoadedMetadata={(e) => setD(e.currentTarget.duration)}
-        />
-        <button type="button" className="sk-player-b" tabIndex={-1} aria-label={on ? 'Pause' : 'Play'} onClick={toggle}><span><PlayMark on={on} /></span></button>
-        <div className="sk-ctl">
-          <div className="sk-line" role="slider" aria-label="Position" aria-valuemin={0} aria-valuemax={Math.round(d)} aria-valuenow={Math.round(t)} {...scrub}>
-            {parts.map((p, i) => {
-              const end = parts[i + 1]?.at ?? d;
-              const len = Math.max(0.001, end - p.at);
-              return <i key={p.at} style={{ flexGrow: len } as CSSProperties}><b style={{ transform: `scaleX(${Math.max(0, Math.min(1, (t - p.at) / len))})` }} /></i>;
-            })}
-          </div>
-          <span className="sk-time">{clock(t)}<i> / {clock(d)}</i></span>
-          <button type="button" className="sk-snd" tabIndex={-1} aria-label={muted ? 'Sound on' : 'Sound off'} data-tip={muted ? 'Sound on' : 'Sound off'} onPointerDown={stop} onClick={() => setMuted(!muted)}>
-            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3.5 7.8h2.7l3.8-3v10.4l-3.8-3H3.5z" />
-              {muted ? <path d="M13 8l4 4M17 8l-4 4" /> : <path d="M13 7.5a3.6 3.6 0 0 1 0 5M15 5.5a6.4 6.4 0 0 1 0 9" />}
-            </svg>
-          </button>
+    <div className="sk-player" data-on={on || undefined}>
+      {show.poster ? <img className="sk-player-p" src={show.poster} alt="" /> : null}
+      <video
+        ref={ref} src={show.src} muted={muted} loop playsInline preload="auto"
+        onPlay={() => setOn(true)} onPause={() => setOn(false)}
+        onTimeUpdate={(e) => tell(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => setD(e.currentTarget.duration)}
+      />
+      <button type="button" className="sk-player-b" tabIndex={-1} aria-label={on ? 'Pause' : 'Play'} onClick={toggle}><span><PlayMark on={on} /></span></button>
+      <div className="sk-ctl">
+        <div className="sk-line" role="slider" aria-label="Position" aria-valuemin={0} aria-valuemax={Math.round(d)} aria-valuenow={Math.round(at)} {...scrub}>
+          {parts.map((p, i) => {
+            const end = parts[i + 1]?.at ?? d;
+            const len = Math.max(0.001, end - p.at);
+            return <i key={p.at} data-tip={p.label || undefined} style={{ flexGrow: len } as CSSProperties}><b style={{ transform: `scaleX(${Math.max(0, Math.min(1, (at - p.at) / len))})` }} /></i>;
+          })}
         </div>
+        <span className="sk-time">{clock(at)}<i> / {clock(d)}</i></span>
+        <button type="button" className="sk-snd" tabIndex={-1} aria-label={muted ? 'Sound on' : 'Sound off'} data-tip={muted ? 'Sound on' : 'Sound off'} onPointerDown={stop} onClick={() => setMuted(!muted)}>
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3.5 7.8h2.7l3.8-3v10.4l-3.8-3H3.5z" />
+            {muted ? <path d="M13 8l4 4M17 8l-4 4" /> : <path d="M13 7.5a3.6 3.6 0 0 1 0 5M15 5.5a6.4 6.4 0 0 1 0 9" />}
+          </svg>
+        </button>
       </div>
-      {show.parts.length ? (
-        <ol className="sk-parts" aria-label="What it makes, part by part">
-          {show.parts.map((p, i) => (
-            <li key={p.at}>
-              <button type="button" tabIndex={-1} aria-current={i === now || undefined} onClick={() => { go(p.at); void ref.current?.play().catch(() => undefined); }}>
-                <time>{clock(p.at)}</time><span>{p.label}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      ) : null}
-    </>
+    </div>
   );
 }

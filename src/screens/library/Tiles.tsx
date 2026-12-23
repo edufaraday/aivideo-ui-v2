@@ -11,6 +11,8 @@ import { copyText } from '@/ui/toast';
 import { toggleAudio, useAudioPlaying, useAudioProgress } from './audio';
 import { Markdown, updatedShort, usedInText, Waveform } from './bits';
 import { isSessionItem } from './intake';
+import { skillOf } from '@/screens/home/skills';
+import { SkillPicture } from '@/screens/home/SkillShelf';
 
 /* ---------- small visuals ---------- */
 
@@ -174,7 +176,17 @@ function Square({ item, hover }: { item: LibraryItem; hover?: boolean }) {
         </div>
       );
     }
-    case 'skill':
+    case 'skill': {
+      // one that can be run shows what it makes, and plays under the pointer; a set of rules shows its words
+      const run = skillOf(item);
+      if (run) {
+        return (
+          <div className="lb-tv lb-tv-sk" data-kind={run.show.kind}>
+            <SkillPicture sk={run} play={hover} />
+            {run.show.seconds ? <span className="lb-tv-clip" aria-hidden="true"><Icon name="play" size={11} /></span> : null}
+          </div>
+        );
+      }
       return (
         <div className="lb-tv lb-tv-doc">
           <div className="lb-doc">
@@ -183,6 +195,7 @@ function Square({ item, hover }: { item: LibraryItem; hover?: boolean }) {
           </div>
         </div>
       );
+    }
   }
 }
 

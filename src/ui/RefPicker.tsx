@@ -17,6 +17,8 @@ import { REF_KINDS, refInfo, searchRefs, type RefInfo } from '@/data/refs';
 import type { RefKind, State } from '@/data/types';
 import { Icon, type IconName } from './Icon';
 import './refpicker.css';
+import { skillOf } from '@/screens/home/skills';
+import { SkillPicture } from '@/screens/home/SkillShelf';
 
 export type RefPickerClose = { picked?: boolean; /** closed by Backspace in an empty field */ backspace?: boolean };
 
@@ -226,6 +228,16 @@ function Preview({ s, info }: { s: State; info: RefInfo }) {
   const talk = info.ref.kind === 'talk' ? sel.avaThread(s, info.ref.id).slice(0, 2) : [];
   const inside = info.ref.kind === 'folder' ? sel.projects(s).filter((p) => p.folderId === info.ref.id && p.poster).slice(0, 3) : [];
   const media = !board && !inside.length && !talk.length;
+  // a skill that can be run is seen as what it makes: its example, playing
+  const item = info.ref.kind === 'thing' ? sel.libraryItem(s, info.ref.id) : undefined;
+  const run = item ? skillOf(item) : null;
+  if (run) {
+    return (
+      <div className="rp-pre" key={info.key}>
+        <div className="rp-pre-m is-skill" data-kind={run.show.kind}><SkillPicture sk={run} play /></div>
+      </div>
+    );
+  }
   if (info.source) {
     const src = info.source;
     return (
