@@ -251,7 +251,7 @@ function Row({ s, f, q, here, open, onToggle, onSave, onRemove, onShare, onRevie
         <span className="bn-o">
           {f.review && <i className="bn-dot" />}
           {away && <em>{levelName(s, f.level)}</em>}
-          <Mark origin={f.origin} />
+          {open ? <Icon name={'chevronUp' as IconName} size={16} /> : <Mark origin={f.origin} />}
         </span>
       </button>
       {open && (
@@ -288,7 +288,7 @@ function Row({ s, f, q, here, open, onToggle, onSave, onRemove, onShare, onRevie
 function Peek({ s, f, all }: { s: State; f: Fact; all: Fact[] }) {
   const v = sel.version(s, f.src.versionId);
   const who = f.src.who ? sel.person(s, f.src.who) : null;
-  const thread = f.src.chatKey ? sel.avaThread(s, f.src.chatKey).slice(-10) : [];
+  const thread = f.src.chatKey ? sel.avaThread(s, f.src.chatKey).filter((m) => m.text.trim()).slice(-10) : [];
   const same = f.origin === 'docs' ? all.filter((x) => x.origin === 'docs' && x.src.doc === f.src.doc && x.key === f.key).slice(0, 12) : [];
   const said = (
     <div className="bn-said">

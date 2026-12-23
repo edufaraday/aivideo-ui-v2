@@ -247,5 +247,5 @@ export function factsAt(s: State, level: Level): Fact[] {
   const own = levelKey(s, level);
   return [...real, ...more]
     .map((f) => { const review = off.has(`ok:${f.id}`) ? undefined : off.has(`old:${f.id}`) ? 'old' : f.review; return review === f.review ? f : { ...f, review }; })
-    .sort((a, b) => (b.weight + (b.key === own ? 5 : 0)) - (a.weight + (a.key === own ? 5 : 0)));
+    .sort((a, b) => (b.weight + (b.key === own ? (b.real ? 50 : 5) : 0)) - (a.weight + (a.key === own ? (a.real ? 50 : 5) : 0)));
 }
