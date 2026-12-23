@@ -215,6 +215,8 @@ export interface ContextChange {
   text?: string; before?: string; entryId?: string;
   /** a document's or an integration's name, and how many lines came or went with it */
   name?: string; n?: number;
+  /** the gathered line this corrects: the rule written in its place is the same line, not a new one */
+  from?: string;
 }
 
 export type NoteStatus = 'open' | 'claude' | 'fixed' | 'resolved';

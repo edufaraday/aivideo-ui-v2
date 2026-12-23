@@ -96,6 +96,9 @@ export function leftIt(e: RDragEvent<HTMLElement>): boolean {
   return e.clientX <= r.left || e.clientX >= r.right || e.clientY <= r.top || e.clientY >= r.bottom;
 }
 
+/** a lock keeps a lane from the hand; it does not change the picture, so it never asks for a new render */
+const pictureOf = (comp: unknown) => JSON.stringify(comp, (k, v) => (k === 'locked' ? undefined : v));
+
 export function Editor({ project: p, floor }: { project: Project; /** where the timeline stands: the floor of the window */ floor: HTMLElement | null }) {
   const s = useAppState();
   const { query } = useLocation();
@@ -144,7 +147,7 @@ export function Editor({ project: p, floor }: { project: Project; /** where the 
   const latest = tl ? sel.latest(s, p.id, tl.id) : undefined;
   /** the composition has changed since its last render (or was never rendered) */
   const dirty = useMemo(
-    () => !blank && (!latest || (!!tlId && !!s.comps?.[tlId] && JSON.stringify(s.comps[tlId]) !== JSON.stringify(compFromRender(s, p, tl, latest)))),
+    () => !blank && (!latest || (!!tlId && !!s.comps?.[tlId] && pictureOf(s.comps[tlId]) !== pictureOf(compFromRender(s, p, tl, latest)))),
     [blank, latest, tlId, s, p, tl],
   );
   const side = useSide();

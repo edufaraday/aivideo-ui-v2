@@ -5,7 +5,7 @@
    Streaming text lives here, outside the app store, so a reply that types itself out re-renders one message,
    not the whole app. It is written to the store once, when the sentence is finished. */
 import { generate as widgetOf, needsOf } from '@/screens/home/widgets/generate';
-import { ADS, feed, integration, isConnected, placeSaid, placesOf } from '@/data/integrations';
+import { ADS, feed, integration, isConnected, placeSaid, placesOf, sourceId } from '@/data/integrations';
 import { useSyncExternalStore } from 'react';
 import { actions, docText, fmtAgoLong, fmtDue, fmtTime, getState, KIND_LABEL, sel } from '@/data/store';
 import { media, POOLS } from '@/data/seed';
@@ -1568,6 +1568,8 @@ async function feedbackFrom(c: Ctx) {
   await step(c.run, 'read', `Reading ${place} in ${i.name}`, `Read ${place}: ${said.length} ${plural(said.length, 'message')}`, { ms: jitter(650, 950), detail: list(uniq(said.map((m) => personShort(s, m.who)))) });
   // the video the feedback is about: this one, else the one the messages themselves point at
   const p = c.here ?? sel.project(s, said.find((m) => m.projectId)?.projectId ?? '');
+  // in a conversation, what was read and the video it is about stay in mind: the side of the conversation shows them
+  if (c.talk) { actions.talkConnect(c.talk.id, { kind: 'source', id: sourceId(id, place) }); if (p) actions.talkConnect(c.talk.id, { kind: 'project', id: p.id }); }
   const mine = p ? said.filter((m) => m.projectId === p.id) : [];
   if (!p || !mine.length) {
     return answer(c, `The latest in ${place}:\n\n${said.slice(0, 4).map((m) => `- **${personShort(s, m.who)}**: ${m.text}`).join('\n')}\n\n${c.here ? `None of it is about ${c.here.title}.` : 'Name a project and I will check what applies to it.'}`, { suggestions: c.here ? ['Summarise the open comments'] : ['What needs me today?'] });
@@ -1602,6 +1604,8 @@ async function adsInsight(c: Ctx) {
     });
   }
   const place = placeSaid(s, id, c.text) ?? i.account;
+  const account = placeSaid(s, id, c.text) ?? placesOf(s, id)[0];
+  if (c.talk && account) actions.talkConnect(c.talk.id, { kind: 'source', id: sourceId(id, account) });
   await step(c.run, 'search', `Reading ${place} on ${i.name}`, `Read 30 days of ${ADS.length} ads`, { ms: jitter(700, 1000), detail: 'Sample numbers' });
   await say(c.run, `Your ${num(ADS.length)} best ads of the last 30 days.`);
   show(c.run, { k: 'videos', items: ADS.filter((a) => sel.project(s, a.projectId)).map((a) => ({ projectId: a.projectId, lead: `Hook ${pct(a.hook)} · hold ${pct(a.hold)} · ${a.results} results`, text: a.why })) });

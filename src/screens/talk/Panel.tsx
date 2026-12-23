@@ -119,7 +119,9 @@ export function TalkPanel({ talk, msgs, memory, onFold }: { talk: Talk; msgs: Av
   const { mind, made, shared, stretches } = memory;
   const [hot, setHot] = useState<string | null>(null);
   const [pick, setPick] = useState(false);
-  const [side, setSide] = useState<'made' | 'shared'>(made.length ? 'made' : 'shared');
+  /* the wall opens on what was made as soon as there is any; a tab the person chose stays chosen */
+  const [chose, setSide] = useState<'made' | 'shared' | null>(null);
+  const side: 'made' | 'shared' = chose ?? (made.length || !shared.length ? 'made' : 'shared');
   const [kind, setKind] = useState<MadeKind | 'all'>('all');
   const [q, setQ] = useState('');
   const [look, setLook] = useState<Made | Shared | null>(null);

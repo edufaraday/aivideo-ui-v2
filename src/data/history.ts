@@ -6,7 +6,7 @@
    another number, a line that no longer stands. The set is steady: the same line always has the same past. */
 import { sel } from './store';
 import { INTEGRATIONS, integration } from './integrations';
-import { factsAt, type Fact, type FactOrigin } from './knowledge';
+import { factsAt, takenOutAt, type Fact, type FactOrigin } from './knowledge';
 import type { ContextChange, IntegrationId, State } from './types';
 import { chain, ctxAt, levelKey, type Level } from '@/screens/context/model';
 
@@ -66,16 +66,20 @@ export function changesAt(s: State, level: Level, facts: Fact[] = factsAt(s, lev
     origin: c.kind === 'document' || c.kind === 'forgot' ? 'docs' : 'rules', live: c,
   }));
 
-  facts.forEach((f) => {
-    if (!f.at || (f.real?.entryId && logged.has(f.real.entryId))) return;
-    out.push({ id: `a:${f.id}`, kind: 'added', at: f.at, by: f.src.who, origin: f.origin, level: f.level, key: f.key, text: f.text, factId: f.id });
+  /* a gathered line corrected by hand stands on as a rule: that rule is the same line going on, not one written today */
+  const going = new Set(log.filter((c) => c.kind === 'changed' && c.from && c.entryId).map((c) => c.entryId));
+  /* and what a hand corrected or took out still has its past: when it arrived, and how it had changed before */
+  const stands = new Set(facts.map((f) => f.id));
+  [...facts, ...takenOutAt(s, level)].forEach((f) => {
+    if (!f.at || (f.real?.entryId && (logged.has(f.real.entryId) || going.has(f.real.entryId)))) return;
+    out.push({ id: `a:${f.id}`, kind: 'added', at: f.at, by: f.src.who, origin: f.origin, level: f.level, key: f.key, text: f.text, factId: stands.has(f.id) ? f.id : undefined });
     if (f.real) return;
     const h = hash(f.id);
     const age = now - Date.parse(f.at);
     if (h % 19 === 0 && age > 2 * DAY) {
       const before = earlier(f.text, h);
       const who = people[(h >> 7) % Math.max(1, people.length)];
-      if (before) out.push({ id: `c:${f.id}`, kind: 'changed', at: new Date(Date.parse(f.at) + Math.floor(age * (0.2 + ((h >> 9) % 60) / 100))).toISOString(), by: who?.id, origin: 'rules', level: f.level, key: f.key, text: f.text, before, factId: f.id });
+      if (before) out.push({ id: `c:${f.id}`, kind: 'changed', at: new Date(Date.parse(f.at) + Math.floor(age * (0.2 + ((h >> 9) % 60) / 100))).toISOString(), by: who?.id, origin: 'rules', level: f.level, key: f.key, text: f.text, before, factId: stands.has(f.id) ? f.id : undefined });
     } else if (h % 53 === 0 && age > 6 * DAY) {
       const gone = earlier(f.text, h >> 2);
       const who = people[(h >> 11) % Math.max(1, people.length)];

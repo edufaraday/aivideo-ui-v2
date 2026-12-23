@@ -251,7 +251,7 @@ function kept(s: State, l: Level): Fact[] {
 
 /** Everything AVA keeps in mind at a level. A project or a folder: its own and what the levels around it give.
     The organization: all of it, every folder and project included. */
-export function factsAt(s: State, level: Level): Fact[] {
+export function factsAt(s: State, level: Level, takenOut = false): Fact[] {
   const off = new Set(s.context?.[sel.orgKey(s)]?.off ?? []);
   const levels: Level[] = level.kind === 'org'
     ? [{ kind: 'org' }, ...sel.folders(s).map((f): Level => ({ kind: 'folder', id: f.id })), ...sel.projects(s).map((p): Level => ({ kind: 'project', id: p.id }))]
@@ -270,10 +270,15 @@ export function factsAt(s: State, level: Level): Fact[] {
   /* a source switched off (everywhere, or at one level) and a document taken out: their lines are not kept in mind */
   const muted = (f: Fact) => off.has(`src:all:${f.origin}`) || off.has(`src:${f.key}:${f.origin}`) || (!!f.src.doc && off.has(`doc:${f.key}:${f.src.doc}`));
   const real = levels.flatMap((l) => kept(s, l)).filter((f) => !muted(f));
-  const more = derived(s).filter((f) => !off.has(`k:${f.id}`) && (!isIntegration(f.origin) || (on.has(f.origin) && !off.has(`ch:${f.origin}:${f.src.channel}`))))
+  const more = derived(s).filter((f) => off.has(`k:${f.id}`) === takenOut && (!isIntegration(f.origin) || (on.has(f.origin) && !off.has(`ch:${f.origin}:${f.src.channel}`))))
     .map(placed).filter((f) => keys.has(f.key) && !muted(f));
+  if (takenOut) return more;
   const own = levelKey(s, level);
   return [...real, ...more]
     .map((f) => { const review = off.has(`ok:${f.id}`) ? undefined : off.has(`old:${f.id}`) ? 'old' : f.review; return review === f.review ? f : { ...f, review }; })
     .sort((a, b) => (b.weight + (b.key === own ? (b.real ? 50 : 5) : 0)) - (a.weight + (a.key === own ? (a.real ? 50 : 5) : 0)));
 }
+
+/** The gathered lines a hand has corrected or taken out. They no longer stand, but their past happened: the
+    history keeps showing when each arrived and how it changed. */
+export const takenOutAt = (s: State, level: Level): Fact[] => factsAt(s, level, true);

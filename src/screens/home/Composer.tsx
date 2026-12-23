@@ -506,6 +506,8 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     const talk = !wantsProject(body, { files: files.length > 0, assignee: !!made.assignee });
     if (!client && !lab && talk) {
       const id = actions.createTalk({ title: titleFrom(body, 'New chat') });
+      // what was brought along is held in mind there: the conversation's side lists it, and it can be let go
+      refs.forEach((r) => actions.talkConnect(id, r));
       reset();
       navigate(routes.talk(id));
       const places = others.filter((i) => i.source && !body.toLowerCase().includes(integration(i.source.id).name.toLowerCase().split(' ')[0])).map((i) => `(${i.name} in ${i.kind})`);

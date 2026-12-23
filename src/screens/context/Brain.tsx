@@ -104,7 +104,7 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
     return () => { flag(`k:${f.id}`, false); actions.unnoteContext('removed', f.id); };
   };
   const remove = (f: Fact) => { const back = takeOut(f); setOpen(null); toast('Removed', back ? { action: { label: 'Undo', run: back } } : {}); };
-  const save = (f: Fact, value: string) => {
+  const save = (f: Fact, value: string, said = 'Saved') => {
     const text = value.trim().replace(/\s+/g, ' ');
     if (!text || text === f.text) return;
     if (f.real?.entryId) actions.editContext(f.real.key, f.real.entryId, text);
@@ -112,9 +112,9 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
     else {
       // a line AVA gathered, corrected by hand: from now on it stands as written, and the record keeps what it said
       const id = actions.addContext(f.key, { text, source: 'you', quiet: true });
-      if (id) { flag(`k:${f.id}`, true); actions.noteContext({ kind: 'changed', key: f.key, text, before: f.text, entryId: id }); setOpen(`${f.key}:${id}`); }
+      if (id) { flag(`k:${f.id}`, true); actions.noteContext({ kind: 'changed', key: f.key, text, before: f.text, entryId: id, from: f.id }); setOpen(`${f.key}:${id}`); }
     }
-    toast('Saved');
+    toast(said);
   };
   const share = (f: Fact) => {
     const to = up(s, f.level);
@@ -191,7 +191,7 @@ export function Brain({ home, level, onLevel, onClose, page, start }: BrainProps
   const restore = (c: Change) => {
     if (c.kind === 'changed' && c.before) {
       const f = c.factId ? all.find((x) => x.id === c.factId) : c.live?.entryId ? all.find((x) => x.real?.entryId === c.live!.entryId) : undefined;
-      if (f) save(f, c.before); else { actions.restoreLine(c.key, c.before); toast('Put back'); }
+      if (f) save(f, c.before, 'Put back'); else { actions.restoreLine(c.key, c.before); toast('Put back'); }
     } else if (c.kind === 'removed' && c.text) {
       if (c.live?.entryId?.startsWith('k_')) { flag(`k:${c.live.entryId}`, false); actions.noteContext({ kind: 'restored', key: c.key, text: c.text, entryId: c.live.entryId }); }
       else actions.restoreLine(c.key, c.text);

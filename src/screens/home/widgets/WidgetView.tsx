@@ -109,13 +109,13 @@ function Metric({ w }: { w: Draft }) {
         </div>
       )}
       {/* the same values as a table, for anyone who does not read them off the picture */}
-      <table className="wg-sr">
+      <div className="wg-sr"><table>
         <caption>{METRICS[a].label}{b ? ` and ${METRICS[b].label.toLowerCase()}` : ''}, the last {days} days (sample numbers)</caption>
         <thead><tr><th scope="col">Day</th><th scope="col">{METRICS[a].label}</th>{b ? <th scope="col">{METRICS[b].label}</th> : null}</tr></thead>
         <tbody>
           {dates.map((d, i) => <tr key={i}><th scope="row">{dayName(d)}</th><td>{fmtMetric(a, va[i])}</td>{b && vb ? <td>{fmtMetric(b, vb[i])}</td> : null}</tr>)}
         </tbody>
-      </table>
+      </table></div>
     </>
   );
 }
@@ -175,10 +175,10 @@ function RankW({ w }: { w: Draft }) {
         </ul>
         {w.size === 'm' ? <span className="wg-tag">{days} days</span> : null}
       </div>
-      <table className="wg-sr">
+      <div className="wg-sr"><table>
         <caption>{METRICS[id].label} by person, the last {days} days (sample numbers)</caption>
         <tbody>{rows.map(({ p, v }) => <tr key={p.id}><th scope="row">{p.name}</th><td>{fmtMetric(id, v)}</td></tr>)}</tbody>
-      </table>
+      </table></div>
     </>
   );
 }
@@ -326,10 +326,10 @@ function AdsW({ w, demo }: { w: Draft; demo?: boolean }) {
             : <Link to={routes.project(best.id)} className="wg-foot wg-go">Carrying the account: {best.title}<Icon name="arrowRight" size={12} /></Link>
         ) : null}
       </div>
-      <table className="wg-sr">
+      <div className="wg-sr"><table>
         <caption>ROAS, the last 7 days (sample numbers)</caption>
         <tbody>{dates.map((d, i) => <tr key={i}><th scope="row">{dayName(d)}</th><td>{fmtMetric('roas', roas[i])}</td></tr>)}</tbody>
-      </table>
+      </table></div>
     </>
   );
 }
