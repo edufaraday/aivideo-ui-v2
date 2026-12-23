@@ -320,6 +320,19 @@
 .lf-render b.is-open { color: var(--yellow); }
 .lf-thing.is-render .lb-tv-clip { display: none; }
 
+/* a folder that runs as a campaign: where it stands, and a dot when a decision is waiting */
+.lf-ads { gap: 7px; }
+.lf-ads .im { color: var(--mute); }
+.lf-ads-dot { flex: none; width: 6px; height: 6px; margin-left: 1px; border-radius: 50%; background: var(--pink); }
+/* a creative of that campaign: what one result costs, and its standing */
+.lf-ad {
+  position: absolute; z-index: 2; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: var(--r-pill);
+  background: rgb(0 0 0 / .62); color: rgb(255 255 255 / .86); font: 500 11px/1 var(--font-ui); pointer-events: none; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.lf-ad b { color: #fff; font: 600 11px/1 var(--font-mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.lf-ad.is-win { color: #fff; font-weight: 600; }
+.lf-ad.is-quiet, .lf-ad.is-quiet b { color: rgb(255 255 255 / .62); font-weight: 500; }
+
 /* ---------- Add renders (AddRender.tsx) ---------- */
 .lar { display: grid; gap: 14px; min-width: 0; }
 .lar-to { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 13.5px; color: var(--mute); }

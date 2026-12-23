@@ -4,6 +4,7 @@
    moments, each with its frame, and pressing one plays it. What it made is a sheet of frames you look through and
    mark. A change to the timeline is the cut before and after, which plays and can be taken back. Two renders lie
    over each other with a line to wipe between them. A render that was made is a slate. Numbers are set as numbers.
+   A campaign of ads is its creatives with what each one's result costs (AdCard.tsx).
    Each of these is a part of a message (data/types AvaPart), drawn here. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -21,6 +22,7 @@ import { editor } from '@/screens/project/video/clock';
 import { MediaFrame, MomentFrame, usePlayingKey } from './Frames';
 import { pointing, useChat, usePointing } from './picks';
 import { editorFor, momentText, momentWhere, playStretch, spotOf, stopStretch } from './stills';
+import { CampaignPart } from './AdCard';
 
 type Go = (to: string) => void;
 
@@ -68,6 +70,7 @@ function Part({ p, m, i }: { p: AvaPart; m: AvaMessage; i: number }) {
     case 'cut': return <Cut p={p} m={m} i={i} />;
     case 'compare': return <Compare p={p} />;
     case 'slate': return <Slate p={p} />;
+    case 'campaign': return <CampaignPart p={p} />;
     default: return null;
   }
 }

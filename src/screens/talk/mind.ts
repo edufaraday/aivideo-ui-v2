@@ -9,6 +9,8 @@ import type { AvaMessage, AvaRef, Ref, State, Talk } from '@/data/types';
 import { refInfo, type RefInfo } from '@/data/refs';
 import { factsAt } from '@/data/knowledge';
 import { feed, sourceOf } from '@/data/integrations';
+import { campaignById, itemOf } from '@/data/ads';
+import { routes } from '@/app/router';
 import { mediaOf } from '@/ava/Parts';
 import { titleFrom } from '@/screens/home/intents';
 
@@ -122,6 +124,8 @@ const BRIEF = /(?:\*\*([^*\n]{3,80})\*\*[^\n]*\n+)?((?:^>.*\n?)+)/m;
 
 export function madeIn(s: State, talk: Talk | undefined, msgs: AvaMessage[]): Made[] {
   const out: Made[] = [];
+  /** creatives AVA made for a campaign are listed once, with the answer that first showed them */
+  const ads = new Set<string>();
   msgs.forEach((m) => {
     if (m.role !== 'ava') return;
     const named = talk?.texts?.[m.id];
@@ -150,6 +154,15 @@ export function madeIn(s: State, talk: Talk | undefined, msgs: AvaMessage[]): Ma
       } else if (p.k === 'cut') {
         const pr = sel.project(s, p.projectId);
         out.push({ id, msgId: m.id, at: m.createdAt, kind: 'cut', title: p.what, poster: pr?.poster, href: `/p/${p.projectId}` });
+      } else if (p.k === 'campaign') {
+        const c = campaignById(s, p.id);
+        c?.ads.forEach((ad) => {
+          const it = itemOf(s, ad);
+          if (!it || it.by !== 'ava' || !it.video || ads.has(it.id)) return;
+          ads.add(it.id);
+          out.push({ id: `${id}:${ad.id}`, msgId: m.id, at: m.createdAt, kind: 'video', title: it.name, src: it.video, poster: it.images[0], ar: 9 / 16, duration: it.file?.duration, href: routes.libraryItem(it.id, c.libraryId),
+            ref: { k: 'media', name: it.name, kind: 'video', src: it.video, poster: it.images[0], aspect: '9:16', duration: it.file?.duration } });
+        });
       } else if (p.k === 'figures') {
         out.push({ id, msgId: m.id, at: m.createdAt, kind: 'numbers', title: m.text.replace(/[*_`>#]/g, '').split(/(?<=[.?!])\s/)[0].slice(0, 70) || p.items[0]?.label || 'Numbers', figures: p.items.map((f) => ({ label: f.label, value: f.value })) });
       } else if (p.k === 'people') {

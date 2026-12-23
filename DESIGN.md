@@ -19,6 +19,41 @@ become the next cut. AIVideo owns that loop and makes every part of it readable 
 
 Everything in the product serves one of three verbs: **look**, **say**, **hand off**.
 
+## Ads run from a conversation (December: Meta Ads)
+
+The brief: the whole life of a paid ad (make the creatives, launch, test every one, stop the weak, scale the
+winners) through a conversation, reached from Chats and from Library folders, with no new interface to learn. So
+there is no ads page, no dashboard and no new word in the navigation. **A campaign is a Library folder with numbers
+on it**: every video in the folder is one ad, and the conversation is where it is decided.
+
+- **One card, in the conversation** (`ava/AdCard.tsx`, `adcard.css`; the part is `{ k: 'campaign' }`). The same
+  anatomy in three states: the folder's name, three figures, the creatives as a sheet of frames with what a result
+  costs under each, one sentence and one button. Before launch the sentence is the plan, and its terms are
+  pressable ("Test 6 creatives for 7 days at $60 a day, counting sign-ups"); while it runs the sentence is the one
+  change to make today ("Stop these two. Their $20 a day goes to the winner. The total stays $60 a day.") with
+  Apply; when it ends the sentence is who won and what that taught. A conversation shows a campaign once: an earlier
+  card folds to the line it said. Pressing a creative opens the ad as it will run, with its numbers, the reason for
+  its verdict, and its words, which can be rewritten in place until launch.
+- **The same thing on the folder** (`screens/library/ads.tsx`). One pill in the folder's line ("Day 4 of 7 · $193
+  spent", a dot when a decision waits) opens the campaign's conversation beside the folder; each creative's tile
+  carries its cost and its standing. Selecting videos offers "Test on Meta" in the selection bar. Nothing else is
+  added to the page.
+- **What AVA knows, so nobody has to** (`data/ads.ts`). The plan is sized from what a result usually costs in this
+  account; each creative runs with its own money so the comparison is fair; nothing is judged before it has spent
+  twice a usual result; a weak one is stopped and its money moves to the winners with the total unchanged; after a
+  change AVA waits two days; a product that is a financial product is declared as one. Every verdict gives its
+  reason from the video (who watched past three seconds, who stayed), not only from the money.
+- **Permission is one sentence, asked once** (`screens/context/Sources.tsx`). "AVA may launch and change ads, up to
+  $100 a day" lives on the Meta source in Context. Nothing is spent before Launch, the card says the most a plan can
+  spend, a change can be undone until the next day's results, and "Manage it for me" lets AVA make each day's
+  change inside that limit and say what it did.
+- **It joins the rest**: a finished test writes what it taught into the organization's Context; "What needs me
+  today?" names a campaign with a change waiting; creatives AVA made are the conversation's Outputs and live in a
+  folder like any others. From a chat: "Make Meta ads for Family Hub and test them."
+- **Sample account**: the prototype talks to no ad account. The numbers come from `data/ads.ts`, and a marked
+  control ("Sample account · Next day") moves a campaign through its days. `data/adsSeed.ts` seeds one campaign on
+  day 4 of 7 and one folder ready to launch.
+
 ## A mind you can read, and a place to start (December, eleventh pass)
 
 The brief: eight parts, three of them to be invented rather than tidied (Context, widgets, the console on Home), and

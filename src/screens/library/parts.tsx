@@ -13,6 +13,7 @@ import { CreateSheet, draftHasContent, newDraft, oneWord, type Draft, type Draft
 import { InspectorBody } from './Inspector';
 import { ItemViewer } from './Viewer';
 import { arrived, carryThings, pick, pickClick, useCarry, useFresh, usePicked } from './dnd';
+import { AdMark } from './ads';
 import { fromFiles } from './intake';
 import { kindsFor } from './model';
 import { Tile } from './Tiles';
@@ -107,7 +108,7 @@ export function ThingGrid({ items, selectedId, showBy, onOpen, lead, dim }: {
         >
           <Tile item={it} onOpen={open} selected={selectedId === it.id} />
           {studio ? <button type="button" className="lf-pick" role="checkbox" aria-checked={picked.has(it.id)} aria-label={`Select ${it.name}`} title="Select" onClick={() => pick.toggle(it.id)}><Icon name="check" size={12} /></button> : null}
-          {it.renderId ? <RenderMark item={it} /> : null}
+          {it.renderId ? <RenderMark item={it} /> : <AdMark item={it} />}
           {making.has(it.id) ? <span className="lf-making" aria-live="polite">AVA is drawing it</span> : null}
           {showBy ? <span className="lf-by"><Avatar person={sel.person(s, it.by)} size="xs" title={`Made by ${sel.person(s, it.by).name}`} /></span> : null}
           {studio ? (

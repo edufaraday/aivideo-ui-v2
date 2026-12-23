@@ -17,10 +17,14 @@ import type { LibraryItem } from '@/data/types';
 import { actions, getState, sel, useAppState, withChildren } from '@/data/store';
 import { Icon } from '@/ui/Icon';
 import { Menu } from '@/ui/parts';
+import { IntegrationMark } from '@/ui/IntegrationMark';
+import { isConnected } from '@/data/integrations';
+import { askBeside } from '@/ava/ask';
 import { toast } from '@/ui/toast';
 import { stopAudio } from './audio';
 import { things } from './bits';
 import { land, order, pick, pickedNow, useCarry, usePicked } from './drops';
+import { testable } from './ads';
 import { everyFolderIn, folderLabel, groupFor } from './space';
 
 export { arrived, carryFolder, carryThings, DropHint, pick, pickClick, useCarry, useFresh, useOver, usePicked, zone, type Carry, type Zone } from './drops';
@@ -100,6 +104,8 @@ export function PickBar() {
   const team = list('team');
   const mine = list('mine');
   const renders = items.every((i) => i.renderId);
+  // videos of one folder can run against each other as ads: AVA plans it beside the folder
+  const ads = s.viewer.role === 'studio' && isConnected(s, 'meta') ? testable(items) : null;
   return createPortal(
     <div className="lf-pickbar" role="toolbar" aria-label="Selection">
       <button type="button" className="ib sm" onClick={() => pick.clear()} aria-label="Clear the selection" title="Clear selection (Esc)"><Icon name="close" /></button>
@@ -112,6 +118,7 @@ export function PickBar() {
           trigger={(t) => <button type="button" className="btn sm ghost" {...t}><Icon name="folder" size={15} />Move to</button>}
         />
       ) : null}
+      {ads ? <button type="button" className="btn sm ghost" onClick={() => askBeside('Launch a Meta Ads campaign with the selected videos and test them against each other.', { kind: 'library', id: ads })}><IntegrationMark id="meta" size={16} />Test on Meta</button> : null}
       <button type="button" className="btn sm ghost" onClick={deletePicked}><Icon name="trash" size={15} />{renders ? 'Remove' : 'Delete'}</button>
     </div>,
     document.body,

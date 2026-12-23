@@ -2,6 +2,7 @@
    they change things only through the actions exported here, so every mutation has a name Claude could call. */
 import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
 import { POOLS, STATE_VERSION, media, seed, seedFolders } from './seed';
+import { withAds } from './adsSeed';
 import type {
   AvaMessage, AvaStep, GenKind, Generation, Timeline, Folder, Format, Library, LibrarySection,
   Activity, ClaudeTarget, Direction, Doc, DocBlock, LibraryItem, LibraryKind, Note, NoteStatus, Permissions, Person, Project,
@@ -29,14 +30,14 @@ function load(): State {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as State;
-      if (s && s.v === VERSION) return withoutClientNames(withFolders(withMoneyCuts(withFirstTimelines({ ...s, talks: s.talks ?? [], boards: s.boards ?? [], home: s.home ?? {}, connections: s.connections ?? [], avaOpen: false })))); // panels open when asked, not because they were open last time
+      if (s && s.v === VERSION) return withoutClientNames(withAds(withFolders(withMoneyCuts(withFirstTimelines({ ...s, talks: s.talks ?? [], boards: s.boards ?? [], home: s.home ?? {}, connections: s.connections ?? [], avaOpen: false }))))); // panels open when asked, not because they were open last time
     }
   } catch { /* private mode or bad JSON: start fresh */ }
   return fresh();
 }
 
 /** the demo as it ships */
-function fresh(): State { return withoutClientNames(withMoneyCuts(seed())); }
+function fresh(): State { return withoutClientNames(withAds(withMoneyCuts(seed()))); }
 
 /** The Money lesson is seven videos in three folders (the lesson, its hooks, its cut-downs), so the link to all of
     them has something to browse. One cut-down is not in the link yet. Added in place, so saved demos keep everything

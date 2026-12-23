@@ -21,6 +21,9 @@ import { compOf, endOf, lenOf, mainTrack, tracksOf } from '@/screens/project/vid
 import { commitOutside } from '@/screens/project/video/history';
 import { isEdit, planEdit } from './edits';
 import { editorFor, momentText, spotOf } from './stills';
+import { adsPlan, adStarter, type AdsKit } from './adsPlans';
+import { campaigns, folderOf, propose, summaryOf } from '@/data/ads';
+import { freezeEarlier } from '@/data/adsActions';
 
 /* ====================================================================================================
    threads
@@ -500,6 +503,8 @@ async function route(c: Ctx) {
     if (TASK_RE.test(L)) return makeTask(c);
     if (BOARD_RE.test(L) && boardFor(c)) return boardStatus(c);
   }
+  // ads: a campaign is a Library folder, planned, launched, read and changed from a conversation (adsPlans.ts)
+  if (!c.client && !projectOfThread(c.run.thread) && await adsPlan({ thread: c.run.thread, text: c.text, lower: L, talk: c.talk, place: c.place, refs: c.refs }, adsKit(c))) return;
   if (/\b(organi[sz]e|tidy|sort out|clean up|structure)\b/.test(L) && /\b(library|folders?|uploads?|uploaded|assets?|files?|footage|everything|this|here|there)\b/.test(L)) return organize(c);
   // a place the organization connected, named in the line: read there, and act on what it says
   if (FEED_RE.test(L)) return feedbackFrom(c);
@@ -542,6 +547,16 @@ async function route(c: Ctx) {
   if (c.comments) return /\b(fix|address|apply|do|cut|change|make)\b/.test(L) ? nextVersion(c) : summary(c);
   return help(c);
 }
+
+/** what the plans for ads are given to work with: the same steps, words and parts every plan here uses */
+const adsKit = (c: Ctx): AdsKit => ({
+  say: (text) => say(c.run, text),
+  step: (kind, running, done, o) => step(c.run, kind, running, done, o),
+  show: (part) => { show(c.run, part); },
+  finish: (extra) => finish(c.run, extra),
+  wait: (ms) => wait(c.run, ms * c.run.speed),
+  alive: () => ensureAlive(c.run),
+});
 
 /** AVA writes on the project's page */
 async function writeBrief(c: Ctx) {
@@ -622,7 +637,7 @@ async function help(c: Ctx) {
     return answer(c, `I can summarise the comments, explain what changed between versions and draft a comment for the studio${c.here ? '' : ', on any project you name'}. The studio makes the changes.`, { suggestions: clientSuggestions(c) });
   }
   if (c.talk) {
-    return answer(c, 'That one is beyond what I can do in this prototype. Here I can look at the ad account, tell you how the team is doing, put a Library folder in order, tell you what needs you, and draft a brief when this turns into a video. It stays a conversation until you want a workspace for it.', { suggestions: starters(s, c.run.thread).slice(0, 3) });
+    return answer(c, 'That one is beyond what I can do in this prototype. Here I can run a folder of videos as a campaign on Meta and read how each one does, look at the ad account, tell you how the team is doing, put a Library folder in order, tell you what needs you, and draft a brief when this turns into a video.', { suggestions: starters(s, c.run.thread).slice(0, 3) });
   }
   if (c.here) {
     return answer(c, `I work inside ${c.here.title}. Ask me to summarise the comments, make the next version from them, generate shots onto the Canvas, write the brief, draft a reply, or send the cut for review.`, { suggestions: starters(s, c.run.thread).slice(0, 3) });
@@ -1250,6 +1265,8 @@ async function status(c: Ctx) {
     return answer(c, out.join('\n'), needs[0] ? { link: { label: `Open ${shortTitle(needs[0])}`, to: needsLink(s, needs[0], true) } } : {});
   }
 
+  // a campaign with a change waiting for a yes needs them as much as a project does
+  const ads = campaigns(s).flatMap((k) => { const p = k.auto ? undefined : propose(s, k).p; return p ? [{ k, p }] : []; });
   // their own tasks first, by day: the same list Home shows
   const mine = sel.needs(s).flatMap((n) => (n.kind === 'task' ? [n] : []));
   if (mine.length) {
@@ -1269,7 +1286,7 @@ async function status(c: Ctx) {
     if (waiting.length) out.push('', ...waitLines);
     if (needs.length) out.push('', `And ${num(needs.length)} ${plural(needs.length, 'needs', 'need')} you: ${list(needs.map((p) => link(p.title, routes.project(p.id))))}.`);
   } else {
-    out.push(needs.length ? `${Num(needs.length)} ${plural(needs.length, 'project needs', 'projects need')} you:` : mine.length ? 'No project is waiting on you beyond those.' : 'Nothing needs you right now.');
+    out.push(needs.length ? `${Num(needs.length)} ${plural(needs.length, 'project needs', 'projects need')} you:` : mine.length ? 'No project is waiting on you beyond those.' : ads.length ? 'No project needs you right now.' : 'Nothing needs you right now.');
     if (needs.length) {
       // the projects that need you are shown as themselves, each with what is newest on it; the rest is said after
       await say(c.run, out.join('\n'));
@@ -1282,6 +1299,7 @@ async function status(c: Ctx) {
     if (waiting.length) out.push('Waiting for review:', ...waitLines);
   }
   if (working.length) out.push(...(out.length ? [''] : []), ...working.map((p) => `${p.working!.by === 'claude' ? 'Claude' : sel.person(s, p.working!.by).short} is working on ${link(p.title, routes.project(p.id))}: ${p.working!.what.charAt(0).toLowerCase()}${p.working!.what.slice(1)}.`));
+  if (ads.length) out.push(...(out.length ? [''] : []), ...ads.map(({ k, p }) => `On Meta, ${link(folderOf(s, k)?.name ?? 'a campaign', k.talkId ? routes.talk(k.talkId) : routes.library(k.libraryId))} has a change waiting for your yes. ${p.text}`));
   const first = waitingFirst ? waiting[0] ?? needs[0] : needs[0];
   if (out.length) await say(c.run, out.join('\n'));
   finish(c.run, {
@@ -1540,7 +1558,15 @@ async function adAccount(c: Ctx) {
     { projectId: best.id, lead: 'Carrying the account', text: `ROAS ${fmtMetric('roas', f('roas') * 1.4)} after 12 days` },
     ...(tired ? [{ projectId: tired.id, lead: 'Tiring', text: 'CTR down 31% since Monday' }] : []),
   ] });
-  await answer(c, `${best ? `I would remix ${shortTitle(best)} into two new openers before the tired one drags the average down.\n\n` : ''}${SAMPLE}`, {
+  // what runs from the Library is part of the account: the campaign itself, with what there is to decide on it
+  const live = campaigns(s).filter((x) => x.status === 'live' && x.day > 0).at(-1);
+  if (live) {
+    const lib = folderOf(s, live);
+    await say(c.run, `${lib ? folderLink(lib) : 'One campaign'} is running from the Library.${propose(s, live).p ? ' There is a change to decide on it.' : ''}`);
+    freezeEarlier(c.run.thread, live.id, summaryOf(s, live));
+    show(c.run, { k: 'campaign', id: live.id });
+  }
+  await answer(c, `${best && !live ? `I would remix ${shortTitle(best)} into two new openers before the tired one drags the average down.\n\n` : ''}${SAMPLE}`, {
     suggestions: ['Add the ad account to my Home', best ? `Draft a brief to remix ${shortTitle(best)}` : 'How is the team doing this week?', 'How is the team doing this week?'].filter((x, i, a) => a.indexOf(x) === i),
   });
 }
@@ -1717,16 +1743,18 @@ export function promoteTalk(id: string): string | null {
 
 /** what a conversation offers before anything is said, by where it is asked */
 export function freeStarters(s: State, place?: Place): string[] {
+  // a folder of videos can run as ads, and one that does is asked about first
+  const ad = adStarter(s, place);
   if (place?.kind === 'library') {
     const lib = sel.libraryById(s, place.id);
     const waiting = lib ? planOrganize(s, lib.id)?.count ?? 0 : 0;
-    return [waiting ? 'Organize everything in this folder' : 'Is this folder in order?', isConnected(s, 'meta') ? 'How is the ad account doing this week?' : 'How is the team doing this week?', 'What needs me today?'];
+    return [...(ad ? [ad] : []), waiting ? 'Organize everything in this folder' : 'Is this folder in order?', isConnected(s, 'meta') ? 'How is the ad account doing this week?' : 'How is the team doing this week?', 'What needs me today?'];
   }
   if (place?.kind === 'board') {
     const other = teamOf(s.people).find((x) => x.id !== s.viewer.personId);
     return ['Where does this board stand?', 'Who has what on this board?', `Create a task for ${other?.short ?? 'me'} to cut a 15-second teaser by Friday`];
   }
-  return [...(isConnected(s, 'meta') ? ['How is the ad account doing this week?'] : []), 'How is the team doing this week?', 'What needs me today?', 'Organize what I just uploaded'];
+  return [...(ad ? [ad] : []), ...(isConnected(s, 'meta') ? ['How is the ad account doing this week?'] : []), 'How is the team doing this week?', 'What needs me today?', 'Organize what I just uploaded'];
 }
 
 /* ====================================================================================================

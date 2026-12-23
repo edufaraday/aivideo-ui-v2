@@ -25,6 +25,7 @@ import { belowAll, storedRects } from './layout';
 import { Library } from './Library';
 import { fileUnplaced, forgetLibrary, itemsOf } from './model';
 import { AddRenderDialog, Follows } from './AddRender';
+import { CampaignPill } from './ads';
 import { FolderCard, NameFolder } from './Front';
 import { Bars, bringFiles, FolderActions, ItemPanel, MakeSheet, NewMenu, openAsRender, SPACE, startMaking, ThingGrid, type Making } from './parts';
 import { deepItems, faceOf, foldersInside, groupsOf, pathOf, rememberScope, scopeOf, setFolderView, useFolderView, type FolderView } from './space';
@@ -275,6 +276,7 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
               <span className="sp" aria-hidden="true" />
               <span>{things(items.length)}{inside.length ? `, ${inside.length} ${inside.length === 1 ? 'folder' : 'folders'}` : ''}</span>
               {studio ? <Follows lib={lib} /> : null}
+              {studio ? <CampaignPill lib={lib} /> : null}
               {hits ? <><span className="sp" aria-hidden="true" /><span>{hits.size} match “{term}”</span></> : null}
             </div>
           </div>

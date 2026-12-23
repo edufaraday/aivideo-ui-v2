@@ -9,6 +9,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { actions, fmtAgo, sel } from '@/data/store';
 import type { ContextFile, IntegrationId, State } from '@/data/types';
 import { ADS, feed, INTEGRATIONS, integration, isAds, isConnected, isMessages, placesOf, sourceId, type Integration } from '@/data/integrations';
+import { CAPS, usd } from '@/data/ads';
+import { ads } from '@/data/adsActions';
 import type { Fact, FactOrigin } from '@/data/knowledge';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Avatar, Menu, Switch, type MenuItem } from '@/ui/parts';
@@ -266,6 +268,18 @@ export function IntegrationPane({ s, id, level, all, onList, onUse }: {
           <Switch checked={!mutedHere} onChange={(v) => actions.toggleContextOff(hereKey, `int:${id}`, !v)} label={`Read ${i.name} in ${levelName(s, level)}`} />
         </div>
       )}
+
+      {id === 'meta' ? (
+        // what AVA may do in the ad account besides reading it: asked for once, with the first launch
+        <div className="ip-here">
+          <span>{c.manage ? `AVA may launch and change ads, up to ${usd(c.manage.cap)} a day` : 'AVA only reads this account. The first launch asks for more.'}</span>
+          <Menu
+            align="end" width={230}
+            items={[...CAPS.map((cap): MenuItem => ({ label: `Up to ${usd(cap)} a day`, checked: c.manage?.cap === cap, onSelect: () => ads.allow(cap) })), 'sep', { label: 'Only read', checked: !c.manage, onSelect: () => ads.disallow() }]}
+            trigger={(props) => <button type="button" className="ip-to" {...props}><span>{c.manage ? 'Change' : 'Allow'}</span><Icon name={'chevronDown' as IconName} size={14} /></button>}
+          />
+        </div>
+      ) : null}
 
       <div className="ip-cols">
         <div className="ip-places" role="list" aria-label={`${i.place}s`}>
