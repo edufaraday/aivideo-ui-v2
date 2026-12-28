@@ -566,7 +566,31 @@ export async function memoryPlan(a: MemAsk, k: MemKit): Promise<boolean> {
   if (Q_SOURCES.test(L) || (mine && Q_FROM.test(L))) return sources(a, k, s);
   if (OPEN_RE.test(L)) { const { level } = where(a, k, s); await k.say(`Here is Memory${forWhere(s, level)}.`); k.finish({ link: { label: 'Open Memory', to: routes.context(idOf(level)) } }); return true; }
   if (onPage && ASKS_RE.test(L) && (whoIn(L, s) || areaIn(L)) && /^(?:what|which|who|how|show|list|tell|anything|do|does|is|are)\b|\?\s*$/.test(L)) return knows(a, k, s);
-  // on Memory's own page a plain statement is something to keep
-  if (onPage && !ASKS_RE.test(L) && L.split(' ').length >= 3) return teach(a, k, s, a.text);
+  // "find captions", "search for plus tax": look it up wherever it is asked about Memory
+  const look = /^(?:find|search(?: for)?|look (?:for|up))\s+(.{2,})$/i.exec(a.text.trim());
+  if (look && (onPage || ABOUT_ME.test(L))) return find(a, k, s, look[1]);
+  // on Memory's own page a plain statement is something to keep, and a word or two is something to look for
+  const words = L.split(/\s+/).filter(Boolean);
+  const states = /\b(?:is|are|was|were|be|must|should|always|never|no|not|don'?t|use|uses|keep|keeps|avoid|avoids|prefers?|needs?|wants?|runs?|ends?|starts?|opens?|stays?|goes|go)\b/.test(L);
+  if (onPage && !ASKS_RE.test(L) && (words.length >= 4 || (words.length === 3 && states))) return teach(a, k, s, a.text);
+  if (onPage && !ASKS_RE.test(L) && words.length >= 1 && words.length <= 3) return find(a, k, s, a.text);
   return false;
+}
+
+/** a word or two: every line that holds them, the strongest first, and the files named so */
+async function find(a: MemAsk, k: MemKit, s: State, text: string): Promise<boolean> {
+  const { level } = where(a, k, s);
+  const all = factsAt(s, level);
+  const q = text.trim().replace(/[.?!]+$/, '').replace(/^["“'‘]+|["”'’]+$/g, '').replace(/^(?:anything |something )?(?:about|on)\s+/i, '').trim();
+  if (q.length < 2) return false;
+  const found = narrow(s, all, { q });
+  const named = docsAt(s, level, all).filter((d) => d.name.toLowerCase().includes(q.toLowerCase()));
+  if (!found.length) {
+    if (named.length) { await k.say(`No line holds “${q}”, but ${named.length === 1 ? `a file is named so: ${named[0].name}` : `${NUMW[named.length] ?? named.length} files are named so`}.`); k.finish({ link: { label: 'Open Files', to: memTo(level, 'view=files') } }); return true; }
+    await k.say(`Nothing about “${q}” in Memory${forWhere(s, level)} yet. Tell me what to remember about it and I will keep it.`);
+    k.finish({});
+    return true;
+  }
+  await tell(a, k, s, level, `${cap(count(found.length, 'thing'))} about “${q}”${forWhere(s, level)}.${found.length > 5 ? ' These weigh most:' : ''}`, distinct(ranked(s, level, found), 5), { n: found.length, to: narrowTo(idOf(level), { q }) });
+  return true;
 }

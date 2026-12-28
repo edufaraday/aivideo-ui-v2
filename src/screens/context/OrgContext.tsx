@@ -1,14 +1,13 @@
 /* Memory as a page of its own: the organization's, reached from the account menu, a link or a word to AVA.
-   The same surface as a project's or a folder's, with the whole page to itself. Going into a folder or a project
-   from here stays here: the path grows and the way back is the name before it. */
-import { useEffect, useMemo, useState } from 'react';
+   The same list as a project's or a folder's window, with the whole page to itself. */
+import { useMemo } from 'react';
 import { sel, useAppState } from '@/data/store';
 import type { IntegrationId } from '@/data/types';
 import { INTEGRATIONS } from '@/data/integrations';
 import { AREAS, type AreaId } from '@/data/memory';
-import { navigate, routes, useLocation } from '@/app/router';
-import { Memory, type MemoryView } from './Memory';
-import { chain, sameLevel, type Level } from './model';
+import { navigate, useLocation } from '@/app/router';
+import { Memory, memoryHref, type MemoryView } from './Memory';
+import type { Level } from './model';
 
 export function OrgContext() {
   const s = useAppState();
@@ -23,25 +22,29 @@ export function OrgContext() {
     const area = query.get('area');
     const a = AREAS.some((x) => x.id === area) ? (area as AreaId) : undefined;
     const days = Number(query.get('days'));
+    const q = query.get('q') ?? undefined;
+    const who = query.get('who') ?? undefined;
+    const origin = query.get('from') ?? undefined;
+    const doc = query.get('doc') ?? undefined;
+    const written = !!query.get('written');
+    const narrowed = !!(a || q || who || origin || doc || days > 0);
     let start: MemoryView | undefined;
     if (id) start = { k: 'integrations', int: id };
     else if (view === 'sources' || view === 'integrations') start = { k: 'integrations' };
-    else if (view === 'files' || view === 'rules' || view === 'work' || view === 'references' || view === 'history') start = { k: view };
-    else if (view === 'list' || view === 'knowledge' || a || query.get('q') || query.get('from') || query.get('who') || query.get('written') || days) {
-      start = { k: 'list', area: a, q: query.get('q') ?? undefined, from: query.get('from') ?? undefined, who: query.get('who') ?? undefined, days: days > 0 ? days : undefined, doc: query.get('doc') ?? undefined, written: query.get('written') === 'true' || undefined };
-    }
+    else if (view === 'rules' || view === 'files' || view === 'references' || view === 'history') start = { k: view };
+    else if (written && !narrowed) start = { k: 'rules' };
+    else if (narrowed) start = { k: 'list', area: a, q, from: origin, who, days: days > 0 ? days : undefined, doc, written: written || undefined };
+    else if (view === 'knowledge' || view === 'work' || view === 'list') start = { k: 'knowledge' };
     return { lvl, start };
   }, [href]); // eslint-disable-line react-hooks/exhaustive-deps
-  /* the level is part of the address, so Back returns to the level before; `home` is the deepest one visited,
-     which keeps the whole path on screen on the way back up */
+  /* the level and what is open are both part of the address, so Back in the browser is a way back too. Another
+     level keeps the page that was open (a folder's rules after the organization's rules). */
   const level = from.lvl;
-  const [home, setHome] = useState<Level>(from.lvl);
-  useEffect(() => { if (!chain(s, home).some((x) => sameLevel(x, level))) setHome(level); }, [href]); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (l: Level) => navigate(routes.context(l.kind === 'org' ? undefined : l.id));
-  const shown = chain(s, home).some((x) => sameLevel(x, level)) ? home : level;
+  const idOf = (l: Level) => (l.kind === 'org' ? undefined : l.id);
+  const kept: MemoryView = from.start && from.start.k !== 'list' && !(from.start.k === 'integrations' && from.start.int) ? from.start : { k: 'front' };
   return (
     <main className="mem-page" aria-label="Memory">
-      <Memory key={href} page home={shown} level={level} onLevel={go} start={from.start} />
+      <Memory page home={level} level={level} onLevel={(l) => navigate(memoryHref(idOf(l), kept))} onView={(v) => navigate(memoryHref(idOf(level), v))} start={from.start} />
     </main>
   );
 }

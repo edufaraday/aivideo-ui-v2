@@ -357,6 +357,8 @@
 .av-modes { flex: none; position: relative; display: inline-flex; gap: 0; height: 30px; margin: 0; padding: 2px; border-radius: var(--r-pill); background: rgb(255 255 255 / .05); }
 .av-comp > .av-modes { margin: 0 1px 1px 0; transition: margin var(--t-fast) var(--ease); }
 .av-comp.has > .av-modes { margin-right: 0; }
+/* on a phone the row is 40px high: the switch stands in its middle, as far from the right edge as from the top and the foot */
+@media (max-width: 760px) { .av-comp > .av-modes { margin: 0 5px 5px 0; } .av-comp.has > .av-modes { margin-right: 0; } }
 .av-modes > button { position: relative; z-index: 1; display: grid; place-items: center; width: 28px; height: 26px; padding: 0; border: 0; border-radius: var(--r-pill); background: none; color: var(--faint); cursor: pointer; transition: color var(--t-fast) var(--ease); }
 .av-modes > button:hover, .av-modes > button:focus-visible { color: var(--ink); outline: none; }
 .av-modes > button[aria-pressed="true"] { color: var(--ink); cursor: default; }

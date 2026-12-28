@@ -175,7 +175,8 @@ function derived(s: State): Fact[] {
       const roll = r();
       if (seen.has(`${k}|${text}`)) continue;
       seen.add(`${k}|${text}`);
-      const src: FactSource = { who: person?.id, quote: `${SAID[Math.floor(r() * SAID.length)]}${lower(text)}` };
+      // a line that opens with a person's name keeps its capital inside the quote
+      const src: FactSource = { who: person?.id, quote: `${SAID[Math.floor(r() * SAID.length)]}${person?.short && text.startsWith(person.short) ? text : lower(text)}` };
       if (origin === 'comments') { const nt = real.notes[i % Math.max(1, real.notes.length)]; if (nt) { src.noteId = nt.id; src.versionId = nt.versionId || real.versions[0]; src.t = nt.t; } else src.versionId = real.versions[i % Math.max(1, real.versions.length)]; }
       else if (origin === 'renders') src.versionId = real.versions[i % Math.max(1, real.versions.length)];
       else if (origin === 'talks') src.chatKey = real.chat;
