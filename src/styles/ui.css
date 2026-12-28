@@ -288,6 +288,11 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 
+/* The name of a place and the one button that adds to it: the same type, size and spot on every top page
+   (Storage, Projects, Tasks, Memory), in the first row, centred on the line every first row shares. */
+.place-title { margin: 0; min-width: 0; font: 600 22px/1.2 var(--font-ui); letter-spacing: -.02em; color: var(--ink); white-space: nowrap; }
+.btn.place-new { flex: none; min-height: 40px; padding: 0 16px 0 13px; border-radius: var(--r-pill); }
+
 /* toasts sit over the work, not over the Playground console */
 body:has(.pg-con) .toasts { bottom: 150px; }
 

@@ -151,9 +151,9 @@ export function RenderMark({ item }: { item: LibraryItem }) {
 /** the dashed square that starts a new thing, first in a grid */
 export function NewTile({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" className="lf-newtile" onClick={onClick}>
-      <span className="lf-newtile-sq"><Icon name="plus" size={22} /></span>
-      <span className="lf-newtile-l">{label}</span>
+    <button type="button" className="place-newtile" onClick={onClick}>
+      <span className="place-newtile-sq"><Icon name="plus" size={22} /></span>
+      <span className="place-newtile-l">{label}</span>
     </button>
   );
 }
@@ -325,7 +325,7 @@ export function AddMenu({ onFolder, onFiles, onRender, onSection, onKind }: {
           { label: 'Section', icon: 'divider', onSelect: onSection },
           ...(onKind ? ['sep' as const, { header: 'Make' }, kind('character'), kind('style'), kind('voice'), kind('product'), { label: 'Brand item', icon: KIND_LABEL.brand.icon, onSelect: () => onKind('brand') }, kind('skill')] : []),
         ]}
-        trigger={(t) => <button type="button" className="btn ink sm lf-new" {...t}><Icon name="plus" size={15} />New</button>}
+        trigger={(t) => <button type="button" className="btn ink sm place-new" {...t}><Icon name="plus" size={15} />New</button>}
       />
       <input ref={input} type="file" multiple hidden accept="image/*,video/*,audio/*" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) onFiles(f); }} />
     </>
@@ -354,7 +354,7 @@ export function NewMenu({ onKind, onFolder, onFiles, label = 'New', quiet }: {
           ...(onFolder ? [{ label: 'Folder', icon: 'folder', onSelect: onFolder }] : []),
           ...(onFiles ? [{ label: 'Upload files', icon: 'upload', onSelect: () => input.current?.click() }] : []),
         ]}
-        trigger={(t) => <button type="button" className={quiet ? 'btn sm lf-new' : 'btn ink sm lf-new'} {...t}><Icon name="plus" size={15} />{label}</button>}
+        trigger={(t) => <button type="button" className={quiet ? 'btn sm place-new' : 'btn ink sm place-new'} {...t}><Icon name="plus" size={15} />{label}</button>}
       />
       <input ref={input} type="file" multiple hidden accept="image/*,video/*,audio/*" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) onFiles?.(f); }} />
     </>

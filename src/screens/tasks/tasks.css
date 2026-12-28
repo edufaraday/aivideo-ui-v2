@@ -1,12 +1,11 @@
 /* Tasks (prefix bd-). A board is quiet: columns with no boxes around them, cards that are small pictures of the
    projects they are, and one line that shows where a dragged card will land. */
 .bd-page { display: flex; flex-direction: column; }
-.bd-in { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 var(--gut) 96px; display: grid; gap: 44px; align-content: start; }
+.bd-in { width: 100%; max-width: 1480px; margin: 0 auto; padding: 0 var(--gut) 96px; display: grid; gap: 40px; align-content: start; }
 .bd-top { flex: none; display: flex; align-items: center; gap: 10px; min-height: var(--topbar-h); min-width: 0; }
 @media (max-width: 760px) { .bd-in > .bd-top { padding-top: 36px; min-height: 0; } }
 .bd-board > .bd-top { padding: 0 var(--gut); }
-.bd-title { margin: 0; min-width: 0; color: var(--ink); font: 400 40px/1.1 var(--font-display); letter-spacing: -.02em; }
-.bd-title.bd-title-b { font: 600 15px/1.3 var(--font-ui); letter-spacing: -.01em; }
+.bd-title { margin: 0; min-width: 0; color: var(--ink); font: 600 15px/1.3 var(--font-ui); letter-spacing: -.01em; }
 .bd-title-in { flex: 0 1 320px; min-width: 120px; height: 32px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--surface-2); color: var(--ink); font: 600 15px/1 var(--font-ui); letter-spacing: -.01em; outline: 2px solid var(--pink); outline-offset: -2px; }
 .bd-crumb { color: var(--mute); font: 500 14px/1 var(--font-ui); text-decoration: none; transition: color var(--t-fast) var(--ease); }
 .bd-crumb:hover { color: var(--ink); }
@@ -154,7 +153,6 @@
 @media (max-width: 760px) {
   .bd-in { padding: 0 var(--gut) 40px; gap: 32px; }
   .bd-in > .bd-top { padding-top: 12px; }
-  .bd-title { font-size: 32px; }
   .bd-board > .bd-top { padding: 0 var(--gut); min-height: 48px; }
   .bd-in > .bd-sec[aria-label="Yours"] { order: 1; }
   .bd-in > .bd-sec[aria-label="Boards"] { order: 2; }

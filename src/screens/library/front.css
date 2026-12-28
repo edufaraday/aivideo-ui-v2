@@ -9,7 +9,6 @@
 
 /* ---------- the top: the title, whose it is, the field, New. Its row is centred on the line of every first row ---------- */
 .lf-head { display: flex; align-items: center; gap: 14px; min-width: 0; height: 40px; }
-.lf-title { margin: 0; font: 600 22px/1.2 var(--font-ui); letter-spacing: -.02em; color: var(--ink); white-space: nowrap; }
 .lf-back { margin: 0 -6px 0 -10px; }
 .lf-spaces { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: var(--r-pill); background: var(--surface); }
 .lf-spaces button {
@@ -36,7 +35,6 @@
 .lf-search:focus-within kbd { display: none; }
 .lf-search-x { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-3); color: var(--mute); cursor: pointer; }
 .lf-search-x:hover { color: var(--ink); }
-.lf-new { flex: none; min-height: 40px; padding: 0 16px 0 13px; border-radius: var(--r-pill); }
 
 /* whose it is, in a sentence; in the team's space, the people who made what is here */
 .lf-sub { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; min-height: 32px; margin-top: -22px; }
@@ -127,12 +125,12 @@
 }
 .lf-making { position: absolute; z-index: 3; left: 0; right: 0; top: 0; aspect-ratio: 1; display: grid; place-items: center; font-size: 12.5px; color: var(--ava, var(--ink-2)); pointer-events: none; }
 @keyframes lf-shimmer { to { background-position: -220% 0; } }
-.lf-newtile { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; background: none; color: var(--mute); font: inherit; text-align: left; cursor: pointer; }
-.lf-newtile-sq { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: var(--r-media); background: rgb(255 255 255 / .035); transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
-.lf-newtile-l { padding: 9px 2px 0; font-size: 14px; font-weight: 500; line-height: 1.3; }
-.lf-newtile:hover { color: var(--ink); }
-.lf-newtile:hover .lf-newtile-sq { background: rgb(255 255 255 / .07); }
-.lf-newtile:focus-visible .lf-newtile-sq { outline: 2px solid var(--pink); outline-offset: 2px; }
+.place-newtile { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; background: none; color: var(--mute); font: inherit; text-align: left; cursor: pointer; }
+.place-newtile-sq { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: var(--r-media); background: rgb(255 255 255 / .035); transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.place-newtile-l { padding: 9px 2px 0; font-size: 14px; font-weight: 500; line-height: 1.3; }
+.place-newtile:hover { color: var(--ink); }
+.place-newtile:hover .place-newtile-sq { background: rgb(255 255 255 / .07); }
+.place-newtile:focus-visible .place-newtile-sq { outline: 2px solid var(--pink); outline-offset: 2px; }
 
 /* ---------- the panel a thing opens in, the sheet a thing is made in ---------- */
 .lf-insp { z-index: 30; }
@@ -176,7 +174,6 @@
 .lf-views button:focus-visible { outline: 2px solid var(--pink); outline-offset: 1px; }
 .lf-top .lb-search { flex: 0 100 280px; width: auto; min-width: 150px; box-shadow: none; border-color: transparent; background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .lf-top > .spacer { flex: 1 1 0; min-width: 0; }
-.lf-top .lf-new { flex: none; }
 /* When the bar has less room (a thing open beside it, a tablet), the folder's name keeps its place: first the
    three views drop their words, then the search folds to its sign and opens over the bar when it is used. */
 @container lf (max-width: 880px) {
@@ -195,7 +192,8 @@
 
 .lf-folder-in { display: grid; gap: 36px; align-content: start; max-width: 1480px; margin: 0 auto; padding: 8px var(--gut) 120px; min-width: 0; }
 .lf-fhead { display: grid; gap: 8px; min-width: 0; }
-.lf-fhead h1 { margin: 0; font: 600 28px/1.15 var(--font-ui); letter-spacing: -.025em; color: var(--ink); }
+/* a long name keeps to two lines; the whole of it is in the path above and in its tooltip */
+.lf-fhead h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; max-width: 40ch; font: 600 28px/1.15 var(--font-ui); letter-spacing: -.025em; color: var(--ink); overflow-wrap: anywhere; }
 .lf-fhead p { margin: 0; max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--mute); }
 .lf-fmeta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--mute); }
 .lf-fmeta .avs { gap: 2px; }
@@ -206,7 +204,10 @@
 .lf-group-h .n { font-size: 13px; font-weight: 400; color: var(--faint); font-variant-numeric: tabular-nums; }
 .lf-group-h .ib { opacity: 0; transition: opacity var(--t-fast) var(--ease); }
 .lf-group:hover .lf-group-h .ib, .lf-group-h .ib:focus-visible, .lf-group-h .ib[aria-expanded="true"] { opacity: 1; }
-.lf-group-h .lb-sh-tin { font: inherit; }
+.lf-group-h .lb-sh-tin {
+  flex: 1 1 auto; min-width: 0; max-width: 440px; height: 32px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: 10px;
+  background: var(--surface-2); color: var(--ink); outline: none; box-shadow: 0 0 0 2px var(--ink-2); font: inherit; cursor: text;
+}
 .lf-group-empty { margin: 0; padding: 18px 16px; border-radius: var(--r-media); background: rgb(255 255 255 / .035); font-size: 13.5px; color: var(--mute); }
 .lf-addgroup { justify-self: start; }
 
@@ -288,8 +289,8 @@
 .lf-act:hover .ic { color: var(--ink); }
 .lf-act:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
 .lf-acts > .spacer { flex: 1 1 0; min-width: 8px; }
-.lf-acts .lf-new { min-height: 36px; background: none; color: var(--mute); padding: 0 12px 0 10px; }
-.lf-acts .lf-new:hover { background: var(--surface); color: var(--ink); }
+.lf-acts .place-new { min-height: 36px; background: none; color: var(--mute); padding: 0 12px 0 10px; }
+.lf-acts .place-new:hover { background: var(--surface); color: var(--ink); }
 .lf-in > .lf-acts { margin: -12px 0 -8px; }
 .lf-folder-in > .lf-acts { margin: -14px 0 -6px; }
 
@@ -416,6 +417,6 @@
 /* with less room the title keeps its place: the search gives way first, then the way back shortens to the folder above */
 .lf-head .lf-search { flex-shrink: 4; }
 @container lf (max-width: 900px) { .lf-path > a.lf-path-top:not(:last-of-type) { display: none; } .lf-path > a:nth-of-type(2) { margin-left: -6px; } }
-@container lf (max-width: 640px) { .lf-head .lf-new { padding: 0 12px; font-size: 0; gap: 0; } .lf-head .lf-new .ic { margin: 0; } }
+@container lf (max-width: 640px) { .lf-head .place-new { padding: 0 12px; font-size: 0; gap: 0; } .lf-head .place-new .ic { margin: 0; } }
 /* Library, the folder Storage comes with: a folder like the others, a shade lighter, with a pin where theirs say whose they are */
 

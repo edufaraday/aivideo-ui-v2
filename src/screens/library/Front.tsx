@@ -172,7 +172,7 @@ export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: bool
           <Link to={`${routes.library()}?in=${scope}`} className="lf-path-top">Storage</Link>
           {kind ? <><Link to={`/library/shelf?in=${scope}`}>Library</Link><i aria-hidden="true">/</i><h1>{kindName}</h1></> : <h1>Library</h1>}
         </nav>
-      ) : <h1 className="lf-title">Storage</h1>}
+      ) : <h1 className="place-title">Storage</h1>}
       {studio ? <div className="lf-spaces" role="group" aria-label="Whose">
         {(['mine', 'team'] as Scope[]).map((v) => <button key={v} type="button" aria-pressed={scope === v} onClick={() => setScope(v)} title={SPACE[v].who}>{SPACE[v].name}</button>)}
       </div> : null}
@@ -189,8 +189,8 @@ export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: bool
       </label>
       {/* one button adds what this place takes. On a kind's own page it says what it makes, and makes it */}
       {!studio ? null
-        : kind === 'file' ? <><button type="button" className="btn ink sm lf-new" onClick={() => pick.current?.click()}><Icon name="upload" size={15} />Upload</button><input ref={pick} type="file" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) upload(f); }} /></>
-        : kind ? <button type="button" className="btn ink sm lf-new" onClick={() => make(kind)}><Icon name="plus" size={15} />New {oneWord(kind)}</button>
+        : kind === 'file' ? <><button type="button" className="btn ink sm place-new" onClick={() => pick.current?.click()}><Icon name="upload" size={15} />Upload</button><input ref={pick} type="file" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) upload(f); }} /></>
+        : kind ? <button type="button" className="btn ink sm place-new" onClick={() => make(kind)}><Icon name="plus" size={15} />New {oneWord(kind)}</button>
         : shelf ? <NewMenu onKind={make} />
         : <AddMenu onFolder={() => setNaming({})} onFiles={(f) => upload(f)} onRender={() => setAdding(true)} onSection={newSection} />}
     </header>
@@ -462,8 +462,8 @@ export function NameFolder({ open, scope, inside, onClose, onCreate }: { open: b
   useEffect(() => { if (open) { setName(''); const t = window.setTimeout(() => ref.current?.focus(), 30); return () => window.clearTimeout(t); } }, [open]);
   const submit = (e: FormEvent) => { e.preventDefault(); if (name.trim()) onCreate(name.trim()); };
   return (
-    <Dialog open={open} onClose={onClose} title="New folder" width={420} footer={<button type="submit" form="lf-newfolder" className="btn ink" disabled={!name.trim()}>Create</button>}>
-      <form id="lf-newfolder" className="lf-nf" onSubmit={submit}>
+    <Dialog open={open} onClose={onClose} title="New folder" width={420} footer={<button type="submit" form="place-newfolder" className="btn ink" disabled={!name.trim()}>Create</button>}>
+      <form id="place-newfolder" className="lf-nf" onSubmit={submit}>
         <input ref={ref} className="input" value={name} maxLength={60} autoComplete="off" placeholder="Name" aria-label="Folder name" onChange={(e) => setName(e.target.value)} />
         <p><Icon name={SPACE[scope].icon} size={14} />{scope === 'team' ? 'Team' : 'Personal'}{inside ? ` · ${inside}` : ''}</p>
       </form>

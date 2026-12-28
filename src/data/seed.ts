@@ -6,7 +6,10 @@ import { longTalk } from './seedTalk';
 const M = '/media';
 /** The shape of the saved demo. The seed and the store read the same number, so a saved demo is either
     current or replaced by a fresh one; bump it when the seed changes in a way saved demos should pick up. */
-export const STATE_VERSION = 22;
+export const STATE_VERSION = 23;
+
+/** which section of the Projects page a project sits under */
+const PROJECT_SECTION: Record<string, string> = { prj_spring_teaser: 'psc_gl_spring', prj_spring_parent: 'psc_gl_spring', prj_spring_goal: 'psc_gl_spring' };
 
 export const media = {
   video: (n: string) => `${M}/video/${n}.mp4`,
@@ -972,7 +975,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     timelineOpen: false,
     people, workspaces, versions, notes, library, directions, activity, sessions,
     // whose each project is: the person who started it
-    projects: projects.map((p) => ({ ...p, ...(OWNER[p.id] ? { by: OWNER[p.id] } : null), ...(folderSeed.assign[p.id] ? { folderId: folderSeed.assign[p.id] } : null), ...(TASK[p.id] ? { task: TASK[p.id] } : null) })),
+    projects: projects.map((p) => ({ ...p, ...(OWNER[p.id] ? { by: OWNER[p.id] } : null), ...(folderSeed.assign[p.id] ? { folderId: folderSeed.assign[p.id] } : null), ...(PROJECT_SECTION[p.id] ? { sectionId: PROJECT_SECTION[p.id] } : null), ...(TASK[p.id] ? { task: TASK[p.id] } : null) })),
     folders: folderSeed.folders,
     // every person has their own pins, also inside a folder the team shares
     pins: { eduardo: ['prj_money_lesson', 'c_money_cmp', 'prj_hub_ugc'], sofia: ['prj_spend', 'prj_safekids'], marco: ['prj_spend'], ana: ['prj_holiday'] },
@@ -987,7 +990,11 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     libraries,
     docs,
     comps: {},
-    spaceSections: { 'greenlight:team': [{ id: 'ssc_gl_brand', title: 'Brand' }, { id: 'ssc_gl_work', title: 'Productions' }] },
+    // sections: Storage's and, under a key of their own, the Projects page's
+    spaceSections: {
+      'greenlight:team': [{ id: 'ssc_gl_brand', title: 'Brand' }, { id: 'ssc_gl_work', title: 'Productions' }],
+      'greenlight:projects': [{ id: 'psc_gl_spring', title: 'Spring savings' }],
+    },
     context: {
       /* the organization: what holds for everything made here. Its documents are read once and kept as lines. */
       'org:greenlight': {

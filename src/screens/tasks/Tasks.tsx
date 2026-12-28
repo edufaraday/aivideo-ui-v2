@@ -39,9 +39,9 @@ export function TasksHome() {
     <div className="page bd-page">
       <div className="bd-in">
         <header className="bd-top">
-          <h1 className="bd-title">Tasks</h1>
+          <h1 className="place-title">Tasks</h1>
           <span className="spacer" />
-          <button type="button" className="btn sm" onClick={() => setNaming(true)}><Icon name="plus" />New board</button>
+          <button type="button" className="btn ink sm place-new" onClick={() => setNaming(true)}><Icon name="plus" size={15} />New board</button>
         </header>
 
         <section className="bd-sec" aria-label="Boards">
