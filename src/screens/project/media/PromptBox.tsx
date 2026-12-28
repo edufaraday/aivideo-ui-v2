@@ -57,7 +57,7 @@ type Sheet = SlotId | 'settings' | null;
 const typeOf = (r: PromptRef): RefType => r.type ?? 'image';
 const TYPE_WORD: Record<RefType, [string, string]> = { image: ['picture', 'pictures'], video: ['clip', 'clips'], audio: ['sound', 'sounds'] };
 
-export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, folders, folderOf }: {
+export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, folders, folderOf, tail, quietSend }: {
   project: Project;
   /** where new takes are filed */
   folder: string;
@@ -67,6 +67,10 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
   assets: DrawerAsset[];
   folders: string[];
   folderOf: (a: DrawerAsset) => string | undefined;
+  /** something of the host's at the end of the bottom row, just before the arrow (AVA's field: the mode switch) */
+  tail?: ReactNode;
+  /** the arrow is there only when there is something to send, as in a chat field */
+  quietSend?: boolean;
 }) {
   const s = useAppState();
   const [init] = useState(loadSaved);
@@ -494,6 +498,8 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
         <span className="md-cr" title={`About ${credits} credits for ${count} ${noun}`} aria-label={`About ${credits} credits`}>
           <CreditsIcon /><span className="mono">{credits}</span>
         </span>
+        {tail}
+        {quietSend && !canGo ? null : (
         <button
           type="submit"
           className={`ib md-send${canGo ? ' pri' : ''}`}
@@ -503,6 +509,7 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
         >
           <Icon name="arrowUp" size={17} />
         </button>
+        )}
       </div>
       <span className="vh" aria-live="polite">{live}</span>
     </form>

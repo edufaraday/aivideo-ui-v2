@@ -1,22 +1,11 @@
-/* The start of a chat (prefix ns-), drawn by Start.tsx where the conversation will be.
+/* The start of a chat (prefix ns-), drawn by Start.tsx where the conversation will be. The field is at the foot of
+   the page, as in every conversation, and the start rests on it.
 
    It is built upward from the field, as a conversation is: the field, over it the row of words that chooses an
    area, over that the starting points of the chosen one. The words and the field never move; the starting points
    stack above them, one row or two. Its sides line up with the field. No outlines: a starting point is a quiet
    surface that lifts under the pointer. */
 .ns { container: start / inline-size; flex: 1; display: grid; align-content: end; gap: 12px; width: 100%; max-width: 760px; margin: 0 auto; padding: 20px 14px 10px; }
-
-/* On a computer the field closes the block: the words, the starting points and the field are one thing in the
-   middle of the page. With the first line the conversation takes the page and the field goes to the foot (Chat.tsx
-   carries it there). A window too short for all of it lets the starting points scroll above the field. */
-@media (min-width: 761px) {
-  .talk-body .chat[data-start] { justify-content: center; padding-bottom: 5vh; }
-  .talk-body .chat[data-start] .av-body { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; }
-  .talk-body .chat[data-start] .av-scroll { position: static; flex: 0 1 auto; min-height: 0; }
-  .talk-body .chat[data-start] .av-content { min-height: 0; }
-  .talk-body .chat[data-start] .ns { flex: none; padding-top: 4px; padding-bottom: 6px; }
-  .talk-body .chat[data-start] .av-foot { padding-bottom: 4px; }
-}
 
 /* the areas: words, as everywhere else in the product. The last one (what was said before) keeps to the far side. */
 .ns-sets { display: flex; align-items: center; gap: 22px; min-width: 0; padding: 2px 6px 0; overflow-x: auto; scrollbar-width: none; animation: ns-in 420ms var(--ease-out) backwards; }
@@ -91,7 +80,6 @@
   .ns-tok .avs .av:nth-child(n + 3) { display: none; }
 }
 @media (max-width: 760px) {
-  /* on a phone the field keeps to the foot, and the start rests on it */
   .ns { padding: 10px 14px 6px; }
   .ns-grid { min-height: 0; }
 }

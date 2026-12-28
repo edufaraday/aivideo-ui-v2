@@ -22,8 +22,6 @@ import { useLocal } from '@/screens/project/media/local';
 import './ava.css';
 
 const reduced = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
-/** where the field stood on a start (from the top of the window), and when that start was left (0 while it shows) */
-let stood: { top: number; left: number } | null = null;
 
 /** The people a message can be for: everyone on the project but you (Claude works through its own door). */
 export function chatPeople(s: State, projectId?: string): Person[] {
@@ -138,10 +136,8 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
     return () => ro.disconnect();
   }, [setFresh]);
 
-  /* Nothing said yet, on a page with a start of its own: the field closes that start, in the middle of the page.
-     With the first line the conversation takes the page and the field goes to the foot. It is carried there, not
-     cut: where it stood is kept while the start shows, and it travels from there to where it stands next. The
-     conversation's page is a new one (it has its own address), so where the field stood is kept outside it. */
+  /* Nothing said yet, on a page with a start of its own: the field is at the foot, where it is in every conversation,
+     and the start rests on it. With the first line the conversation takes the place of the start; the field stays. */
   const starting = !!start && !msgs.length;
 
   /* One field, two modes. Chat: say it and AVA works out the rest. Console: the same field opens into the generation
@@ -188,18 +184,6 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
     actions.avaPush(id, { role: 'ava', text: '', parts: [{ k: 'console', kind: gk, model: g?.model ?? '', settings: [gk === 'image' ? 'Image' : gk === 'video' ? 'Video' : 'Voice', gk === 'image' || gk === 'video' ? g?.aspect ?? '' : '', ids.length > 1 ? `${ids.length} takes` : ''].filter(Boolean) }, { k: 'frames', gens: ids }] });
   }, [thread, free, talkId, place, onTalk]);
 
-  useLayoutEffect(() => {
-    const el = foot.current;
-    if (!el || !start) return;
-    const top = el.getBoundingClientRect().top;
-    if (starting) { stood = { top, left: 0 }; return; }
-    const from = stood;
-    stood = null;
-    if (!from || (from.left && performance.now() - from.left > 600) || Math.abs(from.top - top) < 12 || reduced()) return;
-    el.animate([{ transform: `translateY(${from.top - top}px)` }, { transform: 'translateY(0)' }], { duration: 460, easing: 'cubic-bezier(.16, 1, .3, 1)' });
-  });
-  // the start was left: only a conversation that follows at once carries the field from it
-  useLayoutEffect(() => () => { if (stood && !stood.left) stood.left = performance.now(); }, []);
 
   const last = msgs[msgs.length - 1];
   const sig = `${thread}|${msgs.length}|${last?.id ?? ''}|${last?.text.length ?? 0}|${last?.steps?.length ?? 0}|${last?.link ? 1 : 0}`;
@@ -271,8 +255,7 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
       <footer className="av-foot" ref={foot}>
         {mode === 'console' && studio ? (
           <div className="av-con" data-kind="console">
-            <Console project={scope.current} real={!!project} apiRef={con} onSubmitted={made} />
-            <ModeSwitch mode="console" onChange={toChat} />
+            <Console project={scope.current} real={!!project} apiRef={con} onSubmitted={made} tail={<ModeSwitch mode="console" onChange={toChat} />} />
           </div>
         ) : (
         <Composer
@@ -310,9 +293,9 @@ function Empty({ thread, people, onSend }: { thread: string; people: Person[]; w
 }
 
 /** the console inside AVA: in a project it reaches the project's own media for its references */
-function Console({ project, real, apiRef, onSubmitted }: { project: Project; real: boolean; apiRef: RRef<PromptApi>; onSubmitted: (ids: string[], gk: GenKind) => void }) {
+function Console({ project, real, apiRef, onSubmitted, tail }: { project: Project; real: boolean; apiRef: RRef<PromptApi>; onSubmitted: (ids: string[], gk: GenKind) => void; tail: ReactNode }) {
   const stored = useProjectAssets(project);
   const local = useLocal(project.id);
   const assets = useMemo(() => (real ? [...local.uploads.map(uploadAsset), ...stored] : []), [real, local.uploads, stored]);
-  return <PromptBox project={project} folder="From AVA" apiRef={apiRef} onSubmitted={onSubmitted} assets={assets} folders={[]} folderOf={() => undefined} />;
+  return <PromptBox project={project} folder="From AVA" apiRef={apiRef} onSubmitted={onSubmitted} assets={assets} folders={[]} folderOf={() => undefined} tail={tail} quietSend />;
 }

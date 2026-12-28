@@ -255,8 +255,12 @@
 .av-ta::placeholder { color: var(--faint); }
 .av-ta:focus-visible { outline: none; }
 .av-comp .av-send, .av-comp .av-stop { flex: none; width: 32px; height: 32px; }
-.av-comp .av-send { opacity: 0; transform: scale(.7); pointer-events: none; transition: opacity var(--t-fast) var(--ease), transform var(--t-med) var(--spring); }
-.av-comp.has .av-send { opacity: 1; transform: none; pointer-events: auto; }
+/* the arrow takes no room until there is something to send: what stands before it keeps the field's edge */
+.av-comp .av-send {
+  width: 0; margin-left: -6px; overflow: hidden; opacity: 0; transform: scale(.7); pointer-events: none;
+  transition: opacity var(--t-fast) var(--ease), transform var(--t-med) var(--spring), width var(--t-fast) var(--ease), margin-left var(--t-fast) var(--ease);
+}
+.av-comp.has .av-send { width: 32px; margin-left: 0; opacity: 1; transform: none; pointer-events: auto; }
 .av-comp .av-send .ic { width: 17px; height: 17px; stroke-width: 2; }
 .av-comp .av-stop { background: var(--ink); color: var(--bg); }
 .av-comp .av-stop:hover { background: var(--ink-2); color: var(--bg); }
@@ -294,6 +298,7 @@
   .av-grab { display: block; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--line-2); }
   .av-head .ib { width: 40px; height: 40px; }
   .av-comp .av-send, .av-comp .av-stop { width: 40px; height: 40px; }
+  .av-comp:not(.has) .av-send { width: 0; }
   .av-thread { padding-inline: 16px; }
   .chat-empty { padding: 20px 18px 14px; }
   .av-foot { padding: 4px 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
@@ -345,7 +350,13 @@
 .av-opt small.tc { flex: none; max-width: none; }
 
 /* ---------- one field, two modes: the chat field opens into the generation console and closes back ---------- */
-.av-modes { flex: none; position: relative; display: inline-flex; gap: 0; height: 30px; margin: 0 4px 0 0; padding: 2px; border-radius: var(--r-pill); background: rgb(255 255 255 / .05); }
+/* Where the switch stands: last on the field's bottom row, in both modes, with the arrow that sends to its right
+   once there is something to send. Alone, it keeps the same distance from the field's edge on every side (7px);
+   beside the arrow, the arrow keeps 6px and the two are 6px apart. The numbers are the same in both modes, so the
+   switch does not move when it is pressed and a second press brings the other mode back. */
+.av-modes { flex: none; position: relative; display: inline-flex; gap: 0; height: 30px; margin: 0; padding: 2px; border-radius: var(--r-pill); background: rgb(255 255 255 / .05); }
+.av-comp > .av-modes { margin: 0 1px 1px 0; transition: margin var(--t-fast) var(--ease); }
+.av-comp.has > .av-modes { margin-right: 0; }
 .av-modes > button { position: relative; z-index: 1; display: grid; place-items: center; width: 28px; height: 26px; padding: 0; border: 0; border-radius: var(--r-pill); background: none; color: var(--faint); cursor: pointer; transition: color var(--t-fast) var(--ease); }
 .av-modes > button:hover, .av-modes > button:focus-visible { color: var(--ink); outline: none; }
 .av-modes > button[aria-pressed="true"] { color: var(--ink); cursor: default; }
@@ -358,10 +369,12 @@
 .av-modes.is-hint > button[aria-pressed="false"] { color: var(--ava); }
 .av-con { position: relative; min-width: 0; border-radius: 22px; background: var(--surface); transform-origin: 50% 100%; animation: av-con-in 360ms var(--ease-out) both; }
 @keyframes av-con-in { from { opacity: .4; clip-path: inset(calc(100% - 52px) 0 0 0 round 22px); transform: translateY(4px); } to { opacity: 1; clip-path: inset(0 0 0 0 round 22px); transform: none; } }
-.av-con > .md-pb { margin: 0; padding: 12px 12px 10px; border: 0; background: none; }
-/* the switch keeps the console's top right corner, on the line of the reference slots, which leave it room */
-.av-con > .av-modes { position: absolute; top: 17px; right: 12px; z-index: 2; margin: 0; }
-.av-con .md-slots { padding-right: 68px; }
+.av-con > .md-pb { margin: 0; padding: 12px 12px 6px; border: 0; background: none; box-shadow: none; }
+/* the console's bottom row ends as the chat field does: the switch, then the arrow, at the same distances */
+.av-con .md-pb-row { min-height: 32px; margin-right: -6px; }
+.av-con .md-pb-row > .av-modes { margin: 0 3px 0 6px; }
+.av-con .md-pb-row > .av-modes:last-child { margin-right: 1px; }
+.av-con .md-pb .md-send { margin-left: 2px; }
 .av-foot > .av-comp-wrap { animation: av-comp-in 240ms var(--ease-out) both; }
 @keyframes av-comp-in { from { opacity: .5; transform: translateY(3px); } }
 @media (prefers-reduced-motion: reduce) { .av-con, .av-foot > .av-comp-wrap, .av-modes::before { animation: none; } }
