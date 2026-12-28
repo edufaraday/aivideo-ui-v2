@@ -45,7 +45,7 @@ const SOURCES: [RegExp, Found['spec']][] = [
   [/\baudio\b|\bmusic\b|\bsound effects?\b|\bvoiceovers?\b/, thing('file', 'audio')],
   [/\bfiles?\b|\buploads\b|\bassets?\b|\bmaterials?\b/, thing('file')],
   [/\bcomments?\b|\bfeedback\b|\bnotes\b/, { source: 'comments' }],
-  [/\bactivity\b|\bwhat(?:’s| is| has)? (?:been )?happen\w*|\bwhat changed\b|\bwhat (?:has |did )?(?:my |our |the )?team (?:did|done|do|been doing)\b|\bnews\b/, { source: 'activity' }],
+  [/\bactivity\b|\bfeed\b|\bwhat(?:’s| is| has)? (?:been )?happen\w*|\bwhat changed\b|\bwhat (?:has |did )?(?:my |our |the )?team (?:did|done|do|been doing)\b|\bnews\b/, { source: 'activity' }],
   [/\bprojects?\b|\bvideos?\b/, { source: 'projects' }],
 ];
 const keyOf = (v: Pick<ViewSpec, 'source' | 'thing' | 'file'>) => `${v.source}:${v.thing ?? ''}:${v.file ?? ''}`;
@@ -72,7 +72,7 @@ function whoIn(lower: string, s: State): { who?: string; unknown?: string } {
   }
   const named = people.find((p) => new RegExp(`(?:^|[^a-zà-ÿ])${esc(p.short.toLowerCase())}(?:’s)?(?![a-zà-ÿ])`).test(lower) || lower.includes(p.name.toLowerCase()));
   if (named) return { who: named.id };
-  if (/\b(?:to|by|for|from) me\b|\bmine\b|\bmy\b(?! (?:team|company|org|workspace|studio|clients?)\b)|\bi(?:’ve| have)? (?:made|created|uploaded|rendered)\b/.test(lower)) return { who: s.viewer.personId };
+  if (/\b(?:to|by|for|from) me\b|\bmine\b|\bmy\b(?! (?:team|company|org|workspace|studio|clients?)\b)|\bi(?:’ve| have)? (?:made|created|uploaded|rendered)\b|\bpersonali[sz]ed\b|\b(?:my own|personal) (?:feed|activity|tasks|shortcuts|list)\b/.test(lower)) return { who: s.viewer.personId };
   return {};
 }
 

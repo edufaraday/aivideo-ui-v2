@@ -128,14 +128,11 @@ function ReportFace({ show, play, big }: { show: SkillShow; play: boolean; big?:
             <span className="sk-rp-t">{r.at !== undefined ? <time>{clock(r.at)}</time> : null}<span>{r.text}</span></span>
           </span>
         ))}
-        {/* what passed: by name where there is room, as a count where there is not */}
-        {good.length ? (
-          <span className="sk-rp-oks">
-            {(big ? good : [{ text: `${good.length} pass` }]).map((r, i) => (
-              <span key={r.text} className="sk-rp-ok" style={{ '--n': bad.length + i } as CSSProperties}><Tick /><span>{r.text}</span></span>
-            ))}
-          </span>
-        ) : null}
+        {/* what passed: by name where there is room, as a count where there is not. The first one sits at the foot,
+            and a row that does not fit whole is not shown (skills.css) */}
+        {(good.length ? (big ? good : [{ text: `${good.length} pass` }]) : []).map((r, i) => (
+          <span key={r.text} className="sk-rp-ok" data-first={i === 0 || undefined} style={{ '--n': bad.length + i } as CSSProperties}><Tick /><span>{r.text}</span></span>
+        ))}
       </span>
     </span>
   );
