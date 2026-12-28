@@ -171,8 +171,9 @@ export function WidgetMaker({ open, editId, onClose }: { open: boolean; editId?:
                 </>
               ) : draft.kind === 'view' && draft.view ? (
                 <>
-                  {viewChips(draft.view, (view) => set({ view }))}
-                  {draft.also ? viewChips(draft.also, (also) => set({ also })) : null}
+                  {/* a chip changes what the words said, so the words follow: the field always says what is shown */}
+                  {viewChips(draft.view, (view) => { set({ view }); setSay(sentenceOf(s, { ...draft, view })); })}
+                  {draft.also ? viewChips(draft.also, (also) => { set({ also }); setSay(sentenceOf(s, { ...draft, also })); }) : null}
                 </>
               ) : draft.kind === 'board' ? (
                 <Menu width={240} search items={boards.map((b) => ({ label: b.name, checked: b.id === board?.id, onSelect: () => set({ boardId: b.id }) }))} trigger={chip(board?.name ?? 'Board')} />

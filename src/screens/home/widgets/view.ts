@@ -252,7 +252,8 @@ export const spanOf = (days: number) => (days % 30 === 0 && days >= 30 ? `${days
 /** what a view is called: the name of what it lists, never a sentence */
 export function viewName(s: State, v: ViewSpec): string {
   if (v.source === 'links') return 'Shortcuts';
-  if (v.source === 'activity') return v.who ? `${sel.person(s, v.who).short}’s activity` : 'Activity';
+  // "my feed" is what others did on the videos this person is on, not what they did themselves
+  if (v.source === 'activity') return v.who === s.viewer.personId ? 'Activity on my videos' : v.who ? `${sel.person(s, v.who).short}’s activity` : 'Activity';
   const mine = v.who === s.viewer.personId;
   const whose = v.who ? (mine ? 'My ' : `${sel.person(s, v.who).short}’s `) : '';
   const adj = v.state ? ADJ[v.source][v.state] ?? '' : v.source === 'tasks' ? 'active' : '';
@@ -387,7 +388,10 @@ export function viewData(s: State, v: ViewSpec): Data {
   }
 
   if (v.source === 'activity') {
-    const list = sel.activity(s).filter((a) => (!v.who || a.actorId === v.who) && (!v.project || a.projectId === v.project) && after(a.createdAt, t0));
+    const mine = v.who === s.viewer.personId;
+    const on = new Set(sel.projects(s).filter((p) => p.members.includes(s.viewer.personId)).map((p) => p.id));
+    const list = sel.activity(s).filter((a) => (mine ? a.actorId !== v.who && (a.toId === v.who || (!!a.projectId && on.has(a.projectId))) : !v.who || a.actorId === v.who)
+      && (!v.project || a.projectId === v.project) && after(a.createdAt, t0));
     return {
       ...base, form: 'feed', to: routes.notifications(),
       items: list.map((a) => {
@@ -395,7 +399,7 @@ export function viewData(s: State, v: ViewSpec): Data {
         const did = a.verb === 'assigned' && to ? `assigned ${a.text} to ${to}` : a.verb === 'invited' && to ? `invited ${to} to ${a.text}` : `${VERB[a.verb]} ${a.text}`;
         return { id: a.id, title: `${sel.person(s, a.actorId).short} ${did}`, to: a.projectId ? routes.project(a.projectId) : undefined, who: sel.person(s, a.actorId), end: fmtAgo(a.createdAt) };
       }),
-      empty: `Nothing${whom ? ` from ${whom}` : ''}${window} yet.`,
+      empty: mine ? `Nothing new on your videos${window}.` : `Nothing${whom ? ` from ${whom}` : ''}${window} yet.`,
     };
   }
 
@@ -441,10 +445,26 @@ export function pairName(s: State, a: ViewSpec, b: ViewSpec): string {
   return `${viewName(s, a)} and ${b.who && b.who !== a.who && b.who !== s.viewer.personId ? second : second.charAt(0).toLowerCase() + second.slice(1)}`;
 }
 
-/** the same view, said as a sentence (what the maker's field reads when a widget has no words of its own) */
+const listed = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/** the same view, said as a sentence: what the maker's field reads once a chip has changed what the words said.
+    Read back, it makes the same view. */
 export function viewSentence(s: State, v: ViewSpec, also?: ViewSpec): string {
-  const days = v.days ?? also?.days;
-  return `${also ? pairName(s, v, also) : viewName(s, v)}${days ? `, the last ${spanOf(days)}` : ''}`;
+  const one = (x: ViewSpec): string => {
+    if (x.source === 'links') return x.to?.length ? `Shortcuts to ${listed(viewData(s, x).items.map((i) => i.title))}` : 'Shortcuts';
+    let t = viewName(s, x);
+    if (x.source === 'campaigns') {
+      const labels = (x.cols?.length ? x.cols : MAIN).map((id) => COLS.find((c) => c.id === id)?.label ?? '').filter(Boolean);
+      t += ` with ${listed(labels.map((l) => (/^[A-Z]{2,}$/.test(l) ? l : l.toLowerCase())))}${x.period === 'last' ? ', last month' : ''}`;
+    }
+    const p = x.project ? sel.projects(s).find((q) => q.id === x.project) : undefined;
+    if (p) t += ` on ${p.title}`;
+    if (x.days) t += x.days === 1 ? ', today' : `, the last ${spanOf(x.days)}`;
+    return t;
+  };
+  if (!also) return one(v);
+  const second = one(also);
+  return `${one(v)} and ${also.who && also.who !== s.viewer.personId ? second : second.charAt(0).toLowerCase() + second.slice(1)}`;
 }
 
 /** what the "What" chip offers when a sentence was read differently than meant */
