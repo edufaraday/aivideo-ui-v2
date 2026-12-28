@@ -2,7 +2,7 @@
 
    A folder holds anything, in sections: resources (characters, styles, voices…), plain files, renders from the
    projects, and other folders. A section is only a name: it holds whatever is put under it. Four things fill a
-   folder, always the same four in the same row: New section, New folder, Upload, Add render.
+   folder, behind one button: a folder, files from the computer, work from a project ("From Project"), a section.
    A render kept here is the project's own render: it opens in the same viewer, with the same notes.
 
    It opens three ways, and the same three words sit in the same corner in each:
@@ -13,7 +13,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Library as Lib, LibraryItem, LibraryKind } from '@/data/types';
 import { actions, fmtAgo, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
-import { SyncProjectSheet } from '@/screens/project/SyncFolder';
 import { Link, navigate, routes } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { Avatar, Menu } from '@/ui/parts';
@@ -25,7 +24,7 @@ import { carryFolder, carryThings, isInside, moveThings, nestFolder, pickClick, 
 import { belowAll, storedRects } from './layout';
 import { Library } from './Library';
 import { fileUnplaced, forgetLibrary, itemsOf } from './model';
-import { AddRenderDialog, Follows } from './AddRender';
+import { Follows, FromProjectDialog } from './FromProject';
 import { CampaignPill } from './ads';
 import { FolderCard, NameFolder } from './Front';
 import { AddMenu, Bars, bringFiles, ItemPanel, MakeSheet, openAsRender, SPACE, startMaking, ThingGrid, type Making } from './parts';
@@ -91,7 +90,7 @@ export function FolderCrumb({ lib, glass, onRename, onDelete }: { lib: Lib; glas
           width={232}
           items={[
             { label: 'Rename', icon: 'text', onSelect: onRename },
-            { label: 'Sync Project', icon: 'link', hint: syncedTitle, onSelect: () => setSyncing(true) },
+            { label: 'From Project', icon: 'render', hint: syncedTitle, onSelect: () => setSyncing(true) },
             ...(lib.parentId ? [] : [{ label: mine ? 'Share with the team' : 'Make it personal', icon: mine ? 'users' : 'lock', onSelect: share }]),
             'sep',
             { label: 'Delete folder…', icon: 'trash', danger: true, onSelect: onDelete },
@@ -99,7 +98,7 @@ export function FolderCrumb({ lib, glass, onRename, onDelete }: { lib: Lib; glas
           trigger={(t) => <button type="button" {...t}><span className="ellipsis">{lib.name}</span><Icon name="chevronDown" size={13} /></button>}
         />
       ) : <button type="button" disabled><span className="ellipsis">{lib.name}</span></button>}
-      {studio ? <SyncProjectSheet folder={lib} open={syncing} onClose={() => setSyncing(false)} /> : null}
+      {studio ? <FromProjectDialog open={syncing} onClose={() => setSyncing(false)} libraryId={lib.id} scope={scope} /> : null}
     </nav>
   );
 }
@@ -164,7 +163,7 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
   const fresh = useFresh();
   const pageEl = useRef<HTMLDivElement>(null);
   usePicking(pageEl, studio && !phone);
-  /** Add render and New folder each say where: the folder, or one section of it */
+  /** From Project and New folder each say where: the folder, or one section of it */
   const [adding, setAdding] = useState<{ section?: string } | null>(null);
   const [naming, setNaming] = useState<{ section?: string } | null>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -348,7 +347,7 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
                             width={220}
                             items={[
                               { label: 'Upload', icon: 'upload', onSelect: () => pickFiles(g.id) },
-                              { label: 'Add render', icon: 'render', onSelect: () => setAdding({ section: g.id }) },
+                              { label: 'From Project', icon: 'render', onSelect: () => setAdding({ section: g.id }) },
                               { label: 'New folder', icon: 'folder', onSelect: () => setNaming({ section: g.id }) },
                               'sep', { header: 'New resource' },
                               ...(['character', 'style', 'voice', 'product', 'brand', 'skill'] as LibraryKind[]).map((k) => ({ label: k === 'brand' ? 'Brand item' : KIND_LABEL[k].one, icon: KIND_LABEL[k].icon, onSelect: () => make(k, g.id) })),
@@ -384,7 +383,7 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
       {itemId ? <ItemPanel itemId={itemId} onClose={close} onOpen={open} /> : null}
       {making ? <MakeSheet making={making} onChange={setMaking} onDone={made} /> : null}
       {dialogs}
-      <AddRenderDialog open={!!adding} onClose={() => setAdding(null)} libraryId={lib.id} sectionId={adding?.section} scope={scopeOf(lib)} />
+      <FromProjectDialog open={!!adding} onClose={() => setAdding(null)} libraryId={lib.id} sectionId={adding?.section} scope={scopeOf(lib)} />
       <NameFolder open={!!naming} scope={scopeOf(lib)} inside={lib.name} onClose={() => setNaming(null)} onCreate={newFolder} />
       <input ref={filesIn} type="file" multiple hidden accept="image/*,video/*,audio/*" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void bringFiles(f, lib.id, filesTo.current); }} />
     </div>

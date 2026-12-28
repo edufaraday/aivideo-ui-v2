@@ -26,7 +26,7 @@ import { Face } from './Browser';
 import { oneWord } from './Create';
 import { carryFolder, isInside, moveThings, nestFolder, PickBar, sectionFolder, useCarry, useOver, usePicked, usePicking, zone } from './dnd';
 import { fileUnplaced, unplaced } from './model';
-import { AddRenderDialog } from './AddRender';
+import { FromProjectDialog } from './FromProject';
 import { useCampaignLine } from './ads';
 import { IntegrationMark } from '@/ui/IntegrationMark';
 import { AddMenu, bringFiles, ItemPanel, keepFiles, MakeSheet, NewMenu, NewTile, PeekSheet, SPACE, startMaking, ThingGrid, type Making } from './parts';
@@ -351,7 +351,7 @@ export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: bool
       {itemId ? <ItemPanel itemId={itemId} onClose={close} onOpen={open} /> : null}
       {making ? <MakeSheet making={making} onChange={setMaking} onDone={made} /> : null}
       <NameFolder open={!!naming} scope={scope} inside={naming?.section ? sections.find((x) => x.id === naming.section)?.title : undefined} onClose={() => setNaming(null)} onCreate={newFolder} />
-      <AddRenderDialog open={adding} onClose={() => setAdding(false)} scope={scope} />
+      <FromProjectDialog open={adding} onClose={() => setAdding(false)} scope={scope} />
     </div>
   );
 }

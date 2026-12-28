@@ -64,7 +64,15 @@ export interface Project {
   task?: TaskPlace;
   /** conversations with AVA beyond the project's first one, oldest first (ava/chats.ts) */
   chats?: ProjectChat[];
+  /** the section it sits under, on the Projects page or in its folder */
+  sectionId?: string;
+  /** what each person on it may do (none: edit), and people asked by email who have not joined yet */
+  roles?: Record<string, ShareRole>;
+  invited?: Invite[];
 }
+/** what someone a thing was shared with may do there */
+export type ShareRole = 'edit' | 'comment' | 'view';
+export interface Invite { email: string; role: ShareRole; at: string }
 /** One more conversation in a project. Its messages are in `State.ava[`${projectId}/${id}`]`; the project's first
     conversation is keyed by the project's id alone. A conversation is named by its first line. */
 export interface ProjectChat { id: string; createdAt: string }
@@ -76,6 +84,12 @@ export interface Folder {
   by?: string;
   /** 'private': only the person who made it sees the folder and what is in it. 'team' (the default): everyone on the team. */
   access?: 'private' | 'team';
+  /** the section of the Projects page it sits under, and the sections inside it */
+  sectionId?: string;
+  sections?: SpaceSection[];
+  /** people a private folder was shared with, and people asked by email */
+  shared?: Record<string, ShareRole>;
+  invited?: Invite[];
 }
 
 export interface VersionChange {
@@ -375,9 +389,16 @@ export interface Library {
   /** a folder inside another folder, and the section of that folder it sits under */
   parentId?: string;
   sectionId?: string;
-  /** projects whose new renders arrive in this folder by themselves */
+  /** projects whose new work arrives in this folder by itself */
   syncProjectIds?: string[];
+  /** what of each of those projects arrives (project id → kinds); none: its renders */
+  syncKinds?: Record<string, MaterialKind[]>;
+  /** people a personal folder was shared with, and people asked by email */
+  shared?: Record<string, ShareRole>;
+  invited?: Invite[];
 }
+/** What a project holds, as the kinds a Storage folder can take or follow. */
+export type MaterialKind = 'render' | 'generated' | 'uploaded' | 'code' | 'other';
 
 /* ---------- Formats: a project saved so it can be made again ---------- */
 export interface Format {
@@ -425,6 +446,8 @@ export interface LibraryItem {
   file?: LibraryFile;
   /** a render kept in the Library: the version it is. Its notes stay with the render, wherever it is opened. */
   renderId?: string;
+  /** brought from a project: the material it is there, so it is never brought twice */
+  fromId?: string;
   /** position on the Board view (a view, not storage) */
   board?: { x: number; y: number; w: number };
 }
@@ -448,7 +471,7 @@ export interface Direction {
   frame: { x: number; y: number; w: number; h: number };
 }
 
-export type ActivityVerb = 'commented' | 'approved' | 'delivered' | 'shared' | 'added' | 'resolved' | 'chose' | 'liked' | 'requested';
+export type ActivityVerb = 'commented' | 'approved' | 'delivered' | 'shared' | 'added' | 'resolved' | 'chose' | 'liked' | 'requested' | 'assigned' | 'invited';
 
 export interface Activity {
   id: string;
@@ -464,6 +487,10 @@ export interface Activity {
   versionId?: string;
   createdAt: string;
   thumb?: string;
+  /** who it is for, when it is for one person: the one a task was assigned to, the one who was invited */
+  toId?: string;
+  /** where it leads when it is not a project: a path in the app */
+  href?: string;
 }
 
 export interface ClaudeSession {
@@ -733,4 +760,8 @@ export interface State {
   ctxLog?: ContextChange[];
   /** each run of a skill: how many times, when last and by whom (Home puts the ones used last first) */
   skillRuns?: Record<string, { n: number; at: string; by: string }>;
+  /** the sections at the top of the Projects page, by workspace */
+  projectSections?: Record<string, SpaceSection[]>;
+  /** notifications each person has read: everything up to a time, and single ones after it */
+  seen?: Record<string, { at?: string; ids: string[] }>;
 }

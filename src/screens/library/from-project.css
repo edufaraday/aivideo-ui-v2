@@ -1,0 +1,85 @@
+/* A project and a folder of Storage, linked from either side (FromProject.tsx; prefix lar-).
+   Its own file: the window opens in Storage and in a project. */
+.lar { display: grid; gap: 14px; min-width: 0; }
+.lar-to { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 13.5px; color: var(--mute); }
+.lar-to b { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--ink); font-weight: 500; }
+.lar-to b .ic, .lar-dest .ic { color: var(--mute); flex: none; }
+.lar-dest { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink); font: 500 13.5px/1 var(--font-ui); cursor: pointer; }
+.lar-dest:hover { background: var(--surface-3); }
+.lar-cols { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 12px; height: min(420px, 52dvh); min-height: 0; }
+.lar-projects, .lar-renders { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; min-width: 0; border-radius: 16px; background: var(--surface); overflow: hidden; }
+.lar-search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; color: var(--mute); }
+.lar-search input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--ink); font: 400 13.5px/1 var(--font-ui); }
+.lar-search input::placeholder { color: var(--faint); }
+.lar-plist, .lar-rlist { overflow-y: auto; overscroll-behavior: contain; padding: 6px; scrollbar-width: thin; }
+.lar-p { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 10px 0 6px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font: 500 13.5px/1.2 var(--font-ui); text-align: left; cursor: pointer; }
+.lar-p:hover { background: var(--surface-2); }
+.lar-p.is-on { background: var(--surface-3); color: var(--ink); }
+.lar-ppic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 7px; overflow: hidden; background: var(--stage); color: var(--faint); }
+.lar-ppic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lar-pf { color: var(--mute); }
+.lar-pc { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.lar-rh { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 40px; padding: 0 8px 0 14px; }
+.lar-rh b { font: 600 13.5px/1.2 var(--font-ui); min-width: 0; }
+.lar-g + .lar-g { margin-top: 10px; }
+.lar-gh { position: sticky; top: -6px; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 0 2px 0 0; background: var(--surface); }
+.lar-ght { display: flex; align-items: center; gap: 12px; min-width: 0; height: 32px; padding: 0 10px 0 8px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.lar-ght:hover { background: var(--surface-2); }
+.lar-ght:disabled { cursor: default; }
+.lar-ght:disabled:hover { background: none; }
+.lar-ght b { font: 600 12.5px/1.2 var(--font-ui); color: var(--ink-2); }
+.lar-ght[aria-checked="true"] .lar-ck, .lar-ght[aria-checked="mixed"] .lar-ck, .lar-k[aria-checked="mixed"] .lar-ck { background: var(--ink); box-shadow: none; }
+.lar-tl h4 { margin: 8px 8px 4px 38px; font: 500 12px/1.2 var(--font-ui); color: var(--mute); }
+.lar-r { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 7px 10px 7px 8px; border: 0; border-radius: 10px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.lar-r:hover { background: var(--surface-2); }
+.lar-r.is-on { background: var(--surface-2); }
+.lar-r:disabled { cursor: default; opacity: .55; }
+.lar-r:disabled:hover { background: none; }
+.lar-ck { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--line-2); color: var(--bg); }
+.lar-r[aria-checked="true"] .lar-ck { background: var(--ink); box-shadow: none; }
+.lar-pic { position: relative; display: grid; place-items: center; width: min(70px, calc(46px * var(--ar, .5625))); aspect-ratio: var(--ar, .5625); border-radius: 6px; overflow: hidden; background: var(--stage); color: var(--faint); }
+.lar-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.lar-pic.is-audio, .lar-pic.is-code, .lar-pic.is-other { width: 46px; aspect-ratio: 1; background: var(--surface-2); color: var(--mute); }
+.lar-r.is-on .lar-pic.is-audio, .lar-r.is-on .lar-pic.is-code, .lar-r.is-on .lar-pic.is-other, .lar-r:hover .lar-pic.is-audio, .lar-r:hover .lar-pic.is-code, .lar-r:hover .lar-pic.is-other { background: var(--surface-3); }
+.lar-rb { display: grid; gap: 3px; min-width: 0; }
+.lar-rb b { display: flex; align-items: center; gap: 7px; min-width: 0; font: 600 13.5px/1.2 var(--font-ui); font-variant-numeric: tabular-nums; }
+.lar-rb b .ellipsis { min-width: 0; }
+.lar-rb em { font: 500 11px/1 var(--font-ui); font-style: normal; color: var(--mute); padding: 3px 6px; border-radius: var(--r-pill); background: var(--surface-3); }
+.lar-rb > span { color: var(--mute); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.lar-has { color: var(--mute); font-size: 12px; }
+.lar-none { margin: 0; padding: 18px 14px; color: var(--mute); font-size: 13.5px; }
+.lar-sync { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 10px 14px; border-radius: 16px; background: var(--surface); }
+.lar-sync-t { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.lar-sync-t b { font: 500 14px/1.2 var(--font-ui); }
+.lar-sync-t > span:not(.lar-chips) { color: var(--mute); font-size: 12.5px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lar-sync.is-on .lar-sync-t { gap: 8px; }
+.lar-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lar-chips button { height: 28px; padding: 0 11px; border: 0; border-radius: var(--r-pill); background: var(--surface-2); color: var(--mute); font: 500 12.5px/1 var(--font-ui); cursor: pointer; }
+.lar-chips button:hover { color: var(--ink); background: var(--surface-3); }
+.lar-chips button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+/* the same window from a project: Storage's folders on the left, what to sync on the right */
+.lar-to b .lar-ppic.sm { width: 22px; height: 22px; border-radius: 5px; }
+.lar-path { display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 4px 0 10px; color: var(--mute); font: 500 12.5px/1 var(--font-ui); }
+.lar-path .ib { margin-left: -8px; }
+.lar-path b { font-weight: 500; min-width: 0; }
+.lar-f { display: flex; padding: 0; gap: 0; }
+.lar-fb { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-width: 0; height: 100%; padding: 0 10px 0 6px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lar-in { flex: none; margin-right: 4px; color: var(--mute); }
+.lar-ppic.is-folder { background: var(--surface-2); color: var(--mute); }
+.lar-p.is-on .lar-ppic.is-folder { background: var(--bg); color: var(--ink); }
+.lar-new { grid-template-columns: auto minmax(0, 1fr); color: var(--mute); }
+.lar-new:hover { color: var(--ink); }
+.lar-newf { grid-template-columns: auto minmax(0, 1fr); background: var(--surface-2); cursor: default; }
+.lar-newf input { min-width: 0; height: 30px; border: 0; outline: none; background: none; color: var(--ink); font: 500 13.5px/1 var(--font-ui); }
+.lar-newf input::placeholder { color: var(--faint); }
+.lar-kinds { display: grid; gap: 2px; }
+.lar-k { grid-template-columns: auto auto minmax(0, 1fr) auto; min-height: 44px; }
+.lar-k.is-all { grid-template-columns: auto minmax(0, 1fr); margin-bottom: 6px; }
+.lar-ki { display: grid; place-items: center; width: 22px; color: var(--mute); }
+.lar-kn { font: 500 14px/1.2 var(--font-ui); }
+.lar-k.is-all .lar-kn { font-weight: 600; }
+.lar-rlist.is-off { opacity: .4; pointer-events: none; }
+@media (max-width: 760px) {
+  .lar-cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: 150px minmax(0, 1fr); height: min(520px, 60dvh); }
+}

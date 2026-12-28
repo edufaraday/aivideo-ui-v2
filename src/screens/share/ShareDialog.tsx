@@ -4,6 +4,7 @@
    From the Doc there is a third, first: the brief itself.
    Under either: one link with one Copy, one line for who may open it, and Preview to see what the other person will. */
 import { useState } from 'react';
+import { cutAsRender, useCut } from '@/screens/project/renders';
 import { actions, fmtTime, sel, useAppState } from '@/data/store';
 import type { Project, Timeline } from '@/data/types';
 import { navigate, routes, siteRoot } from '@/app/router';
@@ -34,8 +35,11 @@ function Sharing({ project: p, onClose, view, timelineId, versionN }: Parameters
   /** the studio decides what a link holds; anyone else passes on what they were given */
   const studio = s.viewer.role === 'studio';
   const versionsOf = (t: Timeline) => (studio ? sel.versions(s, p.id, t.id) : sel.visibleVersions(s, p.id, t.id));
+  /** the Editor's cut, when it is ahead of its last render: it is shared as the next version, rendered when the link is used */
+  const live = useCut();
+  const ahead = (t?: Timeline) => studio && view === 'video' && live.can && live.ahead && !!t && t.id === live.timelineId;
   /** the videos that have something to watch */
-  const cut = (studio ? sel.timelines(s, p.id) : sel.sharedTimelines(s, p.id)).filter((t) => versionsOf(t).length > 0);
+  const cut = (studio ? sel.timelines(s, p.id) : sel.sharedTimelines(s, p.id)).filter((t) => versionsOf(t).length > 0 || ahead(t));
   const written = hasBrief(s, p.id);
   const options: { id: What; label: string }[] = [
     ...(written && (view === 'doc' || !cut.length) ? [{ id: 'brief' as const, label: 'The brief' }] : []),
@@ -45,20 +49,38 @@ function Sharing({ project: p, onClose, view, timelineId, versionN }: Parameters
   const [tlId, setTlId] = useState(timelineId);
   const [n, setN] = useState(versionN);
   const [copied, setCopied] = useState(false);
+  const [making, setMaking] = useState(false);
 
   const tl = cut.find((t) => t.id === tlId) ?? cut[0];
   const versions = tl ? versionsOf(tl) : [];
   const v = versions.find((x) => x.n === n) ?? versions[versions.length - 1];
+  /** the draft in the link is the cut as it is now, one number on from the last render */
+  const fresh = what === 'draft' && ahead(tl) && n === undefined;
+  const shownN = fresh ? live.next ?? (v?.n ?? 0) + 1 : v?.n;
   const inLink = cut.filter((t) => !!t.reviewVersionId);
 
   const sid = p.shareId ?? '';
-  const path = what === 'brief' ? routes.share(sid, { tl: BRIEF }) : what === 'draft' && tl && v ? routes.draft(sid, tl.id, v.n) : routes.share(sid);
+  const path = what === 'brief' ? routes.share(sid, { tl: BRIEF }) : what === 'draft' && tl && shownN ? routes.draft(sid, tl.id, shownN) : routes.share(sid);
   const url = `${siteRoot()}${path}`;
   const empty = what === 'all' && !inLink.length;
   const access = p.linkAccess ?? 'anyone';
   const does = what === 'brief' ? 'read and leave comments' : 'watch and leave comments';
 
-  const copy = () => { void copyText(url, 'Link copied').then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1600); }); };
+  /** a link to the cut as it is now needs its render first */
+  const ready = async (): Promise<boolean> => {
+    if (!fresh) return true;
+    setMaking(true);
+    const made = await cutAsRender();
+    setMaking(false);
+    if (made) setN(made.n);
+    return !!made;
+  };
+  const copy = async () => {
+    if (making || !(await ready())) return;
+    await copyText(url, 'Link copied');
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
   const pick = (id: What) => { setWhat(id); setCopied(false); };
 
   if (!options.length) {
@@ -79,9 +101,9 @@ function Sharing({ project: p, onClose, view, timelineId, versionN }: Parameters
         </div>
       ) : null}
 
-      {what === 'draft' && tl && v ? (
-        <div className="shd-draft" data-id={v.id}>
-          <span className="shd-poster" style={arStyle(arOf(v.aspect ?? tl.aspect))}>{v.poster ? <RenderPic v={v} aspect={v.aspect ?? tl.aspect} /> : null}</span>
+      {what === 'draft' && tl && (v || fresh) ? (
+        <div className="shd-draft" data-id={fresh ? 'cut' : v?.id}>
+          <span className="shd-poster" style={arStyle(arOf((fresh ? undefined : v?.aspect) ?? tl.aspect))}>{v?.poster ? <RenderPic v={v} aspect={(fresh ? undefined : v.aspect) ?? tl.aspect} /> : null}</span>
           <div className="shd-draft-b">
             {cut.length > 1 ? (
               <Menu
@@ -91,17 +113,18 @@ function Sharing({ project: p, onClose, view, timelineId, versionN }: Parameters
               />
             ) : <b className="shd-name static ellipsis">{cut.length === 1 && tl.name === 'Main' ? p.title : tl.name}</b>}
             <div className="shd-facts">
-              {versions.length > 1 ? (
+              {versions.length + (ahead(tl) ? 1 : 0) > 1 ? (
                 <Menu
                   width={300}
                   items={[
-                                        ...[...versions].reverse().map((x) => ({ label: `v${x.n}  ·  ${sel.versionChanges(s, x)[0]?.text ?? ''}`, checked: x.n === v.n, onSelect: () => { setN(x.n); setCopied(false); } })),
+                    ...(ahead(tl) ? [{ label: `v${live.next ?? ''}  ·  The timeline as it is now`, checked: fresh, onSelect: () => { setN(undefined); setCopied(false); } }] : []),
+                    ...[...versions].reverse().map((x) => ({ label: `v${x.n}  ·  ${sel.versionChanges(s, x)[0]?.text ?? ''}`, checked: !fresh && x.n === v?.n, onSelect: () => { setN(x.n); setCopied(false); } })),
                   ]}
-                  trigger={(t) => <button type="button" className="shd-ver" {...t} aria-label={`Version ${v.n}. Choose another version`}>v{v.n}<Icon name="chevronDown" size={13} /></button>}
+                  trigger={(t) => <button type="button" className="shd-ver" {...t} aria-label={`Version ${shownN}. Choose another version`}>v{shownN}<Icon name="chevronDown" size={13} /></button>}
                 />
-              ) : <span className="shd-ver static">v{v.n}</span>}
-              <span>{fmtTime(v.duration)}</span>
-              {notesOn(s, p, v).length ? <span>{notes(notesOn(s, p, v).length)}</span> : null}
+              ) : <span className="shd-ver static">v{shownN}</span>}
+              {fresh ? <span>The timeline as it is now</span> : v ? <span>{fmtTime(v.duration)}</span> : null}
+              {!fresh && v && notesOn(s, p, v).length ? <span>{notes(notesOn(s, p, v).length)}</span> : null}
             </div>
           </div>
         </div>
@@ -119,7 +142,7 @@ function Sharing({ project: p, onClose, view, timelineId, versionN }: Parameters
       <div className={`shd-link${empty ? ' off' : ''}`}>
         <Icon name="link" size={16} />
         <input readOnly value={empty ? 'Tick a video to make the link' : url.replace(/^https?:\/\//, '')} aria-label="Link" disabled={empty} onFocus={(e) => e.currentTarget.select()} />
-        <button type="button" className="btn ink sm shd-copy" disabled={empty} onClick={copy}>{copied ? <><Icon name="check" size={15} />Copied</> : 'Copy link'}</button>
+        <button type="button" className="btn ink sm shd-copy" disabled={empty || making} onClick={() => void copy()}>{making ? 'Rendering' : copied ? <><Icon name="check" size={15} />Copied</> : 'Copy link'}</button>
       </div>
 
       <div className="shd-foot">
@@ -143,7 +166,7 @@ function Sharing({ project: p, onClose, view, timelineId, versionN }: Parameters
         />
         )}
         {access === 'members' ? <AvatarStack ids={p.members} max={4} size="xs" /> : null}
-        <button type="button" className="shd-preview" disabled={empty} onClick={() => { onClose(); navigate(path); }} title="See what the other person will see"><Icon name="eye" size={15} />Preview</button>
+        <button type="button" className="shd-preview" disabled={empty || making} onClick={() => { void ready().then((ok) => { if (ok) { onClose(); navigate(path); } }); }} title="See what the other person will see"><Icon name="eye" size={15} />Preview</button>
       </div>
     </Dialog>
   );

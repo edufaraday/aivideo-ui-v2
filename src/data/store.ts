@@ -6,7 +6,7 @@ import { withAds } from '@/ads/seed';
 import type {
   AvaMessage, AvaStep, GenKind, Generation, Timeline, Folder, Format, Library, LibrarySection,
   Activity, ClaudeTarget, Direction, Doc, DocBlock, LibraryItem, LibraryKind, Note, NoteStatus, Permissions, Person, Project,
-  ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect, Composition, ContextEntry, ContextFile, ContextSource, ContextChange, ProjectContext, Ref, Connection, IntegrationId, SpaceSection, Talk, Place, Board, TaskPlace, Widget, HomeSetup,
+  ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect, Composition, ContextEntry, ContextFile, ContextSource, ContextChange, ProjectContext, Ref, Connection, IntegrationId, SpaceSection, Talk, Place, Board, TaskPlace, Widget, HomeSetup, MaterialKind, LibraryFile, ShareRole,
 } from './types';
 import { isTextBlock } from './types';
 
@@ -530,6 +530,43 @@ export function renderItem(s: State, v: Version, libraryId: string, sectionId?: 
     tags: [], usedIn: p ? [p.id] : [], createdAt: nowIso(), updatedAt: nowIso(), by: s.viewer.personId, file: { type: 'video', ext: 'mp4', duration: v.duration }, renderId: v.id,
   };
 }
+/** What a synced folder takes of a project (none said: its renders, as it always did). */
+export const syncKindsOf = (l: Library, projectId: string): MaterialKind[] => l.syncKinds?.[projectId] ?? ['render'];
+/** the section a kind of material is kept under in a folder */
+export const MATERIAL_SECTION: Record<MaterialKind, string> = { render: 'Renders', generated: 'Generated', uploaded: 'Uploads', code: 'Code', other: 'Files' };
+/** Where a material that is not a render goes in a folder when nobody said: the section named for its kind (made
+    when there is none). */
+function materialHome(s: State, libraryId: string, kind: MaterialKind): string | undefined {
+  if (kind === 'render') return renderHome(s, libraryId);
+  const l = s.libraries.find((x) => x.id === libraryId);
+  if (!l) return undefined;
+  const title = MATERIAL_SECTION[kind];
+  const have = l.sections.find((x) => x.title.toLowerCase() === title.toLowerCase());
+  if (have) return have.id;
+  const id = uid('sec');
+  const y = l.sections.reduce((m, x) => Math.max(m, x.y + x.h + 80), 0);
+  l.sections.push({ id, kind: 'custom', title, x: 0, y, w: 1000, h: 460 });
+  return id;
+}
+/** A generation or an upload of a project as a folder keeps it: a plain file that remembers where it came from. */
+function genItem(s: State, g: Generation, libraryId: string, sectionId?: string): LibraryItem {
+  return {
+    id: uid('lib'), workspaceId: s.workspaceId, libraryId, sectionId, kind: 'file', name: g.upload ? g.prompt : g.prompt.split('.')[0], description: '',
+    images: g.kind === 'audio' ? [] : [g.poster ?? g.src], video: g.kind === 'video' ? g.src : undefined, audio: g.kind === 'audio' ? g.src : undefined,
+    tags: [], usedIn: [g.projectId], createdAt: nowIso(), updatedAt: nowIso(), by: g.by === 'ava' || g.by === 'claude' ? s.viewer.personId : g.by,
+    file: { type: g.kind, ext: g.kind === 'video' ? 'mp4' : g.kind === 'audio' ? 'mp3' : 'jpg', duration: g.duration }, fromId: g.id,
+  };
+}
+/** a take that is ready, or footage brought in: every folder that follows that kind of the project takes it */
+function syncGeneration(s: State, g: Generation) {
+  const kind: MaterialKind = g.upload ? 'uploaded' : 'generated';
+  (s.libraries ?? []).forEach((l) => {
+    if (!l.syncProjectIds?.includes(g.projectId) || !syncKindsOf(l, g.projectId).includes(kind)) return;
+    if (s.library.some((i) => i.libraryId === l.id && i.fromId === g.id)) return;
+    s.library.unshift(genItem(s, g, l.id, materialHome(s, l.id, kind)));
+    l.updatedAt = nowIso();
+  });
+}
 /** Where a render goes in a folder when nobody said: the section that already holds renders of the same project,
     else one that holds renders, else a section called Renders (made when there is none). */
 function renderHome(s: State, libraryId: string): string | undefined {
@@ -901,14 +938,48 @@ export const actions = {
     });
     return n;
   },
-  /** A folder follows a project (or stops): every render the project makes from now on arrives there by itself. */
-  syncFolder(libraryId: string, projectId: string, on: boolean) {
+  /** A folder follows a project (or stops): what the project makes from now on arrives there by itself. `kinds`
+      says what of it (renders, generated assets, uploaded files, code, other); left out, it keeps what it had. */
+  syncFolder(libraryId: string, projectId: string, on: boolean, kinds?: MaterialKind[]) {
     update((s) => {
       const l = s.libraries.find((x) => x.id === libraryId); if (!l) return;
       const cur = l.syncProjectIds ?? [];
       l.syncProjectIds = on ? [...new Set([...cur, projectId])] : cur.filter((x) => x !== projectId);
+      const k = { ...(l.syncKinds ?? {}) };
+      if (on && kinds) k[projectId] = kinds; else if (!on) delete k[projectId];
+      l.syncKinds = k;
       l.updatedAt = nowIso();
     });
+  },
+  /** put a folder's link to a project back exactly as it was (the undo of a sync) */
+  restoreSync(libraryId: string, projectId: string, was: { on: boolean; kinds?: MaterialKind[] }) {
+    update((s) => {
+      const l = s.libraries.find((x) => x.id === libraryId); if (!l) return;
+      const cur = (l.syncProjectIds ?? []).filter((x) => x !== projectId);
+      l.syncProjectIds = was.on ? [...cur, projectId] : cur;
+      const k = { ...(l.syncKinds ?? {}) };
+      if (was.on && was.kinds) k[projectId] = was.kinds; else delete k[projectId];
+      l.syncKinds = k;
+    });
+  },
+  /** Bring materials of a project into a folder: each becomes a plain file that knows where it came from, under
+      the section of its kind. One that is already there is not brought twice. Returns the ids it made. */
+  bringToFolder(libraryId: string, files: { fromId: string; kind: MaterialKind; name: string; images?: string[]; video?: string; audio?: string; file: LibraryFile; by?: string; projectId?: string }[], sectionId?: string): string[] {
+    const ids: string[] = [];
+    update((s) => {
+      const l = s.libraries.find((x) => x.id === libraryId); if (!l) return;
+      files.forEach((f) => {
+        if (s.library.some((i) => i.libraryId === libraryId && i.fromId === f.fromId)) return;
+        const id = uid('lib');
+        ids.push(id);
+        s.library.unshift({
+          id, workspaceId: l.workspaceId, libraryId, sectionId: sectionId ?? materialHome(s, libraryId, f.kind), kind: 'file', name: f.name, description: '', images: f.images ?? [], video: f.video, audio: f.audio,
+          tags: [], usedIn: f.projectId ? [f.projectId] : [], createdAt: nowIso(), updatedAt: nowIso(), by: f.by && s.people.some((p) => p.id === f.by && p.id !== 'ava' && p.id !== 'claude') ? f.by : s.viewer.personId, file: f.file, fromId: f.fromId,
+        });
+      });
+      if (ids.length) l.updatedAt = nowIso();
+    });
+    return ids;
   },
   /** Render a timeline: the next version of it, a frozen copy of the composition as it stands. The render belongs
       to the project; folders of the Library that follow the project take it too. */
@@ -938,7 +1009,7 @@ export const actions = {
       p.updatedAt = nowIso();
       const many = s.timelines.filter((t) => t.projectId === projectId).length > 1;
       s.activity.unshift({ id: uid('act'), workspaceId: p.workspaceId, projectId, actorId: s.viewer.personId, verb: 'delivered', text: `v${v.n} of ${many ? `${p.title} · ${tl.name}` : p.title}`, versionId: id, createdAt: nowIso(), thumb: poster });
-      (s.libraries ?? []).forEach((l) => { if (l.syncProjectIds?.includes(projectId)) { s.library.unshift(renderItem(s, v, l.id, renderHome(s, l.id))); l.updatedAt = nowIso(); } });
+      (s.libraries ?? []).forEach((l) => { if (l.syncProjectIds?.includes(projectId) && syncKindsOf(l, projectId).includes('render')) { s.library.unshift(renderItem(s, v, l.id, renderHome(s, l.id))); l.updatedAt = nowIso(); } });
       made = id;
     });
     return made;
@@ -1992,6 +2063,7 @@ function resolveGeneration(id: string) {
     else if (x.kind === 'audio') { x.src = POOLS.audio[k % POOLS.audio.length]; x.duration = 4 + (k % 5); }
     else { const v = POOLS.video[k % POOLS.video.length]; x.src = v.src; x.poster = v.poster; x.duration = v.duration; }
     x.status = 'ready';
+    syncGeneration(s, x);
   });
 }
 /** Generations still running when the page was closed finish shortly after it opens again. */

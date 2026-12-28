@@ -3,14 +3,17 @@
    A render is one version of one timeline, frozen. Every render belongs to its project, whichever timeline it came
    from, and keeps the notes and drawings people left on it: a newer render never takes them away.
 
-   - RenderMenu: the version at the foot of the Editor, beside Render, where a render is made. It opens the renders
-     of the timeline on screen, newest first, and with one word the renders of the whole project.
+   Nobody renders by hand. A render is made when the cut leaves the Editor (it is downloaded, or its link is
+   copied), and AVA makes one when asked: `cutAsRender` asks the Editor for the cut on screen as a render.
+
+   - RenderMenu: at the foot of the Editor, only when there is more than one render to choose between. It opens the
+     renders of the timeline on screen, newest first, and with one word the renders of the whole project.
    - RendersDialog: the same list for the whole project, from the project's menu (the Doc and the Canvas have no
      timeline under them).
    - RenderViewer: opens one render over whatever is on screen, with its notes beside it. It is the same player and
      the same notes everywhere: from the list, from the Editor, from a folder of the Library. The address
      carries ?render=, so a render can be linked. */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { actions, fmtAgo, fmtAgoLong, sel, useAppState } from '@/data/store';
 import type { Project, State, Timeline, Version } from '@/data/types';
 import { navigate, routes, setQuery, useLocation } from '@/app/router';
@@ -24,6 +27,63 @@ import './renders.css';
 
 export const openRender = (id: string, note?: string) => setQuery({ render: id, note: note ?? null, t: null, v: null, compare: null }, { push: true });
 export const closeRender = () => setQuery({ render: null, note: null, t: null, v: null, compare: null });
+
+/* ---------- the cut on screen, as a render ---------- */
+
+export interface CutState {
+  /** the Editor is open on a timeline that has something on it */
+  can: boolean;
+  /** a render is being made */
+  busy: boolean;
+  /** the timeline has changed since its last render, or was never rendered */
+  ahead: boolean;
+  timelineId?: string;
+  /** the number the next render of this timeline takes */
+  next?: number;
+}
+const NO_CUT: CutState = { can: false, busy: false, ahead: false };
+let cut: CutState = NO_CUT;
+const cutSubs = new Set<() => void>();
+export function setCut(next: Partial<CutState> | null) {
+  const to = next ? { ...cut, ...next } : NO_CUT;
+  if ((Object.keys(to) as (keyof CutState)[]).every((k) => to[k] === cut[k]) && Object.keys(to).length === Object.keys(cut).length) return;
+  cut = to;
+  cutSubs.forEach((f) => f());
+}
+export const useCut = (): CutState => useSyncExternalStore((f) => { cutSubs.add(f); return () => { cutSubs.delete(f); }; }, () => cut);
+
+const CUT_ASKED = 'aivideo:cut-as-render';
+type CutAsk = (v: Version | undefined) => void;
+/** The cut on screen as a render: the timeline's newest, made now when the cut has changed since. */
+export function cutAsRender(): Promise<Version | undefined> {
+  return new Promise((resolve) => {
+    const taken = !window.dispatchEvent(new CustomEvent<CutAsk>(CUT_ASKED, { detail: resolve, cancelable: true }));
+    if (!taken) resolve(undefined);
+  });
+}
+/** the Editor answers */
+export function onCutAsked(answer: (then: CutAsk) => void): () => void {
+  const on = (e: Event) => { e.preventDefault(); answer((e as CustomEvent<CutAsk>).detail); };
+  window.addEventListener(CUT_ASKED, on);
+  return () => window.removeEventListener(CUT_ASKED, on);
+}
+
+export const renderName = (s: State, v: Version) => {
+  const tls = sel.timelines(s, v.projectId);
+  return `${tls.length > 1 ? `${sel.timeline(s, v.timelineId)?.name ?? ''} · ` : ''}v${v.n}`;
+};
+/** hand a render's file to the browser */
+export function downloadRender(s: State, v: Version) {
+  const p = sel.project(s, v.projectId);
+  if (!v.src || !p) return;
+  const a = document.createElement('a');
+  a.href = v.src;
+  a.download = `${p.title} ${renderName(s, v).replace(' · ', ' ')}.mp4`.replace(/\s+/g, ' ');
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  toast(`Downloading ${renderName(s, v)}`);
+}
 
 /** the project's menu asks for the list of every render */
 export const OPEN_RENDERS = 'aivideo:renders';
@@ -98,12 +158,13 @@ export function RenderMenu({ project: p, timeline: tl, clean }: { project: Proje
     return () => { document.removeEventListener('pointerdown', close); window.removeEventListener('keydown', key, true); };
   }, [open]);
   useEffect(() => { setAll(false); }, [tl.id]);
-  if (!latest) return null;
+  // one render is nothing to choose between
+  if (every.length < 2) return null;
   const others = every.length > mine.length;
   return (
     <div className="rh" ref={root}>
-      <button type="button" className="ed-render rh-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={`v${latest.n}${clean ? ', rendered' : ''}. Renders`} title="Renders">
-        {clean ? <TkIcon name="check" /> : null}v{latest.n}
+      <button type="button" className="ed-render rh-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={latest ? `Renders. v${latest.n}${clean ? ', as the timeline is now' : ''}` : 'Renders'} title="Renders">
+        {latest ? <>{clean ? <TkIcon name="check" /> : null}v{latest.n}</> : 'Renders'}
         <TkIcon name="caretUp" size={14} className="ed-tl-c" />
       </button>
       {open ? (
@@ -114,7 +175,7 @@ export function RenderMenu({ project: p, timeline: tl, clean }: { project: Proje
               <button type="button" aria-pressed={all} onClick={() => setAll(true)}>All<span>{every.length}</span></button>
             </div>
           ) : null}
-          <RenderList project={p} list={all ? every : mine} named={all} onPick={() => setOpen(false)} />
+          <RenderList project={p} list={all || !mine.length ? every : mine} named={all || !mine.length} onPick={() => setOpen(false)} />
         </div>
       ) : null}
     </div>

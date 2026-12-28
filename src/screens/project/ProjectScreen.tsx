@@ -3,7 +3,7 @@
    The top bar is shared so the project always feels like one place. It holds what belongs to the whole project,
    whichever view is up: its render history (every render of every timeline, each with its own notes), its
    context (what the project has learned), Download and Share, and AVA, whose panel is on the right. */
-import { SyncFolderSheet, syncedWith } from './SyncFolder';
+import { SyncWithFolderDialog, syncedWith } from '@/screens/library/FromProject';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { actions, fmtAgoLong, getState, sel, useAppState } from '@/data/store';
 import type { Project } from '@/data/types';
@@ -23,7 +23,7 @@ import { MiniFrame } from '@/ui/MiniFrame';
 import { swapTo } from '@/app/slide';
 import { VideoView } from './video/VideoView';
 import { Editor } from './video/Editor';
-import { RendersDialog, openRender, openRenders } from './renders';
+import { RendersDialog, cutAsRender, downloadRender, openRender, openRenders, renderName, useCut } from './renders';
 import { ContextSheet, FolderContextHost, OPEN_CONTEXT, mindCount } from './Context';
 import { DocView } from './doc/DocView';
 import { CanvasView } from './canvas/CanvasView';
@@ -99,12 +99,22 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
   const v = versions.find((x) => x.n === vNum) ?? versions[versions.length - 1];
   const latest = versions[versions.length - 1];
   const [sharing, setSharing] = useState(false);
+  /** the cut in the Editor: Download gives it as it is now, rendering first when it has changed */
+  const cut = useCut();
+  const [fetching, setFetching] = useState(false);
+  const download = async () => {
+    if (fetching) return;
+    setFetching(true);
+    const made = view === 'video' && cut.can ? await cutAsRender() : undefined;
+    setFetching(false);
+    const v = made ?? newest;
+    if (v) downloadRender(getState(), v);
+  };
   const [context, setContext] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const desk = studio && !phone;
   /** what Download gives: in the Editor the latest render of the timeline on screen, elsewhere the project's newest */
   const newest = view === 'video' ? sel.latest(s, p.id, tl?.id) : [...s.versions].filter((x) => x.projectId === p.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-  const newestTl = newest ? sel.timeline(s, newest.timelineId) : undefined;
   /** what AVA has in mind here: the project's own with its folder's and the organization's, as the window counts it */
   const ctxCount = mindCount(s, { kind: 'project', id: p.id });
   const renderCount = s.versions.filter((x) => x.projectId === p.id).length;
@@ -217,7 +227,7 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
             ...(studio ? [
               ...(renderCount ? [{ label: 'Renders', icon: 'render', hint: String(renderCount), onSelect: openRenders }] : []),
               { label: 'Memory', icon: 'context', onSelect: () => setContext(true) },
-              { label: 'Sync Folder', icon: 'folder', hint: syncedWith(s, p.id)[0]?.name, onSelect: () => setSyncing(true) },
+              { label: 'Sync with Folder', icon: 'folder', hint: syncedWith(s, p.id)[0]?.name, onSelect: () => setSyncing(true) },
               'sep' as const,
             ] : []),
             { label: sel.isPinned(s, p.id) ? 'Unpin' : 'Pin for me', icon: 'pin', onSelect: () => actions.togglePin(p.id) },
@@ -238,11 +248,10 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
         />
         {/* the newest render, one click away */}
         {studio ? (
-          newest?.src ? (
-            <a className="ib ptb-dl" href={newest.src} download={`${p.title} ${tls.length > 1 ? `${newestTl?.name ?? ''} ` : ''}v${newest.n}.mp4`.replace(/\s+/g, ' ')} aria-label={`Download ${tls.length > 1 ? `${newestTl?.name ?? ''} ` : ''}v${newest.n}`} title={`Download ${tls.length > 1 ? `${newestTl?.name ?? ''} · ` : ''}v${newest.n}`} onClick={() => toast(`Downloading ${tls.length > 1 ? `${newestTl?.name ?? ''} · ` : ''}v${newest.n}`)}><Icon name="download" /></a>
-          ) : (
-            <button type="button" className="ib ptb-dl" disabled aria-label="Download" title="Nothing is rendered yet"><Icon name="download" /></button>
-          )
+          <button
+            type="button" className="ib ptb-dl" disabled={!(newest?.src || (view === 'video' && cut.can))} aria-busy={fetching} onClick={() => void download()}
+            aria-label={fetching ? 'Rendering' : 'Download'} title={fetching ? 'Rendering' : view === 'video' && cut.can && cut.ahead ? `Download${cut.next ? ` as v${cut.next}` : ''}` : newest ? `Download ${renderName(s, newest)}` : 'Download'}
+          >{fetching ? <i className="ptb-spin" aria-hidden="true" /> : <Icon name="download" />}</button>
         ) : null}
         {p.shareId || studio ? <button className="btn sm ptb-share" onClick={() => { actions.ensureShare(p.id); setSharing(true); }} aria-label="Share"><Icon name="share" /><span>Share</span></button> : null}
         {/* the chat: the panel on the right on a computer, a sheet on a phone */}
@@ -253,7 +262,7 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
       </div>
       <ShareDialog project={p} open={sharing} onClose={() => setSharing(false)} view={view} timelineId={tl?.id} versionN={view === 'video' && !desk ? v?.n : undefined} />
       {studio ? <ContextSheet project={p} open={context} onClose={() => setContext(false)} onOpenRender={openRender} /> : null}
-      {studio ? <SyncFolderSheet project={p} open={syncing} onClose={() => setSyncing(false)} /> : null}
+      {studio ? <SyncWithFolderDialog project={p} open={syncing} onClose={() => setSyncing(false)} /> : null}
       {studio ? <FolderContextHost /> : null}
       {studio ? <RendersDialog project={p} /> : null}
     </header>

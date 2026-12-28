@@ -296,7 +296,7 @@ export function FolderActions({ onSection, onFolder, onFiles, onRender, children
       <button type="button" className="lf-act" onClick={onSection}><Icon name="divider" size={16} />New section</button>
       <button type="button" className="lf-act" onClick={onFolder}><Icon name="folder" size={16} />New folder</button>
       <button type="button" className="lf-act" onClick={() => input.current?.click()}><Icon name="upload" size={16} />Upload</button>
-      <button type="button" className="lf-act" onClick={onRender}><Icon name="render" size={16} />Add render</button>
+      <button type="button" className="lf-act" onClick={onRender}><Icon name="render" size={16} />From Project</button>
       <input ref={input} type="file" multiple hidden accept="image/*,video/*,audio/*" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) onFiles(f); }} />
       {children ? <><span className="spacer" />{children}</> : null}
     </div>
@@ -321,7 +321,7 @@ export function AddMenu({ onFolder, onFiles, onRender, onSection, onKind }: {
         items={[
           { label: 'Folder', icon: 'folder', onSelect: onFolder },
           { label: 'Upload files', icon: 'upload', onSelect: () => input.current?.click() },
-          { label: 'Render from a project', icon: 'render', onSelect: onRender },
+          { label: 'From Project', icon: 'render', onSelect: onRender },
           { label: 'Section', icon: 'divider', onSelect: onSection },
           ...(onKind ? ['sep' as const, { header: 'Make' }, kind('character'), kind('style'), kind('voice'), kind('product'), { label: 'Brand item', icon: KIND_LABEL.brand.icon, onSelect: () => onKind('brand') }, kind('skill')] : []),
         ]}

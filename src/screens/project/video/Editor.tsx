@@ -49,7 +49,7 @@ import { FormatMenu, PlatformOverlay, PreviewMenu, PreviewScreen, toggleOverlay 
 import { DrawingLayer } from './Drawing';
 import { NotesPanel } from './NotesPanel';
 import { selectTimeline } from './TimelineTabs';
-import { RenderMenu, openRender } from '../renders';
+import { RenderMenu, onCutAsked, openRender, setCut } from '../renders';
 
 
 
@@ -381,8 +381,12 @@ export function Editor({ project: p, floor }: { project: Project; /** where the 
 
   /* ---------- Render: the composition, frozen as the next version of this timeline ---------- */
   const [rendering, setRendering] = useState(false);
-  const render = () => {
-    if (!tl || blank || rendering) return;
+  const waiting = useRef<((v: Version | undefined) => void)[]>([]);
+  /** Nobody presses Render: the cut becomes a render when it leaves the Editor (renders.tsx `cutAsRender`). */
+  const render = (then?: (v: Version | undefined) => void) => {
+    if (!tl || blank) { then?.(undefined); return; }
+    if (then) waiting.current.push(then);
+    if (rendering) return;
     clock.pause();
     setRendering(true);
     const snapshot = live.current.comp;
@@ -392,9 +396,16 @@ export function Editor({ project: p, floor }: { project: Project; /** where the 
       if (!getState().comps?.[tl.id]) actions.setComp(tl.id, snapshot);
       const id = actions.renderTimeline(p.id, tl.id, snapshot, lenOf(snapshot));
       const v = id ? sel.version(getState(), id) : undefined;
-      if (v) toast(`${tl.name} · v${v.n} is rendered`, { action: { label: 'Open', run: () => openRender(v.id) } });
+      const asked = waiting.current.splice(0);
+      if (asked.length) asked.forEach((f) => f(v));
+      else if (v) toast(`${tl.name} · v${v.n} is rendered`, { action: { label: 'Open', run: () => openRender(v.id) } });
     }, 1500);
   };
+  const cutAsked = useRef<(then: (v: Version | undefined) => void) => void>(() => {});
+  cutAsked.current = (then) => { if (blank || !tl) then(undefined); else if (dirty || !latest) render(then); else then(latest); };
+  useEffect(() => onCutAsked((then) => cutAsked.current(then)), []);
+  useEffect(() => { setCut({ can: !blank && !!tl, busy: rendering, ahead: dirty, timelineId: tl?.id, next: (latest?.n ?? 0) + 1 }); }, [blank, tl, rendering, dirty, latest]);
+  useEffect(() => () => setCut(null), []);
 
   const ar = aspectRatio(tl?.aspect ?? p.aspect);
   arRef.current = ar;
@@ -450,13 +461,6 @@ export function Editor({ project: p, floor }: { project: Project; /** where the 
             tail={(
               <>
                 {tl ? <RenderMenu project={p} timeline={tl} clean={!dirty && !rendering} /> : null}
-                {rendering ? (
-                  <span className="ed-render is-busy" role="status"><i className="ed-spin" aria-hidden="true" />Rendering</span>
-                ) : dirty || !latest ? (
-                  <button type="button" className="ed-render is-due" onClick={render} disabled={blank} title={latest ? `Render this timeline as v${latest.n + 1}` : 'Render this timeline as v1'}>
-                    <TkIcon name="render" />Render{latest ? ` v${latest.n + 1}` : ''}
-                  </button>
-                ) : null}
               </>
             )}
             comp={comp} clock={clock} picked={picked} onPick={setPicked} onCommit={commit} onUndo={undo} onRedo={redo}

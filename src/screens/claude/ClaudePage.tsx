@@ -42,7 +42,7 @@ const TOOL_COUNT = TOOL_GROUPS.reduce((n, g) => n + g.tools.length, 0);
 
 const VERB: Record<ActivityVerb, string> = {
   commented: 'Commented on', approved: 'Approved', delivered: 'Delivered', shared: 'Shared', added: 'Added',
-  resolved: 'Resolved a note on', chose: 'Chose', liked: 'Liked', requested: 'Requested',
+  resolved: 'Resolved a note on', chose: 'Chose', liked: 'Liked', requested: 'Requested', assigned: 'Assigned', invited: 'Invited to',
 };
 
 /** Studio people move between clients; following a link into another client's project switches to it.

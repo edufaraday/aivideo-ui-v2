@@ -89,3 +89,5 @@
 .ptb-dl { flex: none; color: var(--ink-2); }
 .ptb-dl:hover { color: var(--ink); }
 .ptb-dl[disabled] { color: var(--faint); }
+.ptb-spin { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--line-2); border-top-color: var(--ink); animation: ptb-spin .8s linear infinite; }
+@keyframes ptb-spin { to { transform: rotate(360deg); } }
