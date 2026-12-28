@@ -282,7 +282,7 @@ function Preview({ s, info }: { s: State; info: RefInfo }) {
   if (run) {
     return (
       <div className="rp-pre" key={info.key}>
-        <div className="rp-pre-m is-skill" data-kind={run.show.kind} style={{ '--ar': ratioValue(run.show.ratio) } as CSSProperties}><SkillPicture sk={run} play /></div>
+        <div className="rp-pre-m is-skill" data-kind={run.show.kind} style={{ '--ar': ratioValue(run.show.ratio) } as CSSProperties}><SkillPicture sk={run} play big={run.show.kind === 'report' || run.show.kind === 'code'} /></div>
       </div>
     );
   }

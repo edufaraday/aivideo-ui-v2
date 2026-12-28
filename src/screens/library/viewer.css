@@ -138,11 +138,14 @@
 .lv-sk[data-kind="images"] .lv-sk-pic { aspect-ratio: 9 / 8; box-shadow: none; border-radius: 0; overflow: visible; }
 .lv-sk[data-kind="board"] .lv-sk-pic { width: 380px; }
 .lv-sk[data-kind="page"] .lv-sk-pic { aspect-ratio: 4 / 5; }
+/* what a check found, or a change to code: a card of words, the width words need */
+.lv-sk:is([data-kind="report"], [data-kind="code"]) .lv-sk-pic { width: 300px; height: min(360px, 52vh); }
 .lv-sk-use { justify-self: stretch; }
 @media (max-width: 1100px) {
   .lv-tools.lv-skill { grid-template-columns: minmax(0, 1fr); }
   .lv-sk { position: static; justify-self: center; }
   .lv-sk-pic { height: 320px; }
   .lv-sk[data-kind="board"] .lv-sk-pic { width: min(380px, 100%); }
+  .lv-sk:is([data-kind="report"], [data-kind="code"]) .lv-sk-pic { width: min(300px, 100%); }
   .lv-sk[data-wide] .lv-sk-pic, .lv-sk[data-kind="images"] .lv-sk-pic { width: min(440px, 100%); height: auto; }
 }

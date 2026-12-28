@@ -6,7 +6,7 @@ import { longTalk } from './seedTalk';
 const M = '/media';
 /** The shape of the saved demo. The seed and the store read the same number, so a saved demo is either
     current or replaced by a fresh one; bump it when the seed changes in a way saved demos should pick up. */
-export const STATE_VERSION = 23;
+export const STATE_VERSION = 24;
 
 /** which section of the Projects page a project sits under */
 const PROJECT_SECTION: Record<string, string> = { prj_spring_teaser: 'psc_gl_spring', prj_spring_parent: 'psc_gl_spring', prj_spring_goal: 'psc_gl_spring' };
@@ -432,18 +432,18 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
       skill: { trigger: 'A product or an offer that needs a video sales letter.', body: `# Create VSL video
 
 1. Read the product page and the brand rules.
-2. Write the script: hook, problem, proof, offer, call to action.
-3. Pick a voice from the Library and record the read.
-4. Lay the first cut on the timeline with captions, then ask for comments.` }, board: { x: 1240, y: 1410, w: 280 } }),
+2. Write the script: hook, problem, proof, offer.
+3. Pick a voice and record the read.
+4. Lay the first cut, with captions.` }, board: { x: 1240, y: 1410, w: 280 } }),
     lib({ id: 'lib_sk_lessonvid', kind: 'skill', name: 'Lesson video from a script v3', tags: ['run', 'editor'], by: 'eduardo', updatedAt: ago(1 * D + 5 * H),
       images: [media.poster('money_v2')], video: media.video('money_v3'), usedIn: ['prj_money_lesson', 'prj_spring_goal', 'prj_spend'],
       description: 'A narrated lesson from a script: frames, motion, voice and captions.',
       skill: { trigger: 'A lesson script that is approved.', body: `# Lesson video from a script
 
-1. Split the script into scenes, one per sentence, and draw each frame in the lesson style.
-2. Animate the frames in timeline order.
-3. Record the narrator and set the captions to the read.
-4. Lay the cut on the timeline with the title card and the end card, then ask for comments.` }, board: { x: 1840, y: 1410, w: 280 } }),
+1. Split the script into scenes and draw each frame.
+2. Animate the frames in order.
+3. Record the narrator and time the captions.
+4. Lay the cut with its title and end cards.` }, board: { x: 1840, y: 1410, w: 280 } }),
     lib({ id: 'lib_sk_ugc', kind: 'skill', name: 'UGC ad from a product page v2', tags: ['run', 'editor'], by: 'ana', updatedAt: ago(2 * D),
       images: [media.poster('creator')], video: media.video('creator'), usedIn: ['prj_hub_ugc', 'prj_spring_parent'],
       description: 'Three creator-style hooks and a 20-second vertical ad.',
@@ -451,8 +451,8 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
 
 1. Pull the claims and the price from the page.
 2. Write three hooks a creator would say out loud.
-3. Generate the takes with a character from the Library.
-4. Cut the strongest hook to 20 seconds, 9:16, with captions.` }, board: { x: 1540, y: 1410, w: 280 } }),
+3. Generate the takes with a character.
+4. Cut the strongest hook, with captions.` }, board: { x: 1540, y: 1410, w: 280 } }),
     lib({ id: 'lib_sk_story', kind: 'skill', name: 'Storyboard from a script v1', tags: ['run', 'canvas'], by: 'eduardo', updatedAt: ago(4 * D),
       images: ['clip_ui', 'clip_charts', 'clip_misc', 'clip_numbers', 'clip_flow', 'clip_speed', 'clip_to3d', 'clip_canvas'].map((n) => media.poster(n)), usedIn: ['prj_money_lesson', 'prj_spring_goal'],
       description: 'One frame for every line of a script, laid out in order.',
@@ -460,7 +460,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
 
 1. Split the script into scenes, one per sentence.
 2. Draw one frame per scene in the project's style.
-3. Lay the frames on the Canvas in order, each with its line under it.` }, board: { x: 1240, y: 1700, w: 280 } }),
+3. Lay the frames on the Canvas, each over its line.` }, board: { x: 1240, y: 1700, w: 280 } }),
     lib({ id: 'lib_sk_teaser', kind: 'skill', name: 'Cut a teaser from an interview v1', tags: ['run', 'editor'], by: 'marco', updatedAt: ago(5 * D),
       images: [media.poster('teen')], video: media.video('teen'), usedIn: ['prj_safekids', 'prj_spring_teaser'],
       description: 'The three strongest moments of a long take, cut to 30 seconds.',
@@ -468,31 +468,56 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
 
 1. Transcribe the footage and mark the strongest lines.
 2. Keep three moments that stand on their own.
-3. Cut them to 30 seconds with captions and a title card.` }, board: { x: 1540, y: 1700, w: 280 } }),
+3. Cut them together with captions and a title card.` }, board: { x: 1540, y: 1700, w: 280 } }),
     lib({ id: 'lib_sk_wide', kind: 'skill', name: 'Side-by-side ad for YouTube v1', tags: ['run', 'editor'], by: 'marco', updatedAt: ago(3 * D),
       images: [media.wide('duet.jpg')], video: media.wide('duet.mp4'), usedIn: ['prj_hub_launch'],
       description: 'Two people answer one question at once, cut for a wide screen.',
       skill: { trigger: 'A product that a parent and a kid see differently.', body: `# Side-by-side ad for YouTube
 
 1. Write the one question both people answer.
-2. Generate the two takes with characters from the Library.
-3. Cut them side by side, 16:9, so the answers land together.
-4. Close on the end card, then ask for comments.` }, board: { x: 1840, y: 1700, w: 280 } }),
+2. Generate the two takes with characters.
+3. Cut them side by side, so the answers land together.
+4. Close on the end card.` }, board: { x: 1840, y: 1700, w: 280 } }),
     lib({ id: 'lib_sk_statics', kind: 'skill', name: 'Static ads in three styles v2', tags: ['run', 'canvas'], by: 'ana', updatedAt: ago(2 * D + 6 * H),
       images: ['ai_collage1.jpg', 'ai_glossy1.jpg', 'ai_hub1.jpg', 'ai_collage2.jpg', 'ai_glossy2.jpg', 'ai_hub2.jpg'].map((f) => media.img(f)), usedIn: ['prj_holiday'],
       description: 'One offer as six static ads in three visual directions, side by side.',
       skill: { trigger: 'An offer that needs static ads to test.', body: `# Static ads in three styles
 
 1. Pull the claim, the price and the offer from the page.
-2. Design the ad in three directions: paper collage, glossy, photograph.
-3. Lay two of each on the Canvas, side by side, to compare.` }, board: { x: 1540, y: 1990, w: 280 } }),
+2. Design the ad as a collage, glossy and a photograph.
+3. Lay two of each on the Canvas to compare.` }, board: { x: 1540, y: 1990, w: 280 } }),
+    // skills that make no picture: a check hands over what it found, a change to code what it bought
+    lib({ id: 'lib_sk_brandcheck', kind: 'skill', name: 'Brand check v2', tags: ['run', 'editor'], by: 'ana', updatedAt: ago(1 * D + 2 * H), usedIn: ['prj_money_lesson', 'prj_hub_ugc'],
+      description: 'Checks a cut against the brand rules and lists what breaks them, each at its moment.',
+      skill: { trigger: 'A cut that is about to go to the client.', body: `# Brand check
+
+1. Read the brand rules and the legal lines.
+2. Look at every scene of the cut.
+3. List what breaks a rule, at its moment.
+4. Offer to fix it in the next version.` } }),
+    lib({ id: 'lib_sk_rendercheck', kind: 'skill', name: 'Render error check v1', tags: ['run', 'editor'], by: 'marco', updatedAt: ago(3 * D + 4 * H), usedIn: ['prj_hub_ugc'],
+      description: 'Finds what would fail or spoil a render before it is made.',
+      skill: { trigger: 'Before a render.', body: `# Render error check
+
+1. Open every clip and font the timeline uses.
+2. Measure the audio and look for gaps.
+3. List what would spoil the render, at its moment.
+4. Offer the fix for each.` } }),
+    lib({ id: 'lib_sk_codeopt', kind: 'skill', name: 'Optimize composition code v1', tags: ['run', 'editor'], by: 'eduardo', updatedAt: ago(4 * D + 3 * H), usedIn: ['prj_money_lesson'],
+      description: 'Makes a motion graphic’s code render faster without changing a single frame.',
+      skill: { trigger: 'A motion graphic that renders slowly.', body: `# Optimize composition code
+
+1. Time the render, frame by frame.
+2. Find what is worked out again on every frame.
+3. Rewrite it and render both versions.
+4. Keep the change only if no frame differs.` } }),
     lib({ id: 'lib_sk_recap', kind: 'skill', name: 'Weekly performance recap v1', tags: ['run', 'doc'], by: 'eduardo', updatedAt: ago(6 * D),
       description: 'One page on what was made, reviewed and shipped this week.',
       skill: { trigger: 'The end of a week.', body: `# Weekly performance recap
 
-1. Count the renders, the comments answered and what moved to Done.
+1. Count the renders, comments and what shipped.
 2. Name what is waiting, and on whom.
-3. Write it as one page a client can read in a minute.` }, board: { x: 1240, y: 1990, w: 280 } }),
+3. Write one page a client reads in a minute.` }, board: { x: 1240, y: 1990, w: 280 } }),
   ];
 
   /* Libraries are canvases made of sections. Greenlight has its brand kit and a board of holiday references. */

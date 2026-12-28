@@ -1,15 +1,17 @@
 /* Skills, seen as what they make (prefix sk-).
 
    One panel under Home's console, in the arrangement of the reference picker: the skills by name on the left, and
-   beside them the one in hand: what it makes, playing, next to its name, what it is for and what comes out.
+   beside them the one in hand: what it gives, next to its name, what it is for and what it does, step by step.
 
-   The preview is a frame that holds any shape at its own proportions: a vertical video, a wide one, a set of
-   pictures, a storyboard, a page. Nothing in the layout assumes 9:16.
+   The preview is the result of a real run, whatever the skill is. One that makes something shows it at its own
+   proportions: a vertical video, a wide one, a set of pictures, a storyboard, a page. One that makes nothing to
+   look at shows what it handed back: a check shows what it found, each thing at its moment in the cut, and a
+   change to code shows what it bought and the lines that changed. Nothing in the layout assumes a video.
 
-   A skill that is taken stays open to change, in the same place and with nothing added to it: its format and its
-   length are the two words under its parts (a press changes them), a part can be left out where it stands, and
-   whatever is typed in the field goes with it as instructions. Words like "30 seconds" or "square" are answered
-   by the plan as they are typed. There is no button to run it here: the console's send is the one.
+   The words beside it are the same for every skill: its name, what it is for, and its own steps as written. A
+   skill that has a format or a length carries those two words under its steps (a press changes them), and
+   whatever is typed in the field goes with it as instructions ("30 seconds", "square", "no offer"). There is no
+   button to run it here: the console's send is the one.
 
    The Library draws a skill's tile and page with the same pictures (SkillPicture, SkillPlayer). */
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type RefObject } from 'react';
@@ -17,7 +19,7 @@ import { Link, routes } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { Menu } from '@/ui/parts';
 import { PlayMark, clock, useScrub } from '@/ui/MiniPlayer';
-import { RATIO_NAME, partTimes, ratioValue, skillLength, skillThumb, type RunSkill, type SkillShow, type SkillTune } from './skills';
+import { RATIO_NAME, ratioValue, skillLength, skillThumb, type RunSkill, type SkillShow, type SkillTune } from './skills';
 import './skills.css';
 
 const still = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -29,6 +31,8 @@ export function SkillPicture({ sk, play, big }: { sk: RunSkill; play?: boolean; 
   if (show.kind === 'video') return <VideoFace show={show} play={!!play} />;
   if (show.kind === 'images') return <ImagesFace show={show} play={!!play} big={big} />;
   if (show.kind === 'board') return <BoardFace show={show} play={!!play} big={big} />;
+  if (show.kind === 'report') return <ReportFace show={show} play={!!play} big={big} />;
+  if (show.kind === 'code') return <CodeFace show={show} play={!!play} big={big} />;
   return <PageFace show={show} play={!!play} big={big} />;
 }
 
@@ -102,6 +106,60 @@ function PageFace({ show, play, big }: { show: SkillShow; play: boolean; big?: b
   );
 }
 
+const Cross = () => <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg>;
+const Tick = () => <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.6 6.4l2.3 2.3 4.5-5" /></svg>;
+
+/** what a check found: the cut it looked at, each thing to fix at its moment, and what passed */
+function ReportFace({ show, play, big }: { show: SkillShow; play: boolean; big?: boolean }) {
+  const rp = show.report;
+  if (!rp) return <span className="sk-face is-report" />;
+  const bad = rp.rows.filter((r) => !r.ok);
+  const good = rp.rows.filter((r) => r.ok);
+  return (
+    <span className={`sk-face is-report${big ? ' is-big' : ''}`} data-play={play || undefined}>
+      <span className="sk-rp">
+        <span className="sk-rp-o">{rp.on}</span>
+        {(big ? bad : bad.slice(0, 2)).map((r, i) => (
+          <span key={r.text} className="sk-rp-r" style={{ '--n': i } as CSSProperties}>
+            {/* the moment itself, where the thing was found */}
+            {r.at !== undefined && show.src
+              ? <span className="sk-rp-m">{show.poster ? <img src={show.poster} alt="" draggable={false} /> : null}<video src={`${show.src}#t=${r.at}`} muted playsInline preload="metadata" tabIndex={-1} /></span>
+              : <span className="sk-rp-m is-none"><Cross /></span>}
+            <span className="sk-rp-t">{r.at !== undefined ? <time>{clock(r.at)}</time> : null}<span>{r.text}</span></span>
+          </span>
+        ))}
+        {/* what passed: by name where there is room, as a count where there is not */}
+        {good.length ? (
+          <span className="sk-rp-oks">
+            {(big ? good : [{ text: `${good.length} pass` }]).map((r, i) => (
+              <span key={r.text} className="sk-rp-ok" style={{ '--n': bad.length + i } as CSSProperties}><Tick /><span>{r.text}</span></span>
+            ))}
+          </span>
+        ) : null}
+      </span>
+    </span>
+  );
+}
+
+/** a change to code: what it bought, then the lines that changed */
+function CodeFace({ show, play, big }: { show: SkillShow; play: boolean; big?: boolean }) {
+  const cd = show.code;
+  if (!cd) return <span className="sk-face is-code" />;
+  return (
+    <span className={`sk-face is-code${big ? ' is-big' : ''}`} data-play={play || undefined}>
+      <span className="sk-cd">
+        <span className="sk-cd-f">
+          {cd.figures.map((f) => <span key={f.of}><b>{f.now}{f.was ? <s>{f.was}</s> : null}</b><i>{f.of}</i></span>)}
+        </span>
+        <span className="sk-cd-n">{cd.file}</span>
+        <span className="sk-cd-l">
+          {cd.lines.map((l, i) => <span key={i} data-sign={l.sign === ' ' ? undefined : l.sign} style={{ '--n': i } as CSSProperties}><i aria-hidden="true">{l.sign === '-' ? '−' : l.sign}</i>{l.text}</span>)}
+        </span>
+      </span>
+    </span>
+  );
+}
+
 /* ---------- the panel ---------- */
 
 export function SkillPanel({ skills, index, taken, tune, onIndex, onTake, onLeave, onTune }: {
@@ -156,20 +214,17 @@ export function SkillPanel({ skills, index, taken, tune, onIndex, onTake, onLeav
 
 /* ---------- the one in hand: its preview beside what it is ---------- */
 
+/** a step as it is written in the skill, without its emphasis marks */
+const plain = (x: string) => x.replace(/\*\*/g, '');
+
 function SkillDetail({ sk, taken, tune, onTune }: {
   sk: RunSkill; taken: boolean;
   tune: { ratio?: string; seconds?: number; off: string[] };
   onTune: (change: Partial<SkillTune>) => void;
 }) {
   const show = sk.show;
-  const video = useRef<HTMLVideoElement>(null);
-  const [t, setT] = useState(0);
   const ratio = tune.ratio ?? show.ratio;
   const seconds = tune.seconds ?? show.seconds;
-  const times = partTimes(show, seconds, tune.off);
-  const go = (x: number) => { const v = video.current; if (!v) return; v.currentTime = x; setT(x); void v.play().catch(() => undefined); };
-  const now = show.parts.reduce((k, p, i) => (p.at !== undefined && t + 0.05 >= p.at ? i : k), 0);
-  const toggle = (label: string) => onTune({ off: tune.off.includes(label) ? tune.off.filter((l) => l !== label) : [...tune.off, label] });
   const amb = skillThumb(show);
   // a tall format stands four frames to a row, a wide one two
   const style = { '--ar': ratioValue(ratio), '--cols': ratioValue(ratio) < 1 ? 4 : 2 } as CSSProperties;
@@ -178,32 +233,15 @@ function SkillDetail({ sk, taken, tune, onTune }: {
       <div className="sk-frame" style={style}>
         {amb ? <img className="sk-amb" src={amb} alt="" aria-hidden="true" draggable={false} /> : null}
         <div className="sk-fit">
-          {show.kind === 'video' ? <SkillPlayer show={show} vref={video} t={t} onTime={setT} /> : <SkillPicture sk={sk} play big />}
+          {show.kind === 'video' ? <SkillPlayer show={show} /> : <SkillPicture sk={sk} play big />}
         </div>
       </div>
       <div className="sk-about">
         <h3 className="sk-name">{sk.name}{sk.version ? <i>{sk.version}</i> : null}</h3>
         <p className="sk-makes">{sk.makes}.</p>
-        {show.parts.length ? (
-          <ol className="sk-parts" aria-label="What it makes, part by part">
-            {show.parts.map((p, i) => {
-              const off = tune.off.includes(p.label);
-              return (
-                <li key={p.label} data-off={off || undefined}>
-                  <button type="button" tabIndex={-1} className="sk-part" aria-current={(!off && show.kind === 'video' && i === now) || undefined} disabled={off} onClick={() => p.at !== undefined && go(p.at)}>
-                    {times[i] !== undefined ? <time>{clock(times[i] as number)}</time> : show.seconds ? <time /> : null}
-                    <span>{p.label}</span>
-                  </button>
-                  <button type="button" tabIndex={-1} className="sk-part-x" aria-pressed={off} aria-label={off ? `Include ${p.label}` : `Skip ${p.label}`} data-tip={off ? 'Include this part' : 'Skip this part'} onClick={() => toggle(p.label)}>
-                    <Icon name={off ? 'plus' : 'close'} size={12} />
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        ) : sk.steps.length ? (
+        {sk.steps.length ? (
           <ol className="sk-steps" aria-label="What it does">
-            {sk.steps.slice(0, 4).map((x, i) => <li key={x}><i>{i + 1}</i><span>{x}</span></li>)}
+            {sk.steps.slice(0, 4).map((x, i) => <li key={x}><i>{i + 1}</i><span>{plain(x)}</span></li>)}
           </ol>
         ) : null}
         <div className="sk-about-gap" />

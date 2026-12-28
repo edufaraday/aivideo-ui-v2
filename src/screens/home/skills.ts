@@ -9,7 +9,7 @@
    changed (SkillTune), and whatever is typed goes with it as instructions. The skills that are only rules to
    follow (a brand's, a format's) are not listed here: they are read, not run. */
 import { sel } from '@/data/store';
-import type { LibraryItem, State } from '@/data/types';
+import type { AvaPart, LibraryItem, State } from '@/data/types';
 import type { ProjectView } from '@/app/open';
 import { media } from '@/data/seed';
 
@@ -17,8 +17,8 @@ export type SkillMark = 'vsl' | 'ugc' | 'story' | 'teaser' | 'recap' | 'skill';
 
 /** What a skill makes, as something to look at: the example is a real result, not a drawing of one. */
 export interface SkillShow {
-  /** a video that plays, a set of pictures, a board of frames, or a page */
-  kind: 'video' | 'images' | 'board' | 'page';
+  /** a video that plays, a set of pictures, a board of frames, a page, what a check found, or a change to code */
+  kind: 'video' | 'images' | 'board' | 'page' | 'report' | 'code';
   /** the shape of what it makes ("9:16", "16:9", "3:4"): the preview holds any of them */
   ratio?: string;
   src?: string;
@@ -31,6 +31,10 @@ export interface SkillShow {
   frames?: { image: string; video?: string; line: string }[];
   /** a page's figures and what is waiting */
   page?: { over: string; title: string; figures: { n: string; of: string }[]; days: number[]; waiting: string[] };
+  /** what a check found: what it looked at, then each thing to fix (at its moment, when it has one) and what passed */
+  report?: { on: string; rows: { ok: boolean; text: string; at?: number }[] };
+  /** a change to code: the file, what it bought, and the lines that changed */
+  code?: { file: string; figures: { of: string; was?: string; now: string }[]; lines: { sign: '+' | '-' | ' '; text: string }[] };
   /** what comes out, part by part: a video's parts say where each begins in the example (seconds) */
   parts: { at?: number; label: string }[];
   /** the formats and the lengths (seconds) it can be asked for; the first of each is its own */
@@ -60,6 +64,10 @@ export interface RunSkill {
   mark: SkillMark;
   /** the one thing it needs, as the field asks for it; none: it runs on the press */
   needs?: string;
+  /** it works on a project that exists (a check, a change to its code): it does not start one */
+  on?: 'project';
+  /** what it found or did there, as AVA says it in that project's chat */
+  result?: (s: State, projectId: string) => { reply: string; parts?: AvaPart[]; suggestions: string[] };
   /** what AVA says as it starts (the first step, already under way) */
   opening: (given: string) => { reply: string; suggestions: string[] };
   title: (given: string) => string;
@@ -137,9 +145,59 @@ const SHOWS: Record<string, SkillShow> = {
     parts: [{ label: 'Paper collage' }, { label: 'Glossy' }, { label: 'Photograph' }],
     ratios: ['3:4', '1:1', '9:16', '16:9'],
   },
+  /* not everything a skill makes is a picture: a check hands over what it found, a change to code what it bought */
+  lib_sk_brandcheck: {
+    kind: 'report', projectId: 'prj_money_lesson', minutes: 1, parts: [], ratio: '9:16', src: media.video('money_v3'), poster: media.poster('money_v2'),
+    report: { on: 'Money lesson: Fixed costs · v3', rows: [
+      { ok: false, at: 66, text: 'The pie is pink. The lesson palette is blue, yellow and lavender.' },
+      { ok: false, at: 44, text: '“$17.99/mo” needs “plus tax” under it, at the same size.' },
+      { ok: true, text: 'Logo and its clear space' },
+      { ok: true, text: 'Type sizes and weights' },
+      { ok: true, text: 'Caption contrast' },
+      { ok: true, text: 'Safe zones' },
+      { ok: true, text: 'End card' },
+    ] },
+  },
+  lib_sk_rendercheck: {
+    kind: 'report', projectId: 'prj_hub_ugc', minutes: 1, parts: [], ratio: '9:16', src: media.video('creator'), poster: media.poster('creator'),
+    report: { on: 'Family Hub: creator UGC · v2', rows: [
+      { ok: false, at: 6, text: '“kitchen_broll.mov” is offline. The shot would render black.' },
+      { ok: false, at: 14, text: 'The music peaks at +1.2 dB. It would clip.' },
+      { ok: false, text: 'The caption font is not on the render machines.' },
+      { ok: true, text: 'No gaps on the timeline' },
+      { ok: true, text: 'Every clip ends inside its footage' },
+      { ok: true, text: 'Frame rate matches the footage' },
+    ] },
+  },
+  lib_sk_codeopt: {
+    kind: 'code', projectId: 'prj_money_lesson', minutes: 2, parts: [],
+    code: {
+      file: 'PriceRows.tsx',
+      figures: [{ of: 'Render', was: '48 s', now: '31 s' }, { of: 'Frames that changed', now: '0' }],
+      lines: [
+        { sign: ' ', text: 'const frame = useCurrentFrame();' },
+        { sign: '-', text: 'const sorted = [...rows].sort(byPrice);' },
+        { sign: '-', text: 'const widths = sorted.map(measure);' },
+        { sign: '+', text: 'const sorted = useMemo(' },
+        { sign: '+', text: '  () => [...rows].sort(byPrice), [rows]);' },
+        { sign: '+', text: 'const widths = useMemo(' },
+        { sign: '+', text: '  () => sorted.map(measure), [sorted]);' },
+        { sign: ' ', text: 'const rise = spring({ frame, fps });' },
+      ],
+    },
+  },
 };
 
-const KNOWN: Record<string, Pick<RunSkill, 'mark' | 'needs' | 'opening'>> = {
+/** the render a check is about: the project's newest one */
+const newest = (s: State, projectId: string) => { const ids = sel.project(s, projectId)?.versionIds ?? []; return ids[ids.length - 1]; };
+/** what a check found, as the moments it found it at */
+const found = (s: State, projectId: string, rows: { at?: number; text: string }[]): AvaPart[] => {
+  const versionId = newest(s, projectId);
+  const items = rows.filter((r) => r.at !== undefined).map((r) => ({ at: { projectId, versionId, t: r.at as number }, text: r.text }));
+  return items.length ? [{ k: 'moments', items }] : [];
+};
+
+const KNOWN: Record<string, Pick<RunSkill, 'mark' | 'needs' | 'opening' | 'on' | 'result'>> = {
   lib_sk_vsl: {
     mark: 'vsl', needs: 'A product page, or what you sell',
     opening: (g) => ({
@@ -189,6 +247,47 @@ const KNOWN: Record<string, Pick<RunSkill, 'mark' | 'needs' | 'opening'>> = {
       suggestions: ['Only the collage direction', 'Try a second headline', 'Make square versions too'],
     }),
   },
+  lib_sk_brandcheck: {
+    mark: 'skill', needs: 'A project, brought with /', on: 'project',
+    opening: () => ({ reply: '', suggestions: [] }),
+    result: (s, id) => {
+      const p = sel.project(s, id);
+      const mine = id === 'prj_money_lesson';
+      const rows = mine ? SHOWS.lib_sk_brandcheck.report!.rows.filter((r) => !r.ok) : [];
+      return {
+        reply: mine
+          ? `**Brand check** on ${p?.title ?? 'this project'}: two things break the brand rules. Logo, type, caption contrast, safe zones and the end card pass.`
+          : `**Brand check** on ${p?.title ?? 'this project'}: nothing breaks the brand rules. Colours, logo, type, caption contrast, safe zones and the end card pass.`,
+        parts: found(s, id, rows),
+        suggestions: mine ? ['Fix both in the next version', 'What are the brand rules?'] : ['What are the brand rules?', 'Send the cut for review'],
+      };
+    },
+  },
+  lib_sk_rendercheck: {
+    mark: 'skill', needs: 'A project, brought with /', on: 'project',
+    opening: () => ({ reply: '', suggestions: [] }),
+    result: (s, id) => {
+      const p = sel.project(s, id);
+      const hub = id === 'prj_hub_ugc';
+      const rows = hub ? SHOWS.lib_sk_rendercheck.report!.rows.filter((r) => !r.ok) : [];
+      return {
+        reply: hub
+          ? `**Render error check** on ${p?.title ?? 'this project'}: three things would spoil the render. The third has no moment: the caption font is not on the render machines. The timeline has no gaps, every clip ends inside its footage and the frame rate matches.`
+          : `**Render error check** on ${p?.title ?? 'this project'}: it is ready to render. No media is offline, the fonts are there, nothing clips, and the timeline has no gaps.`,
+        parts: found(s, id, rows),
+        suggestions: hub ? [] : ['Send the cut for review'],
+      };
+    },
+  },
+  lib_sk_codeopt: {
+    mark: 'skill', needs: 'A project with a motion graphic, brought with /', on: 'project',
+    opening: () => ({ reply: '', suggestions: [] }),
+    result: (s, id) => ({
+      reply: `**Optimize composition code** on ${sel.project(s, id)?.title ?? 'this project'}: the price rows were sorted and measured again on every frame. They are now worked out once. Both versions were rendered and compared frame by frame.`,
+      parts: [{ k: 'figures', items: [{ label: 'Render', value: '31 s', note: 'was 48 s' }, { label: 'Frames that changed', value: '0' }, { label: 'File', value: 'PriceRows.tsx' }] }],
+      suggestions: [],
+    }),
+  },
   lib_sk_recap: {
     mark: 'recap',
     opening: () => ({
@@ -218,7 +317,7 @@ function toRun(it: LibraryItem, runs?: State['skillRuns']): RunSkill | null {
   const first = /^\s*1\.\s*(.+)$/m.exec(it.skill?.body ?? '')?.[1];
   return {
     id: it.id, name, version: m?.[2], full: it.name, makes: it.description.replace(/\.$/, ''), view,
-    mark: known?.mark ?? 'skill', needs: known?.needs,
+    mark: known?.mark ?? 'skill', needs: known?.needs, on: known?.on, result: known?.result,
     opening: known?.opening ?? ((g) => ({ reply: `Running **${name}**${about(g)}.${first ? `\nStep 1: ${first.replace(/\.$/, '')}.` : ''}`, suggestions: [] })),
     title: (g) => (g ? short(g.replace(/^https?:\/\/(www\.)?/i, '').replace(/[.?!]+$/, ''), 48) : name.replace(/^Create\s+/i, '').replace(/^./, (c) => c.toUpperCase())),
     show: showOf(it), steps: stepsOf(it), by: it.by, runs: runs?.[it.id]?.n ?? 0, usedAt: runs?.[it.id]?.at,
@@ -247,7 +346,7 @@ export const skillOf = (it: LibraryItem): RunSkill | null => (it.kind === 'skill
 export const skillLength = (sec?: number) => (!sec ? '' : `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`);
 
 /** the picture that stands for a skill where there is only room for one */
-export const skillThumb = (show: SkillShow): string | undefined => show.poster ?? show.images?.[0] ?? show.frames?.[0]?.image;
+export const skillThumb = (show: SkillShow): string | undefined => (show.kind === 'report' || show.kind === 'code' ? undefined : show.poster ?? show.images?.[0] ?? show.frames?.[0]?.image);
 
 /* ---------- a run that differs from the skill as written ---------- */
 

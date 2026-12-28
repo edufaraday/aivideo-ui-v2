@@ -27,6 +27,7 @@ import { flushSync } from 'react-dom';
 import { actions, fmtDue, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
 import type { Aspect, LibraryItem, Ref } from '@/data/types';
 import { navigate, routes } from '@/app/router';
+import { isPhone, side } from '@/shell/side';
 import { viewPath, type ProjectView } from '@/app/open';
 import { Icon, type IconName } from '@/ui/Icon';
 import { NavIcon } from '@/ui/NavIcon';
@@ -544,6 +545,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
   /** A skill, run: a project in the view it works in, with what it was given, and AVA already on its first step. */
   function runSkill(sk: RunSkill, given: string) {
     if (flowBusy()) return;
+    if (sk.on === 'project') { runOnProject(sk, given); return; }
     // it counts, and it comes first on the shelf the next time
     actions.ranSkill(sk.id);
     const st = getState();
@@ -571,6 +573,28 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     const id = actions.createProject({ title, kind: 'ad', aspect, brief, canvas: sk.view === 'canvas', blocks, members: made.members, refs: withSkill });
     reset();
     navigate(viewPath(id, sk.view));
+  }
+
+  /** A skill that works on a project that exists (a check, a change to its code) starts nothing new: it runs
+      there, and AVA says what it found or did in that project's own conversation. */
+  function runOnProject(sk: RunSkill, given: string) {
+    const st = getState();
+    // the project brought with "/", or the one the words name
+    const brought = infos.find((i) => i.ref.kind === 'project')?.ref.id;
+    const words = given.trim().toLowerCase();
+    const named = !brought && words.length > 2
+      ? sel.projects(st).filter((x) => x.title.toLowerCase().includes(words) || words.includes(x.title.toLowerCase()))
+      : [];
+    const pid = brought ?? (named.length === 1 ? named[0].id : undefined);
+    // no project yet: the picker is the question
+    if (!pid) { openPicker(); return; }
+    actions.ranSkill(sk.id);
+    const out = sk.result?.(st, pid) ?? { reply: sk.opening(given).reply, suggestions: [] };
+    actions.avaPush(pid, { role: 'user', authorId: st.viewer.personId, text: `/${sk.full}` });
+    actions.avaPush(pid, { role: 'ava', text: out.reply, parts: out.parts, suggestions: out.suggestions });
+    reset();
+    navigate(routes.project(pid));
+    if (isPhone()) actions.avaToggle(true); else side.show('chat');
   }
 
   /** Doc, Canvas or Editor with no sentence: a project in that view, now. Blank, or holding what is on the tray. */
