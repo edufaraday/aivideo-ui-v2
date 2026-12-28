@@ -156,6 +156,8 @@ export const levelWord = (s: State, l: Level) => levelName(s, l);
 export const reachWord = (s: State, l: Level) => (l.kind === 'org' ? 'Everything' : levelName(s, l));
 
 /* ---------- narrowing: the same few questions the page's list and AVA's answers put to what is known ---------- */
+/** a rule: a line a person wrote or confirmed, as against one AVA picked up */
+export const isRule = (f: Pick<Fact, 'origin' | 'real'>) => f.origin === 'rules' || !!f.real;
 export interface Narrow { area?: AreaId; q?: string; from?: string; who?: string; days?: number; doc?: string; written?: boolean }
 const FEEDBACK = ['comments', 'slack', 'discord', 'whatsapp'];
 /** `from` is one origin, or "feedback" (comments and the channels people write in) or "campaigns" (the ad accounts and
@@ -166,7 +168,7 @@ export function narrow(s: State, facts: Fact[], n: Narrow): Fact[] {
   const clients = n.who === 'client' ? new Set(s.people.filter((p) => p.org === s.workspaceId).map((p) => p.id)) : null;
   return facts.filter((f) =>
     (!n.area || areaOf(f) === n.area)
-    && (!n.written || !!f.real)
+    && (!n.written || isRule(f))
     && (!n.from || (n.from === 'feedback' ? FEEDBACK.includes(f.origin) : n.from === 'campaigns' ? f.topic === 'Performance' : f.origin === n.from))
     && (!n.who || (clients ? (!!f.src.who && clients.has(f.src.who)) || f.topic === 'Client preferences' : f.src.who === n.who))
     && (!n.doc || f.src.doc === n.doc)
@@ -183,3 +185,72 @@ export function narrowTo(levelId: string | undefined, n: Narrow): string {
 }
 /** the level a key stands for */
 export const levelOfKey = (s: State, key: string): Level => (sel.folder(s, key) ? { kind: 'folder', id: key } : sel.project(s, key) ? { kind: 'project', id: key } : { kind: 'org' });
+
+/* ---------- the dial: everything known at a level, drawn as one ring ----------
+   Six arcs, one for each area, clockwise from the top. Along an arc time runs clockwise: each mark is a stretch of
+   days, and its length is how much was learned then. So the ring shows at a glance where AVA knows most, and its
+   growing edge (what is new) is where each arc ends. A mark keeps the lines behind it: the pointer over it reads the
+   strongest one, an answer of AVA's lights the marks it drew on, a source lights the marks it fed. */
+export const SLOTS = 40;
+export interface DialTick {
+  n: number;
+  /** of those, how many are this level's own (the rest come from the levels around it) */
+  own: number;
+  fresh: boolean;
+  /** the line that speaks for the mark */
+  lead?: Fact;
+  ids: string[];
+  from: Set<string>;
+  /** the days it stands for */
+  t0: number; t1: number;
+}
+export interface DialArc { area: Area; ticks: DialTick[]; n: number; week: number; lead?: Fact }
+export interface Dial { arcs: DialArc[]; max: number; total: number; week: number; head?: Fact }
+
+export function dial(s: State, here: Level, all: Fact[] = factsAt(s, here)): Dial {
+  const now = Date.now();
+  const DAY = 86_400_000;
+  const own = levelKey(s, here);
+  const isHead = (f: Fact) => !!f.real && f.real.inst === 0 && !f.real.entryId;
+  const head = all.find((f) => f.key === own && isHead(f));
+  const rest = all.filter((f) => !isHead(f));
+  let oldest = now - 60 * DAY;
+  rest.forEach((f) => { const t = Date.parse(f.at); if (Number.isFinite(t) && t < oldest) oldest = t; });
+  const span = Math.min(now - oldest, 365 * DAY);
+  const score = (f: Fact) => (f.real ? 1000 : 0) + (f.key === own ? 100 : 0) + f.weight;
+  let max = 1;
+  const arcs = AREAS.map((a): DialArc => {
+    const items = rest.filter((f) => a.topics.includes(f.topic));
+    const ticks: DialTick[] = Array.from({ length: SLOTS }, (_, i) => ({ n: 0, own: 0, fresh: false, ids: [], from: new Set<string>(), t0: now - span + (i * span) / SLOTS, t1: now - span + ((i + 1) * span) / SLOTS }));
+    items.forEach((f) => {
+      const t = Date.parse(f.at);
+      const age = Number.isFinite(t) ? Math.max(0, now - t) : span;
+      const k = ticks[Math.max(0, Math.min(SLOTS - 1, Math.floor((1 - age / span) * SLOTS)))];
+      k.n++;
+      if (here.kind === 'org' || f.key === own) k.own++;
+      if (fresh(f, now)) k.fresh = true;
+      k.ids.push(f.id);
+      k.from.add(f.origin);
+      if (isRule(f)) k.from.add('written');
+      if (f.topic !== 'Other' && (!k.lead || score(f) > score(k.lead))) k.lead = f;
+    });
+    ticks.forEach((k) => { if (k.n > max) max = k.n; });
+    const order = ranked(s, here, items);
+    return { area: a, ticks, n: items.length, week: items.filter((f) => fresh(f, now)).length, lead: order.find((f) => f.topic !== 'Other') };
+  });
+  return { arcs, max, total: all.length, week: all.filter((f) => fresh(f, now)).length, head };
+}
+
+/* ---------- what feeds a level, by the names people look for ---------- */
+const REF_KINDS = ['character', 'style', 'voice', 'product', 'brand'];
+/** References: the Library's reusable resources AVA draws on here. Everything the team keeps, at the organization;
+    what the projects use, in a folder or a project. */
+export function referencesAt(s: State, here: Level): State['library'] {
+  const shared = (id?: string) => !id || !sel.libraryById(s, id)?.ownerId;
+  const items = s.library.filter((i) => i.workspaceId === s.workspaceId && REF_KINDS.includes(i.kind) && shared(i.libraryId));
+  if (here.kind === 'org') return items;
+  const ids = new Set(here.kind === 'project' ? [here.id] : s.projects.filter((p) => p.folderId === here.id).map((p) => p.id));
+  return items.filter((i) => i.usedIn.some((id) => ids.has(id)));
+}
+/** the three ways AVA learns from the work itself */
+export const WORK = ['comments', 'talks', 'renders'];

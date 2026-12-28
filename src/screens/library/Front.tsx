@@ -1,17 +1,18 @@
-/* The Library's front page (prefix lf-).
+/* Storage's front page (prefix lf-).
 
-   Someone comes here to find a character, to make a new one, to see what a teammate made, or to put things away
-   for later. So the page answers three questions in the order they are asked:
-   - Whose? Two words at the top, Personal and Team, and nothing else. Team is what the whole studio shares;
-     Personal is what only this person sees.
-   - What kind? Characters, Styles, Voices and Products: each gathers its things from every folder of the space,
-     shows a few of them on its face, and makes a new one from its own corner.
-   - Where? Folders, which hold anything (resources, plain files, renders from the projects, other folders). A
-     folder shows what is inside it through its cover. Sections are names the folders sit under: any name, made,
-     renamed and removed here. The top of a space is filled like a folder is, with the same four things in the
-     same row: New section, New folder, Upload, Add render.
-   Under them, the newest files from the projects, and the way to all of them. One field looks through everything.
-   A kind's own page (/library/character) is the same page with one kind in it. */
+   Storage is where everything is kept: folders, files, footage, renders. Someone comes to find a thing, to put
+   things away, or to take something that is used again and again. So the page is a place of folders and files,
+   and it answers in the order people ask:
+   - Whose? Two words at the top, Personal and Team. Team is what the whole studio shares; Personal is what only
+     this person sees.
+   - Where? Folders, drawn as folders, each showing what is inside through its cover. The first one is always
+     Library: the folder Storage comes with, for what is used again in any project (Characters, Styles, Voices,
+     Products, Skills, Other). It opens like any folder, onto six folders. The folders people make follow it,
+     under the sections they named.
+   - What is new? The newest files from the projects, and the way to all of them.
+   One field looks through everything. One button, New, adds what a place can take (a folder, files, a render, a
+   section); files dropped anywhere on the page are kept too.
+   A kind's own page (/storage/library/character) is the same page with one kind in it. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from 'react';
 import type { Library, LibraryItem, LibraryKind } from '@/data/types';
 import { actions, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
@@ -28,8 +29,8 @@ import { fileUnplaced, unplaced } from './model';
 import { AddRenderDialog } from './AddRender';
 import { useCampaignLine } from './ads';
 import { IntegrationMark } from '@/ui/IntegrationMark';
-import { Bars, bringFiles, FolderActions, ItemPanel, keepFiles, MakeSheet, NewMenu, NewTile, PeekSheet, SPACE, startMaking, ThingGrid, type Making } from './parts';
-import { deepItems, everyFolderIn, faceOf, foldersIn, holds, peekOf, rememberScope, SHELVES, spaceKey, thingsIn, useScope, type Scope } from './space';
+import { AddMenu, bringFiles, ItemPanel, keepFiles, MakeSheet, NewMenu, NewTile, PeekSheet, SPACE, startMaking, ThingGrid, type Making } from './parts';
+import { deepItems, everyFolderIn, faceOf, foldersIn, holds, peekOf, rememberScope, SHELVES, spaceKey, thingsIn, useScope, type Peek, type Scope } from './space';
 import { InlineTitle } from './bits';
 import './library.css';
 import './browser.css';
@@ -40,7 +41,9 @@ import './front.css';
 const ORDER: LibraryKind[] = ['character', 'style', 'voice', 'product', 'brand', 'skill', 'file'];
 
 /** what the predefined Library folder holds, in its order */
-const SHELF_KINDS: LibraryKind[] = [...SHELVES, 'skill', 'file'];
+const SHELF_KINDS: LibraryKind[] = [...SHELVES, 'skill', 'brand'];
+/** a kind's name as Library says it: what is used again and is none of the five named kinds is Other */
+const shelfName = (k: LibraryKind) => (k === 'brand' ? 'Other' : KIND_LABEL[k].many);
 
 export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: boolean }) {
   const s = useAppState();
@@ -75,6 +78,7 @@ export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: bool
   const key = spaceKey(s, scope);
   const sections = s.spaceSections?.[key] ?? [];
   const field = useRef<HTMLInputElement>(null);
+  const pick = useRef<HTMLInputElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const overKey = useOver()?.key;
   const anyPicked = usePicked().size > 0;
@@ -161,11 +165,18 @@ export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: bool
   const K = kind ? KIND_LABEL[kind] : null;
   const person = by ? sel.person(s, by) : null;
 
+  const kindName = kind ? shelfName(kind) : '';
+  const seek = kind ? (kind === 'brand' ? 'Search other resources' : `Search ${kindName.toLowerCase()}`) : shelf ? 'Search Library' : 'Search Storage';
   const head = (
     <header className="lf-head">
-      {kind ? <Link to={`/library/shelf?in=${scope}`} className="ib lf-back" aria-label="Back to Library" title="Library"><Icon name="chevronLeft" /></Link> : shelf ? <Link to={`${routes.library()}?in=${scope}`} className="ib lf-back" aria-label="Back to Storage" title="Storage"><Icon name="chevronLeft" /></Link> : null}
-      <h1 className="lf-title">{K ? (kind === 'file' ? 'Other' : K.many) : shelf ? 'Library' : 'Storage'}</h1>
-      {studio ? <div className="lf-spaces" role="group" aria-label="Whose library">
+      {/* the path: Storage, then the folder it comes with, then one kind in it */}
+      {kind || shelf ? (
+        <nav className="lf-path" aria-label="Where this is">
+          <Link to={`${routes.library()}?in=${scope}`} className="lf-path-top">Storage</Link>
+          {kind ? <><Link to={`/library/shelf?in=${scope}`}>Library</Link><i aria-hidden="true">/</i><h1>{kindName}</h1></> : <h1>Library</h1>}
+        </nav>
+      ) : <h1 className="lf-title">Storage</h1>}
+      {studio ? <div className="lf-spaces" role="group" aria-label="Whose">
         {(['mine', 'team'] as Scope[]).map((v) => <button key={v} type="button" aria-pressed={scope === v} onClick={() => setScope(v)} title={SPACE[v].who}>{SPACE[v].name}</button>)}
       </div> : null}
       <span className="spacer" />
@@ -173,14 +184,18 @@ export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: bool
         <Icon name="search" size={16} />
         <input
           ref={field} type="search" value={q} spellCheck={false} autoComplete="off" enterKeyHint="search"
-          placeholder={K ? `Search ${K.many.toLowerCase()}` : 'Search the library'} aria-label={K ? `Search ${K.many.toLowerCase()}` : 'Search the library'}
+          placeholder={seek} aria-label={seek}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); if (q) setQ(''); else e.currentTarget.blur(); } }}
         />
         {q ? <button type="button" className="lf-search-x" onClick={() => { setQ(''); field.current?.focus(); }} aria-label="Clear the search"><Icon name="close" size={13} /></button> : <kbd aria-hidden="true">/</kbd>}
       </label>
-      {/* on a kind's own page the button says what it makes, and makes it: no menu in between */}
-      {studio && kind ? <button type="button" className="btn ink sm lf-new" onClick={() => make(kind)}><Icon name="plus" size={15} />New {oneWord(kind)}</button> : null}
+      {/* one button adds what this place takes. On a kind's own page it says what it makes, and makes it */}
+      {!studio ? null
+        : kind === 'file' ? <><button type="button" className="btn ink sm lf-new" onClick={() => pick.current?.click()}><Icon name="upload" size={15} />Upload</button><input ref={pick} type="file" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) upload(f); }} /></>
+        : kind ? <button type="button" className="btn ink sm lf-new" onClick={() => make(kind)}><Icon name="plus" size={15} />New {oneWord(kind)}</button>
+        : shelf ? <NewMenu onKind={make} />
+        : <AddMenu onFolder={() => setNaming({})} onFiles={(f) => upload(f)} onRender={() => setAdding(true)} onSection={newSection} />}
     </header>
   );
 
@@ -189,12 +204,12 @@ export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: bool
     body = (
       <section className="lf-sec">
         {finding ? <Found n={shown.length} term={term} person={person?.id === me ? 'you' : person?.short} onClear={() => { setQ(''); setQuery({ by: null }); }} /> : null}
-        {shown.length || (studio && !finding) ? (
+        {shown.length || (studio && !finding && kind !== 'file') ? (
           <ThingGrid
             items={shown} selectedId={itemId} showBy={scope === 'team'} onOpen={open}
-            lead={studio && !finding ? <NewTile label={`New ${oneWord(kind)}`} onClick={() => make(kind)} /> : undefined}
+            lead={studio && !finding && kind !== 'file' ? <NewTile label={`New ${oneWord(kind)}`} onClick={() => make(kind)} /> : undefined}
           />
-        ) : <p className="lf-none">{finding ? 'Nothing matches.' : `No ${K!.many.toLowerCase()} here yet.`}</p>}
+        ) : <p className="lf-none">{finding ? 'Nothing matches.' : kind === 'file' ? 'Nothing here yet.' : `No ${K!.many.toLowerCase()} here yet.`}</p>}
       </section>
     );
   } else if (finding) {
@@ -224,52 +239,53 @@ export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: bool
       </>
     );
   } else if (shelf) {
-    /* Library: the one folder Storage comes with. What can be used again in any project, by kind. */
+    /* Library: the one folder Storage comes with. What can be used again in any project, as six folders. A picture
+       stands in one folder only, so the six do not show the same faces. */
+    const used = new Set<string>();
     body = (
-      <section className="lf-sec" aria-label="Kinds">
-        <div className="lf-kinds is-shelf">
-          {SHELF_KINDS.map((k) => <KindCard key={k} kind={k} items={count(k)} scope={scope} studio={studio} onNew={() => make(k)} />)}
+      <section className="lf-sec" aria-label="Library">
+        <div className="lf-folders">
+          {SHELF_KINDS.map((k) => {
+            const items = count(k);
+            const peek: Peek[] = [];
+            for (const i of items) { const src = faceOf(i); if (src && !used.has(src) && peek.length < 3) { used.add(src); peek.push({ id: i.id, kind: i.kind, src, name: i.name }); } }
+            if (!peek.length) items.slice(0, 3).forEach((i) => peek.push({ id: i.id, kind: i.kind, src: undefined, name: i.name }));
+            return <KindFolder key={k} kind={k} n={items.length} peek={peek} scope={scope} onNew={studio ? () => make(k) : undefined} />;
+          })}
         </div>
       </section>
     );
   } else {
     const inShelf = SHELF_KINDS.flatMap((k) => count(k));
-    const faces = inShelf.map(faceOf).filter((x): x is string => !!x).slice(0, 5);
+    const shelfPeek = (['character', 'style', 'product'] as LibraryKind[]).map((k) => inShelf.find((i) => i.kind === k && faceOf(i))).filter((i): i is LibraryItem => !!i).map((i): Peek => ({ id: i.id, kind: i.kind, src: faceOf(i), name: i.name }));
+    const shelfCard = (
+      <Link key="shelf" to={`/library/shelf?in=${scope}`} className={`lf-folder is-shelf n${shelfPeek.length}`} aria-label={`Library, ${things(inShelf.length)}`}>
+        <span className="lf-folder-back" aria-hidden="true" />
+        <span className="lf-sheets" aria-hidden="true">{shelfPeek.map((p, i) => <PeekSheet key={p.id} p={p} style={{ '--i': i } as CSSProperties} />)}</span>
+        <span className="lf-folder-front">
+          <b className="ellipsis">Library</b>
+          <span className="lf-folder-m ellipsis">Characters, styles, voices and more</span>
+          <span className="lf-folder-by" title="Always in Storage"><Icon name="pin" size={13} /></span>
+        </span>
+      </Link>
+    );
     body = (
       <>
-        <section className="lf-sec" aria-label="Library">
-          <Link to={`/library/shelf?in=${scope}`} className="lf-shelf" aria-label={`Library, ${inShelf.length} resources`}>
-            <span className="lf-shelf-tab" aria-hidden="true" />
-            <span className="lf-shelf-b">
-              <b>Library</b>
-              <span>{SHELF_KINDS.filter((k) => count(k).length).map((k) => `${k === 'file' ? 'Other' : KIND_LABEL[k].many} ${count(k).length}`).join(' · ')}</span>
-            </span>
-            <span className="lf-shelf-pv" aria-hidden="true">{faces.map((src, i) => <img key={src + i} src={src} alt="" loading="lazy" draggable={false} />)}</span>
-          </Link>
-        </section>
-        {studio ? (
-          <FolderActions onSection={newSection} onFolder={() => setNaming({})} onFiles={(f) => upload(f)} onRender={() => setAdding(true)}>
-            <NewMenu quiet label="New resource" onKind={make} />
-          </FolderActions>
-        ) : null}
         {(() => {
           const loose = folders.filter((l) => !l.sectionId || !sections.some((x) => x.id === l.sectionId));
           return (
             <>
-              {loose.length || !sections.length ? (
-                <section
-                  className={`lf-sec lf-land${overKey === `floose:${key}` ? ' is-over' : ''}`}
-                  {...(studio ? zone(`floose:${key}`, {
-                    label: 'Folders',
-                    folder: (id) => sectionFolder(id, undefined),
-                    refuse: (c) => c.what !== 'folder' || !sel.libraryById(getState(), c.id)?.sectionId,
-                    hint: () => 'Remove from its section',
-                  }) : null)}
-                >
-                  <h2 className="lf-h">Folders{loose.length ? <span className="n">{loose.length}</span> : null}</h2>
-                  {loose.length ? <div className="lf-folders">{loose.map(card)}</div> : <p className="lf-group-empty">No folders yet.</p>}
-                </section>
-              ) : null}
+              <section
+                className={`lf-sec lf-land${overKey === `floose:${key}` ? ' is-over' : ''}`} aria-label="Folders"
+                {...(studio ? zone(`floose:${key}`, {
+                  label: 'Folders',
+                  folder: (id) => sectionFolder(id, undefined),
+                  refuse: (c) => c.what !== 'folder' || !sel.libraryById(getState(), c.id)?.sectionId,
+                  hint: () => 'Remove from its section',
+                }) : null)}
+              >
+                <div className="lf-folders">{shelfCard}{loose.map(card)}</div>
+              </section>
               {sections.map((sec) => {
                 const list = folders.filter((l) => l.sectionId === sec.id);
                 return (
@@ -310,7 +326,7 @@ export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: bool
         })()}
         {files.length ? (
           <section className="lf-sec">
-            <h2 className="lf-h">{scope === 'team' ? 'Latest from projects' : 'Files you added to projects'}<Link className="lf-all" to="/library/files">All {assets.length.toLocaleString()} files<Icon name="arrowRight" size={14} /></Link></h2>
+            <h2 className="lf-h">{scope === 'team' ? 'Recent files' : 'Your recent files'}<Link className="lf-all" to="/library/files">All {assets.length.toLocaleString()}<Icon name="arrowRight" size={14} /></Link></h2>
             <FileStrip files={files.slice(0, 16)} />
           </section>
         ) : null}
@@ -323,7 +339,7 @@ export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: bool
       <div
         className={`page lf${anyPicked ? ' has-picked' : ''}`} ref={page} tabIndex={-1}
         // files dropped anywhere on the Library are kept: in Unsorted for the team, in one's own sketchbook otherwise
-        {...(studio && !kind ? zone(`front:${key}`, { label: scope === 'mine' ? 'your Personal library' : 'the Library, in Unsorted', files: (f) => upload(f) }) : null)}
+        {...(studio && !kind ? zone(`front:${key}`, { label: scope === 'mine' ? 'your Personal storage' : 'Storage, in Unsorted', files: (f) => upload(f) }) : null)}
       >
         <div className="lf-in">
           {head}
@@ -352,23 +368,21 @@ function Found({ n, term, person, onClear }: { n: number; term: string; person?:
   );
 }
 
-/* ---------- a kind: its name, how many, and a few of them on its face ---------- */
+/* ---------- a kind inside Library: a folder like every other, with its own things standing in it ---------- */
 
-function KindCard({ kind, items, scope, studio, onNew }: { kind: LibraryKind; items: LibraryItem[]; scope: Scope; studio: boolean; onNew: () => void }) {
-  const K = KIND_LABEL[kind];
-  const pics = items.map(faceOf).filter((x): x is string => !!x);
-  let face;
-  if (!items.length) face = <span className="lf-kind-none"><Icon name={K.icon} size={26} /></span>;
-  else if (kind === 'voice') face = <span className="lf-kind-waves">{items.slice(0, 3).map((i) => <span key={i.id}><i className="lf-dot" /><b className="ellipsis">{i.name}</b><Bars seed={i.id} n={18} /></span>)}</span>;
-  else if (kind === 'style') face = <span className={`lf-kind-mosaic n${Math.min(4, pics.length)}`}>{pics.slice(0, 4).map((src, i) => <img key={src + i} src={src} alt="" loading="lazy" draggable={false} />)}</span>;
-  else face = <span className={`lf-kind-row n${Math.min(3, pics.length)}`}>{pics.slice(0, 3).map((src, i) => <img key={src + i} src={src} alt="" loading="lazy" draggable={false} />)}</span>;
+function KindFolder({ kind, n, peek, scope, onNew }: { kind: LibraryKind; n: number; peek: Peek[]; scope: Scope; onNew?: () => void }) {
+  const name = shelfName(kind);
   return (
-    <div className={`lf-kind k-${kind}${items.length ? '' : ' is-empty'}`}>
-      <Link to={`${routes.library(kind)}?in=${scope}`} className="lf-kind-a" aria-label={`${K.many}, ${items.length}`}>
-        <span className="lf-kind-pv" aria-hidden="true">{face}</span>
-        <span className="lf-kind-t"><b>{kind === 'file' ? 'Other' : K.many}</b><span className="n">{items.length || ''}</span></span>
+    <div className="lf-fw">
+      <Link to={`${routes.library(kind)}?in=${scope}`} className={`lf-folder n${peek.length}`} aria-label={`${name}, ${things(n)}`}>
+        <span className="lf-folder-back" aria-hidden="true" />
+        <span className="lf-sheets" aria-hidden="true">{peek.map((p, i) => <PeekSheet key={p.id} p={p} style={{ '--i': i } as CSSProperties} />)}</span>
+        <span className="lf-folder-front">
+          <b className="ellipsis">{name}</b>
+          <span className="lf-folder-m ellipsis">{n ? things(n) : 'Empty'}</span>
+        </span>
       </Link>
-      {studio ? <button type="button" className="lf-kind-add" onClick={onNew} aria-label={`New ${oneWord(kind)}`} title={`New ${oneWord(kind)}`}><Icon name="plus" size={16} /></button> : null}
+      {onNew ? <button type="button" className="lf-more" onClick={onNew} aria-label={`New ${oneWord(kind)}`} title={`New ${oneWord(kind)}`}><Icon name="plus" size={15} /></button> : null}
     </div>
   );
 }

@@ -4,7 +4,7 @@
    Outside a project it is a conversation with AVA that needs no project (a Talk): it is made when the first words
    are sent, it is kept, and it can become a project later (screens/talk).
    On a computer it is a face of the side panel (shell/SidePanel.tsx) or a page of its own; on a phone, a sheet. */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type WheelEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref as RRef, type WheelEvent } from 'react';
 import { actions, getState, sel, useAppState } from '@/data/store';
 import type { AvaRef, GenKind, Person, Place, Project, State } from '@/data/types';
 import { navigate, useLocation } from '@/app/router';
@@ -16,7 +16,9 @@ import '@/screens/project/media/media.css';
 import { avaSend, avaStop, NEW_TALK, readModel, settleOrphans, starters, threadKeyFor, useRunning, type AvaModel } from './engine';
 import { Thread } from './Thread';
 import { Composer } from './Composer';
-import { ArrowDownGlyph } from './glyphs';
+import { ArrowDownGlyph, ModeSwitch } from './glyphs';
+import { uploadAsset, useProjectAssets } from '@/screens/project/media/assets';
+import { useLocal } from '@/screens/project/media/local';
 import './ava.css';
 
 const reduced = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
@@ -51,6 +53,11 @@ function namedIn(text: string, people: Person[]): { people: Person[]; ava: boole
   };
   return { people: people.filter((x) => has(x.short)), ava: has('AVA') };
 }
+
+/** a conversation that a console take has just opened: its field stays the console it was made from */
+let stays: string | null = null;
+const NUMBER_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+const HOW_MANY = /\b(\d|one|two|three|four|five|six|seven|eight)\s+(?:\w+\s+){0,2}?(?:images?|pictures?|photos?|stills?|frames?|videos?|clips?|shots?|animations?|takes?|versions?|options?|variations?)\b/i;
 
 export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go = navigate, start, placeholder }: {
   projectId?: string;
@@ -140,7 +147,8 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
   /* One field, two modes. Chat: say it and AVA works out the rest. Console: the same field opens into the generation
      controls (what to make, the model, references, length and takes) for when the person wants to set them by hand.
      What the console makes is said in the conversation like anything else: the line, then the takes. */
-  const [mode, setMode] = useState<'chat' | 'console'>('chat');
+  const [mode, setMode] = useState<'chat' | 'console'>(() => (stays && stays === talkId ? 'console' : 'chat'));
+  useEffect(() => { if (stays && stays === talkId) stays = null; }, [talkId]);
   const con = useRef<PromptApi | null>(null);
   const hand = useCallback((x: ToConsole | null) => {
     if (!x) return;
@@ -153,6 +161,20 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
     window.addEventListener(AVA_CONSOLE, on);
     return () => window.removeEventListener(AVA_CONSOLE, on);
   }, [hand]);
+  /* the words go with the field: what was typed becomes the prompt, and the prompt comes back as what was typed */
+  const toConsoleMode = useCallback((text: string) => {
+    setMode('console');
+    // the words also say what is to be made, and how many: "four images of…" sets Image and 4 takes
+    const kind = /\b(?:images?|pictures?|photos?|stills?|frames?)\b/i.test(text) ? 'image' as const : /\b(?:voice ?overs?|narration|voice)\b/i.test(text) ? 'voice' as const : /\b(?:videos?|clips?|shots?|animations?)\b/i.test(text) ? 'video' as const : undefined;
+    const n = HOW_MANY.exec(text)?.[1].toLowerCase();
+    const count = n ? (/^\d$/.test(n) ? Number(n) : NUMBER_WORDS.indexOf(n) + 1) || undefined : undefined;
+    window.setTimeout(() => { if (text.trim()) con.current?.prefill({ prompt: text, kind, count }); con.current?.focus(); }, 60);
+  }, []);
+  const toChat = useCallback(() => {
+    const text = con.current?.text() ?? '';
+    setMode('chat');
+    window.setTimeout(() => writeToAva(text, thread), 40);
+  }, [thread]);
   const scope = useRef<Project | null>(null);
   const st0 = getState();
   scope.current = project ?? ({ ...(st0.projects[0] ?? {}), id: thread, title: 'Chat', aspect: '9:16', workspaceId: st0.workspaceId } as Project);
@@ -160,7 +182,7 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
     const st = getState();
     const g = st.generations.find((x) => x.id === ids[0]);
     let id = thread;
-    if (free && !talkId) { id = actions.createTalk({ title: titleFrom(g?.prompt ?? '', 'New chat'), place }); onTalk?.(id); }
+    if (free && !talkId) { id = actions.createTalk({ title: titleFrom(g?.prompt ?? '', 'New chat'), place }); stays = id; onTalk?.(id); }
     stick.current = true;
     actions.avaPush(id, { role: 'user', authorId: st.viewer.personId, text: g?.prompt ?? '' });
     actions.avaPush(id, { role: 'ava', text: '', parts: [{ k: 'console', kind: gk, model: g?.model ?? '', settings: [gk === 'image' ? 'Image' : gk === 'video' ? 'Video' : 'Voice', gk === 'image' || gk === 'video' ? g?.aspect ?? '' : '', ids.length > 1 ? `${ids.length} takes` : ''].filter(Boolean) }, { k: 'frames', gens: ids }] });
@@ -249,8 +271,8 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
       <footer className="av-foot" ref={foot}>
         {mode === 'console' && studio ? (
           <div className="av-con" data-kind="console">
-            <PromptBox project={scope.current} folder="From AVA" apiRef={con} onSubmitted={made} assets={[]} folders={[]} folderOf={() => undefined} />
-            <button type="button" className="av-mode is-on" onClick={() => setMode('chat')} aria-label="Chat mode" data-tip="Chat"><ChatModeGlyph /></button>
+            <Console project={scope.current} real={!!project} apiRef={con} onSubmitted={made} />
+            <ModeSwitch mode="console" onChange={toChat} />
           </div>
         ) : (
         <Composer
@@ -264,7 +286,7 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
           onStop={() => avaStop(thread)}
           go={go}
           placeholder={placeholder}
-          onConsole={studio ? () => setMode('console') : undefined}
+          onConsole={studio && place?.kind !== 'memory' ? toConsoleMode : undefined}
         />
         )}
       </footer>
@@ -287,7 +309,10 @@ function Empty({ thread, people, onSend }: { thread: string; people: Person[]; w
   );
 }
 
-/** back to words: a speech line */
-function ChatModeGlyph() {
-  return <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.2 4.6h11.6v7.2H8.4l-3 2.6v-2.6H3.2z" /></svg>;
+/** the console inside AVA: in a project it reaches the project's own media for its references */
+function Console({ project, real, apiRef, onSubmitted }: { project: Project; real: boolean; apiRef: RRef<PromptApi>; onSubmitted: (ids: string[], gk: GenKind) => void }) {
+  const stored = useProjectAssets(project);
+  const local = useLocal(project.id);
+  const assets = useMemo(() => (real ? [...local.uploads.map(uploadAsset), ...stored] : []), [real, local.uploads, stored]);
+  return <PromptBox project={project} folder="From AVA" apiRef={apiRef} onSubmitted={onSubmitted} assets={assets} folders={[]} folderOf={() => undefined} />;
 }

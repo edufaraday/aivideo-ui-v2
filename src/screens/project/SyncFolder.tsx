@@ -1,8 +1,9 @@
-/* Sync Folder, from the project's side. A folder in Storage that is synced with a project receives each new render
-   of it by itself. The same link can be made from the folder (its "Synced with" chip); this is the way in from the
-   project: pick a folder, or make one named after the project. Pressing a synced folder ends the sync. */
-import { actions, useAppState } from '@/data/store';
-import type { Project } from '@/data/types';
+/* Sync Folder. A folder in Storage that is synced with a project receives each new render of it by itself. The link
+   is made from either side, in the same short window: from the project (its three-dot menu, "Sync Folder": pick a
+   folder, or make one named after the project) and from the folder (its own menu, "Sync Project": pick a project).
+   Pressing a synced row ends the sync. */
+import { actions, sel, useAppState } from '@/data/store';
+import type { Library, Project } from '@/data/types';
 import { Sheet } from '@/ui/parts';
 import { Icon } from '@/ui/Icon';
 import { toast } from '@/ui/toast';
@@ -41,6 +42,37 @@ export function SyncFolderSheet({ project: p, open, onClose }: { project: Projec
         })}
       </ul>
       <button type="button" className="sy-new" onClick={make}><Icon name="plus" size={16} />New folder “{p.title}”</button>
+    </Sheet>
+  );
+}
+
+/** The same link, from the folder's side: the projects it can follow. */
+export function SyncProjectSheet({ folder: lib, open, onClose }: { folder: Library; open: boolean; onClose: () => void }) {
+  const s = useAppState();
+  const projects = sel.projects(s).slice().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const on = (id: string) => (lib.syncProjectIds ?? []).includes(id);
+  const set = (p: Project, to: boolean) => {
+    actions.syncFolder(lib.id, p.id, to);
+    toast(to ? `New renders of ${p.title} now arrive in ${lib.name}` : `${lib.name} is no longer synced with ${p.title}`, { action: { label: 'Undo', run: () => actions.syncFolder(lib.id, p.id, !to) } });
+  };
+  return (
+    <Sheet open={open} onClose={onClose} label="Sync Project" className="sy-sheet">
+      <header className="sy-h"><h2>Sync Project</h2><button type="button" className="ib sm" aria-label="Close" onClick={onClose}><Icon name="close" /></button></header>
+      <ul className="sy-list" role="listbox" aria-label="Projects" aria-multiselectable="true">
+        {projects.map((p) => {
+          const n = s.versions.filter((v) => v.projectId === p.id).length;
+          return (
+            <li key={p.id}>
+              <button type="button" className="sy-row" role="option" aria-selected={on(p.id)} onClick={() => set(p, !on(p.id))}>
+                <span className="sy-p" aria-hidden="true">{p.poster ? <img src={p.poster} alt="" /> : <Icon name="film" size={16} />}</span>
+                <b className="ellipsis">{p.title}</b>
+                <span className="sy-n">{n || ''}</span>
+                <span className="sy-on" aria-hidden="true">{on(p.id) ? <Icon name="check" size={16} /> : null}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </Sheet>
   );
 }

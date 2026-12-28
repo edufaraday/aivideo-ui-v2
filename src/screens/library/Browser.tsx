@@ -140,7 +140,7 @@ export function LibraryBrowser() {
     if (!files.length) return;
     addFiles(files, s);
     setQuery({ q: null, type: null, project: null, when: null });
-    toast(files.length === 1 ? `${files[0].name} is in the Library` : `${files.length} files are in the Library`);
+    toast(files.length === 1 ? `${files[0].name} is in Storage` : `${files.length} files are in Storage`);
   };
   const hasFiles = (e: DragEvent) => [...e.dataTransfer.types].includes('Files');
   const drag = {
@@ -177,7 +177,7 @@ export function LibraryBrowser() {
     <div className={`page lbb${over ? ' is-over' : ''}`} ref={page} tabIndex={-1} {...drag}>
       <div className="lbb-head">
         <div className="lbb-bar">
-          <Link to={routes.library()} className="ib lbb-back" aria-label="Back to the Library" title="Library"><Icon name="chevronLeft" /></Link>
+          <Link to={routes.library()} className="ib lbb-back" aria-label="Back to Storage" title="Storage"><Icon name="chevronLeft" /></Link>
           <label className="lbb-search">
             <Icon name="search" size={18} />
             <input
@@ -270,7 +270,7 @@ export function LibraryBrowser() {
       </div>
 
       {anyPicked ? <Picked s={s} items={pickedAssets} onDone={() => setPicked(new Set())} /> : null}
-      {over ? <div className="lbb-veil" aria-hidden="true"><span><Icon name="upload" size={18} />Drop to add to the Library</span></div> : null}
+      {over ? <div className="lbb-veil" aria-hidden="true"><span><Icon name="upload" size={18} />Drop to add to Storage</span></div> : null}
       {openId ? <Preview s={s} list={hits} id={openId} all={all} /> : null}
     </div>
   );
@@ -519,7 +519,7 @@ function Preview({ s, list, id, all }: { s: State; list: Asset[]; id: string; al
               { label: 'Copy link', icon: 'link', onSelect: () => void copyText(window.location.href, 'Link copied') },
               ...(a.href ? [{ label: a.made === 'Saved' ? 'Open on its canvas' : 'Open in the Editor', icon: 'external', onSelect: () => navigate(a.href!) }] : []),
               ...(studio && a.made !== 'Saved' && a.thumb && (a.type === 'image' || a.type === 'video') ? [{ label: 'Save as a reference', icon: 'library', onSelect: () => keepInLibrary({ src: a.thumb!, name: a.name.split(',')[0], projectId: a.projectId ?? '', prompt: a.prompt, video: a.type === 'video' ? a.src : undefined }) }] : []),
-              ...(studio && a.made !== 'Saved' && a.made !== 'Rendered' ? ['sep' as const, { label: 'Remove from the Library', icon: 'trash', danger: true, onSelect: () => remove([a], close) }] : []),
+              ...(studio && a.made !== 'Saved' && a.made !== 'Rendered' ? ['sep' as const, { label: 'Remove from Storage', icon: 'trash', danger: true, onSelect: () => remove([a], close) }] : []),
             ]}
             trigger={(tr) => <button type="button" className="ib sm" {...tr} aria-label="More"><Icon name="more" size={16} /></button>}
           />

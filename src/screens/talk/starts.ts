@@ -151,7 +151,7 @@ export function startSets(s: State): StartSet[] {
     { id: 'today', name: 'Today', tiles: today },
     { id: 'ads', name: 'Ads', tiles: any(ads) },
     { id: 'team', name: 'Team', tiles: any([teamTile, who, stand, task, needs, feedback ?? (isConnected(s, 'slack') ? null : connect('slack'))]) },
-    { id: 'library', name: 'Library', tiles: [...organize, voice] },
+    { id: 'library', name: 'Storage', tiles: [...organize, voice] },
     { id: 'ideas', name: 'Ideas', tiles: any([ideas, concepts, brief]) },
     { id: 'recent', name: 'Recent', tiles: recent },
   ];

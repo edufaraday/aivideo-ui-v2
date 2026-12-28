@@ -447,15 +447,21 @@
 .lf-marquee { position: fixed; z-index: 130; border-radius: 6px; pointer-events: none; background: color-mix(in srgb, var(--pink) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pink) 70%, transparent); }
 .lf.is-marquee { user-select: none; -webkit-user-select: none; cursor: crosshair; }
 
-/* ---------- Storage's one predefined folder: Library, what can be used again ---------- */
-.lf-shelf { position: relative; display: flex; align-items: center; gap: 18px; min-width: 0; padding: 20px 22px; border-radius: 6px 20px 20px 20px; background: var(--surface); color: var(--ink); text-decoration: none; transition: background var(--t-fast) var(--ease); margin-top: 12px; }
-.lf-shelf:hover, .lf-shelf:focus-visible { background: var(--surface-2); outline: none; }
-.lf-shelf-tab { position: absolute; left: 0; top: -12px; width: 96px; height: 13px; border-radius: 9px 9px 0 0; background: inherit; }
-.lf-shelf-b { flex: 1; min-width: 0; display: grid; gap: 4px; }
-.lf-shelf-b > b { font: 600 18px/1.25 var(--font-ui); letter-spacing: -.012em; }
-.lf-shelf-b > span { font: 400 13.5px/1.4 var(--font-ui); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lf-shelf-pv { flex: none; display: flex; }
-.lf-shelf-pv > img { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; box-shadow: 0 0 0 3px var(--surface); }
-.lf-shelf-pv > img + img { margin-left: -10px; }
-.lf-kinds.is-shelf { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-@media (max-width: 760px) { .lf-shelf-pv > img:nth-child(n+4) { display: none; } }
+/* ---------- inside Storage: the way back in small words, the place one is in as the title ---------- */
+.lf-path { display: flex; flex: none; align-items: baseline; gap: 2px; min-width: 0; white-space: nowrap; }
+.lf-path > a { margin: 0; padding: 3px 6px; border-radius: 8px; font: 400 15px/1.3 var(--font-ui); color: var(--mute); transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.lf-path > a:first-child { margin-left: -6px; }
+.lf-path > a:hover { color: var(--ink); background: var(--surface); }
+.lf-path > a:focus-visible { outline: 2px solid var(--pink); outline-offset: 1px; }
+.lf-path > a::after { content: "/"; margin-left: 10px; color: var(--faint); }
+.lf-path > a:hover::after { color: var(--faint); }
+.lf-path > i { display: none; }
+.lf-path > h1 { margin: 0 0 0 6px; font: 600 22px/1.2 var(--font-ui); letter-spacing: -.02em; color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+/* with less room the title keeps its place: the search gives way first, then the way back shortens to the folder above */
+.lf-head .lf-search { flex-shrink: 4; }
+@container lf (max-width: 900px) { .lf-path > a.lf-path-top:not(:last-of-type) { display: none; } .lf-path > a:nth-of-type(2) { margin-left: -6px; } }
+@container lf (max-width: 640px) { .lf-head .lf-new { padding: 0 12px; font-size: 0; gap: 0; } .lf-head .lf-new .ic { margin: 0; } }
+/* Library, the folder Storage comes with: a folder like the others, a shade lighter, with a pin where theirs say whose they are */
+.lf-folder.is-shelf .lf-folder-back { background: var(--surface-3); }
+.lf-folder.is-shelf .lf-folder-by { color: var(--ink-2); }
+

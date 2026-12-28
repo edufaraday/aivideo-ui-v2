@@ -5,8 +5,10 @@ import type { Where } from './place';
 
 /** something a take follows: a picture (when no type is given), a clip or a sound */
 export type PromptRef = { id: string; name: string; thumb?: string; type?: 'image' | 'video' | 'audio' };
-export type PromptPrefill = { kind?: ConKind; prompt?: string; model?: string; /** the picture the shot starts on */ first?: PromptRef };
+export type PromptPrefill = { kind?: ConKind; prompt?: string; model?: string; /** how many takes */ count?: number; /** the picture the shot starts on */ first?: PromptRef };
 export type PromptApi = {
+  /** the words in the field now */
+  text: () => string;
   prefill: (x: PromptPrefill) => void;
   focus: () => void;
   addRefs: (refs: PromptRef[]) => void;

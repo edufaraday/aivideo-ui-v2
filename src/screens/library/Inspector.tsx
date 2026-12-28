@@ -66,7 +66,7 @@ export function InspectorBody({ itemId, onClose, onMoveKind, onMoveTo, onDelete,
         </header>
         <div className="lb-insp-b">
           <div className="empty">
-            <b>{other ? `This is in ${other.name}’s Library.` : 'This isn’t in the Library.'}</b>
+            <b>{other ? `This is in ${other.name}’s Storage.` : 'This isn’t in Storage.'}</b>
             <span>{other ? 'Switch to that client to open it.' : 'It may have been deleted, or it belongs to another client.'}</span>
             {other ? <button type="button" className="btn" onClick={() => actions.setWorkspace(other.id)}>Switch to {other.name}</button> : <button type="button" className="btn" onClick={onClose}>Back to the Library</button>}
           </div>

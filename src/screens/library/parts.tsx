@@ -303,6 +303,35 @@ export function FolderActions({ onSection, onFolder, onFiles, onRender, children
   );
 }
 
+/** "New": everything that can be put in a place, behind one button. A folder, files from the computer, a render
+    from a project, a section to sort folders under; inside a folder, also the things that are made there. */
+export function AddMenu({ onFolder, onFiles, onRender, onSection, onKind }: {
+  onFolder: () => void;
+  onFiles: (files: File[]) => void;
+  onRender: () => void;
+  onSection: () => void;
+  onKind?: (k: LibraryKind) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const kind = (k: LibraryKind) => ({ label: KIND_LABEL[k].one, icon: KIND_LABEL[k].icon, onSelect: () => onKind?.(k) });
+  return (
+    <>
+      <Menu
+        align="end" width={220}
+        items={[
+          { label: 'Folder', icon: 'folder', onSelect: onFolder },
+          { label: 'Upload files', icon: 'upload', onSelect: () => input.current?.click() },
+          { label: 'Render from a project', icon: 'render', onSelect: onRender },
+          { label: 'Section', icon: 'divider', onSelect: onSection },
+          ...(onKind ? ['sep' as const, { header: 'Make' }, kind('character'), kind('style'), kind('voice'), kind('product'), { label: 'Brand item', icon: KIND_LABEL.brand.icon, onSelect: () => onKind('brand') }, kind('skill')] : []),
+        ]}
+        trigger={(t) => <button type="button" className="btn ink sm lf-new" {...t}><Icon name="plus" size={15} />New</button>}
+      />
+      <input ref={input} type="file" multiple hidden accept="image/*,video/*,audio/*" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) onFiles(f); }} />
+    </>
+  );
+}
+
 /** "New": the four kinds people make most, then the rest, a folder, and files from the computer */
 export function NewMenu({ onKind, onFolder, onFiles, label = 'New', quiet }: {
   onKind: (k: LibraryKind) => void;

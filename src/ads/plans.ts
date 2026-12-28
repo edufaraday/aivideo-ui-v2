@@ -936,7 +936,7 @@ async function which(a: AdsAsk, k: AdsKit, among?: Library[], lead?: string): Pr
   const able = [...all.filter(free), ...all.filter((l) => !free(l))].slice(0, 6);
   const product = sel.library(s, 'product')[0];
   if (!able.length) {
-    await answer(k, `There is no folder with videos in the Library yet. Upload the creatives to a folder${product ? ', or name a product and I will make them first' : ''}.`, { suggestions: product ? [`Make Meta ads for ${product.name} and launch them`] : [] });
+    await answer(k, `There is no folder with videos in Storage yet. Upload the creatives to a folder${product ? ', or name a product and I will make them first' : ''}.`, { suggestions: product ? [`Make Meta ads for ${product.name} and launch them`] : [] });
     return true;
   }
   await k.say(lead ?? `Which videos? Pick a folder and I prepare the campaign from it: every video in it becomes one ad.${all.length > able.length ? ` These are the ${word(able.length)} you touched last; name another and I use that.` : ''}`);

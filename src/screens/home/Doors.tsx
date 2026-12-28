@@ -33,6 +33,8 @@ export function Doors({ locked, dropping, onStart }: {
   const go = (view: ProjectView, files?: File[]) => { setGoing(view); onStart(view, files); };
   return (
     <div className="dr-row" role="group" aria-label="Start in" data-drop={dropping || undefined} data-going={going ?? undefined}>
+      {/* talking to AVA is one way to start; these three are the other */}
+      <div className="dr-or" role="separator"><span>or</span></div>
       {DOORS.map((d) => (
         <button
           key={d.view} type="button" className="dr" data-view={d.view} disabled={locked}

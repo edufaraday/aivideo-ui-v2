@@ -345,12 +345,23 @@
 .av-opt small.tc { flex: none; max-width: none; }
 
 /* ---------- one field, two modes: the chat field opens into the generation console and closes back ---------- */
-.av-mode { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: 0 2px 0 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); cursor: pointer; transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
-.av-mode:hover, .av-mode:focus-visible { color: var(--ink); background: var(--surface-2); outline: none; }
+.av-modes { flex: none; position: relative; display: inline-flex; gap: 0; height: 30px; margin: 0 4px 0 0; padding: 2px; border-radius: var(--r-pill); background: rgb(255 255 255 / .05); }
+.av-modes > button { position: relative; z-index: 1; display: grid; place-items: center; width: 28px; height: 26px; padding: 0; border: 0; border-radius: var(--r-pill); background: none; color: var(--faint); cursor: pointer; transition: color var(--t-fast) var(--ease); }
+.av-modes > button:hover, .av-modes > button:focus-visible { color: var(--ink); outline: none; }
+.av-modes > button[aria-pressed="true"] { color: var(--ink); cursor: default; }
+/* the thumb: it arrives from the side the field was on a moment ago */
+.av-modes::before { content: ""; position: absolute; top: 2px; left: 2px; width: 28px; height: 26px; border-radius: var(--r-pill); background: var(--surface-3); box-shadow: inset 0 1px 0 rgb(255 255 255 / .07); animation: av-thumb 320ms var(--ease-out) both; }
+.av-modes[data-mode="console"]::before { left: 30px; --from: -28px; }
+.av-modes[data-mode="chat"]::before { --from: 28px; }
+@keyframes av-thumb { from { transform: translateX(var(--from, 0)); } }
+/* what is being typed reads like something to generate: the console's half says it is one press away */
+.av-modes.is-hint > button[aria-pressed="false"] { color: var(--ava); }
 .av-con { position: relative; min-width: 0; border-radius: 22px; background: var(--surface); transform-origin: 50% 100%; animation: av-con-in 360ms var(--ease-out) both; }
 @keyframes av-con-in { from { opacity: .4; clip-path: inset(calc(100% - 52px) 0 0 0 round 22px); transform: translateY(4px); } to { opacity: 1; clip-path: inset(0 0 0 0 round 22px); transform: none; } }
 .av-con > .md-pb { margin: 0; padding: 12px 12px 10px; border: 0; background: none; }
-.av-con > .av-mode.is-on { position: absolute; top: 8px; right: 8px; z-index: 2; color: var(--ink-2); }
+/* the switch keeps the console's top right corner, on the line of the reference slots, which leave it room */
+.av-con > .av-modes { position: absolute; top: 17px; right: 12px; z-index: 2; margin: 0; }
+.av-con .md-slots { padding-right: 68px; }
 .av-foot > .av-comp-wrap { animation: av-comp-in 240ms var(--ease-out) both; }
 @keyframes av-comp-in { from { opacity: .5; transform: translateY(3px); } }
-@media (prefers-reduced-motion: reduce) { .av-con, .av-foot > .av-comp-wrap { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .av-con, .av-foot > .av-comp-wrap, .av-modes::before { animation: none; } }

@@ -90,12 +90,12 @@ export function App() {
   else if (path === '/memory' || path === '/context') screen = <OrgContext />;
   else if (path === '/tasks') screen = <TasksHome />;
   else if ((m = match('/tasks/:id', path))) screen = <BoardScreen id={m.id} />;
-  else if (path === '/library' || path === '/library/canvas' || path === '/storage') screen = <LibraryFront />;
-  else if (path === '/library/shelf' || path === '/storage/library') screen = <LibraryFront shelf />;
+  else if (path === '/library' || path === '/library/canvas') screen = <LibraryFront />;
+  else if (path === '/library/shelf') screen = <LibraryFront shelf />;
   else if (path === '/library/files') screen = <LibraryBrowser />;
   else if ((m = match('/library/item/:id', path))) screen = <LibraryItemLink id={m.id} />;
   else if ((m = match('/library/:lib/item/:id', path))) screen = <LibraryFolder libraryId={m.lib} itemId={m.id} />;
-  else if ((m = match('/library/:x', path))) screen = (LIBRARY_KINDS as string[]).includes(m.x) ? <LibraryFront kind={m.x as LibraryKind} /> : <LibraryFolder libraryId={m.x} />;
+  else if ((m = match('/library/:x', path))) screen = m.x === 'file' || (LIBRARY_KINDS as string[]).includes(m.x) ? <LibraryFront kind={m.x as LibraryKind} /> : <LibraryFolder libraryId={m.x} />;
   else if ((m = match('/p/:id', path))) screen = <ProjectScreen id={m.id} view="video" />;
   else if ((m = match('/p/:id/doc', path))) screen = <ProjectScreen id={m.id} view="doc" />;
   else if ((m = match('/p/:id/canvas', path))) screen = <ProjectScreen id={m.id} view="canvas" />;

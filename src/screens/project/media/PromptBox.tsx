@@ -142,12 +142,15 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
   };
   const toggleRef = (r: PromptRef) => { if (refs.some((x) => x.id === r.id)) setRefs(refs.filter((x) => x.id !== r.id)); else addRefs([r]); };
 
+  const promptNow = useRef(prompt);
+  promptNow.current = prompt;
   useImperativeHandle(apiRef, () => ({
     prefill: (x: PromptPrefill) => {
       const k = x.kind ?? kind;
       if (x.kind) setKind(x.kind);
       if (x.model) setModels((m) => ({ ...m, [k]: x.model! }));
       if (x.prompt !== undefined) setPrompt(x.prompt);
+      if (x.count) setCount(Math.min(MAX_TAKES, Math.max(1, Math.round(x.count))));
       if (x.first) {
         // a clip is continued where the model can; elsewhere its still is the frame the shot starts on
         const c = k === 'video' ? capsOf(x.model ?? models.video) : null;
@@ -158,6 +161,7 @@ export function PromptBox({ project: p, folder, apiRef, onSubmitted, assets, fol
       focusEnd();
     },
     focus: focusEnd,
+    text: () => promptNow.current,
     addRefs: (xs) => {
       // references guide pictures and clips; from a voice prompt, switch to video
       if (!canRef) { setKind('video'); const c = capsOf(models.video); addRefs(xs, c.refs, modelLabel(models.video)); } else addRefs(xs);

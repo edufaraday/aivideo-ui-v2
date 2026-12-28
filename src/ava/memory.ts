@@ -5,10 +5,11 @@
    mind. Everything else is left for the rest of the engine. */
 import { actions, getState, sel } from '@/data/store';
 import type { AvaMessage, AvaPart, AvaStepKind, Place, Project, State, Talk, Version } from '@/data/types';
-import { factsAt, tokensRead, type Fact } from '@/data/knowledge';
-import { AREAS, areaOf, distinct, essence, forget, holdFor, levelOfKey, narrow, narrowTo, ranked, rewrite, shape, short, type AreaId, type Narrow } from '@/data/memory';
+import { factsAt, type Fact } from '@/data/knowledge';
+import { AREAS, areaOf, dial, distinct, forget, holdFor, isRule, levelOfKey, narrow, narrowTo, ranked, referencesAt, rewrite, shape, type AreaId, type Narrow } from '@/data/memory';
 import { chain, levelKey, levelName, sameLevel, type Level } from '@/screens/context/model';
-import { INTEGRATIONS, isConnected } from '@/data/integrations';
+import { INTEGRATIONS, isConnected, placesOf } from '@/data/integrations';
+import { docsAt } from '@/screens/context/Sources';
 import { routes } from '@/app/router';
 
 export interface MemKit {
@@ -53,6 +54,13 @@ const Q_APPLY = /\b(?:what|which|show|tell|list)\b.*\b(?:guidelines?|rules?|cons
 const Q_KNOW = /\bwhat (?:do|does|did) (?:you|ava) (?:know|remember)\b|\bwhat(?:'s| is) in (?:your |the |ava'?s )?memory\b|\bdo you (?:know|remember) (?:about|our|the|that|anything|what)\b|\btell me what you know\b|\bwhat (?:are|is) (?:our|the|my) [\w ,]*?(?:rules?|guidelines?|preferences?|tone of voice|style guide)\b/;
 const Q_WHY = /^(?:why\b|how do you know\b|where (?:does|did|do) (?:that|this|it)\b|who (?:said|told|wrote|decided)\b|what(?:'s| is) the source\b|says who\b|since when\b)/;
 const Q_SOURCES = /\b(?:what|which)\b.*\b(?:sources?|connected|integrations?|connections?)\b.*\b(?:memory|you|read|learn)\b|\bwhere do you (?:get|learn|read)\b|\bwhat (?:do|can) you read\b/;
+/** what feeds Memory, asked by its plain names. Off Memory's own page a line has to speak of AVA's reading or of memory. */
+const ABOUT_ME = /\b(?:you(?:'ve| have)? (?:read|learn\w*|know|use|using|draw\w*|work\w* from)|have you|do you|are you|(?:in|to|from|feeds?) (?:your |ava'?s |the )?memory|memory)\b/;
+const Q_FROM = /\bwhere (?:does|do|did) (?:this|that|it|all (?:of )?(?:this|that)|everything|your (?:knowledge|memory)|what you know) come from\b|\bwhat (?:are|were) (?:your|the) sources\b|\bwhat feeds\b|\bwhat do you (?:read|learn from)\b|\bhow do you (?:know|learn) (?:all )?(?:this|that|these|things|so much)\b|\bwhere do you (?:get|learn|read)\b|\b(?:what|which|show|list)\b.*\bsources?\b/;
+const Q_FILES = /\b(?:what|which|show|list|where|how many|any)\b.*\b(?:files?|documents?|docs|attachments?|attached|pdfs?|uploads?|uploaded)\b/;
+const Q_INTS = /\b(?:what|which|show|list|where|how many|is|are|any)\b.*\b(?:integrations?|connections?|connected|slack|meta ads|notion|google drive|drive|discord|tiktok|youtube|whatsapp|github)\b|^connect\b/;
+const Q_REFS = /\b(?:what|which|show|list|where|how many|any)\b.*\b(?:references?|characters?|styles?|voices?|products?)\b/;
+const Q_RULES = /\b(?:what|which|show|list|how many|any)\b.*\brules?\b/;
 const OPEN_RE = /^(?:open|show|go to|take me to)(?: me)?(?: the| my| our| your)? (?:memory|context|knowledge)\b/;
 const CHANGE_RE = /^(?:change|update|rewrite|reword|correct) (?:it|that|this)(?: one| line)? to[:\s]+(.{4,})$|^(?:it|that|this) should (?:say|read|be)[:\s]+(.{4,})$|^(?:actually|no),? (?:it'?s|it is|make it)[:\s]+(.{4,})$/i;
 const MOVE_RE = /\b(?:make|keep|hold|apply|move|use) (?:it|that|this)\b.*\b(?:only )?(?:for|to|in|on)\b\s+(.+)$|^(?:that'?s|it'?s) (?:only|just) for\s+(.+)$/i;
@@ -291,48 +299,56 @@ async function learned(a: MemAsk, k: MemKit, s: State): Promise<boolean> {
   return true;
 }
 
+/** the projects a question most likely means: the ones inside the level it was asked at, the ones waiting first */
+const near = (s: State, level: Level) => [...sel.needsMe(s), ...sel.projects(s)]
+  .filter((p, i, xs) => xs.findIndex((x) => x.id === p.id) === i && (level.kind !== 'folder' || p.folderId === level.id)).slice(0, 3);
 async function whichProject(k: MemKit, s: State, ask: (title: string) => string) {
-  const ps = [...sel.needsMe(s), ...sel.projects(s)].filter((p, i, xs) => xs.findIndex((x) => x.id === p.id) === i).slice(0, 3);
   await k.say('Which project?');
-  k.finish({ suggestions: ps.map((p) => ask(p.title)) });
+  k.finish({ suggestions: near(s, { kind: 'org' }).map((p) => ask(p.title)) });
 }
+/** "this project" said on Memory's page above any project: answer for the page, and offer the projects inside it */
+const pageOf = (a: MemAsk) => a.place?.kind === 'memory';
 
 async function applies(a: MemAsk, k: MemKit, s: State): Promise<boolean> {
   const L = a.lower;
   const { level, missing } = where(a, k, s);
-  if (missing) { await whichProject(k, s, (t) => `What guidelines are influencing ${t}?`); return true; }
+  if (missing && !pageOf(a)) { await whichProject(k, s, (t) => `What guidelines are influencing ${t}?`); return true; }
+  const sug = missing ? near(s, level).map((p) => `What guidelines are influencing ${p.title}?`) : undefined;
   const all = factsAt(s, level);
   const creative = /\bcreative\b/.test(L);
   const ar = creative ? undefined : areaIn(L.replace(/\b(?:this|the) (?:project|video)\b/g, ''));
-  const written = narrow(s, all, { written: true, area: ar }).filter((f) => !(f.real && f.real.inst === 0 && !f.real.entryId) && (!creative || !['results', 'team'].includes(areaOf(f))));
+  const isHead = (f: Fact) => !!f.real && f.real.inst === 0 && !f.real.entryId;
+  const written = narrow(s, all, { written: true, area: ar }).filter((f) => !creative || (!isHead(f) && !['results', 'team'].includes(areaOf(f))));
   const way = chain(s, level);
   const counts = [...way].reverse().map((l) => ({ l, n: written.filter((f) => sameLevel(f.level, l)).length })).filter((x) => x.n);
   const split = level.kind === 'org' ? '' : `: ${list(counts.map((x) => (sameLevel(x.l, level) ? `${NUMW[x.n] ?? x.n} of its own` : x.l.kind === 'org' ? `${NUMW[x.n] ?? x.n} that hold for everything` : `${NUMW[x.n] ?? x.n} from ${levelName(s, x.l)}`)))}`;
-  const kind = creative ? 'creative guidelines' : ar ? `${AREA_SAID[ar]} lines` : 'written lines';
+  const one = written.length === 1;
+  const kind = creative ? (one ? 'creative guideline' : 'creative guidelines') : `${one ? 'rule' : 'rules'}${ar ? ` about ${AREA_SAID[ar]}` : ''}`;
   const text = level.kind === 'org'
-    ? `${cap(String(NUMW[written.length] ?? n1(written.length)))} ${kind} hold for everything. These decide most:`
+    ? `${cap(String(NUMW[written.length] ?? n1(written.length)))} ${kind} ${one ? 'holds' : 'hold'} for everything. These decide most:`
     : `${levelName(s, level)} is shaped by ${NUMW[written.length] ?? n1(written.length)} ${kind}${split}. These decide most:`;
-  await tell(a, k, s, level, text, distinct(ranked(s, level, written), 6), { n: written.length, to: narrowTo(idOf(level), { written: true, area: ar }) });
+  await tell(a, k, s, level, text, distinct(ranked(s, level, written), 6), { n: written.length, to: narrowTo(idOf(level), { written: true, area: ar }), sug });
   return true;
 }
 
 async function considering(a: MemAsk, k: MemKit, s: State): Promise<boolean> {
   const { level, missing } = where(a, k, s);
-  if (missing) { await whichProject(k, s, (t) => `What from past campaigns are you considering for ${t}?`); return true; }
+  if (missing && !pageOf(a)) { await whichProject(k, s, (t) => `What from past campaigns are you considering for ${t}?`); return true; }
+  const sug = missing ? near(s, level).map((p) => `What from past campaigns are you considering for ${p.title}?`) : undefined;
   const all = factsAt(s, level);
   const from = fromIn(a.lower) ?? { from: 'campaigns', said: 'campaigns' };
   const n: Narrow = { from: from.from };
   const found = narrow(s, all, n);
   const ads = INTEGRATIONS.filter((i) => ['meta', 'tiktok', 'youtube'].includes(i.id) && isConnected(s, i.id)).map((i) => i.name);
-  if (!found.length) { await k.say(`Nothing from past ${from.said} is in memory${forWhere(s, level)} yet.`); k.finish({ link: { label: 'Open sources', to: '/memory?view=sources' } }); return true; }
-  await tell(a, k, s, level, `From past ${from.said} I keep ${n1(found.length)} findings in mind${forWhere(s, level)}${from.from === 'campaigns' && ads.length ? `, read from ${list(ads)} and from how each video did` : ''}. These weigh most:`, distinct(ranked(s, level, found), 5), { n: found.length, to: narrowTo(idOf(level), n) });
+  if (!found.length) { await k.say(`Nothing from past ${from.said} is in memory${forWhere(s, level)} yet.`); k.finish({ link: { label: 'Open Integrations', to: '/memory?view=integrations' } }); return true; }
+  await tell(a, k, s, level, `From past ${from.said} I keep ${n1(found.length)} findings in mind${forWhere(s, level)}${from.from === 'campaigns' && ads.length ? `, read from ${list(ads)} and from how each video did` : ''}. These weigh most:`, distinct(ranked(s, level, found), 5), { n: found.length, to: narrowTo(idOf(level), n), sug });
   return true;
 }
 
 async function knows(a: MemAsk, k: MemKit, s: State): Promise<boolean> {
   const L = a.lower;
   const { level, missing } = where(a, k, s);
-  if (missing) { await whichProject(k, s, (t) => `What do you know about ${t}?`); return true; }
+  if (missing && !pageOf(a)) { await whichProject(k, s, (t) => `What do you know about ${t}?`); return true; }
   const all = factsAt(s, level);
   const m = /\b(?:about|regarding|around|on)\s+(.+?)[?.!\s]*$/.exec(L);
   let subject = (m?.[1] ?? '').replace(/\b(?:our|the|my|this|that|these|those|your|a|an|all|us|we|project|projects|videos?|organi[sz]ation|everything|here)\b/g, ' ');
@@ -340,7 +356,7 @@ async function knows(a: MemAsk, k: MemKit, s: State): Promise<boolean> {
   if (named) subject = subject.split(named).join(' ');
   subject = subject.replace(/\s+/g, ' ').trim();
   const ar = areaIn(subject || L.replace(/\bwhat (?:do|does|did) (?:you|ava) (?:know|remember)\b/, ''));
-  const who = whoIn(subject, s);
+  const who = whoIn(subject || L, s);
   if (who) {
     const found = narrow(s, all, { who: who.who });
     await tell(a, k, s, level, found.length ? `${cap(who.said)} taught me ${n1(found.length)} ${things(found.length)}${forWhere(s, level)}. These weigh most:` : `Nothing in memory comes from ${who.said} yet.`, distinct(ranked(s, level, found), 5), { n: found.length, to: narrowTo(idOf(level), { who: who.who }) });
@@ -361,9 +377,9 @@ async function knows(a: MemAsk, k: MemKit, s: State): Promise<boolean> {
     await tell(a, k, s, level, `${areaName(ar)}${forWhere(s, level)}: ${n1(found.length)} lines. These carry most:`, distinct(ranked(s, level, found), 5), { n: found.length, to: narrowTo(idOf(level), { area: ar }) });
     return true;
   }
-  const e = essence(s, level, all);
-  const lines = [e.head, ...e.rows.map((r) => r.lead)].filter((f): f is Fact => !!f);
-  await tell(a, k, s, level, `I keep ${n1(e.total)} things in mind${forWhere(s, level)}, read from ${short(e.tokens)} tokens of documents, conversations and feedback. In short:`, lines, { link: a.place?.kind === 'memory' ? undefined : { label: 'Open Memory', to: routes.context(idOf(level)) } });
+  const d = dial(s, level, all);
+  const lines = [d.head, ...d.arcs.map((x) => x.lead)].filter((f): f is Fact => !!f);
+  await tell(a, k, s, level, `I keep ${n1(all.length)} things in mind${forWhere(s, level)}, from ${fedBy(s, level, all)}. In short:`, lines, { link: a.place?.kind === 'memory' ? undefined : { label: 'Open Memory', to: routes.context(idOf(level)) } });
   return true;
 }
 
@@ -378,12 +394,107 @@ async function why(a: MemAsk, k: MemKit, s: State): Promise<boolean> {
   return true;
 }
 
+/* ---------- what feeds Memory: the same five things its page names ---------- */
+const memTo = (level: Level, q: string) => `/memory?${level.kind === 'org' ? '' : `in=${level.id}&`}${q}`;
+function fed(s: State, level: Level, all: Fact[]) {
+  const on = INTEGRATIONS.filter((i) => isConnected(s, i.id));
+  return {
+    rules: all.filter(isRule).length,
+    comments: all.filter((f) => f.origin === 'comments').length,
+    talks: all.filter((f) => f.origin === 'talks').length,
+    renders: all.filter((f) => f.origin === 'renders').length,
+    files: docsAt(s, level, all),
+    on,
+    refs: referencesAt(s, level),
+  };
+}
+const count = (n: number, one: string, many = `${one}s`) => `${n1(n)} ${n === 1 ? one : many}`;
+/** "28 rules, 58 files, Slack and Meta Ads, 27 references, and your own comments, chats and renders" */
+function fedBy(s: State, level: Level, all: Fact[]): string {
+  const f = fed(s, level, all);
+  const parts = [
+    f.rules ? count(f.rules, 'rule') : '',
+    f.files.length ? count(f.files.length, 'file') : '',
+    f.on.length ? list(f.on.map((i) => i.name)) : '',
+    f.refs.length ? count(f.refs.length, 'reference') : '',
+  ].filter(Boolean);
+  const work = [f.comments ? 'comments' : '', f.talks ? 'chats' : '', f.renders ? 'renders' : ''].filter(Boolean);
+  const mine = work.length ? `your own ${list(work)}` : '';
+  return parts.length && mine ? `${parts.join(', ')}, and ${mine}` : parts.length ? list(parts) : mine || 'nothing yet';
+}
+
 async function sources(a: MemAsk, k: MemKit, s: State): Promise<boolean> {
-  const all = factsAt(s, { kind: 'org' });
-  const on = INTEGRATIONS.filter((i) => isConnected(s, i.id)).map((i) => i.name);
-  const docs = new Set(all.filter((f) => f.src.doc).map((f) => f.src.doc)).size;
-  await k.say(`I read from ${on.length ? `${list(on)}, ` : ''}${n1(docs)} documents, and what the team says in comments, renders and conversations: ${short(tokensRead(all))} tokens so far.`);
-  k.finish({ link: { label: 'Open sources', to: '/memory?view=sources' } });
+  const { level } = where(a, k, s);
+  const all = factsAt(s, level);
+  const f = fed(s, level, all);
+  const work = [f.comments ? count(f.comments, 'comment') : '', f.talks ? count(f.talks, 'chat') : '', f.renders ? count(f.renders, 'render') : ''].filter(Boolean);
+  const parts = [
+    f.rules ? `${count(f.rules, 'rule')} people wrote` : '',
+    work.length ? `your own work (${list(work)})` : '',
+    f.files.length ? count(f.files.length, 'file') : '',
+    f.on.length ? list(f.on.map((i) => i.name)) : '',
+    f.refs.length ? `${count(f.refs.length, 'reference')} from the Library` : '',
+  ].filter(Boolean);
+  if (!parts.length) { await k.say(`Nothing feeds Memory${forWhere(s, level)} yet. Tell me a rule, drop a file on Memory, or connect a place I should read.`); k.finish({ link: { label: 'Open Integrations', to: memTo(level, 'view=integrations') } }); return true; }
+  await k.say(`What I know${forWhere(s, level)} comes from ${NUMW[parts.length] ?? parts.length} ${parts.length === 1 ? 'place' : 'places'}: ${list(parts)}.`);
+  k.finish({ suggestions: [f.files.length ? 'What files have you read?' : '', 'Which integrations are connected?', f.rules ? 'Show me the rules' : ''].filter(Boolean).slice(0, 3), link: a.place?.kind === 'memory' ? undefined : { label: 'Open Memory', to: routes.context(idOf(level)) } });
+  return true;
+}
+
+async function files(a: MemAsk, k: MemKit, s: State): Promise<boolean> {
+  const { level } = where(a, k, s);
+  const all = factsAt(s, level);
+  const docs = docsAt(s, level, all);
+  if (!docs.length) { await k.say(`No files have been given${forWhere(s, level)} yet. Drop one anywhere on Memory and I will read it.`); k.finish({ link: { label: 'Open Files', to: memTo(level, 'view=files') } }); return true; }
+  const by = new Map<string, number>();
+  docs.forEach((d) => by.set(d.name, (by.get(d.name) ?? 0) + d.n));
+  const most = [...by.entries()].sort((x, y) => y[1] - x[1]).slice(0, 3).filter(([, n]) => n > 0);
+  const kept = docs.reduce((n, d) => n + d.n, 0);
+  await k.say(`I have read ${count(docs.length, 'file')}${forWhere(s, level)} and kept ${count(kept, 'line')} from them.${most.length ? ` I draw most on ${list(most.map(([name]) => name))}.` : ''}`);
+  k.finish({ link: { label: 'Open Files', to: memTo(level, 'view=files') } });
+  return true;
+}
+
+async function ints(a: MemAsk, k: MemKit, s: State): Promise<boolean> {
+  const { level } = where(a, k, s);
+  const all = factsAt(s, level);
+  const L = a.lower;
+  const one = INTEGRATIONS.find((i) => new RegExp(`\\b${i.id === 'drive' ? '(?:google )?drive' : i.id === 'meta' ? 'meta(?: ads)?|facebook|instagram' : i.id === 'tiktok' ? 'tiktok(?: ads)?' : i.id}\\b`).test(L));
+  if (one) {
+    const on = isConnected(s, one.id);
+    const places = placesOf(s, one.id).slice(0, 3);
+    const n = all.filter((f) => f.origin === one.id).length;
+    await k.say(on
+      ? `${one.name} is connected.${places.length ? ` I read ${list(places)}.` : ''}${n ? ` ${cap(count(n, 'line'))} in memory${forWhere(s, level)} ${n === 1 ? 'comes' : 'come'} from it.` : ''}`
+      : `${one.name} is not connected yet.`);
+    k.finish({ link: { label: on ? `Open ${one.name}` : `Connect ${one.name}`, to: `/memory?at=${one.id}` } });
+    return true;
+  }
+  const on = INTEGRATIONS.filter((i) => isConnected(s, i.id));
+  const off = INTEGRATIONS.filter((i) => !isConnected(s, i.id));
+  const read = on.map((i) => { const places = placesOf(s, i.id).slice(0, 3); return places.length ? `from ${i.name} I read ${list(places)}` : ''; }).filter(Boolean);
+  await k.say(on.length
+    ? `${list(on.map((i) => i.name))} ${on.length === 1 ? 'is' : 'are'} connected${read.length ? `: ${read.join('; ')}` : ''}.${off.length ? ` Not connected: ${list(off.map((i) => i.name))}.` : ''}`
+    : `Nothing is connected yet. I can read ${list(off.map((i) => i.name))}.`);
+  k.finish({ link: { label: 'Open Integrations', to: memTo(level, 'view=integrations') } });
+  return true;
+}
+
+async function references(a: MemAsk, k: MemKit, s: State): Promise<boolean> {
+  const { level } = where(a, k, s);
+  const refs = referencesAt(s, level);
+  if (!refs.length) { await k.say(`No references from the Library are in use${forWhere(s, level)} yet.`); k.finish({ link: { label: 'Open References', to: memTo(level, 'view=references') } }); return true; }
+  const KIND: [string, string, string][] = [['brand', 'brand reference', 'brand references'], ['character', 'character', 'characters'], ['product', 'product', 'products'], ['style', 'style', 'styles'], ['voice', 'voice', 'voices']];
+  const one = KIND.find(([, x, y]) => new RegExp(`\\b(?:${x}|${y})\\b`).test(a.lower) && x !== 'brand reference');
+  if (one) {
+    const mine = refs.filter((r) => r.kind === one[0]);
+    await k.say(mine.length ? `${cap(count(mine.length, one[1], one[2]))}${forWhere(s, level)}: ${list(mine.slice(0, 8).map((r) => r.name))}${mine.length > 8 ? ` and ${mine.length - 8} more` : ''}.` : `No ${one[2]} are in use${forWhere(s, level)} yet.`);
+    k.finish({ link: { label: 'Open References', to: memTo(level, 'view=references') } });
+    return true;
+  }
+  const parts = KIND.map(([id, x, y]) => { const n = refs.filter((r) => r.kind === id).length; return n ? count(n, x, y) : ''; }).filter(Boolean);
+  await k.say(`${cap(count(refs.length, 'reference'))} from the Library ${refs.length === 1 ? 'holds' : 'hold'}${forWhere(s, level)}: ${list(parts)}.`);
+  k.finish({ link: { label: 'Open References', to: memTo(level, 'view=references') } });
   return true;
 }
 
@@ -445,10 +556,16 @@ export async function memoryPlan(a: MemAsk, k: MemKit): Promise<boolean> {
   }
   if (Q_LEARN.test(L)) return learned(a, k, s);
   if (Q_CONSIDER.test(L)) return considering(a, k, s);
-  if (Q_APPLY.test(L)) return applies(a, k, s);
+  // what feeds Memory, by the names its page uses
+  const mine = onPage || ABOUT_ME.test(L);
+  if (mine && Q_INTS.test(L)) return ints(a, k, s);
+  if (mine && Q_FILES.test(L)) return files(a, k, s);
+  if (mine && Q_REFS.test(L) && !/\b(?:guidelines?|rules?)\b/.test(L)) return references(a, k, s);
+  if (Q_APPLY.test(L) || (onPage && Q_RULES.test(L))) return applies(a, k, s);
   if (Q_KNOW.test(L)) return knows(a, k, s);
-  if (Q_SOURCES.test(L) || (onPage && /\b(sources?|connected|integrations?)\b/.test(L) && /^(?:what|which|where|show|list)\b/.test(L))) return sources(a, k, s);
+  if (Q_SOURCES.test(L) || (mine && Q_FROM.test(L))) return sources(a, k, s);
   if (OPEN_RE.test(L)) { const { level } = where(a, k, s); await k.say(`Here is Memory${forWhere(s, level)}.`); k.finish({ link: { label: 'Open Memory', to: routes.context(idOf(level)) } }); return true; }
+  if (onPage && ASKS_RE.test(L) && (whoIn(L, s) || areaIn(L)) && /^(?:what|which|who|how|show|list|tell|anything|do|does|is|are)\b|\?\s*$/.test(L)) return knows(a, k, s);
   // on Memory's own page a plain statement is something to keep
   if (onPage && !ASKS_RE.test(L) && L.split(' ').length >= 3) return teach(a, k, s, a.text);
   return false;

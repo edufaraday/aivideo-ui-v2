@@ -28,3 +28,18 @@ export function StopGlyph() {
     </svg>
   );
 }
+
+/** One field, two modes: words (Chat) or the generation controls (Console). The same small switch sits in both, so
+    the way back is where the way in was. `hint`: what is being typed reads like something to generate. */
+export function ModeSwitch({ mode, hint, onChange }: { mode: 'chat' | 'console'; hint?: boolean; onChange: (to: 'chat' | 'console') => void }) {
+  return (
+    <div className={`av-modes${hint ? ' is-hint' : ''}`} role="group" aria-label="Mode" data-mode={mode}>
+      <button type="button" aria-pressed={mode === 'chat'} aria-label="Chat mode" data-tip="Chat" onClick={() => { if (mode !== 'chat') onChange('chat'); }}>
+        <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.2 4.6h11.6v7.2H8.4l-3 2.6v-2.6H3.2z" /></svg>
+      </button>
+      <button type="button" aria-pressed={mode === 'console'} aria-label="Console mode" data-tip="Console" onClick={() => { if (mode !== 'console') onChange('console'); }}>
+        <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M3 5.2h6.2M12.6 5.2H15M3 9h2.4M8.8 9H15M3 12.8h7.4M13.8 12.8H15" /><circle cx="10.9" cy="5.2" r="1.7" /><circle cx="7.1" cy="9" r="1.7" /><circle cx="12.1" cy="12.8" r="1.7" /></svg>
+      </button>
+    </div>
+  );
+}

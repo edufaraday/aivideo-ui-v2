@@ -63,7 +63,7 @@ export function nestFolder(id: string, parentId: string | undefined, at: { secti
   if (prev.parentId === parentId && prev.sectionId === at.sectionId && (parentId || at.ownerId === undefined || at.ownerId === prev.ownerId)) return;
   if (!actions.nestLibrary(id, parentId, at)) { toast('A folder cannot go inside itself.'); return; }
   const parent = parentId ? sel.libraryById(getState(), parentId) : undefined;
-  toast(at.say ?? `Moved ${lib.name} to ${parent ? parent.name : 'the top of the Library'}`, {
+  toast(at.say ?? `Moved ${lib.name} to ${parent ? parent.name : 'the top of Storage'}`, {
     action: { label: 'Undo', run: () => { actions.nestLibrary(id, prev.parentId, { sectionId: prev.sectionId, ownerId: prev.ownerId }); } },
   });
 }

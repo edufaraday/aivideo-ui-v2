@@ -13,6 +13,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Library as Lib, LibraryItem, LibraryKind } from '@/data/types';
 import { actions, fmtAgo, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
+import { SyncProjectSheet } from '@/screens/project/SyncFolder';
 import { Link, navigate, routes } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { Avatar, Menu } from '@/ui/parts';
@@ -27,7 +28,7 @@ import { fileUnplaced, forgetLibrary, itemsOf } from './model';
 import { AddRenderDialog, Follows } from './AddRender';
 import { CampaignPill } from './ads';
 import { FolderCard, NameFolder } from './Front';
-import { Bars, bringFiles, FolderActions, ItemPanel, MakeSheet, NewMenu, openAsRender, SPACE, startMaking, ThingGrid, type Making } from './parts';
+import { AddMenu, Bars, bringFiles, ItemPanel, MakeSheet, openAsRender, SPACE, startMaking, ThingGrid, type Making } from './parts';
 import { deepItems, faceOf, foldersInside, groupsOf, pathOf, rememberScope, scopeOf, setFolderView, useFolderView, type FolderView } from './space';
 import { fileMeta } from './Tiles';
 import './library.css';
@@ -53,9 +54,10 @@ export function FolderViews({ lib, view, glass }: { lib: string; view: FolderVie
   );
 }
 
-/** Library / Team / the folder's name (which opens what can be done to the folder) */
+/** Storage / the folders above / the folder's name (which opens what can be done to the folder) */
 export function FolderCrumb({ lib, glass, onRename, onDelete }: { lib: Lib; glass?: boolean; onRename: () => void; onDelete: () => void }) {
   const s = useAppState();
+  const [syncing, setSyncing] = useState(false);
   const studio = s.viewer.role === 'studio';
   const scope = scopeOf(lib);
   const mine = scope === 'mine';
@@ -64,6 +66,7 @@ export function FolderCrumb({ lib, glass, onRename, onDelete }: { lib: Lib; glas
     rememberScope(mine ? 'team' : 'mine');
     toast(mine ? `${lib.name} is now the team’s` : `${lib.name} is now personal: only you see it`, { action: { label: 'Undo', run: () => { actions.setLibraryOwner(lib.id, mine ? s.viewer.personId : undefined); rememberScope(scope); } } });
   };
+  const syncedTitle = (lib.syncProjectIds ?? []).map((id) => sel.project(s, id)?.title).find(Boolean);
   const overKey = useOver()?.key;
   /* the path is a row of places: a thing or a folder dropped on one of its names goes there */
   const top = studio ? zone(`crumb:top:${scope}`, {
@@ -80,7 +83,7 @@ export function FolderCrumb({ lib, glass, onRename, onDelete }: { lib: Lib; glas
   }) : null);
   return (
     <nav className={`lf-crumb${glass ? ' glass' : ''}`} aria-label="Where this is">
-      <Link to={studio ? `${routes.library()}?in=${scope}` : routes.library()} title="Back to the Library" className={overKey === `crumb:top:${scope}` ? 'is-over' : undefined} {...top}><Icon name="chevronLeft" size={15} />{studio ? SPACE[scope].name : 'Library'}</Link>
+      <Link to={studio ? `${routes.library()}?in=${scope}` : routes.library()} title="Back to Storage" className={overKey === `crumb:top:${scope}` ? 'is-over' : undefined} {...top}><Icon name="chevronLeft" size={15} />Storage</Link>
       <i aria-hidden="true">/</i>
       {pathOf(s, lib).map((up) => <span key={up.id} className="lf-crumb-up"><Link to={routes.library(up.id)} title={up.name} className={overKey === `crumb:${up.id}` ? 'is-over' : undefined} {...upZone(up)}><span className="ellipsis">{up.name}</span></Link><i aria-hidden="true">/</i></span>)}
       {studio ? (
@@ -88,6 +91,7 @@ export function FolderCrumb({ lib, glass, onRename, onDelete }: { lib: Lib; glas
           width={232}
           items={[
             { label: 'Rename', icon: 'text', onSelect: onRename },
+            { label: 'Sync Project', icon: 'link', hint: syncedTitle, onSelect: () => setSyncing(true) },
             ...(lib.parentId ? [] : [{ label: mine ? 'Share with the team' : 'Make it personal', icon: mine ? 'users' : 'lock', onSelect: share }]),
             'sep',
             { label: 'Delete folder…', icon: 'trash', danger: true, onSelect: onDelete },
@@ -95,6 +99,7 @@ export function FolderCrumb({ lib, glass, onRename, onDelete }: { lib: Lib; glas
           trigger={(t) => <button type="button" {...t}><span className="ellipsis">{lib.name}</span><Icon name="chevronDown" size={13} /></button>}
         />
       ) : <button type="button" disabled><span className="ellipsis">{lib.name}</span></button>}
+      {studio ? <SyncProjectSheet folder={lib} open={syncing} onClose={() => setSyncing(false)} /> : null}
     </nav>
   );
 }
@@ -265,6 +270,8 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
           <span className="spacer" />
           <SearchBox q={q} onQ={setQ} inputRef={search} scope={lib.name} />
           {phone ? null : <FolderViews lib={lib.id} view={view} />}
+          {/* one button adds what a folder takes: a folder, files, a render, a section, or something made here */}
+          {studio ? <AddMenu onFolder={() => setNaming({})} onFiles={(f) => void bringFiles(f, lib.id)} onRender={() => setAdding({})} onSection={addGroup} onKind={(k) => make(k)} /> : null}
         </header>
         <div className="lf-folder-in">
           <div className="lf-fhead">
@@ -280,13 +287,6 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
               {hits ? <><span className="sp" aria-hidden="true" /><span>{hits.size} match “{term}”</span></> : null}
             </div>
           </div>
-
-          {/* what fills a folder: the same four, in the same place */}
-          {studio && !hits ? (
-            <FolderActions onSection={addGroup} onFolder={() => setNaming({})} onFiles={(f) => void bringFiles(f, lib.id)} onRender={() => setAdding({})}>
-              <NewMenu quiet label="New resource" onKind={(k) => make(k)} />
-            </FolderActions>
-          ) : null}
 
           {view === 'list' ? (
             <div className="lf-list" role="list">

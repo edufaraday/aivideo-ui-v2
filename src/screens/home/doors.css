@@ -148,7 +148,11 @@
 
 /* Four ways to start, not one console with three buttons under it: the conversation with AVA is the field above;
    Doc, Canvas and Editor stand on their own below it, apart, narrower than the field and drawn as outlines. */
-.dr-row { margin-top: 72px; width: min(100%, 700px); margin-left: auto; margin-right: auto; gap: 16px; }
+.dr-row { margin-top: 8px; width: min(100%, 700px); margin-left: auto; margin-right: auto; gap: 16px; }
+/* "or": one word between the two ways to start, with a line that fades out on each side */
+.dr-or { grid-column: 1 / -1; display: flex; align-items: center; gap: 20px; height: 20px; margin-bottom: 20px; color: var(--mute); font: 400 14px/1 var(--font-ui); }
+.dr-or::before, .dr-or::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .14)); }
+.dr-or::after { background: linear-gradient(270deg, transparent, rgb(255 255 255 / .14)); }
 .dr { height: 118px; border-radius: 20px; background: transparent; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
 .dr-s { height: 118px; }
-@media (max-width: 760px) { .dr-row { margin-top: 40px; } }
+@media (max-width: 760px) { .dr-row { margin-top: 4px; } .dr-or { margin-bottom: 8px; } }

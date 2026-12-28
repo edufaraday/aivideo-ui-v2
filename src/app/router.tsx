@@ -6,10 +6,21 @@ export type Loc = { path: string; search: string; hash: string };
 
 /* Where the site lives: '' locally, '/aivideo-ui-v2' on GitHub Pages. App paths never include it. */
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
+/* Storage: the address bar says /storage, and the one folder Storage comes with is /storage/library (its folders are
+   /storage/library/characters, …/styles, …/other). Inside the app these paths are still /library…, so every older
+   link and every place that reads the path keeps working; only what the browser shows, and takes, changes. */
+const KINDS = 'brand|character|product|style|voice|skill|file';
+/* a kind's folder is named as people say it: in the plural, and what is none of the named kinds is "other" */
+const FOLDER: Record<string, string> = { brand: 'other', character: 'characters', product: 'products', style: 'styles', voice: 'voices', skill: 'skills', file: 'files' };
+const KIND_OF: Record<string, string> = Object.fromEntries(Object.entries(FOLDER).map(([k, f]) => [f, k]));
+const LIB_KIND = new RegExp(`^/library/(${KINDS})(?=/|$)`);
+const STO_KIND = new RegExp(`^/storage/library/(${KINDS}|${Object.values(FOLDER).join('|')})(?=/|$)`);
+const shown = (p: string) => (p === '/library/shelf' ? '/storage/library' : LIB_KIND.test(p) ? p.replace(LIB_KIND, (_, k: string) => `/storage/library/${FOLDER[k] ?? k}`) : p.replace(/^\/library(?=\/|$)/, '/storage'));
+const inner = (p: string) => (p === '/storage/library' ? '/library/shelf' : STO_KIND.test(p) ? p.replace(STO_KIND, (_, k: string) => `/library/${KIND_OF[k] ?? k}`) : p.replace(/^\/storage(?=\/|$)/, '/library'));
 /** a browser path → the app's path (drops the base) */
-export const appPath = (p: string) => (BASE && (p === BASE || p.startsWith(BASE + '/')) ? p.slice(BASE.length) || '/' : p);
+export const appPath = (p: string) => inner(BASE && (p === BASE || p.startsWith(BASE + '/')) ? p.slice(BASE.length) || '/' : p);
 /** an app path → the browser path (adds the base) */
-export const withBase = (p: string) => BASE + appPath(p);
+export const withBase = (p: string) => BASE + shown(appPath(p));
 /** the site's root as an absolute URL, for links people copy: siteRoot() + routes.project(id) */
 export const siteRoot = () => window.location.origin + BASE;
 let loc: Loc = read();

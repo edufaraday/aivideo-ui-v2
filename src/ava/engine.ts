@@ -551,7 +551,7 @@ async function route(c: Ctx) {
     if (MAKE_RE.test(L) && !NOT_MAKE_RE.test(L)) return offerProject(c);
     if (/\b(ideas?|brainstorm\w*|angles?|hooks?|concepts?|inspiration|what (should|could) we (make|post|do))\b/.test(L)) return ideas(c);
   }
-  if (/\bopen\b.*\b(doc|brief|page|canvas|editor|library|directions)\b/.test(L)) return openPlace(c);
+  if (/\bopen\b.*\b(doc|brief|page|canvas|editor|library|storage|directions)\b/.test(L)) return openPlace(c);
   if (/\b(write|draft|outline|finish)\b.*\b(brief|doc|page|script|rest)\b/.test(L) && !/\b(reply|note|answer|response)\b/.test(L)) return writeBrief(c);
   // only the comments: say what they ask for
   if (c.comments && !L) return summary(c);
@@ -638,7 +638,9 @@ async function aboutRefs(c: Ctx) {
 async function openPlace(c: Ctx) {
   const L = c.lower;
   const p = c.here ?? findProject(getState(), L);
-  if (/library/.test(L)) return answer(c, 'Here’s the Library.', { link: { label: 'Open the Library', to: routes.library() } });
+  // Storage is the place for every folder and file; Library is the folder in it for what is used again
+  if (/\bstorage\b/.test(L)) return answer(c, 'Here’s Storage.', { link: { label: 'Open Storage', to: routes.library() } });
+  if (/library/.test(L)) return answer(c, 'Here’s the Library.', { link: { label: 'Open the Library', to: '/library/shelf' } });
   if (!p) return answer(c, 'Open a project first, or name it in your message.');
   if (/\b(doc|brief|page|script)\b/.test(L)) return answer(c, `Here’s the Doc for ${p.title}.`, { link: { label: 'Open the Doc', to: routes.doc(p.id) } });
   if (/playground/.test(L)) {
@@ -670,8 +672,12 @@ async function help(c: Ctx) {
   }
   // a line about ads that nothing could read gets one short question (ads/plans.ts), never a refusal
   if (!projectOfThread(c.run.thread) && await adsUnclear({ thread: c.run.thread, text: c.text, lower: c.lower, talk: c.talk, place: c.place, refs: c.refs }, adsKit(c))) return;
+  // asked from Memory: say what can be asked there, in the page's own words
+  if (c.place?.kind === 'memory') {
+    return answer(c, 'I did not follow that one. Here I can tell you what I know and where each thing came from, show the rules, files, integrations and references behind it, and remember or forget something when you say so.', { suggestions: ['What have you learned this month?', 'What files have you read?', 'Which integrations are connected?'] });
+  }
   if (c.talk) {
-    return answer(c, 'I did not follow that one. What I can do here: put a folder of videos on Meta as ads and read how each one does, look at the ad account, tell you how the team is doing, put a Library folder in order, tell you what needs you, and draft a brief when this turns into a video. Which of those is it closest to?', { suggestions: starters(s, c.run.thread).slice(0, 3) });
+    return answer(c, 'I did not follow that one. What I can do here: put a folder of videos on Meta as ads and read how each one does, look at the ad account, tell you how the team is doing, put a folder in Storage in order, tell you what needs you, and draft a brief when this turns into a video. Which of those is it closest to?', { suggestions: starters(s, c.run.thread).slice(0, 3) });
   }
   if (c.here) {
     return answer(c, `I work inside ${c.here.title}. Ask me to summarise the comments, make the next version from them, generate shots onto the Canvas, write the brief, draft a reply, or send the cut for review.`, { suggestions: starters(s, c.run.thread).slice(0, 3) });
@@ -1233,7 +1239,7 @@ async function voice(c: Ctx) {
   });
   const intro = hits.length ? `${hits.length === 1 ? 'One voice fits' : `${Num(hits.length)} voices fit`}${words.length ? ` a ${query}` : ''}:` : `Nothing in Voices matches “${query}” closely. The nearest:`;
   await answer(c, `${intro}\n\n${lines.join('\n')}${c.client ? '' : '\n\nIf neither is right, make a new one in the Library: describe it, then audition takes before you keep it.'}`, {
-    link: { label: 'Open the Library', to: routes.library() },
+    link: { label: 'Open Voices', to: routes.library('voice') },
     suggestions: c.client ? [] : [`Create a new ${words.filter((w) => VOICE_ADJ.includes(w) || VOICE_ROLE.includes(w)).join(' ') || 'calm explainer'} voice`],
   });
 }
@@ -1628,7 +1634,7 @@ async function organize(c: Ctx) {
   const lib = named ?? (c.place?.kind === 'library' ? sel.libraryById(s, c.place.id) : undefined);
   if (!lib) {
     const messy = messyFolders(s);
-    return answer(c, messy.length ? 'Which folder? These have the most waiting to be filed.' : 'Which folder? Open it in the Library and ask me there, or name it.', { suggestions: messy.map((l) => `Organize ${l.name}`), link: messy.length ? undefined : { label: 'Open the Library', to: routes.library() } });
+    return answer(c, messy.length ? 'Which folder? These have the most waiting to be filed.' : 'Which folder? Open it in Storage and ask me there, or name it.', { suggestions: messy.map((l) => `Organize ${l.name}`), link: messy.length ? undefined : { label: 'Open Storage', to: routes.library() } });
   }
   await step(c.run, 'read', `Looking through ${lib.name}`, `Looked through ${lib.name}`, { ms: jitter(600, 900) });
   const plan = planOrganize(getState(), lib.id);
@@ -1691,7 +1697,7 @@ async function adAccount(c: Ctx) {
   const live = campaigns(s).filter((x) => x.status === 'live' && x.day > 0).at(-1);
   if (live) {
     const lib = folderOf(s, live);
-    await say(c.run, `${lib ? folderLink(lib) : 'One campaign'} is running from the Library.${propose(s, live).p ? ' There is a change to decide on it.' : ''}`);
+    await say(c.run, `${lib ? folderLink(lib) : 'One campaign'} is running from Storage.${propose(s, live).p ? ' There is a change to decide on it.' : ''}`);
     freezeEarlier(c.run.thread, live.id, summaryOf(s, live));
     show(c.run, { k: 'campaign', id: live.id });
   }

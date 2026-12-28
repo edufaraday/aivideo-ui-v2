@@ -49,7 +49,7 @@ export function NavToggle({ className = '' }: { className?: string }) {
       className={`ib nav-toggle${className ? ' ' + className : ''}`}
       aria-expanded={open}
       aria-controls="app-nav"
-      aria-label={open ? 'Close the navigation' : 'Navigation: Home, Projects, Library and your recent projects'}
+      aria-label={open ? 'Close the navigation' : 'Navigation: Home, Projects, Storage and your recent projects'}
       title={'Navigation  ⌘\\'}
       onClick={() => nav.toggle()}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') nav.peek(); }}
@@ -183,7 +183,7 @@ export function Sidebar() {
           </Link>
           {/* files dropped on the word "Library", from any page, are kept there */}
           {studio ? (
-            <Link to="/library" className={`sb-i${dropKey === 'nav:library' ? ' is-over' : ''}`} aria-current={at('/library') ? 'page' : undefined} {...zone('nav:library', { label: 'the Library', files: keepInLibrary })}>
+            <Link to="/library" className={`sb-i${dropKey === 'nav:library' ? ' is-over' : ''}`} aria-current={at('/library') ? 'page' : undefined} {...zone('nav:library', { label: 'Storage', files: keepInLibrary })}>
               <NavIcon name="library" active={at('/library')} size={17} /><span className="sb-l">Storage</span>
             </Link>
           ) : null}
@@ -203,7 +203,7 @@ export function Sidebar() {
             items={[
               ...(studio ? [
                 { label: 'Memory', icon: 'context', onSelect: () => navigate(routes.context()) },
-                { label: 'Integrations', icon: 'link', hint: (s.connections ?? []).length ? String((s.connections ?? []).length) : undefined, onSelect: () => navigate('/memory?view=sources') },
+                { label: 'Integrations', icon: 'link', hint: (s.connections ?? []).length ? String((s.connections ?? []).length) : undefined, onSelect: () => navigate('/memory?view=integrations') },
                 { label: 'Organization settings', icon: 'settings', onSelect: () => setSettings(true) },
                 'sep' as const,
               ] : []),

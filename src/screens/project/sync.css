@@ -11,3 +11,8 @@
 .sy-on { flex: none; width: 18px; display: grid; place-items: center; color: var(--ink); }
 .sy-new { display: flex; align-items: center; gap: 10px; margin: 4px 10px 12px; padding: 10px 12px; border: 0; border-radius: 12px; background: none; color: var(--mute); font: 400 14.5px/1.35 var(--font-ui); text-align: left; cursor: pointer; }
 .sy-new:hover, .sy-new:focus-visible { background: var(--surface); color: var(--ink); outline: none; }
+
+/* from the folder's side the rows are projects: each with its poster */
+.sy-p { flex: none; display: grid; place-items: center; width: 22px; height: 30px; border-radius: 5px; overflow: hidden; background: var(--surface-2); color: var(--mute); }
+.sy-p img { width: 100%; height: 100%; object-fit: cover; }
+.sy-sheet .sy-list:last-child { padding-bottom: 12px; }

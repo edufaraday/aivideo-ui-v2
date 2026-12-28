@@ -927,7 +927,7 @@ function NoLibrary({ wsName, studio, foreign, onNew }: { wsName: string; studio:
             <p>It belongs to another team.</p>
             <div className="lb-none-a">
               {studio ? <button type="button" className="btn ink" onClick={() => actions.setWorkspace(foreign.ws.id)}>Switch to {foreign.ws.name}</button> : null}
-              <button type="button" className="btn" onClick={() => navigate(routes.library(), { replace: true })}>Open the Library</button>
+              <button type="button" className="btn" onClick={() => navigate(routes.library(), { replace: true })}>Open Storage</button>
             </div>
           </>
         ) : (

@@ -18,7 +18,7 @@ import { Avatar } from '@/ui/parts';
 import { editor } from '@/screens/project/video/clock';
 import { isAssetDrag, isFileDrag, readDrag } from '@/screens/project/media/assets';
 import { MODELS, readModel, saveModel, type AvaModel } from './engine';
-import { StopGlyph } from './glyphs';
+import { ModeSwitch, StopGlyph } from './glyphs';
 import { Still } from './Frames';
 import { pointing, refKey, usePointing } from './picks';
 import { editorFor, momentText, playheadNow } from './stills';
@@ -41,6 +41,9 @@ const drafts = new Map<string, { text: string; refs: Ref[] }>();
 
 const words = (q: string, name: string) => !q || name.toLowerCase().split(/[\s:,·-]+/).some((w) => w.startsWith(q)) || name.toLowerCase().includes(q);
 
+/** what is being typed is something to generate: the console is one press away, and its half of the switch says so */
+const MAKES_RE = /^\s*(?:generate|create|make|render|draw|animate|design|give me)\b.{0,60}\b(?:images?|pictures?|photos?|stills?|shots?|videos?|clips?|frames?|animations?|music|tracks?|sound effects?|voice ?overs?)\b/i;
+
 export function Composer({ thread, projectId, people, busy, autoFocus, onSend, onStop, go = navigate, placeholder, onConsole }: {
   thread: string;
   projectId?: string;
@@ -53,8 +56,8 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
   /** how the composer leaves the dock (the Library row); the panel closes its phone sheet first */
   go?: (to: string) => void;
   placeholder?: string;
-  /** the field opens into the generation console (Console mode) */
-  onConsole?: () => void;
+  /** the field opens into the generation console (Console mode), and what is typed goes with it */
+  onConsole?: (text: string) => void;
 }) {
   const s = useAppState();
   const [text, setText] = useState(() => drafts.get(thread)?.text ?? '');
@@ -247,7 +250,7 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
       if (o.t !== 'lib') focusAt(pick.start);
     }
     setPick(null);
-    if (o.t === 'lib') { go(routes.library()); return; }
+    if (o.t === 'lib') { go('/library/shelf'); return; }
     // what is pointed at sits over the words as a frame
     if (o.t === 'point') { pointing.add(thread, o.ref); return; }
     addRef(o.it);
@@ -259,6 +262,8 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
     if (!body && !refs.length && !held.length) return;
     const tokens = refs.map((r) => `${r.kind === 'skill' ? '/' : '@'}[${r.name}]`);
     onSend([...tokens, body].filter(Boolean).join(' '), model, held.length ? held : undefined);
+    // the first line of a new conversation takes this field away with it: what was kept for it goes now, not on the next draw
+    drafts.delete(thread);
     setText('');
     setRefs([]);
     setPick(null);
@@ -481,11 +486,7 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
           onKeyDown={onKey}
           onPaste={onPaste}
         />
-        {onConsole && !busy && !ready ? (
-          <button type="button" className="av-mode" onClick={onConsole} aria-label="Console mode" data-tip="Console">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M3 5.2h6.2M12.6 5.2H15M3 9h2.4M8.8 9H15M3 12.8h7.4M13.8 12.8H15" /><circle cx="10.9" cy="5.2" r="1.7" /><circle cx="7.1" cy="9" r="1.7" /><circle cx="12.1" cy="12.8" r="1.7" /></svg>
-          </button>
-        ) : null}
+        {onConsole && !busy ? <ModeSwitch mode="chat" hint={MAKES_RE.test(text)} onChange={() => { const now = text; drafts.delete(thread); setText(''); onConsole(now); }} /> : null}
         {busy ? (
           <button type="button" className="ib av-stop" onClick={onStop} aria-label="Stop AVA" title="Stop">
             <StopGlyph />
