@@ -139,6 +139,8 @@ export const routes = {
     const s = sp.toString();
     return `/share/${shareId}/${timelineId}/v${n}${s ? '?' + s : ''}`;
   },
+  /** what is for you: comments, tasks given to you, invitations, new cuts */
+  notifications: () => '/notifications',
   /** tasks: everything that is yours, or one board */
   tasks: (boardId?: string) => (boardId ? `/tasks/${boardId}` : '/tasks'),
   /** a conversation with AVA that is not a project (yet) */

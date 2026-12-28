@@ -1,0 +1,55 @@
+/* Notifications (prefix nt-): who, what they did and where, their words. No cards, no lines.
+   The same rows on the Notifications page and in Home's part of that name. */
+/* a row's ground reaches into the page's margin, so the faces stay on the line of the heading above and the dot
+   has the margin to itself */
+.nt-l { display: grid; gap: 2px; margin: 0 -12px 0 -24px; padding: 0; list-style: none; }
+.nt-li { position: relative; }
+.nt {
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; align-items: center; column-gap: 14px;
+  padding: 10px 12px 10px 24px; border-radius: 12px; color: inherit; text-decoration: none;
+  transition: background var(--t-fast) var(--ease);
+}
+.nt:hover { background: var(--surface); }
+.nt:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
+.nt > .av { align-self: start; margin-top: 3px; }
+.nt-b { display: grid; min-width: 0; }
+.nt-h { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 13.5px/20px var(--font-ui); color: var(--mute); }
+.nt-h b { font-weight: 500; color: var(--ink-2); }
+.nt-w { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 15px/22px var(--font-ui); letter-spacing: -.003em; color: var(--mute); }
+/* not opened yet: the name and the words are at full strength */
+.nt-li.is-new .nt-h b { font-weight: 600; color: var(--ink); }
+.nt-li.is-new .nt-w { color: var(--ink-2); }
+/* a task is a line of a brief: its words leave room for its tick, which is a real one (the button lies over the link) */
+.nt-w.is-task { padding-left: 22px; }
+.nt-ck { position: absolute; left: 58px; top: 29px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.nt-ck::before {
+  content: ""; position: absolute; left: 5px; top: 5px; width: 14px; height: 14px; box-sizing: border-box; border: 1.5px solid var(--faint); border-radius: 50%;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.nt-ck:hover::before { border-color: var(--ink); background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.nt-ck:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
+.nt-th { grid-column: 3; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--surface-2); }
+.nt-t { grid-column: 4; min-width: 36px; text-align: right; font-size: 12.5px; line-height: 20px; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nt-t.soon { color: var(--yellow); }
+
+/* the dot: there while a row was not opened; a press reads it. On a row already read it comes under the pointer,
+   as a ring, to put the row back. */
+.nt-dot { position: absolute; left: 0; top: 10px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.nt-dot::before {
+  content: ""; position: absolute; left: 9px; top: 9px; width: 6px; height: 6px; box-sizing: border-box; border-radius: 50%; background: var(--ink);
+  transition: opacity var(--t-fast) var(--ease), scale var(--t-fast) var(--ease);
+}
+.nt-dot[aria-pressed="false"]::before { background: none; border: 1.5px solid var(--faint); opacity: 0; }
+.nt-li:hover .nt-dot[aria-pressed="false"]::before, .nt-dot[aria-pressed="false"]:focus-visible::before { opacity: 1; }
+.nt-dot:hover::before { scale: 1.35; }
+.nt-dot:focus-visible { outline: 2px solid var(--pink); outline-offset: -4px; }
+
+@media (max-width: 760px) {
+  .nt-l { margin-left: -18px; }
+  .nt { grid-template-columns: 24px minmax(0, 1fr) auto; padding-left: 18px; }
+  .nt-dot { left: -3px; }
+  .nt-ck { left: 52px; }
+  .nt-t { grid-column: 3; }
+  .nt-th { display: none; }
+  .nt-w { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+}

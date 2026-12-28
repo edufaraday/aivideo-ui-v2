@@ -340,37 +340,6 @@
 .hm-new:focus-visible { outline: none; }
 .hm-new:focus-visible .hm-new-m { outline: 2px solid var(--pink); outline-offset: 2px; }
 
-/* ====================================================================================================
-   3. notifications: who, what they did and where, their words. The language of Notes: no cards, no lines.
-   ==================================================================================================== */
-.hm-nl { display: grid; gap: 2px; margin: 0 -12px; padding: 0; list-style: none; }
-.hm-n {
-  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; align-items: center; column-gap: 14px;
-  padding: 10px 12px; border-radius: 12px; color: inherit; text-decoration: none;
-  transition: background var(--t-fast) var(--ease);
-}
-.hm-n:hover { background: var(--surface); }
-.hm-n:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
-.hm-n > .av { align-self: start; margin-top: 3px; }
-.hm-n-b { display: grid; min-width: 0; }
-.hm-n-h { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 13.5px/20px var(--font-ui); color: var(--mute); }
-.hm-n-h b { font-weight: 600; color: var(--ink); }
-.hm-n-w { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 15px/22px var(--font-ui); letter-spacing: -.003em; color: var(--ink-2); }
-/* a task is a line of a brief: it keeps the look it has there */
-/* a task's words leave room for its tick, which is a real one: the button lies over the row's link */
-.hm-n-w.is-task { padding-left: 22px; }
-.hm-n-li { position: relative; }
-.hm-n-ck { position: absolute; left: 46px; top: 29px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
-.hm-n-ck::before {
-  content: ""; position: absolute; left: 5px; top: 5px; width: 14px; height: 14px; box-sizing: border-box; border: 1.5px solid var(--faint); border-radius: 50%;
-  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
-}
-.hm-n-ck:hover::before { border-color: var(--ink); background: color-mix(in srgb, var(--ink) 14%, transparent); }
-.hm-n-ck:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
-.hm-n-th { grid-column: 3; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--surface-2); }
-.hm-n-t { grid-column: 4; min-width: 36px; text-align: right; font-size: 12.5px; line-height: 20px; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.hm-n-t.soon { color: var(--yellow); }
-:root[data-theme="light"] .hm-n-t.soon { color: var(--ink); font-weight: 600; }
 
 /* ====================================================================================================
    4. templates (prefix tpl-): one row of the videos themselves, playing. Every one keeps its own shape, a tall one
@@ -484,10 +453,6 @@
   }
   .hm-cards > li { flex: 0 0 72vw; max-width: 320px; }
 
-  .hm-n { grid-template-columns: 24px minmax(0, 1fr) auto; }
-  .hm-n-t { grid-column: 3; }
-  .hm-n-th { display: none; }
-  .hm-n-w { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .hm-desk { flex-wrap: wrap; }
   .hm-desk-t span { display: none; }
 }

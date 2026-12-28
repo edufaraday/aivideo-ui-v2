@@ -767,5 +767,5 @@ export interface State {
   skillRuns?: Record<string, { n: number; at: string; by: string }>;
   /** the sections at the top of the Projects page, by workspace */
   /** notifications each person has read: everything up to a time, and single ones after it */
-  seen?: Record<string, { at?: string; ids: string[] }>;
+  seen?: Record<string, { at?: string; ids: string[]; unread?: string[] }>;
 }

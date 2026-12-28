@@ -138,9 +138,9 @@ function buildActions(s: State, path: string): Action[] {
     }
   }
   if (!guest) {
-    ([['/', 'Home', 'home'], ['/projects', 'Projects', 'projects']] as const).forEach(([to, name, icon]) => {
+    ([['/', 'Home', 'home'], ['/projects', 'Projects', 'projects'], ['/notifications', 'Notifications', 'bell']] as const).forEach(([to, name, icon]) => {
       if (here(to)) return;
-      A.push({ id: `go-${name.toLowerCase()}`, label: `Go to ${name}`, icon, keys: 'go open page navigate', run: () => navigate(to) });
+      A.push({ id: `go-${name.toLowerCase()}`, label: `Go to ${name}`, icon, keys: `go open page navigate${to === '/notifications' ? ' inbox notifications unread mentions assigned activity news' : ''}`, run: () => navigate(to) });
     });
     A.push({ id: 'copy-mcp', label: 'Copy the AIVideo MCP address', icon: 'link', keys: 'connect mcp server url install setup', run: () => void copyText(MCP_URL, 'MCP address copied') });
   }

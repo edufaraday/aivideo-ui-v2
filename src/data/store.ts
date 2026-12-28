@@ -191,6 +191,12 @@ export function useSel<T>(fn: (s: State) => T, deps: unknown[] = []): T {
 
 const uid = (p: string) => `${p}_${Math.random().toString(36).slice(2, 8)}`;
 const nowIso = () => new Date().toISOString();
+/** a task on a board went to someone: it is in their notifications (never one's own doing) */
+function tellAssigned(s: State, p: Project, personId: string) {
+  if (personId === s.viewer.personId) return;
+  s.activity = s.activity.filter((a) => !(a.verb === 'assigned' && a.projectId === p.id));
+  s.activity.unshift({ id: uid('act'), workspaceId: p.workspaceId, projectId: p.id, actorId: s.viewer.personId, verb: 'assigned', text: p.title, toId: personId, createdAt: nowIso(), thumb: p.poster });
+}
 
 /* ====================================================================================================
    selectors
@@ -698,6 +704,33 @@ export const actions = {
       // a section belongs to the place it is in: in another folder the project stands loose
       if ((p.folderId ?? null) !== was) delete p.sectionId;
     });
+  },
+  /* --- notifications: what each person has read (screens/notifications/rows.tsx reads it) --- */
+  /** one or more were opened; `at` is the row's own time, so one read by hand stays read */
+  markSeen(keys: string[], _at?: string) {
+    update((s) => {
+      const m = ((s.seen ??= {})[s.viewer.personId] ??= { ids: [] });
+      keys.forEach((k) => { if (!m.ids.includes(k)) m.ids.push(k); });
+      if (m.unread) m.unread = m.unread.filter((k) => !keys.includes(k));
+    });
+  },
+  /** put back to unread, by hand */
+  markUnseen(key: string) {
+    update((s) => {
+      const m = ((s.seen ??= {})[s.viewer.personId] ??= { ids: [] });
+      m.ids = m.ids.filter((k) => k !== key);
+      if (!(m.unread ??= []).includes(key)) m.unread.push(key);
+    });
+  },
+  /** everything up to now is read; returns what it was, for Undo */
+  markAllSeen(): { at?: string; ids: string[]; unread?: string[] } | null {
+    const was = state.seen?.[state.viewer.personId];
+    const keep = was ? { ...was, ids: [...was.ids], unread: was.unread ? [...was.unread] : undefined } : null;
+    update((s) => { (s.seen ??= {})[s.viewer.personId] = { at: nowIso(), ids: [] }; });
+    return keep;
+  },
+  restoreSeen(was: { at?: string; ids: string[]; unread?: string[] } | null) {
+    update((s) => { if (was) (s.seen ??= {})[s.viewer.personId] = was; else if (s.seen) delete s.seen[s.viewer.personId]; });
   },
   /* --- sharing with people: a project, a folder of projects and a folder of Storage keep it the same way
      (data/share.ts reads it). Adding someone tells them: it is in their notifications. --- */
@@ -1886,9 +1919,12 @@ export const actions = {
     update((s) => {
       const p = s.projects.find((x) => x.id === projectId);
       if (!p?.task) return;
+      const had = p.task.assigneeId;
       (Object.keys(patch) as (keyof typeof patch)[]).forEach((k) => { if (patch[k] === undefined) delete p.task![k]; else p.task![k] = patch[k]!; });
       // whoever has the task is on the project
       if (patch.assigneeId && !p.members.includes(patch.assigneeId)) p.members.push(patch.assigneeId);
+      // and is told: it is in their notifications
+      if (patch.assigneeId && patch.assigneeId !== had) tellAssigned(s, p, patch.assigneeId);
     });
   },
   /** the card leaves the board; the project stays where it is */
@@ -1920,6 +1956,7 @@ export const actions = {
       if (!p) return;
       const n = s.projects.filter((x) => x.task?.boardId === boardId && x.task.col === col).length;
       p.task = { boardId, col: b.columns.some((q) => q.id === col) ? col : b.columns[0].id, order: n, ...(input.assigneeId ? { assigneeId: input.assigneeId } : null), ...(input.due ? { due: input.due } : null) };
+      if (input.assigneeId) tellAssigned(s, p, input.assigneeId);
       // a card added to a board was not opened: it does not jump the queue of what was
       s.recent = recent;
     });

@@ -1,7 +1,9 @@
-/* Phones only: a slim strip with the mark, search and you. The places are in the tab bar (TabBar.tsx).
+/* Phones only: a slim strip with the mark, search, what is for you, and you. The places are in the tab bar (TabBar.tsx).
    On a computer the left navigation (Sidebar.tsx) holds all of it. */
+import { useMemo } from 'react';
 import { actions, sel, useAppState, VIEWERS } from '@/data/store';
-import { Link, navigate } from '@/app/router';
+import { Link, navigate, routes, useLocation } from '@/app/router';
+import { unreadCount } from '@/screens/notifications/rows';
 import { Logo } from '@/ui/Icon';
 import { Avatar, Menu } from '@/ui/parts';
 import { NavIcon } from '@/ui/NavIcon';
@@ -15,8 +17,22 @@ export function TopBar() {
       <Link to="/" className="top-logo" aria-label="aivideo.com, Home"><Logo height={15} /></Link>
       <span className="spacer" />
       <button type="button" className="top-find" onClick={openCommandK} aria-label="Search and commands"><NavIcon name="search" size={21} /></button>
+      <Bell />
       <AccountMenu />
     </header>
+  );
+}
+
+/** What is for you. The dot says something was not opened yet. */
+function Bell() {
+  const s = useAppState();
+  const { path } = useLocation();
+  const unread = useMemo(() => unreadCount(s), [s]);
+  const on = path.startsWith('/notifications');
+  return (
+    <Link to={routes.notifications()} className={`top-find top-bell${unread ? ' is-new' : ''}`} aria-current={on ? 'page' : undefined} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
+      <NavIcon name="bell" active={on} size={21} />
+    </Link>
   );
 }
 

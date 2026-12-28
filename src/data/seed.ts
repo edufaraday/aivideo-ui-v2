@@ -43,7 +43,7 @@ export function seedFolders(now = Date.now()): { folders: Folder[]; assign: Reco
   return {
     folders: [
       { id: 'fld_gl_lessons', workspaceId: 'greenlight', name: 'Money lessons', createdAt: ago(30), by: 'eduardo', access: 'team' },
-      { id: 'fld_gl_ads', workspaceId: 'greenlight', name: 'Paid social', createdAt: ago(20), by: 'sofia', access: 'team' },
+      { id: 'fld_gl_ads', workspaceId: 'greenlight', name: 'Paid social', createdAt: ago(22), by: 'sofia', access: 'team', shared: { eduardo: 'edit' } },
       { id: 'fld_gl_mine', workspaceId: 'greenlight', name: 'My experiments', createdAt: ago(6), by: 'eduardo', access: 'private' },
       { id: 'fld_asp_weekly', workspaceId: 'aspire', name: 'Weekly batches', createdAt: ago(14), by: 'eduardo', access: 'team' },
     ],
@@ -702,6 +702,10 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     { id: 'act_7', workspaceId: 'greenlight', projectId: 'prj_safekids', actorId: 'maya', verb: 'approved', text: 'v2 of Safe Kids: teen hook', versionId: 'ver_safe_2', createdAt: ago(1 * D + 2 * H), thumb: media.poster('teen') },
     { id: 'act_8', workspaceId: 'greenlight', projectId: 'prj_holiday', actorId: 'ana', verb: 'added', text: 'four directions to Holiday campaign', createdAt: ago(2 * D), thumb: media.img('ai_collage1.jpg') },
     { id: 'act_9', workspaceId: 'aspire', projectId: 'prj_aspire_w2', actorId: 'claude', verb: 'delivered', text: '22 clips for Week 2', createdAt: ago(54), thumb: media.poster('clip_ui') },
+    // for one person: a task on a board given to them, a folder they were invited to (their notifications)
+    { id: 'act_11', workspaceId: 'greenlight', projectId: 'prj_money_lesson', actorId: 'sofia', verb: 'assigned', text: 'Money lesson: Fixed costs', toId: 'eduardo', createdAt: ago(26) },
+    { id: 'act_12', workspaceId: 'greenlight', actorId: 'sofia', verb: 'invited', text: 'Paid social', toId: 'eduardo', href: '/projects?folder=fld_gl_ads', createdAt: ago(21) },
+    { id: 'act_13', workspaceId: 'greenlight', projectId: 'prj_spring_teaser', actorId: 'eduardo', verb: 'assigned', text: 'Spring savings: 15-second teaser', toId: 'marco', createdAt: ago(3 * H) },
     { id: 'act_10', workspaceId: 'lumen', projectId: 'prj_lumen_serum', actorId: 'nina', verb: 'commented', text: 'Serum UGC ad', quote: 'Love the cut at 0:01.', t: 1.4, noteId: 'nte_l1', createdAt: ago(80), thumb: media.fx('before_after.jpg') },
   ];
 
@@ -990,6 +994,8 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
     libraries,
     docs,
     comps: {},
+    // notifications: everyone had read theirs up to three quarters of an hour ago
+    seen: Object.fromEntries(people.map((x) => [x.id, { at: ago(45), ids: [] }])),
     // sections: Storage's and, under a key of their own, the Projects page's
     spaceSections: {
       'greenlight:team': [{ id: 'ssc_gl_brand', title: 'Brand' }, { id: 'ssc_gl_work', title: 'Productions' }],

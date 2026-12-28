@@ -26,6 +26,10 @@
 .sb-top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 40px; margin-bottom: 10px; padding: 0 2px 0 10px; }
 .sb-logo { display: flex; align-items: center; height: 32px; color: var(--ink); opacity: .94; transition: opacity var(--t-fast) var(--ease); }
 .sb-logo:hover { opacity: 1; }
+/* search is at the top, always: the one thing asked for from every place */
+.sb-top-r { display: flex; align-items: center; gap: 2px; }
+.sb-find { color: var(--mute); }
+.sb-find:hover { color: var(--ink); }
 /* the way to put it away is there when the pointer is */
 .sb-toggle { color: var(--faint); opacity: 0; transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
 .sb:hover .sb-toggle, .sb-toggle:focus-visible { opacity: 1; }
@@ -60,6 +64,8 @@
 
 .sb-b { height: 28px; padding-left: 37px; }
 .sb-n { margin-left: auto; padding-left: 8px; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+/* not opened yet: the number is lit */
+.sb-n.is-new { color: var(--ink); font-weight: 600; }
 .sb-newb { color: var(--faint); }
 
 /* your projects: a small picture and a name */
@@ -141,6 +147,9 @@
   .top .spacer { flex: 1; pointer-events: none; }
   .top-logo { display: flex; align-items: center; height: 40px; color: var(--ink); }
   .top-find { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); }
+  .top-bell { position: relative; margin-left: -4px; text-decoration: none; }
+  .top-bell[aria-current="page"] { color: var(--ink); }
+  .top-bell.is-new::after { content: ""; position: absolute; right: 9px; top: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); }
   .top-me { display: grid; place-items: center; width: 40px; height: 40px; margin-left: 0; padding: 0; border: 0; border-radius: 50%; background: none; }
   .app > .main > .page { padding-top: var(--topbar-h); }
   .app.has-tabbar .main { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); }

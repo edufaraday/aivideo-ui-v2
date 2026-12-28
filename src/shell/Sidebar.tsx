@@ -1,9 +1,9 @@
-/* The left navigation. Three places (Home, Projects, Library), search, and the projects you had open last, one
-   click away. You at the bottom. Nothing else: no borders, no badges, no second level.
+/* The left navigation. Search at its top, what is for you (Notifications), the places (Home, Projects, Storage,
+   Tasks), and what you pinned and had open last, one click away. You at the bottom. Nothing else: no borders, no badges, no second level.
    Beside Home, Projects and the Library it is docked. Inside a project the work has the whole width, and the same
    navigation comes over it when asked for: the button at the left of the project's bar (hover to look, click to
    keep), the window's left edge, or ⌘\. Choosing a place puts it away again. */
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
 import { actions, sel, useAppState, VIEWERS } from '@/data/store';
 import type { Project, Talk } from '@/data/types';
 import { Link, navigate, routes, useLocation } from '@/app/router';
@@ -17,6 +17,7 @@ import { NameBoard } from '@/screens/tasks/Tasks';
 import { DropHint, useOver, zone } from '@/screens/library/drops';
 import { toast } from '@/ui/toast';
 import { OrgSettings, WhatsNew, orgKnows } from './OrgSettings';
+import { unreadCount } from '@/screens/notifications/rows';
 import './nav.css';
 
 /* ---------- over the work: look (hover) or keep (click) ---------- */
@@ -40,7 +41,7 @@ export const nav = {
 };
 
 /** The button that brings the navigation over the work. */
-export function NavToggle({ className = '' }: { className?: string }) {
+export function NavToggle({ className = '', dock = false }: { className?: string; dock?: boolean }) {
   const { nav: open } = useSide();
   return (
     <button
@@ -51,7 +52,7 @@ export function NavToggle({ className = '' }: { className?: string }) {
       aria-controls="app-nav"
       aria-label={open ? 'Close the navigation' : 'Navigation: Home, Projects, Storage and your recent projects'}
       title={'Navigation  ⌘\\'}
-      onClick={() => nav.toggle()}
+      onClick={() => { if (dock) { nav.close(); actions.setSidebarCollapsed(false); } else nav.toggle(); }}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') nav.peek(); }}
       onPointerLeave={() => nav.leave()}
     >
@@ -84,6 +85,7 @@ export function Sidebar() {
   }).filter((x): x is Pin => !!x);
   const recent = s.recent.map((id) => sel.project(s, id)).filter(mine).filter((p) => !sel.pins(s).includes(p.id)).slice(0, 6);
   const at = (to: string) => (to === '/' ? path === '/' : path.startsWith(to));
+  const unread = useMemo(() => unreadCount(s), [s]);
   const dropKey = useOver()?.key;
   /** files let go on "Library": kept in the space looked at last (the team's "Unsorted", or one's own sketchbook) */
   const keepInLibrary = (files: File[]) => {
@@ -137,7 +139,7 @@ export function Sidebar() {
             onPointerMove={(e) => { if (e.pointerType === 'mouse' && e.buttons === 0 && !atEdge.current) { atEdge.current = true; nav.peek(); } }}
             onPointerLeave={() => { atEdge.current = false; nav.leave(); }}
           />
-          {!inProject ? <NavToggle className="nav-float" /> : null}
+          {!inProject ? <NavToggle className="nav-float" dock /> : null}
         </>
       ) : null}
       <nav
@@ -151,15 +153,17 @@ export function Sidebar() {
       >
         <div className="sb-top">
           <Link to="/" className="sb-logo" aria-label="aivideo.com, Home"><Logo height={14} /></Link>
-          {docked ? (
-            <button type="button" className="ib sm sb-toggle" onClick={() => actions.setSidebarCollapsed(true)} aria-label="Hide the navigation" title={'Hide  ⌘\\'}>
-              <Icon name="sidebar" />
+          <span className="sb-top-r">
+            {/* beside the dashboard the navigation can stay or step aside: one button, the same mark both ways */}
+            {!inProject ? (
+              <button type="button" className="ib sm sb-toggle" onClick={() => { nav.close(); actions.setSidebarCollapsed(docked); }} aria-label={docked ? 'Hide the navigation' : 'Keep the navigation open'} title={docked ? 'Hide  ⌘\\' : 'Keep open  ⌘\\'}>
+                <Icon name="sidebar" />
+              </button>
+            ) : null}
+            <button type="button" className="ib sm sb-find" onClick={() => { nav.close(); openCommandK(); }} aria-label="Search" title="Search  ⌘K">
+              <NavIcon name="search" size={17} />
             </button>
-          ) : !inProject ? (
-            <button type="button" className="ib sm sb-toggle" onClick={() => { nav.close(); actions.setSidebarCollapsed(false); }} aria-label="Keep the navigation open" title={'Keep open  ⌘\\'}>
-              <Icon name="pin" />
-            </button>
-          ) : null}
+          </span>
         </div>
 
         <div className="sb-group">
@@ -170,11 +174,11 @@ export function Sidebar() {
               <span className="sb-l">New project</span>
             </button>
           ) : null}
-          <button type="button" className="sb-i" onClick={() => { nav.close(); openCommandK(); }}>
-            <NavIcon name="search" size={17} />
-            <span className="sb-l">Search</span>
-            <kbd>⌘K</kbd>
-          </button>
+          {/* what is for you: comments, tasks given to you, invitations. The number is what you have not opened. */}
+          <Link to={routes.notifications()} className="sb-i" aria-current={at('/notifications') ? 'page' : undefined}>
+            <NavIcon name="bell" active={at('/notifications')} size={17} /><span className="sb-l">Notifications</span>
+            {unread ? <span className="sb-n is-new" aria-label={`${unread} unread`}>{unread}</span> : null}
+          </Link>
           <Link to="/" className="sb-i" aria-current={at('/') ? 'page' : undefined}>
             <NavIcon name="home" active={at('/')} size={17} /><span className="sb-l">Home</span>
           </Link>
