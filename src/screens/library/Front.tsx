@@ -39,7 +39,10 @@ import './front.css';
 /** the kinds a search answer is grouped by, in this order */
 const ORDER: LibraryKind[] = ['character', 'style', 'voice', 'product', 'brand', 'skill', 'file'];
 
-export function LibraryFront({ kind }: { kind?: LibraryKind }) {
+/** what the predefined Library folder holds, in its order */
+const SHELF_KINDS: LibraryKind[] = [...SHELVES, 'skill', 'file'];
+
+export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: boolean }) {
   const s = useAppState();
   const { query } = useLocation();
   const [chosen, setScope] = useScope();
@@ -160,8 +163,8 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
 
   const head = (
     <header className="lf-head">
-      {kind ? <Link to={`${routes.library()}?in=${scope}`} className="ib lf-back" aria-label="Back to the Library" title="Library"><Icon name="chevronLeft" /></Link> : null}
-      <h1 className="lf-title">{K ? K.many : 'Library'}</h1>
+      {kind ? <Link to={`/library/shelf?in=${scope}`} className="ib lf-back" aria-label="Back to Library" title="Library"><Icon name="chevronLeft" /></Link> : shelf ? <Link to={`${routes.library()}?in=${scope}`} className="ib lf-back" aria-label="Back to Storage" title="Storage"><Icon name="chevronLeft" /></Link> : null}
+      <h1 className="lf-title">{K ? (kind === 'file' ? 'Other' : K.many) : shelf ? 'Library' : 'Storage'}</h1>
       {studio ? <div className="lf-spaces" role="group" aria-label="Whose library">
         {(['mine', 'team'] as Scope[]).map((v) => <button key={v} type="button" aria-pressed={scope === v} onClick={() => setScope(v)} title={SPACE[v].who}>{SPACE[v].name}</button>)}
       </div> : null}
@@ -220,13 +223,29 @@ export function LibraryFront({ kind }: { kind?: LibraryKind }) {
         {!groups.length && !hitFolders.length && !(term && files.length) ? <p className="lf-none">Nothing matches.</p> : null}
       </>
     );
+  } else if (shelf) {
+    /* Library: the one folder Storage comes with. What can be used again in any project, by kind. */
+    body = (
+      <section className="lf-sec" aria-label="Kinds">
+        <div className="lf-kinds is-shelf">
+          {SHELF_KINDS.map((k) => <KindCard key={k} kind={k} items={count(k)} scope={scope} studio={studio} onNew={() => make(k)} />)}
+        </div>
+      </section>
+    );
   } else {
+    const inShelf = SHELF_KINDS.flatMap((k) => count(k));
+    const faces = inShelf.map(faceOf).filter((x): x is string => !!x).slice(0, 5);
     body = (
       <>
-        <section className="lf-sec" aria-label="Kinds">
-          <div className="lf-kinds">
-            {SHELVES.map((k) => <KindCard key={k} kind={k} items={count(k)} scope={scope} studio={studio} onNew={() => make(k)} />)}
-          </div>
+        <section className="lf-sec" aria-label="Library">
+          <Link to={`/library/shelf?in=${scope}`} className="lf-shelf" aria-label={`Library, ${inShelf.length} resources`}>
+            <span className="lf-shelf-tab" aria-hidden="true" />
+            <span className="lf-shelf-b">
+              <b>Library</b>
+              <span>{SHELF_KINDS.filter((k) => count(k).length).map((k) => `${k === 'file' ? 'Other' : KIND_LABEL[k].many} ${count(k).length}`).join(' · ')}</span>
+            </span>
+            <span className="lf-shelf-pv" aria-hidden="true">{faces.map((src, i) => <img key={src + i} src={src} alt="" loading="lazy" draggable={false} />)}</span>
+          </Link>
         </section>
         {studio ? (
           <FolderActions onSection={newSection} onFolder={() => setNaming({})} onFiles={(f) => upload(f)} onRender={() => setAdding(true)}>
@@ -347,7 +366,7 @@ function KindCard({ kind, items, scope, studio, onNew }: { kind: LibraryKind; it
     <div className={`lf-kind k-${kind}${items.length ? '' : ' is-empty'}`}>
       <Link to={`${routes.library(kind)}?in=${scope}`} className="lf-kind-a" aria-label={`${K.many}, ${items.length}`}>
         <span className="lf-kind-pv" aria-hidden="true">{face}</span>
-        <span className="lf-kind-t"><b>{K.many}</b><span className="n">{items.length || ''}</span></span>
+        <span className="lf-kind-t"><b>{kind === 'file' ? 'Other' : K.many}</b><span className="n">{items.length || ''}</span></span>
       </Link>
       {studio ? <button type="button" className="lf-kind-add" onClick={onNew} aria-label={`New ${oneWord(kind)}`} title={`New ${oneWord(kind)}`}><Icon name="plus" size={16} /></button> : null}
     </div>

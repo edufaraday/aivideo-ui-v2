@@ -48,7 +48,7 @@ const WORDS: [Topic, RegExp][] = [
   ['Legal', /legal|claim|tax\b|never show|disclaim|licen|rights|approved wording|percentage/i],
   ['Captions and text', /caption|headline|typeface|subtitle|font|capitals|on screen|lower third|title card/i],
   ['Formats', /1080|9:16|16:9|1:1|4:5|aspect|export|resolution|fps|safe zone|\bformat/i],
-  ['Pacing', /second|intro|hook|pace|pacing|\bcut\b|runs \d|land at|beat|faster|slower/i],
+  ['Pacing', /second|intro|hook|\bpac(e|ing)\b|\bcut\b|runs \d|land at|beat|faster|slower|one idea/i],
   ['Brand and voice', /brand|logo|palette|colou?r|voice|tone|narrator|music|pink|blue|yellow/i],
   ['Client preferences', /wants|prefers|client|asked for|likes|dislikes|buyers|parents/i],
   ['Performance', /\bads?\b|spend|views|retention|click|convert|watch time|results/i],
@@ -126,14 +126,14 @@ const LINES: Record<Topic, ((x: X) => string)[]> = {
     (x) => `${x.who} is the one to ask about footage for ${x.title}.`,
   ],
   Performance: [
-    (x) => `v${x.n(2, 6)} of ${x.title} was approved after ${x.n(1, 4)} rounds.`,
+    (x) => `${x.title} got ${x.n(2, 6)}% more clicks with the app on screen in the first ${x.n(2, 4)} seconds.`,
     (x) => `The version of ${x.title} that opens on ${x.pick(SHOTS)} held viewers ${x.n(8, 31)}% longer.`,
     (x) => `Most viewers leave ${x.title} around second ${x.n(9, 26)}.`,
     (x) => `${x.title} with captions on was watched to the end ${x.n(11, 38)}% more often.`,
     (x) => `The ${x.n(6, 15)} second cut of ${x.title} did better than the long one.`,
   ],
   Other: [
-    (x) => `Footage for ${x.title} lives in the Library under its own folder.`,
+    (x) => `Footage for ${x.title} lives in its own folder in Storage.`,
     (x) => `${x.who} shot extra takes for ${x.title}: use the second one.`,
     (x) => `The voice for ${x.title} was recorded on the ${x.n(2, 27)}th.`,
     (x) => `${x.title} reuses the end card of the last video.`,
@@ -241,7 +241,7 @@ function kept(s: State, l: Level): Fact[] {
     const src: FactSource = { who: e?.by, versionId: e?.versionId, noteId: e?.noteId, t: note?.t, quote: note?.body, chatKey: e?.chatKey, doc: e?.fileId ? files.find((f) => f.id === e.fileId)?.name : undefined };
     const origin = REAL[x.origin] ?? 'rules';
     return {
-      id: x.id, text: x.text, topic: topicOf(x.text), origin, level: l, key: k, at: x.at ?? '', src,
+      id: x.id, text: x.text, topic: TOPICS.find((t) => t === e?.topic) ?? topicOf(x.text), origin, level: l, key: k, at: x.at ?? '', src,
       weight: (e ? 90 : 100) - i * 0.01,
       real: { key: k, entryId: e?.id, inst: e ? undefined : i },
       hay: `${x.text} ${e?.by ? sel.person(s, e.by).name : ''} ${where} ${src.doc ?? ''}`.toLowerCase(),

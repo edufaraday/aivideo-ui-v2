@@ -24,6 +24,7 @@ import { editorFor, momentText, spotOf } from './stills';
 import { adsLast, adsMaking, adsPlan, adsUnclear, adStarter, type AdsKit } from '@/ads/plans';
 import { campaigns, folderOf, nameOf, propose, summaryOf } from '@/ads/model';
 import { freezeEarlier } from '@/ads/actions';
+import { memoryPlan, type MemKit } from './memory';
 
 /* ====================================================================================================
    threads
@@ -70,6 +71,9 @@ export function placeNow(s: State = getState()): Place | undefined {
   if (board && (s.boards ?? []).some((b) => b.id === board.id)) return { kind: 'board', id: board.id };
   return undefined;
 }
+
+/** the id of the folder or board in view, when there is one */
+const hereId = (): string | undefined => { const p = placeNow(); return p && p.kind !== 'memory' ? p.id : undefined; };
 
 /* ====================================================================================================
    models (the chip in the composer)
@@ -504,6 +508,9 @@ async function route(c: Ctx) {
     if (TASK_RE.test(L)) return makeTask(c);
     if (BOARD_RE.test(L) && boardFor(c)) return boardStatus(c);
   }
+  // what AVA knows: asked, taught, corrected and forgotten in words (ava/memory.ts). Before the ads reader, which
+  // would take "what from our previous campaigns are you considering?" for a question about one campaign.
+  if (!c.client && await memoryPlan({ thread: c.run.thread, text: c.text, lower: L, talk: c.talk, place: c.place, here: c.here, client: c.client }, memKit(c))) return;
   // Two lines can name ads, or a folder of ads, without being about running them: a folder put in order by its
   // name ("Organize Spring shoot", which AVA itself offers), and concepts drawn from what the best ads share.
   if (!c.client && /^(?:please |can you |could you |ava,? )*(?:organi[sz]e|tidy(?: up)?|sort out|clean up)\b/.test(L) && getState().libraries.some((l) => l.workspaceId === getState().workspaceId && L.includes(l.name.toLowerCase()))) return organize(c);
@@ -572,6 +579,15 @@ const adsKit = (c: Ctx): AdsKit => ({
   finish: (extra) => finish(c.run, extra),
   wait: (ms) => wait(c.run, ms * c.run.speed),
   alive: () => ensureAlive(c.run),
+});
+
+const memKit = (c: Ctx): MemKit => ({
+  say: (text) => say(c.run, text),
+  step: (kind, running, done, o) => step(c.run, kind, running, done, o),
+  show: (part) => { show(c.run, part); },
+  finish: (extra) => finish(c.run, extra),
+  undo: (what, run) => { undoers.set(c.run.thread, { what, run }); },
+  project: (lower) => findProject(getState(), lower),
 });
 
 /** AVA writes on the project's page */
@@ -1434,7 +1450,7 @@ async function boardStatus(c: Ctx) {
     open.forEach((p) => { const k = p.task!.assigneeId ?? ''; by.set(k, [...(by.get(k) ?? []), p]); });
     const lines = [...by.entries()].sort((a, b) => (a[0] ? 0 : 1) - (b[0] ? 0 : 1) || b[1].length - a[1].length)
       .map(([id, ps]) => `- **${id ? (id === s.viewer.personId ? 'You' : sel.person(s, id).short) : 'Nobody yet'}** · ${list(ps.map(task))}`);
-    return answer(c, open.length ? `On ${link(board.name, routes.tasks(board.id))}, ${num(open.length)} ${plural(open.length, 'task is', 'tasks are')} open:\n\n${lines.join('\n')}` : `Nothing is open on ${link(board.name, routes.tasks(board.id))}.`, { link: placeNow()?.id === board.id ? undefined : { label: `Open ${board.name}`, to: routes.tasks(board.id) } });
+    return answer(c, open.length ? `On ${link(board.name, routes.tasks(board.id))}, ${num(open.length)} ${plural(open.length, 'task is', 'tasks are')} open:\n\n${lines.join('\n')}` : `Nothing is open on ${link(board.name, routes.tasks(board.id))}.`, { link: hereId() === board.id ? undefined : { label: `Open ${board.name}`, to: routes.tasks(board.id) } });
   }
   const lines = board.columns.map((col) => {
     const xs = cards.filter((p) => p.task!.col === col.id);
@@ -1445,7 +1461,7 @@ async function boardStatus(c: Ctx) {
     nobody.length ? `${Num(nobody.length)} ${plural(nobody.length, 'has', 'have')} nobody on ${plural(nobody.length, 'it', 'them')} yet: ${list(nobody.slice(0, 3).map(task))}.` : '',
   ].filter(Boolean).join(' ');
   await answer(c, `${link(board.name, routes.tasks(board.id))} has ${num(cards.length)} ${plural(cards.length, 'task')}, ${num(open.length)} still open.\n\n${lines.join('\n')}\n\n${notes}`, {
-    link: placeNow()?.id === board.id ? undefined : { label: `Open ${board.name}`, to: routes.tasks(board.id) },
+    link: hereId() === board.id ? undefined : { label: `Open ${board.name}`, to: routes.tasks(board.id) },
     suggestions: ['Who has what on this board?'],
   });
 }
@@ -1639,7 +1655,7 @@ async function organize(c: Ctx) {
     return `- **${g.title}** · ${n}${g.folders.length ? `, with ${list(g.folders.map((f) => `${f.name} (${f.items.length})`))} in ${plural(g.folders.length, 'a folder of its own', 'folders of their own')}` : ''}`;
   });
   await answer(c, `${folderLink(lib)} is in order: ${num(plan.count)} ${plural(plan.count, 'item')} in ${num(plan.groups.length)} ${plural(plan.groups.length, 'section')}${folders.length ? ` and ${num(folders.length)} ${plural(folders.length, 'folder')}` : ''}.\n\n${lines.join('\n')}\n\nI only moved things. Nothing was renamed or deleted.`, {
-    link: placeNow()?.id === lib.id ? undefined : { label: `Open ${lib.name}`, to: routes.library(lib.id) },
+    link: hereId() === lib.id ? undefined : { label: `Open ${lib.name}`, to: routes.library(lib.id) },
     suggestions: ['Undo that'],
   });
 }

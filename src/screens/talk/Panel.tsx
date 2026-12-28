@@ -275,7 +275,7 @@ function Viewer({ item, talk, msgs, onClose }: { item: Made | Shared; talk: Talk
   const keep = () => {
     if (!src) return;
     actions.addLibraryItem({ kind: 'file', name, description: `Made in the chat “${talk.title}”.`, images: kind === 'image' ? [src] : poster ? [poster] : [], video: kind === 'video' ? src : undefined, file: { type: kind === 'video' ? 'video' : 'image', ext: src.split('.').pop() ?? '' } });
-    toast(`Saved “${name}” to the Library`, { action: { label: 'Open Library', run: () => navigate('/library') } });
+    toast(`Saved “${name}” to Storage`, { action: { label: 'Open Storage', run: () => navigate('/library') } });
   };
   const send = (pid: string, title: string) => {
     if (!src || !media) return;

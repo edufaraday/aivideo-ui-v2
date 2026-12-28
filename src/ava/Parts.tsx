@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import { actions, fmtTime, getState, sel, useAppState } from '@/data/store';
 import type { AvaMessage, AvaPart, AvaRef, Clip, Composition, Generation, MomentRef, Version } from '@/data/types';
 import { getLocation, routes, setQuery } from '@/app/router';
+import { MemoryPart } from './MemoryPart';
 import { Icon } from '@/ui/Icon';
 import { Avatar } from '@/ui/parts';
 import { toast } from '@/ui/toast';
@@ -73,8 +74,24 @@ function Part({ p, m, i }: { p: AvaPart; m: AvaMessage; i: number }) {
     case 'slate': return <Slate p={p} />;
     case 'campaign': return <CampaignPart p={p} />;
     case 'folders': return <FolderPick p={p} m={m} />;
+    case 'memory': return <MemoryHost p={p} />;
+    case 'console': return <Asked p={p} />;
     default: return null;
   }
+}
+
+/* ---------- what AVA knows (MemoryPart), and what the console was asked for ---------- */
+function MemoryHost({ p }: { p: Extract<AvaPart, { k: 'memory' }> }) {
+  const { go } = useChat();
+  return <MemoryPart p={p} go={go} />;
+}
+function Asked({ p }: { p: Extract<AvaPart, { k: 'console' }> }) {
+  return (
+    <p className="pt-asked">
+      {(p.refs ?? []).map((r, i) => (r.thumb ? <img key={i} src={r.thumb} alt={r.name} /> : null))}
+      <span>{[p.model, ...p.settings].join(' · ')}</span>
+    </p>
+  );
 }
 
 /* ---------- numbers ---------- */

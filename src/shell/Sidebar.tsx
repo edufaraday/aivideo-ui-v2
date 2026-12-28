@@ -184,7 +184,7 @@ export function Sidebar() {
           {/* files dropped on the word "Library", from any page, are kept there */}
           {studio ? (
             <Link to="/library" className={`sb-i${dropKey === 'nav:library' ? ' is-over' : ''}`} aria-current={at('/library') ? 'page' : undefined} {...zone('nav:library', { label: 'the Library', files: keepInLibrary })}>
-              <NavIcon name="library" active={at('/library')} size={17} /><span className="sb-l">Library</span>
+              <NavIcon name="library" active={at('/library')} size={17} /><span className="sb-l">Storage</span>
             </Link>
           ) : null}
           {studio ? <TasksNav path={path} /> : null}
@@ -202,8 +202,8 @@ export function Sidebar() {
             width={248}
             items={[
               ...(studio ? [
-                { label: 'Organization context', icon: 'context', hint: orgKnows(s) ? String(orgKnows(s)) : undefined, onSelect: () => navigate(routes.context()) },
-                { label: 'Integrations', icon: 'link', hint: (s.connections ?? []).length ? String((s.connections ?? []).length) : undefined, onSelect: () => navigate(`${routes.context()}?tab=sources`) },
+                { label: 'Memory', icon: 'context', onSelect: () => navigate(routes.context()) },
+                { label: 'Integrations', icon: 'link', hint: (s.connections ?? []).length ? String((s.connections ?? []).length) : undefined, onSelect: () => navigate('/memory?view=sources') },
                 { label: 'Organization settings', icon: 'settings', onSelect: () => setSettings(true) },
                 'sep' as const,
               ] : []),

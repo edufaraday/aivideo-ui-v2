@@ -26,12 +26,11 @@ import {
 import { arStyle, colsStyle, guessAr, SoundWave, useTrueShape } from './frame';
 import { above, childrenOf, cleanName, isIn, join, nameOf, parentOf, pathLabel, withParents } from './folders';
 import { getLocal, ingest, patchLocal, removeUploads, restoreUploads, UPLOADS, useLocal } from './local';
-import { addToDoc } from '@/shell/events';
+import { addToDoc, toConsole } from '@/shell/events';
 import { place, type Where } from './place';
 
 /** where + puts a thing: the page on the Doc, the timeline everywhere else */
 const addTo = () => (window.location.pathname.endsWith('/doc') ? 'the page' : 'the timeline');
-import { PromptBox } from './PromptBox';
 import { NewFolderIcon } from './icons';
 import { LS, type PromptApi } from './shared';
 import '@/ui/folder.css';
@@ -695,7 +694,8 @@ export function MediaTab({ project: p, where, cols, apiRef, uploadRef }: {
               type="button"
               className="btn xs ghost"
               onClick={() => {
-                apiRef.current?.addRefs(selAssets.filter((a) => a.kind !== 'audio').map((a) => ({ id: a.id, name: a.label ?? a.name, thumb: stillOf(a) })));
+                actions.avaToggle(true);
+                toConsole({ refs: selAssets.filter((a) => a.kind !== 'audio').map((a) => ({ id: a.id, name: a.label ?? a.name, thumb: stillOf(a) })) });
                 setSelected([]);
               }}
             >
@@ -715,7 +715,7 @@ export function MediaTab({ project: p, where, cols, apiRef, uploadRef }: {
         </div>
       ) : null}
 
-      <PromptBox project={p} folder={target} apiRef={apiRef} onSubmitted={onSubmitted} assets={all} folders={folders} folderOf={folderOf} />
+      {/* the generation console lives in AVA now (Console mode): one field for asking and for making */}
       <p id="md-tile-hint" className="vh">Space selects, Enter adds it to the timeline, arrow keys move between items. Drag it to the timeline, the canvas or a folder.</p>
     </div>
   );

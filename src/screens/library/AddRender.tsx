@@ -173,9 +173,9 @@ export function Follows({ lib }: { lib: Library }) {
             items={[
               { label: 'Open the project', icon: 'film', onSelect: () => navigate(routes.project(id)) },
               'sep',
-              { label: 'Stop following', icon: 'close', onSelect: () => { actions.syncFolder(lib.id, id, false); toast(`${lib.name} no longer follows ${p.title}`, { action: { label: 'Undo', run: () => actions.syncFolder(lib.id, id, true) } }); } },
+              { label: 'Stop syncing', icon: 'close', onSelect: () => { actions.syncFolder(lib.id, id, false); toast(`${lib.name} is no longer synced with ${p.title}`, { action: { label: 'Undo', run: () => actions.syncFolder(lib.id, id, true) } }); } },
             ]}
-            trigger={(t) => <button type="button" className="lf-follows" title={`New renders of ${p.title} arrive here by themselves`} {...t}><Icon name="link" size={13} />Follows {p.title}</button>}
+            trigger={(t) => <button type="button" className="lf-follows" title={`New renders of ${p.title} arrive here by themselves`} {...t}><Icon name="link" size={13} />Synced with {p.title}</button>}
           />
         );
       })}

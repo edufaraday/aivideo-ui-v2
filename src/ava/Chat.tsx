@@ -6,10 +6,13 @@
    On a computer it is a face of the side panel (shell/SidePanel.tsx) or a page of its own; on a phone, a sheet. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type WheelEvent } from 'react';
 import { actions, getState, sel, useAppState } from '@/data/store';
-import type { AvaRef, Person, Place, State } from '@/data/types';
+import type { AvaRef, GenKind, Person, Place, Project, State } from '@/data/types';
 import { navigate, useLocation } from '@/app/router';
 import { titleFrom } from '@/screens/home/intents';
-import { writeToAva } from '@/shell/events';
+import { AVA_CONSOLE, takeConsole, writeToAva, type ToConsole } from '@/shell/events';
+import { PromptBox } from '@/screens/project/media/PromptBox';
+import type { PromptApi } from '@/screens/project/media/shared';
+import '@/screens/project/media/media.css';
 import { avaSend, avaStop, NEW_TALK, readModel, settleOrphans, starters, threadKeyFor, useRunning, type AvaModel } from './engine';
 import { Thread } from './Thread';
 import { Composer } from './Composer';
@@ -49,7 +52,7 @@ function namedIn(text: string, people: Person[]): { people: Person[]; ava: boole
   return { people: people.filter((x) => has(x.short)), ava: has('AVA') };
 }
 
-export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go = navigate, start }: {
+export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go = navigate, start, placeholder }: {
   projectId?: string;
   /** a conversation without a project: its id, or null while nobody has said anything in it yet */
   talkId?: string | null;
@@ -63,6 +66,8 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
   /** what stands where the conversation will be while nothing has been said: it is given the way to say a line,
       and the way to write one into the field to be finished. Without it, three lines in grey. */
   start?: (say: (text: string) => void, write: (text: string) => void) => ReactNode;
+  /** what the empty field says, where the page it stands on asks for something of its own */
+  placeholder?: string;
 }) {
   const s = useAppState();
   const { query } = useLocation();
@@ -99,7 +104,10 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
     const el = scroller.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth && !reduced() ? 'smooth' : 'auto' });
   }, []);
-  useLayoutEffect(() => { stick.current = true; setFresh(false); toBottom(); }, [thread, toBottom, setFresh]);
+  /* a page that stands where the conversation will be is read from its top: nothing follows its foot */
+  const startRef = useRef(false);
+  startRef.current = !!start && !msgs.length;
+  useLayoutEffect(() => { stick.current = true; setFresh(false); if (!startRef.current) toBottom(); }, [thread, toBottom, setFresh]);
 
   useEffect(() => {
     const el = scroller.current;
@@ -114,6 +122,7 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
         grew = lastH >= 0 && h > lastH + 1;
         lastH = h;
       }
+      if (startRef.current) return;
       if (stick.current && !touching.current) el.scrollTop = el.scrollHeight;
       else if (!stick.current && grew && busyRef.current) setFresh(true);
     });
@@ -127,6 +136,36 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
      cut: where it stood is kept while the start shows, and it travels from there to where it stands next. The
      conversation's page is a new one (it has its own address), so where the field stood is kept outside it. */
   const starting = !!start && !msgs.length;
+
+  /* One field, two modes. Chat: say it and AVA works out the rest. Console: the same field opens into the generation
+     controls (what to make, the model, references, length and takes) for when the person wants to set them by hand.
+     What the console makes is said in the conversation like anything else: the line, then the takes. */
+  const [mode, setMode] = useState<'chat' | 'console'>('chat');
+  const con = useRef<PromptApi | null>(null);
+  const hand = useCallback((x: ToConsole | null) => {
+    if (!x) return;
+    setMode('console');
+    window.setTimeout(() => { if (x.prefill) con.current?.prefill(x.prefill); if (x.refs?.length) con.current?.addRefs(x.refs); if (!x.prefill) con.current?.focus(); }, 60);
+  }, []);
+  useEffect(() => {
+    hand(takeConsole());
+    const on = () => hand(takeConsole());
+    window.addEventListener(AVA_CONSOLE, on);
+    return () => window.removeEventListener(AVA_CONSOLE, on);
+  }, [hand]);
+  const scope = useRef<Project | null>(null);
+  const st0 = getState();
+  scope.current = project ?? ({ ...(st0.projects[0] ?? {}), id: thread, title: 'Chat', aspect: '9:16', workspaceId: st0.workspaceId } as Project);
+  const made = useCallback((ids: string[], gk: GenKind) => {
+    const st = getState();
+    const g = st.generations.find((x) => x.id === ids[0]);
+    let id = thread;
+    if (free && !talkId) { id = actions.createTalk({ title: titleFrom(g?.prompt ?? '', 'New chat'), place }); onTalk?.(id); }
+    stick.current = true;
+    actions.avaPush(id, { role: 'user', authorId: st.viewer.personId, text: g?.prompt ?? '' });
+    actions.avaPush(id, { role: 'ava', text: '', parts: [{ k: 'console', kind: gk, model: g?.model ?? '', settings: [gk === 'image' ? 'Image' : gk === 'video' ? 'Video' : 'Voice', gk === 'image' || gk === 'video' ? g?.aspect ?? '' : '', ids.length > 1 ? `${ids.length} takes` : ''].filter(Boolean) }, { k: 'frames', gens: ids }] });
+  }, [thread, free, talkId, place, onTalk]);
+
   useLayoutEffect(() => {
     const el = foot.current;
     if (!el || !start) return;
@@ -208,6 +247,12 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
         ) : null}
       </div>
       <footer className="av-foot" ref={foot}>
+        {mode === 'console' && studio ? (
+          <div className="av-con" data-kind="console">
+            <PromptBox project={scope.current} folder="From AVA" apiRef={con} onSubmitted={made} assets={[]} folders={[]} folderOf={() => undefined} />
+            <button type="button" className="av-mode is-on" onClick={() => setMode('chat')} aria-label="Chat mode" data-tip="Chat"><ChatModeGlyph /></button>
+          </div>
+        ) : (
         <Composer
           key={thread}
           thread={thread}
@@ -218,7 +263,10 @@ export function Chat({ projectId, talkId, place, onTalk, autoFocus = false, go =
           onSend={send}
           onStop={() => avaStop(thread)}
           go={go}
+          placeholder={placeholder}
+          onConsole={studio ? () => setMode('console') : undefined}
         />
+        )}
       </footer>
     </div>
   );
@@ -237,4 +285,9 @@ function Empty({ thread, people, onSend }: { thread: string; people: Person[]; w
       {sugs.map((x) => <button key={x} type="button" className="av-sug" onClick={() => onSend(x)}>{x}</button>)}
     </div>
   );
+}
+
+/** back to words: a speech line */
+function ChatModeGlyph() {
+  return <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.2 4.6h11.6v7.2H8.4l-3 2.6v-2.6H3.2z" /></svg>;
 }

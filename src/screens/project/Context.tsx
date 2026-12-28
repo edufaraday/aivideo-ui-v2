@@ -8,7 +8,7 @@ import { actions, getState, sel, useAppState } from '@/data/store';
 import type { Folder, Note, Project } from '@/data/types';
 import { Sheet } from '@/ui/parts';
 import { toast } from '@/ui/toast';
-import { Brain } from '@/screens/context/Brain';
+import { Memory } from '@/screens/context/Memory';
 import { chain, sameLevel, type Level } from '@/screens/context/model';
 
 export { contextCount, mindCount } from '@/screens/context/model';
@@ -39,8 +39,8 @@ function ContextWindow({ start, open, onClose }: { start: Level; open: boolean; 
   const go = (l: Level) => { if (!chain(s, home).some((x) => sameLevel(x, l))) setHome(l); setLevel(l); };
   /* nothing in the window leads out of it: a render, a conversation or a document a line points at opens inside */
   return (
-    <Sheet open={open} onClose={onClose} label="Context" className="bn-sheet">
-      <Brain home={home} level={level} onLevel={go} onClose={onClose} />
+    <Sheet open={open} onClose={onClose} label="Memory" className="mem-sheet">
+      <Memory home={home} level={level} onLevel={go} onClose={onClose} />
     </Sheet>
   );
 }

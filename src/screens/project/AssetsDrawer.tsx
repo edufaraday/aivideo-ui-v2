@@ -5,11 +5,11 @@
    makes goes on the timeline at the playhead, or drags onto the Canvas.
    Studio only, and desktop only: on phones the work takes the whole screen. */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type DragEvent as RDragEvent, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
-import { useAppState } from '@/data/store';
+import { actions, useAppState } from '@/data/store';
 import type { Project } from '@/data/types';
 import { useLocation } from '@/app/router';
 import { Icon } from '@/ui/Icon';
-import { PROMPT_SEED, type PromptSeed } from '@/shell/events';
+import { PROMPT_SEED, toConsole, type PromptSeed } from '@/shell/events';
 import { stopAudio } from './playground/audio';
 import { usePhone } from './playground/model';
 import { CANVAS_TABS, TABS, TabIcon, type TabKey } from './media/icons';
@@ -112,10 +112,9 @@ export function AssetsDrawer({ project, open, onToggle, floating = false, tabsHe
 
   /* other tabs reach the prompt box through the Media tab (kept mounted, so a draft survives switching) */
   const openPrompt = useCallback((x: PromptPrefill) => {
-    setTab('media');
-    if (promptApi.current) requestAnimationFrame(() => promptApi.current?.prefill(x));
-    else pendingPrompt.current = x;
-  }, [setTab]);
+    actions.avaToggle(true);
+    toConsole({ prefill: x });
+  }, []);
   /* the console is set up from somewhere else: a clip's "Continue this shot" hands over the frame the next shot
      starts on (whoever asks has opened the panel) */
   useEffect(() => {
@@ -137,11 +136,10 @@ export function AssetsDrawer({ project, open, onToggle, floating = false, tabsHe
   /* references picked on the board go into the prompt box once it is there (the panel may have to open first) */
   const refsDone = useRef(0);
   useEffect(() => {
-    if (!refsRequest || refsRequest.n === refsDone.current || !open || !promptApi.current) return;
+    if (!refsRequest || refsRequest.n === refsDone.current) return;
     refsDone.current = refsRequest.n;
-    const refs = refsRequest.refs;
-    setTab('media');
-    requestAnimationFrame(() => promptApi.current?.addRefs(refs));
+    actions.avaToggle(true);
+    toConsole({ refs: refsRequest.refs });
   });
 
   if (!shown || (floating && !open)) return null;
@@ -244,16 +242,9 @@ export function AssetsDrawer({ project, open, onToggle, floating = false, tabsHe
           <button
             type="button"
             className="ib ad-rail-pg"
-            aria-label="Create: open the media panel and type a prompt"
+            aria-label="Create with AVA"
             title="Create"
-            onClick={() => {
-              setTab('media'); pendingPrompt.current = {}; toggleRef.current();
-              // and if the frame-based focus is late (a background tab), the cursor still lands in the prompt
-              window.setTimeout(() => {
-                const ta = rootRef.current?.querySelector<HTMLTextAreaElement>('.ad-panel textarea');
-                if (ta && !rootRef.current?.contains(document.activeElement)) { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); }
-              }, 120);
-            }}
+            onClick={() => { actions.avaToggle(true); toConsole({}); }}
           >
             <Icon name="sparkle" />
           </button>

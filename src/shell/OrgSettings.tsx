@@ -51,7 +51,7 @@ export function OrgSettings({ open, onClose }: { open: boolean; onClose: () => v
         </section>
         <button type="button" className="og-ctx" onClick={() => { onClose(); navigate(routes.context()); }}>
           <span className="og-ctx-i"><Icon name="context" size={18} /></span>
-          <span className="og-who"><b>Context</b><span>{holds(s, { kind: 'org' })} things known · {docs} {docs === 1 ? 'document' : 'documents'} · {on} of {INTEGRATIONS.length} integrations</span></span>
+          <span className="og-who"><b>Memory</b><span>{holds(s, { kind: 'org' })} things known · {docs} {docs === 1 ? 'document' : 'documents'} · {on} of {INTEGRATIONS.length} integrations</span></span>
           <Icon name="chevronRight" size={16} />
         </button>
       </div>
@@ -60,10 +60,10 @@ export function OrgSettings({ open, onClose }: { open: boolean; onClose: () => v
 }
 
 const NEWS: { t: string; d: string; to: () => string }[] = [
-  { t: 'Context', d: 'What AVA knows about the organization, each folder and each project', to: () => routes.context() },
+  { t: 'Memory', d: 'What AVA knows about the organization, each folder and each project', to: () => routes.context() },
   { t: 'Widgets from a sentence', d: 'Ask Home for the number you want to see', to: () => '/' },
   { t: 'References with /', d: 'Reference a project, a board or a Library item in what you write', to: () => '/' },
-  { t: 'Integrations', d: 'Connect an ad account, a channel or a drive once, for everyone', to: () => routes.context() },
+  { t: 'Integrations', d: 'Connect an ad account, a channel or a drive once, for everyone', to: () => '/memory?view=sources' },
 ];
 export function WhatsNew({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (

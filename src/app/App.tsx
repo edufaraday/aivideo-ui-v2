@@ -87,10 +87,11 @@ export function App() {
   else if (path === '/' || RETIRED(path)) screen = <Home />;
   else if (path === '/projects') screen = <Projects />;
   else if ((m = match('/c/:id', path))) screen = <TalkScreen key={m.id === 'new' ? 'new' : 'talk'} id={m.id} />;
-  else if (path === '/context') screen = <OrgContext />;
+  else if (path === '/memory' || path === '/context') screen = <OrgContext />;
   else if (path === '/tasks') screen = <TasksHome />;
   else if ((m = match('/tasks/:id', path))) screen = <BoardScreen id={m.id} />;
-  else if (path === '/library' || path === '/library/canvas') screen = <LibraryFront />;
+  else if (path === '/library' || path === '/library/canvas' || path === '/storage') screen = <LibraryFront />;
+  else if (path === '/library/shelf' || path === '/storage/library') screen = <LibraryFront shelf />;
   else if (path === '/library/files') screen = <LibraryBrowser />;
   else if ((m = match('/library/item/:id', path))) screen = <LibraryItemLink id={m.id} />;
   else if ((m = match('/library/:lib/item/:id', path))) screen = <LibraryFolder libraryId={m.lib} itemId={m.id} />;
@@ -112,7 +113,7 @@ export function App() {
   const tabbar = !bare;
   const sheet = !guest && !share && s.avaOpen;
   // AVA beside the pages that are not a project. Home's field and a conversation's own page are AVA already.
-  const freeHost = nav && !isProject && path !== '/' && !path.startsWith('/c/');
+  const freeHost = nav && !isProject && path !== '/' && !path.startsWith('/c/') && path !== '/memory' && path !== '/context';
   const avaDocked = freeHost && st.free;
 
   /* The Flow (src/flow, MOTION.md): from Enter on the dashboard until the project has settled, the dashboard stays

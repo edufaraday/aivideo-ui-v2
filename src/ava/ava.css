@@ -343,3 +343,14 @@
 .av-pick-q { display: block; width: 100%; height: 34px; margin-bottom: 4px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--surface-2); color: var(--ink); font: 400 14px/1 var(--font-ui); outline: none; }
 .av-pick-q::placeholder { color: var(--faint); }
 .av-opt small.tc { flex: none; max-width: none; }
+
+/* ---------- one field, two modes: the chat field opens into the generation console and closes back ---------- */
+.av-mode { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: 0 2px 0 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); cursor: pointer; transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.av-mode:hover, .av-mode:focus-visible { color: var(--ink); background: var(--surface-2); outline: none; }
+.av-con { position: relative; min-width: 0; border-radius: 22px; background: var(--surface); transform-origin: 50% 100%; animation: av-con-in 360ms var(--ease-out) both; }
+@keyframes av-con-in { from { opacity: .4; clip-path: inset(calc(100% - 52px) 0 0 0 round 22px); transform: translateY(4px); } to { opacity: 1; clip-path: inset(0 0 0 0 round 22px); transform: none; } }
+.av-con > .md-pb { margin: 0; padding: 12px 12px 10px; border: 0; background: none; }
+.av-con > .av-mode.is-on { position: absolute; top: 8px; right: 8px; z-index: 2; color: var(--ink-2); }
+.av-foot > .av-comp-wrap { animation: av-comp-in 240ms var(--ease-out) both; }
+@keyframes av-comp-in { from { opacity: .5; transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .av-con, .av-foot > .av-comp-wrap { animation: none; } }

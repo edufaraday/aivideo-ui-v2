@@ -23,7 +23,7 @@ export function TabBar() {
             <NavIcon name="tasks" active={at('/tasks')} size={22} /><span>Tasks</span>
           </Link>
           <Link to="/library" className="tb-i" aria-current={at('/library') ? 'page' : undefined}>
-            <NavIcon name="library" active={at('/library')} size={22} /><span>Library</span>
+            <NavIcon name="library" active={at('/library')} size={22} /><span>Storage</span>
           </Link>
         </>
       ) : null}

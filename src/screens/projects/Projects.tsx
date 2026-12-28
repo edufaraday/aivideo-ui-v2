@@ -669,7 +669,7 @@ function FolderMenu({ folder: x, count, onDeleted }: { folder: Folder; count: nu
       align="end"
       width={200}
       items={[
-        { label: 'Context', icon: 'context', hint: known ? String(known) : undefined, onSelect: () => openFolderContext(x.id) },
+        { label: 'Memory', icon: 'context', onSelect: () => openFolderContext(x.id) },
         'sep',
         { label: 'Rename', icon: 'edit', onSelect: () => ui.setRenaming(x.id) },
         x.access === 'private'

@@ -41,7 +41,7 @@ const drafts = new Map<string, { text: string; refs: Ref[] }>();
 
 const words = (q: string, name: string) => !q || name.toLowerCase().split(/[\s:,·-]+/).some((w) => w.startsWith(q)) || name.toLowerCase().includes(q);
 
-export function Composer({ thread, projectId, people, busy, autoFocus, onSend, onStop, go = navigate }: {
+export function Composer({ thread, projectId, people, busy, autoFocus, onSend, onStop, go = navigate, placeholder, onConsole }: {
   thread: string;
   projectId?: string;
   /** the people "@" can name: the chat of a project passes its team; without it the box speaks to AVA alone */
@@ -52,6 +52,9 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
   onStop: () => void;
   /** how the composer leaves the dock (the Library row); the panel closes its phone sheet first */
   go?: (to: string) => void;
+  placeholder?: string;
+  /** the field opens into the generation console (Console mode) */
+  onConsole?: () => void;
 }) {
   const s = useAppState();
   const [text, setText] = useState(() => drafts.get(thread)?.text ?? '');
@@ -464,7 +467,7 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
           className="av-ta"
           rows={1}
           value={text}
-          placeholder={people?.length ? 'Message the team, or ask AVA' : 'Ask AVA'}
+          placeholder={placeholder ?? (people?.length ? 'Message the team, or ask AVA' : 'Ask AVA')}
           aria-label={people?.length ? 'Message the team or AVA' : 'Message AVA'}
           role="combobox"
           aria-expanded={!!pick}
@@ -478,6 +481,11 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
           onKeyDown={onKey}
           onPaste={onPaste}
         />
+        {onConsole && !busy && !ready ? (
+          <button type="button" className="av-mode" onClick={onConsole} aria-label="Console mode" data-tip="Console">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M3 5.2h6.2M12.6 5.2H15M3 9h2.4M8.8 9H15M3 12.8h7.4M13.8 12.8H15" /><circle cx="10.9" cy="5.2" r="1.7" /><circle cx="7.1" cy="9" r="1.7" /><circle cx="12.1" cy="12.8" r="1.7" /></svg>
+          </button>
+        ) : null}
         {busy ? (
           <button type="button" className="ib av-stop" onClick={onStop} aria-label="Stop AVA" title="Stop">
             <StopGlyph />

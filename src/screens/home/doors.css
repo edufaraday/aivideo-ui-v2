@@ -145,3 +145,10 @@
   .dr, .dr-s, .dr-s *, .dr-row { transition-duration: 1ms !important; transition-delay: 0ms !important; }
   .dr:is(:hover, :focus-visible, [data-over], [data-go]) .dr-caret { animation: none; opacity: 1; }
 }
+
+/* Four ways to start, not one console with three buttons under it: the conversation with AVA is the field above;
+   Doc, Canvas and Editor stand on their own below it, apart, narrower than the field and drawn as outlines. */
+.dr-row { margin-top: 72px; width: min(100%, 700px); margin-left: auto; margin-right: auto; gap: 16px; }
+.dr { height: 118px; border-radius: 20px; background: transparent; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
+.dr-s { height: 118px; }
+@media (max-width: 760px) { .dr-row { margin-top: 40px; } }

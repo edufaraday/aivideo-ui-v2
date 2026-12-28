@@ -1,6 +1,6 @@
 /* Demo data. Greenlight is the client in focus; its media comes from the AIVideo Brain. Times are relative to
    the moment the seed is built, so "2m ago" stays true. */
-import type { Activity, AvaMessage, AvaStepKind, Board, ClaudeSession, Direction, Doc, DocBlock, DocMedia, Folder, Format, Generation, HomeSetup, Library, LibraryItem, Note, Person, Project, State, Talk, TaskPlace, Timeline, Version, Widget, Workspace } from './types';
+import type { Activity, AvaMessage, AvaStepKind, Board, ClaudeSession, ContextEntry, Direction, Doc, DocBlock, DocMedia, Folder, Format, Generation, HomeSetup, Library, LibraryItem, Note, Person, Project, State, Talk, TaskPlace, Timeline, Version, Widget, Workspace } from './types';
 
 import { longTalk } from './seedTalk';
 const M = '/media';
@@ -999,6 +999,7 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
           { id: 'ctx_o5', source: 'file', text: 'A saving is said as an amount in dollars, never as a percentage alone.', at: ago(15 * D), by: 'sofia', fileId: 'cxf_claims' },
           { id: 'ctx_o3', source: 'you', text: 'A render goes out for review only after someone on the team has watched it to the end.', at: ago(12 * D), by: 'sofia' },
           { id: 'ctx_o4', source: 'chat', text: 'Renders are 1080 by 1920 unless a brief says otherwise.', at: ago(8 * D), by: 'eduardo', chatKey: 'c_team_nov' },
+          ...memoryLines(ago(20 * D), ago(5 * D)),
         ],
         files: [
           { id: 'cxf_brand', name: 'Brand book 2026.pdf', ext: 'pdf', pages: 48, size: '18 MB', at: ago(20 * D), by: 'eduardo', about: 'Logo, colour, type and tone of voice', learned: [] },
@@ -1055,5 +1056,15 @@ Render with the brand: accent GL Teal 400, ink GL Teal 1000, font Poppins.` }, b
       lib_sk_ugc: { n: 14, at: ago(4 * D), by: 'ana' }, lib_sk_teaser: { n: 4, at: ago(6 * D), by: 'marco' },
     },
     connections: [{ id: 'slack', at: ago(26 * D), by: 'eduardo', account: 'Studio workspace' }, { id: 'meta', at: ago(19 * D), by: 'sofia', account: 'Greenlight on Meta' }],
+    memV: MEM_V,
   };
 }
+
+/* The two lines the organization's Memory opens on beside its own instructions: how the brand sounds (from the brand
+   book) and what the ad account has shown (from Meta). A saved demo gets them once (store.ts `withMemory`). */
+export const MEM_V = 1;
+export const memoryLines = (book: string, ads: string): ContextEntry[] => [
+  // a minute after the book's other lines, so it is the first of them
+  { id: 'ctx_o6', source: 'file', text: 'The voice is warm and plain: it never sounds like an ad.', at: new Date(Date.parse(book) + 60_000).toISOString(), by: 'eduardo', fileId: 'cxf_brand', topic: 'Brand and voice' },
+  { id: 'ctx_o7', source: 'ads', text: 'Videos with captions on are watched to the end about 20% more often.', at: ads, topic: 'Performance' },
+];

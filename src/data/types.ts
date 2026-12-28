@@ -175,6 +175,8 @@ export interface ContextEntry {
   fileId?: string;
   /** learned in a conversation: its key in State.ava */
   chatKey?: string;
+  /** what it is about, when its words alone would file it wrong (one of knowledge.ts's TOPICS) */
+  topic?: string;
 }
 /** What a project knows, or what a folder knows for every project in it (the same shape, kept under the folder's id). */
 export interface ProjectContext {
@@ -559,7 +561,12 @@ export type AvaPart =
       stands now; once a later answer shows it again, this one keeps only what it said (`was`). */
   | { k: 'campaign'; id: string; was?: string }
   /** folders to choose from, when a request for ads does not say which videos (ads/Pick.tsx) */
-  | { k: 'folders'; ids: string[] };
+  | { k: 'folders'; ids: string[] }
+  /** things AVA knows, each one openable to where it came from. `key` is the level they were read at; a line
+      that was changed shows what it said before. `more` leads to all of them on Memory's page. */
+  | { k: 'memory'; key: string; items: { id: string; text: string; before?: string; gone?: boolean }[]; more?: { n: number; to: string } }
+  /** what was asked of the console: the settings a take was made with, under the words that asked for it */
+  | { k: 'console'; kind: GenKind; model: string; settings: string[]; refs?: { name: string; thumb?: string }[] };
 
 export interface AvaMessage {
   id: string;
@@ -657,7 +664,9 @@ export type { AdAccount, Campaign, CampaignAd } from '@/ads/types';
 import type { AdAccount, Campaign } from '@/ads/types';
 
 /** a place in the product a conversation can be about */
-export type Place = { kind: 'library'; id: string } | { kind: 'board'; id: string };
+export type Place = { kind: 'library'; id: string } | { kind: 'board'; id: string }
+  /** Memory, at a level: the organization's key, a folder's id or a project's id */
+  | { kind: 'memory'; key: string };
 
 export interface State {
   v: number;
@@ -718,6 +727,8 @@ export interface State {
   campaigns?: Campaign[];
   adAccount?: AdAccount;
   adsV?: number;
+  /** the version of the sample lines Memory opens on (store.ts `withMemory` tops a saved demo up once) */
+  memV?: number;
   /** every change to what a level knows, newest first: the history of Context */
   ctxLog?: ContextChange[];
   /** each run of a skill: how many times, when last and by whom (Home puts the ones used last first) */

@@ -35,3 +35,11 @@ export const writeToAva = (text: string, thread?: string) => window.dispatchEven
 export const PROMPT_SEED = 'aivideo:prompt-seed';
 export type PromptSeed = { kind: 'video' | 'image'; prompt?: string; first?: { id: string; name: string; thumb: string } };
 export const seedPrompt = (seed: PromptSeed) => window.dispatchEvent(new CustomEvent<PromptSeed>(PROMPT_SEED, { detail: seed }));
+
+/** AVA's field becomes the generation console (Console mode), set up with what the asker hands over: a frame to
+    start on, references picked somewhere else. AVA's panel may still be opening, so the last request waits for it. */
+export const AVA_CONSOLE = 'aivideo:ava-console';
+export type ToConsole = { prefill?: import('@/screens/project/media/shared').PromptPrefill; refs?: import('@/screens/project/media/shared').PromptRef[] };
+let waiting: ToConsole | null = null;
+export const toConsole = (x: ToConsole = {}) => { waiting = x; window.dispatchEvent(new CustomEvent<ToConsole>(AVA_CONSOLE, { detail: x })); };
+export const takeConsole = (): ToConsole | null => { const x = waiting; waiting = null; return x; };

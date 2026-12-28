@@ -1,7 +1,7 @@
 /* One store for the whole prototype. Components read with useAppState() and derive with the selectors below;
    they change things only through the actions exported here, so every mutation has a name Claude could call. */
 import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
-import { POOLS, STATE_VERSION, media, seed, seedFolders } from './seed';
+import { MEM_V, POOLS, STATE_VERSION, media, memoryLines, seed, seedFolders } from './seed';
 import { withAds } from '@/ads/seed';
 import type {
   AvaMessage, AvaStep, GenKind, Generation, Timeline, Folder, Format, Library, LibrarySection,
@@ -30,7 +30,7 @@ function load(): State {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as State;
-      if (s && s.v === VERSION) return withoutClientNames(withAds(withFolders(withMoneyCuts(withFirstTimelines({ ...s, talks: s.talks ?? [], boards: s.boards ?? [], home: s.home ?? {}, connections: s.connections ?? [], avaOpen: false }))))); // panels open when asked, not because they were open last time
+      if (s && s.v === VERSION) return withMemory(withoutClientNames(withAds(withFolders(withMoneyCuts(withFirstTimelines({ ...s, talks: s.talks ?? [], boards: s.boards ?? [], home: s.home ?? {}, connections: s.connections ?? [], avaOpen: false })))))); // panels open when asked, not because they were open last time
     }
   } catch { /* private mode or bad JSON: start fresh */ }
   return fresh();
@@ -115,6 +115,19 @@ function withoutClientNames(s: State): State {
     });
   }
   return changed ? { ...s, ava } : s;
+}
+
+/** Memory's first page leads each area with its strongest line. Demos saved before it lack two of the organization's
+    (how the brand sounds, what the ad account has shown): added once, in place, without a version bump. */
+function withMemory(s: State): State {
+  if ((s.memV ?? 0) >= MEM_V) return s;
+  const key = `org:${s.workspaceId}`;
+  const c = s.context?.[key];
+  if (!c || key !== 'org:greenlight') return { ...s, memV: MEM_V };
+  const day = 86_400_000;
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+  const add = memoryLines(ago(20 * day), ago(5 * day)).filter((e) => !c.entries.some((x) => x.id === e.id) && (!e.fileId || (c.files ?? []).some((f) => f.id === e.fileId)));
+  return { ...s, memV: MEM_V, context: { ...s.context, [key]: { ...c, entries: [...c.entries, ...add] } } };
 }
 
 /** Folders arrived after some demos were saved: give those the seed folders, in place, without a version bump. */
@@ -943,7 +956,7 @@ export const actions = {
     });
   },
   /** remember something; a note is remembered once */
-  addContext(projectId: string, e: { text: string; source: ContextSource; versionId?: string; noteId?: string; by?: string; /** for a folder: the project it was learned in */ projectId?: string; /** read out of a document */ fileId?: string; /** part of a larger change that is written down as one */ quiet?: boolean }): string | null {
+  addContext(projectId: string, e: { text: string; source: ContextSource; versionId?: string; noteId?: string; by?: string; /** for a folder: the project it was learned in */ projectId?: string; /** read out of a document */ fileId?: string; /** part of a larger change that is written down as one */ quiet?: boolean; /** said in a conversation: its key */ chatKey?: string }): string | null {
     const text = e.text.trim();
     if (!text) return null;
     let id: string | null = null;
@@ -951,7 +964,7 @@ export const actions = {
       const c = ctxOf(s, projectId);
       if (e.noteId && c.entries.some((x) => x.noteId === e.noteId)) return;
       id = uid('ctx');
-      c.entries.unshift({ id, text, source: e.source, at: nowIso(), by: e.by ?? s.viewer.personId, versionId: e.versionId, noteId: e.noteId, ...(e.projectId ? { projectId: e.projectId } : {}), ...(e.fileId ? { fileId: e.fileId } : {}) });
+      c.entries.unshift({ id, text, source: e.source, at: nowIso(), by: e.by ?? s.viewer.personId, versionId: e.versionId, noteId: e.noteId, ...(e.projectId ? { projectId: e.projectId } : {}), ...(e.fileId ? { fileId: e.fileId } : {}), ...(e.chatKey ? { chatKey: e.chatKey } : {}) });
       if (!e.quiet) logCtx(s, { kind: 'added', key: projectId, text, entryId: id, by: e.by });
     });
     return id;

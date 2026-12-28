@@ -69,12 +69,13 @@ export function mindOf(s: State, talk: Talk, msgs: AvaMessage[], facts?: number)
   const items: MindItem[] = [];
   const ws = s.workspaces.find((w) => w.id === talk.workspaceId);
   const known = facts ?? factsAt(s, { kind: 'org' }).length;
-  items.push({ key: 'org', kind: 'org', name: ws?.name ?? 'The organization', note: 'Organization', tokens: known * 22, icon: 'sparkle', href: '/context' });
+  items.push({ key: 'org', kind: 'org', name: ws?.name ?? 'The organization', note: 'Organization', tokens: known * 22, icon: 'sparkle', href: '/memory' });
   if (talk.place) {
     const lib = talk.place.kind === 'library' ? sel.libraryById(s, talk.place.id) : undefined;
-    const board = talk.place.kind === 'board' ? s.boards.find((b) => b.id === talk.place!.id) : undefined;
+    const at = talk.place;
+    const board = at.kind === 'board' ? s.boards.find((b) => b.id === at.id) : undefined;
     const name = lib?.name ?? board?.name;
-    if (name) items.push({ key: 'place', kind: 'place', name, note: lib ? 'Library' : 'Board', tokens: 3000, icon: lib ? 'folder' : 'board', href: lib ? `/library/${lib.id}` : `/tasks/${board!.id}` });
+    if (name) items.push({ key: 'place', kind: 'place', name, note: lib ? 'Storage' : 'Board', tokens: 3000, icon: lib ? 'folder' : 'board', href: lib ? `/library/${lib.id}` : `/tasks/${board!.id}` });
   }
   (talk.context ?? []).forEach((r) => {
     const info = refInfo(s, r);

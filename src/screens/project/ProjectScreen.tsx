@@ -3,6 +3,7 @@
    The top bar is shared so the project always feels like one place. It holds what belongs to the whole project,
    whichever view is up: its render history (every render of every timeline, each with its own notes), its
    context (what the project has learned), Download and Share, and AVA, whose panel is on the right. */
+import { SyncFolderSheet, syncedWith } from './SyncFolder';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { actions, fmtAgoLong, getState, sel, useAppState } from '@/data/store';
 import type { Project } from '@/data/types';
@@ -99,6 +100,7 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
   const latest = versions[versions.length - 1];
   const [sharing, setSharing] = useState(false);
   const [context, setContext] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const desk = studio && !phone;
   /** what Download gives: in the Editor the latest render of the timeline on screen, elsewhere the project's newest */
   const newest = view === 'video' ? sel.latest(s, p.id, tl?.id) : [...s.versions].filter((x) => x.projectId === p.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
@@ -214,7 +216,8 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
             // what the project knows (instructions, what was said on renders, what worked): asked for now and then
             ...(studio ? [
               ...(renderCount ? [{ label: 'Renders', icon: 'render', hint: String(renderCount), onSelect: openRenders }] : []),
-              { label: 'Project context', icon: 'context', hint: ctxCount ? String(ctxCount) : undefined, onSelect: () => setContext(true) },
+              { label: 'Memory', icon: 'context', onSelect: () => setContext(true) },
+              { label: 'Sync Folder', icon: 'folder', hint: syncedWith(s, p.id)[0]?.name, onSelect: () => setSyncing(true) },
               'sep' as const,
             ] : []),
             { label: sel.isPinned(s, p.id) ? 'Unpin' : 'Pin for me', icon: 'pin', onSelect: () => actions.togglePin(p.id) },
@@ -250,6 +253,7 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
       </div>
       <ShareDialog project={p} open={sharing} onClose={() => setSharing(false)} view={view} timelineId={tl?.id} versionN={view === 'video' && !desk ? v?.n : undefined} />
       {studio ? <ContextSheet project={p} open={context} onClose={() => setContext(false)} onOpenRender={openRender} /> : null}
+      {studio ? <SyncFolderSheet project={p} open={syncing} onClose={() => setSyncing(false)} /> : null}
       {studio ? <FolderContextHost /> : null}
       {studio ? <RendersDialog project={p} /> : null}
     </header>

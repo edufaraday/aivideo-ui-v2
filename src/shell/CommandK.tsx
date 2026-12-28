@@ -213,7 +213,7 @@ function buildGroups(s: State, path: string, q: string): Group[] {
   const order = ['projects', 'notes', 'actions'];
   groups.sort((a, b) => best(a) - best(b) || order.indexOf(a.id) - order.indexOf(b.id));
   // files are found in the Library, which has the whole page for it: the last row hands the words over
-  if (!guest) groups.push({ id: 'library', title: 'Library', rows: [{ kind: 'action', key: 'a-lib-search', a: { id: 'lib-search', label: `Search the Library for “${q.trim()}”`, icon: 'library', keys: '', run: () => navigate(`/library?q=${encodeURIComponent(q.trim())}`) } }] });
+  if (!guest) groups.push({ id: 'library', title: 'Storage', rows: [{ kind: 'action', key: 'a-lib-search', a: { id: 'lib-search', label: `Search Storage for “${q.trim()}”`, icon: 'library', keys: '', run: () => navigate(`/library?q=${encodeURIComponent(q.trim())}`) } }] });
   return groups;
 }
 
