@@ -8,6 +8,7 @@ import type {
   Activity, ClaudeTarget, Direction, Doc, DocBlock, LibraryItem, LibraryKind, Note, NoteStatus, Permissions, Person, Project,
   ProjectKind, ProjectStatus, Role, State, Stroke, TrayItem, Version, Workspace, Aspect, Composition, ContextEntry, ContextFile, ContextSource, ContextChange, ProjectContext, Ref, Connection, IntegrationId, SpaceSection, Talk, Place, Board, TaskPlace, Widget, HomeSetup, MaterialKind, LibraryFile, ShareRole,
 } from './types';
+import { accessOf, type ShareTarget } from './share';
 import { isTextBlock } from './types';
 
 const KEY = 'aivideo.state';
@@ -696,6 +697,74 @@ export const actions = {
       else delete p.folderId;
       // a section belongs to the place it is in: in another folder the project stands loose
       if ((p.folderId ?? null) !== was) delete p.sectionId;
+    });
+  },
+  /* --- sharing with people: a project, a folder of projects and a folder of Storage keep it the same way
+     (data/share.ts reads it). Adding someone tells them: it is in their notifications. --- */
+  shareWith(t: ShareTarget, personId: string, role: ShareRole) {
+    update((s) => {
+      const a = accessOf(s, t); if (!a || personId === a.ownerId) return;
+      const isNew = !a.people.some((x) => x.id === personId);
+      if (t.kind === 'project') {
+        const p = s.projects.find((x) => x.id === t.id)!;
+        if (!p.members.includes(personId)) p.members.push(personId);
+        (p.roles ??= {})[personId] = role;
+      } else if (t.kind === 'folder') {
+        (s.folders.find((x) => x.id === t.id)!.shared ??= {})[personId] = role;
+      } else {
+        (s.libraries.find((x) => x.id === t.id)!.shared ??= {})[personId] = role;
+      }
+      if (isNew && personId !== s.viewer.personId) {
+        s.activity.unshift({ id: uid('act'), workspaceId: s.workspaceId, projectId: t.kind === 'project' ? t.id : undefined, actorId: s.viewer.personId, verb: 'invited', text: a.name, toId: personId, href: a.path, createdAt: nowIso() });
+      }
+    });
+  },
+  /** someone leaves; what they could do comes back, for Undo */
+  unshareWith(t: ShareTarget, personId: string): ShareRole | null {
+    let was: ShareRole | null = null;
+    update((s) => {
+      const a = accessOf(s, t); if (!a) return;
+      was = a.people.find((x) => x.id === personId)?.role ?? null;
+      if (t.kind === 'project') {
+        const p = s.projects.find((x) => x.id === t.id)!;
+        p.members = p.members.filter((m) => m !== personId);
+        if (p.roles) delete p.roles[personId];
+      } else if (t.kind === 'folder') {
+        const f = s.folders.find((x) => x.id === t.id)!; if (f.shared) delete f.shared[personId];
+      } else {
+        const l = s.libraries.find((x) => x.id === t.id)!; if (l.shared) delete l.shared[personId];
+      }
+    });
+    return was;
+  },
+  /** someone who is not here yet, asked by email (role null: the invitation is taken back) */
+  invite(t: ShareTarget, email: string, role: ShareRole | null) {
+    update((s) => {
+      const rec = t.kind === 'project' ? s.projects.find((x) => x.id === t.id) : t.kind === 'folder' ? s.folders.find((x) => x.id === t.id) : s.libraries.find((x) => x.id === t.id);
+      if (!rec) return;
+      const mail = email.trim().toLowerCase();
+      const list = (rec.invited ??= []);
+      const at = list.findIndex((x) => x.email === mail);
+      if (role === null) { if (at >= 0) list.splice(at, 1); return; }
+      if (at >= 0) list[at].role = role; else list.push({ email: mail, role, at: nowIso() });
+    });
+  },
+  /** what everyone on the team may do; null: private, only the people added. A folder of Storage that stops being
+      the team's becomes its owner's own, as "Make it personal" does. */
+  setTeamRole(t: ShareTarget, role: ShareRole | null) {
+    if (t.kind === 'library') {
+      const l = getState().libraries.find((x) => x.id === t.id); if (!l) return;
+      if (role === null) { if (!l.ownerId) actions.setLibraryOwner(t.id, getState().viewer.personId); return; }
+      if (l.ownerId) actions.setLibraryOwner(t.id, undefined);
+      update((s) => { const x = s.libraries.find((y) => y.id === t.id); if (x) x.teamRole = role; });
+      return;
+    }
+    update((s) => {
+      if (t.kind === 'project') { const p = s.projects.find((x) => x.id === t.id); if (p) p.teamRole = role; return; }
+      const f = s.folders.find((x) => x.id === t.id); if (!f) return;
+      f.by ??= s.viewer.personId;
+      if (role === null) { f.access = 'private'; return; }
+      f.access = 'team'; f.teamRole = role;
     });
   },
   /* --- sections on the Projects page and inside a folder of projects: Storage's lists (spaceSections) under the

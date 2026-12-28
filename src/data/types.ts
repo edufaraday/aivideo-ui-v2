@@ -69,6 +69,8 @@ export interface Project {
   /** what each person on it may do (none: edit), and people asked by email who have not joined yet */
   roles?: Record<string, ShareRole>;
   invited?: Invite[];
+  /** what everyone on the team may do with it (edit, when not said); null: only the people on it */
+  teamRole?: ShareRole | null;
 }
 /** what someone a thing was shared with may do there */
 export type ShareRole = 'edit' | 'comment' | 'view';
@@ -89,6 +91,8 @@ export interface Folder {
   /** people a private folder was shared with, and people asked by email */
   shared?: Record<string, ShareRole>;
   invited?: Invite[];
+  /** what everyone on the team may do with it, while the team sees it (edit, when not said) */
+  teamRole?: ShareRole;
 }
 
 export interface VersionChange {
@@ -395,6 +399,8 @@ export interface Library {
   /** people a personal folder was shared with, and people asked by email */
   shared?: Record<string, ShareRole>;
   invited?: Invite[];
+  /** what everyone on the team may do with it, while the team sees it (edit, when not said) */
+  teamRole?: ShareRole;
 }
 /** What a project holds, as the kinds a Storage folder can take or follow. */
 export type MaterialKind = 'render' | 'generated' | 'uploaded' | 'code' | 'other';

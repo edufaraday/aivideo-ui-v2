@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode 
 import type { Library, LibraryItem } from '@/data/types';
 import { Icon } from '@/ui/Icon';
 import { Sheet } from '@/ui/parts';
-import { emptyCopy, reducedMotion, things } from './bits';
+import { emptyCopy, reducedMotion } from './bits';
 import { boardNotes, sectionIcon, sectionMenuLabel, SECTION_KINDS } from './model';
 import type { SectionKind } from './layout';
 import { SectionHead, type SectionOps } from './SectionHead';
@@ -110,9 +110,7 @@ export function PhoneLibrary({
   return (
     <div className="lb-m" ref={scroller}>
       <header className="lb-m-head">
-        <p className="lb-m-k"><Icon name="library" size={14} />Folder · {lib.sections.length} {lib.sections.length === 1 ? 'section' : 'sections'} · {things(items.length)}</p>
         {switcher}
-        {lib.description ? <p className="lb-m-d">{lib.description}</p> : null}
         {search}
       </header>
       {ordered.length ? (

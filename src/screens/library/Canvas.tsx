@@ -15,7 +15,7 @@ import { routes, siteRoot } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { copyText, toast } from '@/ui/toast';
 import { CanvasStage, useCkSelected, type BoardObject, type CanvasStageHandle, type LayerEntry, type MenuEntry } from '@/canvaskit';
-import { emptyCopy, kindWord, reducedMotion, things } from './bits';
+import { emptyCopy, kindWord, reducedMotion } from './bits';
 import { SectionButton } from './Chrome';
 import {
   addLabel, boardKey, canHold, legacyNotes, MAKE_ANY, oneWord, SECTION_HINT, sectionIcon, sectionMenuLabel, SECTION_KINDS,
@@ -518,7 +518,7 @@ export function LibraryCanvas({
         layers={layers}
         chrome={chrome}
       >
-        <TitleBlock lib={lib} wsName={wsName} sections={lib.sections.length} total={items.length} />
+        <TitleBlock lib={lib} />
         {empty ? <EmptyBoard studio={studio} onAdd={onAddSection} /> : null}
         {layout.sections.map((sec) => {
           const entries = bySec.get(sec.id) ?? EMPTY_LIST;
@@ -573,12 +573,10 @@ function placeGhost(gh: HTMLElement, G: { px: number; py: number; offX: number; 
    the title block, like a project canvas's
    ==================================================================================================== */
 
-const TitleBlock = memo(function TitleBlock({ lib, wsName, sections, total }: { lib: Library; wsName: string; sections: number; total: number }) {
+const TitleBlock = memo(function TitleBlock({ lib }: { lib: Library }) {
   return (
     <header className="lb-titleb" data-ck-bounds="" style={{ left: TITLE.x, top: TITLE.y, width: TITLE.w }}>
-      <p className="lb-titleb-k">Folder · {sections} {sections === 1 ? 'section' : 'sections'} · {things(total)}</p>
       <h1 className="lb-titleb-h">{lib.name}</h1>
-      {lib.description ? <p className="lb-titleb-d">{lib.description}</p> : null}
     </header>
   );
 });

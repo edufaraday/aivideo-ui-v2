@@ -29,6 +29,7 @@ import { CampaignPill } from './ads';
 import { FolderCard, NameFolder } from './Front';
 import { AddMenu, Bars, bringFiles, ItemPanel, MakeSheet, openAsRender, SPACE, startMaking, ThingGrid, type Making } from './parts';
 import { deepItems, faceOf, foldersInside, groupsOf, pathOf, rememberScope, scopeOf, setFolderView, useFolderView, type FolderView } from './space';
+import { AccessChip, SharePeopleDialog } from '@/screens/share/People';
 import { fileMeta } from './Tiles';
 import './library.css';
 import '@/ui/folder.css';
@@ -60,11 +61,7 @@ export function FolderCrumb({ lib, glass, onRename, onDelete }: { lib: Lib; glas
   const studio = s.viewer.role === 'studio';
   const scope = scopeOf(lib);
   const mine = scope === 'mine';
-  const share = () => {
-    actions.setLibraryOwner(lib.id, mine ? undefined : s.viewer.personId);
-    rememberScope(mine ? 'team' : 'mine');
-    toast(mine ? `${lib.name} is now the team’s` : `${lib.name} is now personal: only you see it`, { action: { label: 'Undo', run: () => { actions.setLibraryOwner(lib.id, mine ? s.viewer.personId : undefined); rememberScope(scope); } } });
-  };
+  const [sharing, setSharing] = useState(false);
   const syncedTitle = (lib.syncProjectIds ?? []).map((id) => sel.project(s, id)?.title).find(Boolean);
   const overKey = useOver()?.key;
   /* the path is a row of places: a thing or a folder dropped on one of its names goes there */
@@ -91,7 +88,7 @@ export function FolderCrumb({ lib, glass, onRename, onDelete }: { lib: Lib; glas
           items={[
             { label: 'Rename', icon: 'text', onSelect: onRename },
             { label: 'From Project', icon: 'render', hint: syncedTitle, onSelect: () => setSyncing(true) },
-            ...(lib.parentId ? [] : [{ label: mine ? 'Share with the team' : 'Make it personal', icon: mine ? 'users' : 'lock', onSelect: share }]),
+            { label: 'Share', icon: 'share', onSelect: () => setSharing(true) },
             'sep',
             { label: 'Delete folder…', icon: 'trash', danger: true, onSelect: onDelete },
           ]}
@@ -99,8 +96,14 @@ export function FolderCrumb({ lib, glass, onRename, onDelete }: { lib: Lib; glas
         />
       ) : <button type="button" disabled><span className="ellipsis">{lib.name}</span></button>}
       {studio ? <FromProjectDialog open={syncing} onClose={() => setSyncing(false)} libraryId={lib.id} scope={scope} /> : null}
+      {studio ? <ShareFolder lib={lib} open={sharing} onClose={() => setSharing(false)} /> : null}
     </nav>
   );
+}
+
+/** Share, for a folder of Storage. A folder the team no longer sees becomes its owner's own: the page follows it there. */
+export function ShareFolder({ lib, open, onClose }: { lib: Lib; open: boolean; onClose: () => void }) {
+  return <SharePeopleDialog target={{ kind: 'library', id: lib.id }} open={open} onClose={onClose} onTeam={(r) => rememberScope(r === null ? 'mine' : 'team')} />;
 }
 
 export function LibraryFolder({ libraryId, itemId }: { libraryId: string; itemId?: string }) {
@@ -166,6 +169,7 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
   /** From Project and New folder each say where: the folder, or one section of it */
   const [adding, setAdding] = useState<{ section?: string } | null>(null);
   const [naming, setNaming] = useState<{ section?: string } | null>(null);
+  const [sharing, setSharing] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const filesIn = useRef<HTMLInputElement>(null);
   const filesTo = useRef<string | undefined>(undefined);
@@ -274,16 +278,13 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
         </header>
         <div className="lf-folder-in">
           <div className="lf-fhead">
-            <h1>{lib.name}</h1>
-            {lib.description ? <p>{lib.description}</p> : null}
+            <h1 title={lib.name}>{lib.name}</h1>
+            {/* under the name, only what someone set: who it is shared with, the project it follows, the campaign it runs */}
             <div className="lf-fmeta">
-              <Icon name={SPACE[team ? 'team' : 'mine'].icon} size={14} />
-              <span>{!studio ? 'The studio’s' : team ? 'The team’s' : 'Only you'}</span>
-              <span className="sp" aria-hidden="true" />
-              <span>{things(items.length)}{inside.length ? `, ${inside.length} ${inside.length === 1 ? 'folder' : 'folders'}` : ''}</span>
+              {studio ? <AccessChip target={{ kind: 'library', id: lib.id }} onOpen={() => setSharing(true)} /> : null}
               {studio ? <Follows lib={lib} /> : null}
               {studio ? <CampaignPill lib={lib} /> : null}
-              {hits ? <><span className="sp" aria-hidden="true" /><span>{hits.size} match “{term}”</span></> : null}
+              {hits ? <span>{hits.size} match “{term}”</span> : null}
             </div>
           </div>
 
@@ -385,6 +386,7 @@ function FolderPage({ lib, itemId, view, phone, crumb, dialogs }: { lib: Lib; it
       {dialogs}
       <FromProjectDialog open={!!adding} onClose={() => setAdding(null)} libraryId={lib.id} sectionId={adding?.section} scope={scopeOf(lib)} />
       <NameFolder open={!!naming} scope={scopeOf(lib)} inside={lib.name} onClose={() => setNaming(null)} onCreate={newFolder} />
+      {studio ? <ShareFolder lib={lib} open={sharing} onClose={() => setSharing(false)} /> : null}
       <input ref={filesIn} type="file" multiple hidden accept="image/*,video/*,audio/*" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void bringFiles(f, lib.id, filesTo.current); }} />
     </div>
   );

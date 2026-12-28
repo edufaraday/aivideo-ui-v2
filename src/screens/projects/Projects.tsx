@@ -23,6 +23,7 @@ import { compOf } from '@/screens/project/video/comp';
 import { ShareDialog } from '@/screens/share/ShareDialog';
 import { FolderContextHost, contextCount, mindCount, openFolderContext } from '@/screens/project/Context';
 import { InlineTitle } from '@/screens/library/bits';
+import { AccessChip, SharePeopleDialog } from '@/screens/share/People';
 import '@/ui/folder.css';
 import '@/screens/library/front.css';
 import './projects.css';
@@ -159,6 +160,8 @@ export function Projects() {
   /** a new folder being named: from the page's own button, or for a project that is going into it */
   const [naming, setNaming] = useState<{ projectId?: string } | null>(null);
   const [sharing, setSharing] = useState<string | null>(null);
+  /** the folder whose Share window is open */
+  const [sharingFolder, setSharingFolder] = useState<string | null>(null);
   const phone = usePhone();
   const [fallbackView, setFallbackView] = useState<View>(savedView);
   // a table doesn't fit a phone: the cards are the list there, whatever the link says
@@ -246,7 +249,7 @@ export function Projects() {
     if (sectionId) actions.setProjectSection(id, sectionId);
   };
 
-  const folderUi: FolderUi = { studio, renaming, setRenaming, newFolder, openFolder, current: folder, share: (p) => setSharing(p.id), duplicate, sections: sectioned || (!data.filtering && !grouped) ? sections : [] };
+  const folderUi: FolderUi = { studio, renaming, setRenaming, newFolder, openFolder, current: folder, share: (p) => setSharing(p.id), shareFolder: setSharingFolder, duplicate, sections: sectioned || (!data.filtering && !grouped) ? sections : [] };
   const shared = sharing ? sel.project(s, sharing) : undefined;
   const who = data.who ? sel.person(s, data.who) : null;
   /** one person's projects make no list of people */
@@ -297,7 +300,7 @@ export function Projects() {
   /* how this page is organized: who sees the folder, what it knows, whose projects, which need an answer, in what order */
   const chips = hasAny ? (
     <div className="pj-org">
-      {folder ? <FolderAccess folder={folder} /> : null}
+      {folder ? <AccessChip target={{ kind: 'folder', id: folder.id }} onOpen={() => setSharingFolder(folder.id)} /> : null}
       {folder && studio ? (
         <button type="button" className="pj-chip pj-ctx" onClick={() => openFolderContext(folder.id)} title="What every project in this folder knows">
           <Icon name="context" /><span>Memory</span>{mindCount(s, { kind: 'folder', id: folder.id }) ? <span className="n">{mindCount(s, { kind: 'folder', id: folder.id })}</span> : null}
@@ -446,6 +449,7 @@ export function Projects() {
         {naming ? <NewFolderForm onCreate={makeFolder} moving={naming.projectId ? sel.project(s, naming.projectId)?.title : undefined} /> : null}
       </Dialog>
       {shared ? <ShareDialog project={shared} open onClose={() => setSharing(null)} view="video" /> : null}
+      {sharingFolder ? <SharePeopleDialog target={{ kind: 'folder', id: sharingFolder }} open onClose={() => setSharingFolder(null)} /> : null}
       {studio ? <FolderContextHost /> : null}
     </div>
     </FolderCtx.Provider>
@@ -561,11 +565,13 @@ type FolderUi = {
   openFolder: (id: string | null) => void;
   current: Folder | undefined;
   share: (p: Project) => void;
+  /** who a folder is shared with: the Share window */
+  shareFolder: (id: string) => void;
   duplicate: (p: Project) => void;
   /** the sections of the place that is open, for "Put under" */
   sections: SpaceSection[];
 };
-const FolderCtx = createContext<FolderUi>({ studio: false, renaming: null, setRenaming: () => {}, newFolder: () => {}, openFolder: () => {}, current: undefined, share: () => {}, duplicate: () => {}, sections: [] });
+const FolderCtx = createContext<FolderUi>({ studio: false, renaming: null, setRenaming: () => {}, newFolder: () => {}, openFolder: () => {}, current: undefined, share: () => {}, shareFolder: () => {}, duplicate: () => {}, sections: [] });
 
 const ACCESS: Record<Access, { icon: string; name: string; says: string }> = {
   private: { icon: 'lock', name: 'Private', says: 'Only you' },
@@ -595,20 +601,6 @@ function NewFolderForm({ onCreate, moving }: { onCreate: (name: string, access: 
         <button type="submit" className="btn ink sm" disabled={!name.trim()}>Create</button>
       </div>
     </form>
-  );
-}
-
-/** who sees the folder that is open: said once, beside its name */
-function FolderAccess({ folder: x }: { folder: Folder }) {
-  const s = useAppState();
-  const a: Access = x.access === 'private' ? 'private' : 'team';
-  const team = s.people.filter((p) => p.role === 'studio' && p.id !== 'claude' && p.id !== 'ava').map((p) => p.id);
-  return (
-    <span className={`pj-access is-${a}`} title={a === 'private' ? 'Only you see this folder and what is in it' : 'Everyone on your team sees this folder and what is in it'}>
-      <Icon name={ACCESS[a].icon} size={14} />
-      <span>{a === 'private' ? 'Private, only you' : 'Team folder'}</span>
-      {a === 'team' ? <AvatarStack ids={team} max={5} size="xs" /> : null}
-    </span>
   );
 }
 
@@ -730,9 +722,7 @@ function FolderMenu({ folder: x, count, onDeleted }: { folder: Folder; count: nu
         { label: 'Memory', icon: 'context', onSelect: () => openFolderContext(x.id) },
         'sep',
         { label: 'Rename', icon: 'edit', onSelect: () => ui.setRenaming(x.id) },
-        x.access === 'private'
-          ? { label: 'Share with the team', icon: 'users', onSelect: () => { actions.setFolderAccess(x.id, 'team'); toast(`Everyone on your team now sees “${x.name}”${count ? ' and what is in it' : ''}`, { action: { label: 'Undo', run: () => actions.setFolderAccess(x.id, 'private') } }); } }
-          : { label: 'Make private', icon: 'lock', onSelect: () => { actions.setFolderAccess(x.id, 'private'); toast(`Only you see “${x.name}” now${count ? ', and what is in it' : ''}`, { action: { label: 'Undo', run: () => actions.setFolderAccess(x.id, 'team') } }); } },
+        { label: 'Share', icon: 'share', onSelect: () => ui.shareFolder(x.id) },
         ...(ui.current ? [] : underItems(ui.sections, x.sectionId, (id) => putFolder(x.id, id))),
         'sep',
         { label: 'Delete folder', icon: 'trash', danger: true, onSelect: () => {
@@ -786,7 +776,6 @@ function FolderCrumbs({ folder: x }: { folder: Folder }) {
   const drop = useDropTarget(null);
   const count = s.projects.filter((p) => p.folderId === x.id).length;
   const known = mindCount(s, { kind: 'folder', id: x.id });
-  const priv = x.access === 'private';
   const up = ((u) => { u.searchParams.delete('folder'); return u.pathname + u.search; })(new URL(window.location.href));
   return (
     <nav className="lf-crumb" aria-label="Where this is">
@@ -798,9 +787,7 @@ function FolderCrumbs({ folder: x }: { folder: Folder }) {
           items={[
             { label: 'Rename', icon: 'text', onSelect: () => ui.setRenaming(x.id) },
             { label: 'Memory', icon: 'context', hint: known ? String(known) : undefined, onSelect: () => openFolderContext(x.id) },
-            priv
-              ? { label: 'Share with the team', icon: 'users', onSelect: () => { actions.setFolderAccess(x.id, 'team'); toast(`Everyone on your team now sees “${x.name}”${count ? ' and what is in it' : ''}`, { action: { label: 'Undo', run: () => actions.setFolderAccess(x.id, 'private') } }); } }
-              : { label: 'Make private', icon: 'lock', onSelect: () => { actions.setFolderAccess(x.id, 'private'); toast(`Only you see “${x.name}” now${count ? ', and what is in it' : ''}`, { action: { label: 'Undo', run: () => actions.setFolderAccess(x.id, 'team') } }); } },
+            { label: 'Share', icon: 'share', onSelect: () => ui.shareFolder(x.id) },
             'sep',
             { label: 'Delete folder…', icon: 'trash', danger: true, onSelect: () => {
               const d = actions.deleteFolder(x.id);

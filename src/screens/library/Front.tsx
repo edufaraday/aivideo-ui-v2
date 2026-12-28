@@ -36,6 +36,7 @@ import './library.css';
 import { SHELF_KINDS, shelfName } from './browse';
 import './browser.css';
 import '@/ui/folder.css';
+import { SharePeopleDialog } from '@/screens/share/People';
 import './front.css';
 
 /** the kinds a search answer is grouped by, in this order */
@@ -71,6 +72,8 @@ export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: bool
   /** New folder says where: the top of the space, or one of its sections */
   const [naming, setNaming] = useState<{ section?: string } | null>(null);
   const [adding, setAdding] = useState(false);
+  /** the folder whose Share window is open */
+  const [sharing, setSharing] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const key = spaceKey(s, scope);
   const sections = s.spaceSections?.[key] ?? [];
@@ -142,9 +145,10 @@ export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: bool
   const card = (l: Library) => (
     <FolderCard
       key={l.id} lib={l} items={deepItems(s, l.id)} team={scope === 'team'} onFiles={studio ? (f) => upload(f, l.id) : undefined}
-      menu={studio && sections.length ? [
+      menu={studio ? [
         { label: 'Open', icon: 'folder', onSelect: () => navigate(routes.library(l.id)) },
-        'sep', { header: 'Put under' },
+        { label: 'Share', icon: 'share', onSelect: () => setSharing(l.id) },
+        ...(sections.length ? ['sep' as const, { header: 'Put under' }] : []),
         ...sections.map((x) => ({ label: x.title, checked: l.sectionId === x.id, onSelect: () => actions.moveLibrary(l.id, x.id) })),
         ...(l.sectionId && sections.some((x) => x.id === l.sectionId) ? [{ label: 'No section', onSelect: () => actions.moveLibrary(l.id, undefined) }] : []),
       ] : undefined}
@@ -348,6 +352,7 @@ export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: bool
       {making ? <MakeSheet making={making} onChange={setMaking} onDone={made} /> : null}
       <NameFolder open={!!naming} scope={scope} inside={naming?.section ? sections.find((x) => x.id === naming.section)?.title : undefined} onClose={() => setNaming(null)} onCreate={newFolder} />
       <FromProjectDialog open={adding} onClose={() => setAdding(false)} scope={scope} />
+      {sharing ? <SharePeopleDialog target={{ kind: 'library', id: sharing }} open onClose={() => setSharing(null)} onTeam={(r) => setScope(r === null ? 'mine' : 'team')} /> : null}
     </div>
   );
 }

@@ -14,13 +14,16 @@ import { arOf, arStyle, RenderPic } from '@/screens/project/media/frame';
 import { copyText } from '@/ui/toast';
 import { BRIEF, hasBrief } from './brief';
 import { notesOn } from './model';
+import { PeoplePanel } from './People';
 import './share-dialog.css';
 
-type What = 'brief' | 'draft' | 'all';
+type What = 'brief' | 'draft' | 'all' | 'people';
 const notes = (n: number) => `${n} ${n === 1 ? 'comment' : 'comments'}`;
 
 export function ShareDialog(props: {
   project: Project; open: boolean; onClose: () => void;
+  /** open on who is in, not on a link */
+  people?: boolean;
   /** where Share was pressed: the dialog opens on what is in front of the person */
   view: 'doc' | 'video' | 'canvas' | 'present';
   /** the video and the version on screen, when there is one */
@@ -30,7 +33,7 @@ export function ShareDialog(props: {
   return props.open ? <Sharing {...props} /> : null;
 }
 
-function Sharing({ project: p, onClose, view, timelineId, versionN }: Parameters<typeof ShareDialog>[0]) {
+function Sharing({ project: p, onClose, view, timelineId, versionN, people }: Parameters<typeof ShareDialog>[0]) {
   const s = useAppState();
   /** the studio decides what a link holds; anyone else passes on what they were given */
   const studio = s.viewer.role === 'studio';
@@ -44,8 +47,10 @@ function Sharing({ project: p, onClose, view, timelineId, versionN }: Parameters
   const options: { id: What; label: string }[] = [
     ...(written && (view === 'doc' || !cut.length) ? [{ id: 'brief' as const, label: 'The brief' }] : []),
     ...(cut.length ? [{ id: 'draft' as const, label: 'One draft' }, { id: 'all' as const, label: 'All videos' }] : []),
+    // who is on the project: the team's people and anyone invited
+    ...(studio ? [{ id: 'people' as const, label: 'People' }] : []),
   ];
-  const [what, setWhat] = useState<What>(() => (options.some((o) => o.id === 'brief') ? 'brief' : view === 'video' || !sel.sharedTimelines(s, p.id).length ? 'draft' : 'all'));
+  const [what, setWhat] = useState<What>(() => (people && studio ? 'people' : options.some((o) => o.id === 'brief') ? 'brief' : !cut.length ? 'people' : view === 'video' || !sel.sharedTimelines(s, p.id).length ? 'draft' : 'all'));
   const [tlId, setTlId] = useState(timelineId);
   const [n, setN] = useState(versionN);
   const [copied, setCopied] = useState(false);
@@ -101,7 +106,8 @@ function Sharing({ project: p, onClose, view, timelineId, versionN }: Parameters
         </div>
       ) : null}
 
-      {what === 'draft' && tl && (v || fresh) ? (
+      {what === 'people' ? <PeoplePanel target={{ kind: 'project', id: p.id }} /> : null}
+      {what === 'people' ? null : what === 'draft' && tl && (v || fresh) ? (
         <div className="shd-draft" data-id={fresh ? 'cut' : v?.id}>
           <span className="shd-poster" style={arStyle(arOf((fresh ? undefined : v?.aspect) ?? tl.aspect))}>{v?.poster ? <RenderPic v={v} aspect={(fresh ? undefined : v.aspect) ?? tl.aspect} /> : null}</span>
           <div className="shd-draft-b">
@@ -139,6 +145,7 @@ function Sharing({ project: p, onClose, view, timelineId, versionN }: Parameters
         </div>
       )}
 
+      {what === 'people' ? null : <>
       <div className={`shd-link${empty ? ' off' : ''}`}>
         <Icon name="link" size={16} />
         <input readOnly value={empty ? 'Tick a video to make the link' : url.replace(/^https?:\/\//, '')} aria-label="Link" disabled={empty} onFocus={(e) => e.currentTarget.select()} />
@@ -168,6 +175,7 @@ function Sharing({ project: p, onClose, view, timelineId, versionN }: Parameters
         {access === 'members' ? <AvatarStack ids={p.members} max={4} size="xs" /> : null}
         <button type="button" className="shd-preview" disabled={empty || making} onClick={() => { void ready().then((ok) => { if (ok) { onClose(); navigate(path); } }); }} title="See what the other person will see"><Icon name="eye" size={15} />Preview</button>
       </div>
+      </>}
     </Dialog>
   );
 }

@@ -83,3 +83,52 @@ button.shd-ck[aria-checked="true"]:hover, button.shd-ck[aria-checked="mixed"]:ho
   .shd-poster { --shd-h: 112px; }
   .shd-v.in { padding-left: 16px; }
 }
+
+/* ---------- People (prefix shp-): one field to add someone, who is in, the link ---------- */
+.shp { display: grid; gap: 16px; min-width: 0; }
+.shp-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.shp-title > span { flex: none; }
+.shp-title > b { min-width: 0; font-weight: 500; color: var(--mute); }
+.shp-add {
+  display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 6px 0 14px; border-radius: 14px;
+  background: var(--surface); color: var(--mute); box-shadow: inset 0 0 0 1px transparent; transition: box-shadow var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.shp-add:focus-within { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.shp-add > .ic { flex: none; }
+.shp-add input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--ink); font: 400 14px/1 var(--font-ui); }
+.shp-add input::placeholder { color: var(--mute); opacity: 1; }
+.shp-role {
+  display: inline-flex; align-items: center; gap: 4px; flex: none; height: 32px; padding: 0 8px 0 10px; border: 0; border-radius: 9px; background: none;
+  color: var(--ink-2); font: 500 13px/1 var(--font-ui); white-space: nowrap; cursor: pointer; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.shp-role .ic { color: var(--mute); }
+.shp-role:is(button):hover, .shp-role[aria-expanded="true"] { background: var(--surface-3); color: var(--ink); }
+.shp-role.static { padding: 0 10px; color: var(--mute); cursor: default; }
+.shp-role.is-off { color: var(--mute); }
+/* who can be added, under the field, in the window's own flow */
+.shp-addw { display: grid; gap: 6px; min-width: 0; }
+.shp-sug { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.shp-sug button { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; height: 48px; padding: 0 10px; border: 0; border-radius: 12px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.shp-sug li[aria-selected="true"] button { background: var(--surface-2); }
+.shp-none { margin: 0; padding: 8px 10px; font-size: 13px; color: var(--mute); }
+/* who is in */
+.shp-list { display: grid; gap: 2px; max-height: min(44vh, 320px); margin: 0 -8px; padding: 0 8px; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.shp-list li { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 44px; }
+.shp-n { display: grid; gap: 1px; flex: 1; min-width: 0; line-height: 1.3; }
+.shp-n b { font-size: 14px; font-weight: 500; color: var(--ink); }
+.shp-n b i { font-style: normal; font-weight: 400; color: var(--mute); }
+.shp-n small { font-size: 12.5px; color: var(--mute); }
+.shp-team, .shp-mail { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); }
+/* beside a folder's name: who can open it. It opens Share */
+.shp-chip {
+  display: inline-flex; align-items: center; gap: 7px; flex: none; height: 30px; padding: 0 12px 0 10px; border: 0; border-radius: var(--r-pill);
+  background: rgb(255 255 255 / .05); color: var(--ink-2); font: 400 13px/1 var(--font-ui); white-space: nowrap; cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.shp-chip:hover { background: rgb(255 255 255 / .09); color: var(--ink); }
+.shp-chip:focus-visible { outline: 2px solid var(--pink); outline-offset: 1px; }
+.shp-chip > .ic { color: var(--mute); }
+.shp-chip .avs { margin-left: 2px; }
+.shp-chip:has(.avs) { padding-right: 6px; }
+.shp-chip-n { color: var(--mute); }
+.shp-chip:has(.shp-chip-n) { padding-right: 12px; }
