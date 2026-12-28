@@ -19,6 +19,10 @@ export interface Page {
 }
 
 const MENTION = /(^|[\s(])@([\p{L}]+)[,:]?/gu;
+/* A question about someone is not work for them: "Show me the tasks assigned to @Marco", "What is @Ana working on?",
+   "the styles created by @Ana". The name is then only a name, and the sentence goes to AVA as it is. */
+const LOOKS = /^(?:show me|list|what|which|who|whose|how many|how much|where|when|find|search|look up|give me|tell me|display|see)\b/i;
+const ABOUT = /\b(?:assigned to|created by|made by|uploaded by|rendered by|written by|owned by|belonging to|sent by|delivered by)\s*$/i;
 const ASK = /^(?:please|can you|could you|would you|will you)\b[\s,]*/i;
 const EDIT = /\b(cut|edit|trim|teaser|assemble|subtitles?|captions?|sound|mix|grade|render|export|version)\b/i;
 const BOARD = /\b(explore|directions?|moodboard|design|visuals?|storyboard|key art|look|frames?|sketch|concepts?|ideas?)\b/i;
@@ -57,6 +61,7 @@ export function pageFrom(s: State, body: string, files: { type: string }[], name
   let lead = '';
   sentences.some((sn, i) => {
     for (const m of sn.text.matchAll(MENTION)) {
+      if (LOOKS.test(sn.text.trim()) || ABOUT.test(sn.text.slice(0, (m.index ?? 0) + m[1].length))) continue;
       const p = team.find((x) => sameName(x.short, m[2]));
       if (p) { who = p; at = i; mention = m[0]; lead = m[1]; return true; }
     }

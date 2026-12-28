@@ -7,8 +7,9 @@
    THE RULES every generated widget follows. They are instructions for this file, applied without a word: the
    person never reads them, in the maker or anywhere else. (`notes` carries only a fact about the request itself,
    in plain words, when what is shown differs from what was asked.)
-   1. One of five forms: a number, columns by day, a line by day, a ranking by person, a board's stages. Counts are
-      columns, rates are lines; a pie is never drawn (parts of a whole are one bar).
+   1. A figure takes one of five forms: a number, columns by day, a line by day, a ranking by person, a board's
+      stages. Counts are columns, rates are lines; a pie is never drawn (parts of a whole are one bar). Anything
+      else that is asked for is a view (view.ts): rows, previews, a table or a feed, picked by what comes back.
    2. Two numbers at most, and never on one axis: each gets its own figure and its own chart on the same days.
    3. At most 30 marks in a chart (30 days). Longer periods are shown as their last 30 days.
    4. One ink for the marks, the accent only for today; green and red only for a change that is good or bad.
@@ -21,6 +22,7 @@ import type { IntegrationId, State, WidgetSize } from '@/data/types';
 import { METRICS, type MetricId } from '@/data/metrics';
 import { missingFor } from '@/data/integrations';
 import type { Draft } from './model';
+import { readView, viewSentence } from './view';
 
 /** The same rules, as data. Internal: for the generator and its tests, never for the interface. */
 export const RULES: { t: string; d: string }[] = [
@@ -50,6 +52,7 @@ export interface Made { draft: Draft; notes: string[]; needs: IntegrationId[] }
 /** what a widget is waiting for before it can show anything */
 export function needsOf(s: State, w: Draft): IntegrationId[] {
   if (w.kind === 'ads') return missingFor(s, ['spend']);
+  if (w.kind === 'view') return w.view?.source === 'campaigns' || w.also?.source === 'campaigns' ? missingFor(s, ['spend']) : [];
   if (w.kind === 'metric' || w.kind === 'rank') return missingFor(s, [w.metric, w.kind === 'metric' ? w.compare : undefined]);
   return [];
 }
@@ -89,6 +92,20 @@ export function generate(text: string, s: State): Made | null {
 
   const done = (draft: Draft): Made => ({ draft: { ...draft, prompt: text.trim() || undefined }, notes, needs: needsOf(s, draft) });
 
+  /* a view: the sentence names something to look up (tasks, things in Storage, campaigns, what people did) rather
+     than a figure to chart. A figure wins only when the sentence asks for one day by day, or names no one and
+     nothing to list. "What is mine and next" keeps the form it always had. */
+  const view = readView(text, s);
+  if (view) {
+    const chart = /\b(?:each|per|a|every) day\b|\bdaily\b|\bday by day\b|\btrend\b|\bover time\b|\bchart\b|\bgraph\b|\bcompare[ds]?\b|\bnext to\b|\bversus\b|\bvs\b|\bwho\b|\bleaderboard\b|\branking\b|\bper (?:person|editor|member)\b/.test(lower);
+    const list = view.who || view.view.source === 'campaigns' || view.view.source === 'links' || /\ball\b|\bevery\b/.test(lower) || /\b(?:list|latest|newest|recent(?:ly)?|assigned|created by|made by|uploaded by|collection|gallery|previews?|overview|shortcuts?|feed|active|open|overdue|paused)\b|\bshow me (?:all|the|my|our|every)\b|\ball (?:the|our|my|of)\b|@/.test(lower);
+    const mineNext = view.view.source === 'tasks' && view.view.who === s.viewer.personId && !view.view.state && !view.view.days && !view.view.project && !view.also;
+    if (!mineNext && (ids.length ? list && !chart : true)) {
+      notes.push(...view.notes);
+      return done({ kind: 'view', size: view.size, view: view.view, ...(view.also ? { also: view.also } : null) });
+    }
+  }
+
   if (ids.length) {
     const metric = ids[0];
     const who = /\bwho\b|\b(?:per|by|each|every) (?:person|editor|member|teammate|creator)\b|\bleaderboard\b|\branking\b|\btop (?:editors?|people|creators?)\b/.test(lower);
@@ -113,5 +130,6 @@ export function sentenceOf(s: State, w: Draft): string {
   if (w.kind === 'rank') return `Who made the most ${METRICS[w.metric ?? 'delivered'].noun}, ${over}`;
   if (w.kind === 'board') return `Where the ${sel.board(s, w.boardId)?.name ?? 'board'} board stands`;
   if (w.kind === 'next') return 'What is due next for me';
+  if (w.kind === 'view' && w.view) return viewSentence(s, w.view, w.also);
   return `Ad spend next to ROAS, ${over}`;
 }

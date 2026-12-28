@@ -6,6 +6,8 @@
    drawn (its forms, sizes, type and colour) is the platform's own business: generate.ts applies those rules to
    every widget, and nothing here explains them. The one thing said is a fact about the request itself, when what
    is shown differs from what was asked (a year was asked for, and the last 30 days are shown).
+   A sentence can ask for anything the workspace holds, for anyone on the team: tasks, things in Storage, renders,
+   comments, the ad account's campaigns, what people did, places to jump to (view.ts). Typing @ offers the people.
    A widget that needs a source nobody connected shows the shape it will take and the press that connects it; it
    can also be added as it is, and fills in the day the source is connected.
 
@@ -13,17 +15,18 @@
    and a few ready-made widgets, which are sentences too. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { actions, sel, useAppState } from '@/data/store';
-import type { Widget, WidgetSize } from '@/data/types';
+import type { ViewSpec, Widget, WidgetSize } from '@/data/types';
 import { METRICS, type MetricId } from '@/data/metrics';
 import { integration, isConnected, metricNeeds } from '@/data/integrations';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
 import { IntegrationMark } from '@/ui/IntegrationMark';
-import { Menu, Sheet } from '@/ui/parts';
+import { Avatar, Menu, Sheet } from '@/ui/parts';
 import { toast } from '@/ui/toast';
 import { WidgetView } from './WidgetView';
 import { generate, needsOf, sentenceOf } from './generate';
 import { METRIC_GROUPS, nameOf, PERIODS, presets, SIZES, type Draft } from './model';
+import { SPANS, STATES, team, WHAT, whatOf } from './view';
 
 const strip = ({ id: _id, ...rest }: Widget): Draft => rest;
 type Trigger = { onClick: () => void; 'aria-haspopup': 'menu'; 'aria-expanded': boolean; ref: (el: HTMLElement | null) => void };
@@ -56,7 +59,7 @@ export function WidgetMaker({ open, editId, onClose }: { open: boolean; editId?:
   const save = () => {
     if (!draft) return;
     const w: Draft = { ...draft, prompt: say.trim() || undefined };
-    if (editing) actions.updateWidget(editing.id, { metric: undefined, compare: undefined, days: undefined, boardId: undefined, form: undefined, ...w });
+    if (editing) actions.updateWidget(editing.id, { metric: undefined, compare: undefined, days: undefined, boardId: undefined, form: undefined, view: undefined, also: undefined, ...w });
     else {
       const id = actions.addWidget(w);
       toast(`${nameOf(s, w)} is on your Home`, { action: { label: 'Undo', run: () => { actions.removeWidget(id); } } });
@@ -67,12 +70,17 @@ export function WidgetMaker({ open, editId, onClose }: { open: boolean; editId?:
   /* sentences to try, from what this person has */
   const ideas = useMemo(() => {
     const board = boards[0];
+    /* the first two name a teammate who has something to show */
+    const mates = team(s).filter((p) => p.id !== s.viewer.personId && p.org === 'studio');
+    const busy = mates.find((p) => s.projects.some((x) => x.task?.assigneeId === p.id)) ?? mates[0];
+    const maker = mates.find((p) => p.id !== busy?.id && s.library.some((i) => i.kind === 'style' && i.by === p.id)) ?? mates[1] ?? busy;
     return [
+      ...(busy ? [`Show me all the active tasks assigned to @${busy.short} over the last few weeks`] : []),
+      ...(maker ? [`Show me the latest styles created by @${maker.short}`] : []),
+      'List all our active Meta Ads campaigns with conversions, CAC and total spend',
       'Show me how many videos our team has delivered each day over the last month',
       'Compare our daily advertising spend with the number of videos delivered',
-      'Who delivered the most videos in the last 30 days',
       ...(board ? [`Where the ${board.name} board stands`] : []),
-      'Comments received next to comments resolved, last two weeks',
     ].map((text) => ({ text, made: generate(text, s) })).filter((x) => x.made);
   }, [open, s.connections, boards.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const ready = presets(s);
@@ -87,7 +95,32 @@ export function WidgetMaker({ open, editId, onClose }: { open: boolean; editId?:
   ]);
   const board = draft?.kind === 'board' ? sel.board(s, draft.boardId) ?? boards[0] : undefined;
   const form = draft?.kind === 'rank' ? 'rank' : draft?.form === 'line' ? 'line' : 'bars';
-  const key = draft ? `${draft.kind}:${draft.metric}:${draft.compare}:${draft.days}:${draft.boardId}:${draft.form}:${draft.size}:${needs.join()}` : '';
+  const key = draft ? `${draft.kind}:${draft.metric}:${draft.compare}:${draft.days}:${draft.boardId}:${draft.form}:${draft.size}:${needs.join()}:${JSON.stringify([draft.view, draft.also])}` : '';
+  const ideaIcon = (d: Draft) => (d.kind === 'board' ? 'board' : d.kind === 'rank' ? 'users' : d.kind === 'view' && d.view ? whatOf(d.view).icon : 'chart');
+
+  /* a name being typed after @: the people it could be, the first one taken with Enter */
+  const at = /(?:^|\s)@([\wÀ-ÿ]*)$/.exec(say);
+  const typedName = at ? at[1].toLowerCase() : '';
+  const offered = at ? team(s).filter((p) => p.short.toLowerCase().startsWith(typedName) || p.name.toLowerCase().startsWith(typedName)).slice(0, 6) : [];
+  // a name typed whole is no longer a question
+  const mates = offered.length === 1 && offered[0].short.toLowerCase() === typedName ? [] : offered;
+  const mention = (short: string) => { describe(say.replace(/@[\wÀ-ÿ]*$/, `@${short} `)); area.current?.focus(); };
+
+  /* a view's chips: what, whose, which ones, since when. Each one corrects a reading with a press. */
+  const viewChips = (v: ViewSpec, put: (next: ViewSpec) => void) => {
+    const people = team(s);
+    const states = STATES[v.source];
+    const timed = v.source !== 'campaigns' && v.source !== 'links';
+    const span = SPANS.find((x) => x.value === v.days);
+    return (
+      <>
+        <Menu width={200} items={WHAT.map((x) => ({ label: x.label, icon: x.icon, checked: whatOf(v) === x, onSelect: () => put({ ...x.spec, ...(x.spec.source !== 'campaigns' && x.spec.source !== 'links' ? { who: v.who, days: v.days } : null) }) }))} trigger={chip(whatOf(v).label)} />
+        {timed ? <Menu width={232} items={[{ label: 'Anyone', checked: !v.who, onSelect: () => put({ ...v, who: undefined }) }, 'sep', ...people.map((p) => ({ label: p.name, hint: p.id === s.viewer.personId ? 'You' : undefined, checked: v.who === p.id, onSelect: () => put({ ...v, who: p.id }) }))]} trigger={chip(v.who ? sel.person(s, v.who).short : 'Anyone', !v.who)} /> : null}
+        {states ? <Menu width={190} items={states.map((x) => ({ label: x.label, checked: (v.state ?? undefined) === x.value, onSelect: () => put({ ...v, state: x.value }) }))} trigger={chip(states.find((x) => x.value === (v.state ?? undefined))?.label ?? states[0].label, !v.state)} /> : null}
+        {timed ? <Menu width={170} items={[...SPANS, ...(span ? [] : [{ value: v.days, label: `${v.days} days` }])].map((x) => ({ label: x.label, checked: x.value === v.days, onSelect: () => put({ ...v, days: x.value }) }))} trigger={chip(span?.label ?? `${v.days} days`, !v.days)} /> : null}
+      </>
+    );
+  };
 
   return (
     <Sheet open={open} onClose={onClose} label={editing ? 'Change the widget' : 'Make a widget'} className="wm" width={780}>
@@ -95,10 +128,18 @@ export function WidgetMaker({ open, editId, onClose }: { open: boolean; editId?:
         <span className="wm-say-i"><AvaGlyph size={20} /></span>
         <textarea
           ref={area} rows={1} autoFocus value={say} onChange={(e) => describe(e.target.value)} placeholder="Describe what you want to see" aria-label="Describe the widget" spellCheck={false}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); } }}
+          onKeyDown={(e) => {
+            if (mates.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); mention(mates[0].short); return; }
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); }
+          }}
         />
         {say ? <button type="button" className="ib sm" aria-label="Start over" title="Start over" onClick={() => { describe(''); area.current?.focus(); }}><Icon name="close" /></button> : null}
       </label>
+      {mates.length ? (
+        <div className="wm-people" role="group" aria-label="People">
+          {mates.map((p) => <button key={p.id} type="button" onClick={() => mention(p.short)}><Avatar person={p} size="xs" />{p.name}</button>)}
+        </div>
+      ) : null}
 
       <div className="wm-stage" data-has={draft ? 'true' : undefined}>
         {draft ? (
@@ -128,6 +169,11 @@ export function WidgetMaker({ open, editId, onClose }: { open: boolean; editId?:
                     trigger={chip(form === 'rank' ? 'By person' : form === 'line' || !METRICS[draft.metric ?? 'delivered'].sum ? 'Line' : 'Columns')}
                   />
                 </>
+              ) : draft.kind === 'view' && draft.view ? (
+                <>
+                  {viewChips(draft.view, (view) => set({ view }))}
+                  {draft.also ? viewChips(draft.also, (also) => set({ also })) : null}
+                </>
               ) : draft.kind === 'board' ? (
                 <Menu width={240} search items={boards.map((b) => ({ label: b.name, checked: b.id === board?.id, onSelect: () => set({ boardId: b.id }) }))} trigger={chip(board?.name ?? 'Board')} />
               ) : (
@@ -146,7 +192,7 @@ export function WidgetMaker({ open, editId, onClose }: { open: boolean; editId?:
                 return (
                   <li key={text}>
                     <button type="button" onClick={() => { describe(text); area.current?.focus(); }}>
-                      <span className="wm-idea-i"><Icon name={made!.draft.kind === 'board' ? 'board' : made!.draft.kind === 'rank' ? 'users' : 'chart'} size={15} /></span>
+                      <span className="wm-idea-i"><Icon name={ideaIcon(made!.draft)} size={15} /></span>
                       <span className="wm-idea-t">{text}</span>
                       {n ? <span className="wm-idea-n" data-tip={`Needs ${integration(n).name}`}><IntegrationMark id={n} size={15} /></span> : null}
                     </button>

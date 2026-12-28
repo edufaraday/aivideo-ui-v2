@@ -2,6 +2,7 @@
 import { sel } from '@/data/store';
 import type { State, Widget, WidgetSize } from '@/data/types';
 import { METRICS, type MetricId } from '@/data/metrics';
+import { pairName, sameView, viewName } from './view';
 
 export type Draft = Omit<Widget, 'id'>;
 
@@ -18,6 +19,7 @@ export function nameOf(s: State, w: Draft): string {
   if (w.kind === 'rank') return `${METRICS[w.metric ?? 'delivered'].label} by person`;
   if (w.kind === 'board') return sel.board(s, w.boardId)?.name ?? 'Board';
   if (w.kind === 'next') return 'Up next';
+  if (w.kind === 'view' && w.view) return w.also ? pairName(s, w.view, w.also) : viewName(s, w.view);
   return 'Ad account';
 }
 
@@ -33,13 +35,14 @@ export function presets(s: State): { title: string; icon: string; draft: Draft }
   ];
 }
 
-export const same = (a: Draft, b: Draft) => a.kind === b.kind && a.size === b.size && a.metric === b.metric && a.compare === b.compare && (a.days ?? 7) === (b.days ?? 7) && a.boardId === b.boardId && (a.form ?? 'bars') === (b.form ?? 'bars');
+export const same = (a: Draft, b: Draft) => a.kind === b.kind && a.size === b.size && a.metric === b.metric && a.compare === b.compare && (a.days ?? 7) === (b.days ?? 7) && a.boardId === b.boardId && (a.form ?? 'bars') === (b.form ?? 'bars') && sameView(a.view, b.view) && sameView(a.also, b.also);
 
 /** the question a widget hands to AVA */
 export function questionOf(s: State, w: Draft): string {
   if (w.kind === 'metric' || w.kind === 'rank') return METRICS[w.metric ?? 'delivered'].group === 'Ad account' ? 'How is the ad account doing this week?' : 'How is the team doing this week?';
   if (w.kind === 'board') return `Where does the ${sel.board(s, w.boardId)?.name ?? 'board'} board stand?`;
   if (w.kind === 'next') return 'What needs me today?';
+  if (w.kind === 'view') return w.view?.source === 'campaigns' ? 'How is the ad account doing this week?' : w.view?.source === 'tasks' && w.view.who === s.viewer.personId ? 'What needs me today?' : 'How is the team doing this week?';
   return 'How is the ad account doing this week?';
 }
 

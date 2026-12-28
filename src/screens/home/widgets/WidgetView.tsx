@@ -18,6 +18,7 @@ import { Avatar } from '@/ui/parts';
 import { DayChart, Parts, stageColor } from './Chart';
 import { dayName, daysBack, nameOf, type Draft } from './model';
 import { needsOf } from './generate';
+import { ViewW } from './ViewBody';
 
 export function WidgetView({ w, demo }: { w: Draft; demo?: boolean }) {
   const s = useAppState();
@@ -28,6 +29,7 @@ export function WidgetView({ w, demo }: { w: Draft; demo?: boolean }) {
   if (w.kind === 'rank') return <RankW w={w} />;
   if (w.kind === 'board') return <BoardW w={w} demo={demo} />;
   if (w.kind === 'next') return <NextW w={w} demo={demo} />;
+  if (w.kind === 'view') return <ViewW w={w} demo={demo} />;
   return <AdsW w={w} demo={demo} />;
 }
 

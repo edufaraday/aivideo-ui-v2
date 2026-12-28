@@ -592,6 +592,8 @@ export type AvaPart =
   /** a campaign: its creatives with what each one costs, and the one thing to decide. It shows the campaign as it
       stands now; once a later answer shows it again, this one keeps only what it said (`was`). */
   | { k: 'campaign'; id: string; was?: string }
+  /** what was asked to be seen, drawn as the widget it would be on Home (home/widgets/view.ts) */
+  | { k: 'view'; size: WidgetSize; view: ViewSpec; also?: ViewSpec }
   /** folders to choose from, when a request for ads does not say which videos (ads/Pick.tsx) */
   | { k: 'folders'; ids: string[] }
   /** things AVA knows, each one openable to where it came from. `key` is the level they were read at; a line
@@ -670,8 +672,30 @@ export interface Board {
 export interface TaskPlace { boardId: string; col: string; order: number; assigneeId?: string; due?: string }
 
 /** A widget on a person's Home: one small picture of something they chose to watch. */
-export type WidgetKind = 'metric' | 'board' | 'next' | 'ads' | 'rank';
+export type WidgetKind = 'metric' | 'board' | 'next' | 'ads' | 'rank' | 'view';
 export type WidgetSize = 's' | 'm' | 'l';
+/** What a sentence asks to see, kept as a question the widget asks the workspace again each time it is drawn
+    (home/widgets/view.ts): where to look, whose, which ones, since when. How it is drawn follows from what comes
+    back, never from the request. */
+export type ViewSource = 'tasks' | 'projects' | 'things' | 'renders' | 'comments' | 'campaigns' | 'activity' | 'links';
+export interface ViewSpec {
+  source: ViewSource;
+  /** things in Storage: which kind, and for plain files which type */
+  thing?: LibraryKind;
+  file?: 'video' | 'image' | 'audio';
+  /** whose: the person a task is assigned to, or who made the thing */
+  who?: string;
+  /** which ones: open (active), done, late, paused */
+  state?: 'open' | 'done' | 'late' | 'paused';
+  /** only what was made or touched in the last N days, and only in this project */
+  days?: number;
+  project?: string;
+  /** campaigns: the figures asked for, in the order they were said, and the month they are read over */
+  cols?: string[];
+  period?: 'last';
+  /** shortcuts: what they open (a project, folder or board id, or a page's name) */
+  to?: string[];
+}
 export interface Widget {
   id: string; // wdg_…
   kind: WidgetKind;
@@ -684,6 +708,9 @@ export interface Widget {
   boardId?: string;
   /** metric: columns (the default for a count) or a line (a trend) */
   form?: 'bars' | 'line';
+  /** view: what is asked of the workspace, and a second thing shown under it */
+  view?: ViewSpec;
+  also?: ViewSpec;
   /** the sentence it was made from, kept so it can be said again differently */
   prompt?: string;
 }
