@@ -258,7 +258,8 @@ const KNOWN: Record<string, Pick<RunSkill, 'mark' | 'needs' | 'opening' | 'on' |
           ? `**Brand check** on ${p?.title ?? 'this project'}: two things break the brand rules. Logo, type, caption contrast, safe zones and the end card pass.`
           : `**Brand check** on ${p?.title ?? 'this project'}: nothing breaks the brand rules. Colours, logo, type, caption contrast, safe zones and the end card pass.`,
         parts: found(s, id, rows),
-        suggestions: mine ? ['Fix both in the next version', 'What are the brand rules?'] : ['What are the brand rules?', 'Send the cut for review'],
+        // sending for review is offered only where there is a version to send
+        suggestions: mine ? ['Fix both in the next version', 'What are the brand rules?'] : ['What are the brand rules?', ...(sel.latest(s, id) ? ['Send the cut for review'] : [])],
       };
     },
   },
@@ -274,7 +275,7 @@ const KNOWN: Record<string, Pick<RunSkill, 'mark' | 'needs' | 'opening' | 'on' |
           ? `**Render error check** on ${p?.title ?? 'this project'}: three things would spoil the render. The third has no moment: the caption font is not on the render machines. The timeline has no gaps, every clip ends inside its footage and the frame rate matches.`
           : `**Render error check** on ${p?.title ?? 'this project'}: it is ready to render. No media is offline, the fonts are there, nothing clips, and the timeline has no gaps.`,
         parts: found(s, id, rows),
-        suggestions: hub ? [] : ['Send the cut for review'],
+        suggestions: !hub && sel.latest(s, id) ? ['Send the cut for review'] : [],
       };
     },
   },
