@@ -51,6 +51,17 @@
 .rp-i[aria-selected="true"] .rp-i-k { color: var(--mute); }
 .rp-i-on { color: var(--pink); }
 .rp-none { padding: 34px 16px; text-align: center; color: var(--mute); font-size: 13.5px; }
+/* Storage, walked: where you are with the way back, and folders that are gone into */
+.rp-path { display: flex; align-items: center; gap: 2px; min-width: 0; height: 32px; padding: 0 6px 0 2px; color: var(--mute); font: 500 12.5px/1 var(--font-ui); }
+.rp-path button { height: 26px; padding: 0 5px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; }
+.rp-path button:hover { color: var(--ink); background: rgb(255 255 255 / .07); }
+.rp-path .rp-up { display: grid; place-items: center; width: 26px; padding: 0; }
+.rp-path span { display: inline-flex; align-items: center; flex: none; }
+.rp-path i { font-style: normal; color: var(--faint); margin: 0 1px; }
+.rp-path b { min-width: 0; padding-left: 5px; font-weight: 550; color: var(--ink); }
+.rp-th.is-dir { color: var(--ink-2); background: rgb(255 255 255 / .07); }
+.rp-i--dir .rp-i-k { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+
 
 .rp-th {
   position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; overflow: hidden;

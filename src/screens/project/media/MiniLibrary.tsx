@@ -1,10 +1,11 @@
-/* The references sheet: the Library in miniature, inside the console. Two places to look, this project's media and
-   the Library, drawn with the Library's own objects at the panel's size (its kinds, its folders, its things). One
-   field searches the place you are in; a folder is gone into, with the way back above. Nothing here leaves the
-   console: a pick lands in the slot that asked for it. */
+/* The references sheet: Storage in miniature, inside the console. Two places to look, this project's media and
+   Storage, drawn with Storage's own folders at the panel's size and walked the same way: Library first, then the
+   folders, each gone into with the way back above (library/browse.ts). One field searches the place you are in.
+   Nothing here leaves the console: a pick lands in the slot that asked for it. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { fmtTime, KIND_LABEL, sel, useAppState } from '@/data/store';
-import type { Library, LibraryItem, LibraryKind, Project } from '@/data/types';
+import type { LibraryItem, Project } from '@/data/types';
+import { storageAt, type Where } from '@/screens/library/browse';
 import { Icon } from '@/ui/Icon';
 import { Segmented } from '@/ui/parts';
 import { stillOf, type DrawerAsset } from './assets';
@@ -14,12 +15,8 @@ import type { PromptRef } from './shared';
 import '@/ui/folder.css';
 import './minilib.css';
 
-type Place = 'project' | 'library';
+type Place = 'project' | 'storage';
 type Thing = { id: string; name: string; type: RefType; thumb?: string; /** said in its tooltip */ meta?: string; /** a clip's or a sound's length */ dur?: string };
-/** where you are in the Library: its front, one kind, or inside a folder */
-type At = { kind?: LibraryKind; lib?: string };
-/* the kinds on the Library's own front, in its order */
-const SHELVES: LibraryKind[] = ['character', 'style', 'voice', 'product'];
 const SHOW = 48;
 
 /* a voice or a sound is followed as sound, footage kept as a file as a clip, and everything else (a character, a
@@ -52,10 +49,10 @@ export function MiniLibrary({ project: p, assets, folders, folderOf, types, pick
   const items = useMemo(() => sel.library(s, undefined, p.workspaceId).filter((i) => takes(thingOfItem(i))), [s, p.workspaceId, types.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const libs = sel.libraries(s, p.workspaceId);
 
-  const [place, setPlace] = useState<Place>(mine.length ? 'project' : 'library');
+  const [place, setPlace] = useState<Place>(mine.length ? 'project' : 'storage');
   const [q, setQ] = useState('');
   const [folder, setFolder] = useState<string | null>(null);
-  const [at, setAt] = useState<At>({});
+  const [at, setAt] = useState<Where>({ at: 'top' });
   const field = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => { field.current?.focus({ preventScroll: true }); }, []);
@@ -69,33 +66,23 @@ export function MiniLibrary({ project: p, assets, folders, folderOf, types, pick
   const projFolders = term ? folders.filter((f) => hit(nameOf(f)) && mine.some((a) => inFolder(a, f))) : childrenOf(folders, folder).filter((f) => mine.some((a) => inFolder(a, f)));
   const projThings = (term ? mine.filter((a) => hit(a.label ?? a.name, a.prompt ?? '')) : mine.filter((a) => (folderOf(a) ?? null) === folder)).map(thingOfAsset);
 
-  /* ---------- the Library ---------- */
-  const inside = (id: string): Set<string> => {
-    const ids = new Set([id]);
-    for (let grew = true; grew;) { grew = false; libs.forEach((l) => { if (l.parentId && ids.has(l.parentId) && !ids.has(l.id)) { ids.add(l.id); grew = true; } }); }
-    return ids;
-  };
-  const deep = (id: string) => { const ids = inside(id); return items.filter((i) => i.libraryId && ids.has(i.libraryId)); };
-  const lib = at.lib ? libs.find((l) => l.id === at.lib) : undefined;
-  const libFolders = (term ? libs.filter((l) => hit(l.name)) : libs.filter((l) => (lib ? l.parentId === lib.id : !at.kind && !l.parentId))).filter((l) => deep(l.id).length);
-  const libThings = (term
-    ? items.filter((i) => hit(i.name, `${KIND_LABEL[i.kind].one} ${i.tags.join(' ')}`))
-    : lib ? items.filter((i) => i.libraryId === lib.id)
-      : at.kind ? items.filter((i) => i.kind === at.kind)
-        : items.filter((i) => i.usedIn.includes(p.id) && i.kind !== 'brand')).map(thingOfItem);
-  const front = place === 'library' && !term && !lib && !at.kind;
-  const brand = front ? items.filter((i) => i.kind === 'brand').map(thingOfItem) : [];
-  const shelves = SHELVES.map((k) => ({ k, items: items.filter((i) => i.kind === k) })).filter((x) => x.items.length);
+  /* ---------- Storage: its own hierarchy, narrowed to what this slot takes ---------- */
+  const here = useMemo(() => storageAt(s, at, (i) => takes(thingOfItem(i))), [s, at, types.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const front = place === 'storage' && !term && !here.up;
+  const deep = (id: string) => { const ids = new Set([id]); for (let grew = true; grew;) { grew = false; libs.forEach((l) => { if (l.parentId && ids.has(l.parentId) && !ids.has(l.id)) { ids.add(l.id); grew = true; } }); } return items.filter((i) => i.libraryId && ids.has(i.libraryId)); };
+  const stoFolders: { key: string; name: string; n: number; peek: string[]; to: Where }[] = term
+    ? libs.filter((l) => hit(l.name)).map((l) => { const inIt = deep(l.id); return { key: l.id, name: l.name, n: inIt.length, peek: inIt.map((i) => i.images[0]).filter(Boolean).slice(0, 3), to: { at: 'folder' as const, id: l.id } }; }).filter((f) => f.n)
+    : here.dirs;
+  const stoThings = (term ? items.filter((i) => hit(i.name, `${KIND_LABEL[i.kind].one} ${i.tags.join(' ')}`)) : front ? items.filter((i) => i.usedIn.includes(p.id) && i.kind !== 'brand') : here.items).map(thingOfItem);
 
   /* ---------- the way back ---------- */
   const trail: { name: string; go: () => void }[] = place === 'project'
     ? (folder ? [{ name: 'This project', go: () => setFolder(null) }, ...above(folder).map((f) => ({ name: nameOf(f), go: () => setFolder(f) })), { name: nameOf(folder), go: () => {} }] : [])
-    : lib ? [{ name: 'Library', go: () => setAt({}) }, ...libTrail(libs, lib).map((l) => ({ name: l.name, go: () => setAt({ lib: l.id }) })), { name: lib.name, go: () => {} }]
-      : at.kind ? [{ name: 'Library', go: () => setAt({}) }, { name: KIND_LABEL[at.kind].many, go: () => {} }] : [];
+    : here.up ? [...here.path.map((c) => ({ name: c.name, go: () => setAt(c.to) })), { name: here.name, go: () => {} }] : [];
   const back = trail.length > 1 ? trail[trail.length - 2].go : null;
 
-  const things = place === 'project' ? projThings : libThings;
-  const nothing = !things.length && !brand.length && !(place === 'project' ? projFolders.length : libFolders.length) && !(front && shelves.length);
+  const things = place === 'project' ? projThings : stoThings;
+  const nothing = !things.length && !(place === 'project' ? projFolders.length : stoFolders.length);
 
   const tile = (t: Thing) => {
     const on = picked.includes(t.id);
@@ -133,8 +120,8 @@ export function MiniLibrary({ project: p, assets, folders, folderOf, types, pick
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape' && q) { e.preventDefault(); e.stopPropagation(); setQ(''); } }}
-            placeholder={place === 'project' ? 'Search this project' : 'Search the Library'}
-            aria-label={place === 'project' ? 'Search this project' : 'Search the Library'}
+            placeholder={place === 'project' ? 'Search this project' : 'Search Storage'}
+            aria-label={place === 'project' ? 'Search this project' : 'Search Storage'}
             spellCheck={false}
             autoComplete="off"
           />
@@ -154,7 +141,7 @@ export function MiniLibrary({ project: p, assets, folders, folderOf, types, pick
               : <b key={i} className="ellipsis">{c.name}</b>))}
           </nav>
         ) : (
-          <Segmented size="sm" label="Where to look" value={place} onChange={(v) => { setPlace(v); setQ(''); }} options={[{ value: 'project', label: 'This project' }, { value: 'library', label: 'Library' }]} />
+          <Segmented size="sm" label="Where to look" value={place} onChange={(v) => { setPlace(v); setQ(''); }} options={[{ value: 'project', label: 'This project' }, { value: 'storage', label: 'Storage' }]} />
         )}
       </div>
 
@@ -170,58 +157,30 @@ export function MiniLibrary({ project: p, assets, folders, folderOf, types, pick
       ) : null}
 
       <div className="ml-b" ref={body}>
-        {front && shelves.length ? (
-          <ul className="ml-kinds" aria-label="Kinds">
-            {shelves.map(({ k, items: xs }) => (
-              <li key={k}>
-                <button type="button" className={`ml-kind k-${k}`} onClick={() => setAt({ kind: k })} aria-label={`${KIND_LABEL[k].many}, ${xs.length}`}>
-                  <span className="ml-kind-pv" aria-hidden="true">
-                    {k === 'voice' ? <Wave seed={xs[0].id} /> : xs.filter((i) => i.images[0]).slice(0, 3).map((i, n) => <img key={i.id} src={i.images[0]} alt="" loading="lazy" draggable={false} style={{ '--i': n } as CSSProperties} />)}
-                  </span>
-                  <span className="ml-kind-t"><b className="ellipsis">{KIND_LABEL[k].many}</b></span>
-                  <span className="ml-kind-n mono" aria-hidden="true">{xs.length}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-
-        {(place === 'project' ? projFolders.length : libFolders.length) ? (
-          <Group title={term || front ? 'Folders' : undefined}>
+        {(place === 'project' ? projFolders.length : stoFolders.length) ? (
+          <Group title={term ? 'Folders' : undefined}>
             <ul className="ml-folders">
               {place === 'project'
                 ? projFolders.map((f) => {
                   const inIt = mine.filter((a) => inFolder(a, f));
                   return <li key={f}><Folder name={nameOf(f)} n={inIt.length} peek={inIt.map(stillOf).filter((x): x is string => !!x).slice(0, 3)} onOpen={() => { setFolder(f); setQ(''); }} /></li>;
                 })
-                : libFolders.map((l) => {
-                  const inIt = deep(l.id);
-                  return <li key={l.id}><Folder name={l.name} n={inIt.length} peek={inIt.map((i) => i.images[0]).filter(Boolean).slice(0, 3)} onOpen={() => { setAt({ lib: l.id }); setQ(''); }} /></li>;
-                })}
+                : stoFolders.map((f) => <li key={f.key}><Folder name={f.name} n={f.n} peek={f.peek} onOpen={() => { setAt(f.to); setQ(''); }} /></li>)}
             </ul>
           </Group>
         ) : null}
 
-        {brand.length ? <Group title="Brand"><ul className="ml-g">{brand.slice(0, 8).map(tile)}</ul></Group> : null}
-
         {things.length ? (
-          <Group title={front ? 'Used in this project' : term && (place === 'project' ? projFolders.length : libFolders.length) ? 'Media' : undefined} n={term ? things.length : undefined}>
+          <Group title={front ? 'Used in this project' : term && (place === 'project' ? projFolders.length : stoFolders.length) ? 'Media' : undefined} n={term ? things.length : undefined}>
             <ul className="ml-g">{things.slice(0, SHOW).map(tile)}</ul>
             {things.length > SHOW ? <p className="ml-more">{SHOW} of {things.length.toLocaleString()}</p> : null}
           </Group>
         ) : null}
 
-        {nothing ? <p className="ml-none">{term ? `No match for “${q.trim()}”` : place === 'project' ? 'Nothing here yet' : 'Nothing in the Library yet'}</p> : null}
+        {nothing ? <p className="ml-none">{term ? `No match for “${q.trim()}”` : place === 'project' || here.up ? 'Nothing here yet' : 'Nothing in Storage yet'}</p> : null}
       </div>
     </div>
   );
-}
-
-/** the folders above a Library folder, from the top down */
-function libTrail(libs: Library[], l: Library): Library[] {
-  const out: Library[] = [];
-  for (let x = l.parentId ? libs.find((y) => y.id === l.parentId) : undefined; x; x = x.parentId ? libs.find((y) => y.id === x!.parentId) : undefined) out.unshift(x);
-  return out;
 }
 
 function Group({ title, n, children }: { title?: string; n?: number; children: ReactNode }) {
@@ -233,7 +192,7 @@ function Group({ title, n, children }: { title?: string; n?: number; children: R
   );
 }
 
-/** the folder object of the Library and of Projects (src/ui/folder.css), at the sheet's size */
+/** the folder object of Storage and of Projects (src/ui/folder.css), at the sheet's size */
 function Folder({ name, n, peek, onOpen }: { name: string; n: number; peek: string[]; onOpen: () => void }) {
   return (
     <button type="button" className="md-fold" onClick={onOpen} aria-label={`${name}, ${n} inside. Open`} title={name}>

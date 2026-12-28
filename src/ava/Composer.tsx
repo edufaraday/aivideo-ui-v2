@@ -397,7 +397,7 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
           </div>
         ) : null
       ) : pick ? (
-        <div className="av-pick" role="listbox" id={listId} aria-label="Skills and the Library">
+        <div className="av-pick" role="listbox" id={listId} aria-label="Skills and Library">
           <div className="av-pick-h">Skills</div>
           {!found.skills.length ? <div className="av-opt-none">{pick.q ? <>No skill matches “{pick.q}”.</> : 'No skills yet.'}</div> : null}
           {options.map((o, i) => {
@@ -406,7 +406,7 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
             const tail = o.t === 'model' || (o.t === 'lib' && !options.some((x) => x.t === 'model'));
             return (
               <div key={o.t === 'item' ? o.it.id : o.t} style={{ display: 'contents' }}>
-                {lead ? <div className="av-pick-h">From the Library</div> : null}
+                {lead ? <div className="av-pick-h">Library</div> : null}
                 {tail ? <div className="av-pick-sep" role="presentation" /> : null}
                 <div
                   id={`${listId}-${i}`}
@@ -421,7 +421,7 @@ export function Composer({ thread, projectId, people, busy, autoFocus, onSend, o
                   {o.t === 'lib' ? (
                     <>
                       <span className="av-opt-ic" aria-hidden="true"><Icon name="library" size={14} /></span>
-                      <span className="ellipsis">Open the Library</span>
+                      <span className="ellipsis">Open Library</span>
                       <small><Icon name="external" size={12} /></small>
                     </>
                   ) : o.t === 'model' ? (

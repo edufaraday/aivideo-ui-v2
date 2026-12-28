@@ -1,6 +1,6 @@
 /* Things a sentence can point at.
 
-   A project, a board, something in the Library, a conversation, a folder: each exists already, has a name people
+   A project, a board, something in Storage, a conversation, a folder: each exists already, has a name people
    use and knows something. "/" in a field reaches all of them the same way (ui/RefPicker), and what is picked
    rides along as context: the new project knows it from its first moment (ProjectContext.refs). This file turns
    a pointer into what a person recognises (a name, a picture, where it lives, what it carries) and finds
@@ -37,7 +37,7 @@ export const refKey = (r: Ref) => `${r.kind}:${r.id}`;
 export const REF_KINDS: { kind: RefKind; many: string; icon: string }[] = [
   { kind: 'project', many: 'Projects', icon: 'projects' },
   { kind: 'board', many: 'Boards', icon: 'board' },
-  { kind: 'thing', many: 'Library', icon: 'library' },
+  { kind: 'thing', many: 'Storage', icon: 'library' },
   { kind: 'talk', many: 'Chats', icon: 'chat' },
   { kind: 'folder', many: 'Folders', icon: 'folder' },
   { kind: 'source', many: 'Sources', icon: 'link' },
@@ -99,12 +99,15 @@ export function refInfo(s: State, ref: Ref): RefInfo | null {
     const it = sel.libraryItem(s, ref.id);
     if (!it) return null;
     const lib = sel.libraryById(s, it.libraryId);
+    // where it sits in Storage, from the top down
+    const path: string[] = [];
+    for (let l = lib, n = 0; l && n < 8; l = sel.libraryById(s, l.parentId), n++) path.unshift(l.name);
     const dur = it.file?.duration;
     return {
       ref, key, name: it.name, kind: thingWord(it), icon: thingIcon(it), image: it.images[0],
       video: it.video || undefined, audio: it.audio ?? it.voice?.takes[0]?.src,
       note: it.usedIn.length ? `Used in ${count(it.usedIn.length, 'project')}` : undefined,
-      where: lib?.name ?? 'Library',
+      where: path.length ? path.join(' / ') : 'Storage',
       facts: [
         ...(dur ? [`${Math.floor(dur / 60)}:${String(Math.round(dur % 60)).padStart(2, '0')}`] : []),
         ...(it.usedIn.length ? [`Used in ${count(it.usedIn.length, 'project')}`] : []),

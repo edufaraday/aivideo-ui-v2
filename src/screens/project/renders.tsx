@@ -259,7 +259,7 @@ export function RenderViewer() {
             {studio ? (
               <Menu
                 align="end" width={280}
-                trigger={(t) => <button type="button" className="btn ghost sm" {...t}><Icon name="library" />{kept.length ? `In the Library` : 'Add to Library'}</button>}
+                trigger={(t) => <button type="button" className="btn ghost sm" {...t}><Icon name="library" />{kept.length ? 'In Storage' : 'Add to Storage'}</button>}
                 items={[
                   ...folders.map((l) => {
                     const has = kept.some((x) => x.libraryId === l.id);

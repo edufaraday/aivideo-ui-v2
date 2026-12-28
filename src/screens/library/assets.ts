@@ -252,7 +252,7 @@ function real(s: State, projects: Project[]): Asset[] {
   sel.library(s).forEach((i) => {
     const kind = KIND_LABEL[i.kind].one;
     const href = routes.libraryItem(i.id, i.libraryId);
-    const base = { projectId: undefined, project: sel.libraryById(s, i.libraryId)?.name ?? 'Library', by: i.by ?? 'eduardo', at: i.createdAt, usedIn: i.usedIn.length, made: 'Saved' as const, href, text: i.description };
+    const base = { projectId: undefined, project: sel.libraryById(s, i.libraryId)?.name ?? 'Storage', by: i.by ?? 'eduardo', at: i.createdAt, usedIn: i.usedIn.length, made: 'Saved' as const, href, text: i.description };
     if (i.audio) out.push(finish({ ...base, id: `as_${i.id}`, type: 'audio', name: `${i.name}, ${kind.toLowerCase()}`, ext: 'mp3', src: i.audio, ar: 1.6, duration: i.voice?.takes[0]?.duration ?? 4, size: 6.4e5 }, s, `${kind} ${i.tags.join(' ')}`));
     else if (i.skill) out.push(finish({ ...base, id: `as_${i.id}`, type: 'code', name: i.name, ext: 'md', ar: 1.35, text: i.skill.body, size: i.skill.body.length * 2 }, s, `${kind} skill ${i.tags.join(' ')}`));
     else if (i.images[0]) out.push(finish({ ...base, id: `as_${i.id}`, type: i.video ? 'video' : 'image', name: `${i.name}, ${kind.toLowerCase()}`, ext: i.video ? 'mp4' : 'jpg', thumb: i.images[0], src: i.video ?? i.images[0], ar: i.video ? 9 / 16 : 1, duration: i.video ? 15 : undefined, size: i.video ? 2.4e7 : 1.1e6 }, s, `${kind} ${i.tags.join(' ')}`));

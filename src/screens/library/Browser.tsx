@@ -250,7 +250,7 @@ export function LibraryBrowser() {
               </>
             ) : (
               <>
-                <b>The Library is empty</b>
+                <b>Storage is empty</b>
               </>
             )}
           </div>

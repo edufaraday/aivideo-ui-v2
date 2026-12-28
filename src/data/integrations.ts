@@ -79,7 +79,7 @@ const FEEDBACK: FeedMessage[] = [
   { id: 'fm4', who: 'laura', minutesAgo: 140, text: 'Love the pie. Can the last slice come in a beat later, so the narrator lands first?', projectId: 'prj_money_lesson', t: 68 },
 ];
 const SAID: Record<string, [string, string][]> = {
-  '#edits': [['marco', 'v3 of the money lesson is rendering, 74 seconds. Trimming four more.'], ['ana', 'New end card is in the Library, the one with the wider clear space.'], ['sofia', 'Hold the UGC cut until Maya signs off the hook.']],
+  '#edits': [['marco', 'v3 of the money lesson is rendering, 74 seconds. Trimming four more.'], ['ana', 'New end card is in Storage, the one with the wider clear space.'], ['sofia', 'Hold the UGC cut until Maya signs off the hook.']],
   '#approvals': [['mark', 'Claim “save up to $40 a month” is approved as written. Not “save 40%”.'], ['laura', 'Fixed costs lesson: approved once the pie is recoloured.'], ['sofia', 'Family Hub teaser goes out Thursday if legal is done by noon.']],
   '#general': [['eduardo', 'Brand book 2026 is in the organization context now.'], ['ana', 'Reminder: captions stay above the lower third on every vertical.']],
   '#dailies': [['marco', 'Kitchen interview, take two is the keeper.'], ['ana', 'Three options for the opening frame are on the Canvas.']],

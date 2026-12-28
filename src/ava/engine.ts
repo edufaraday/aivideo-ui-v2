@@ -640,7 +640,7 @@ async function openPlace(c: Ctx) {
   const p = c.here ?? findProject(getState(), L);
   // Storage is the place for every folder and file; Library is the folder in it for what is used again
   if (/\bstorage\b/.test(L)) return answer(c, 'Here’s Storage.', { link: { label: 'Open Storage', to: routes.library() } });
-  if (/library/.test(L)) return answer(c, 'Here’s the Library.', { link: { label: 'Open the Library', to: '/library/shelf' } });
+  if (/library/.test(L)) return answer(c, 'Here’s Library, the folder of Storage for what you use again.', { link: { label: 'Open Library', to: '/library/shelf' } });
   if (!p) return answer(c, 'Open a project first, or name it in your message.');
   if (/\b(doc|brief|page|script)\b/.test(L)) return answer(c, `Here’s the Doc for ${p.title}.`, { link: { label: 'Open the Doc', to: routes.doc(p.id) } });
   if (/playground/.test(L)) {

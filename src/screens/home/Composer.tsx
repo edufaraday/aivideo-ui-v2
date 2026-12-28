@@ -496,7 +496,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
     const made = withRefs(withLibrary(pageFrom(st, body, files), things), others.map((i) => ({ name: i.name, link: refLink(i) })));
     const title = made.title ?? titleFrom(body, intent.label);
     const extra: string[] = [];
-    if (things.length) extra.push(`From the Library: ${things.map((i) => `${i.name} (${KIND_LABEL[i.kind].one.toLowerCase()})`).join(', ')}.`);
+    if (things.length) extra.push(`From Storage: ${things.map((i) => `${i.name} (${KIND_LABEL[i.kind].one.toLowerCase()})`).join(', ')}.`);
     if (others.length) extra.push(`With ${others.map((i) => `${i.name} (${i.kind.toLowerCase()})`).join(', ')}.`);
     if (files.length) extra.push(`Files ${sel.me(st).short} has for this: ${files.map((f) => f.name).join(', ')}.`);
     const poster = things.find((i) => i.images[0])?.images[0] ?? '';
@@ -715,7 +715,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
               <span key={line.now} className="hm-ph-l">{line.now}</span>
             </span>
           ) : null}
-          <span id="hm-comp-hint" className="vh">Enter to send, Shift and Enter for a new line. Type a slash to bring in a project, a board or something from the Library, and @ to give the work to someone. Paste or drop files to attach them. With the field empty, the down arrow walks the skills that can be run.</span>
+          <span id="hm-comp-hint" className="vh">Enter to send, Shift and Enter for a new line. Type a slash to bring in a project, a board or something from Storage, and @ to give the work to someone. Paste or drop files to attach them. With the field empty, the down arrow walks the skills that can be run.</span>
         </div>
 
         <div className="hm-bar">
@@ -724,7 +724,7 @@ export function Composer({ intent, inputRef, onBusy, onStep }: {
           </button>
           {!client ? (
             <>
-              <button type="button" className="hm-tool hm-ref" disabled={locked} aria-haspopup="dialog" aria-expanded={!!picker} onPointerDown={(e) => e.preventDefault()} onClick={() => (picker ? closePicker({}) : openPicker())} aria-label="Reference a project, a board, the Library or a connected source" data-tip="A project, the Library, a Slack channel  /">
+              <button type="button" className="hm-tool hm-ref" disabled={locked} aria-haspopup="dialog" aria-expanded={!!picker} onPointerDown={(e) => e.preventDefault()} onClick={() => (picker ? closePicker({}) : openPicker())} aria-label="Reference a project, a board, Storage or a connected source" data-tip="A project, Storage, a Slack channel  /">
                 <KeyGlyph k="/" /><span>Reference</span>
               </button>
               <button type="button" className="hm-tool hm-who" disabled={locked} onPointerDown={(e) => e.preventDefault()} onClick={typeAt} aria-label="Assign to someone" data-tip="Assign to someone  @">

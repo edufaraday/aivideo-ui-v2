@@ -33,6 +33,7 @@ import { AddMenu, bringFiles, ItemPanel, keepFiles, MakeSheet, NewMenu, NewTile,
 import { deepItems, everyFolderIn, faceOf, foldersIn, holds, peekOf, rememberScope, SHELVES, spaceKey, thingsIn, useScope, type Peek, type Scope } from './space';
 import { InlineTitle } from './bits';
 import './library.css';
+import { SHELF_KINDS, shelfName } from './browse';
 import './browser.css';
 import '@/ui/folder.css';
 import './front.css';
@@ -40,10 +41,6 @@ import './front.css';
 /** the kinds a search answer is grouped by, in this order */
 const ORDER: LibraryKind[] = ['character', 'style', 'voice', 'product', 'brand', 'skill', 'file'];
 
-/** what the predefined Library folder holds, in its order */
-const SHELF_KINDS: LibraryKind[] = [...SHELVES, 'skill', 'brand'];
-/** a kind's name as Library says it: what is used again and is none of the five named kinds is Other */
-const shelfName = (k: LibraryKind) => (k === 'brand' ? 'Other' : KIND_LABEL[k].many);
 
 export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: boolean }) {
   const s = useAppState();
@@ -264,8 +261,7 @@ export function LibraryFront({ kind, shelf }: { kind?: LibraryKind; shelf?: bool
         <span className="lf-sheets" aria-hidden="true">{shelfPeek.map((p, i) => <PeekSheet key={p.id} p={p} style={{ '--i': i } as CSSProperties} />)}</span>
         <span className="lf-folder-front">
           <b className="ellipsis">Library</b>
-          <span className="lf-folder-m ellipsis">Characters, styles, voices and more</span>
-          <span className="lf-folder-by" title="Always in Storage"><Icon name="pin" size={13} /></span>
+          <span className="lf-folder-m ellipsis">{inShelf.length ? holds(inShelf, 2) : 'Empty'}</span>
         </span>
       </Link>
     );
@@ -427,7 +423,7 @@ export function FolderCard({ lib, items, team, onFiles, menu }: { lib: Library; 
         <b className="ellipsis">{lib.name}</b>
         <span className="lf-folder-m ellipsis">{over ? 'Drop to put it here' : ad ? ad.text : items.length ? holds(items, 2) : 'Empty'}</span>
         {ad ? <span className="lf-folder-by" title={ad.waiting ? 'Runs as ads on Meta. Something is waiting for you.' : 'Runs as ads on Meta'}><IntegrationMark id="meta" size={14} />{ad.waiting ? <i className="lf-ads-dot" /> : null}</span>
-          : follows ? <span className="lf-folder-by" title="New renders of a project arrive here by themselves"><Icon name="link" size={13} /></span>
+          : follows ? <span className="lf-folder-by" title="Synced with a project"><Icon name="link" size={13} /></span>
           : team ? null : <span className="lf-folder-by"><Icon name="lock" size={13} /></span>}
       </span>
     </Link>

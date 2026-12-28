@@ -405,7 +405,7 @@ export function MediaTab({ project: p, where, cols, apiRef, uploadRef }: {
   const one = selAssets.length === 1 ? selAssets[0] : null;
   const selUploads = selAssets.filter((a) => a.group === 'uploads').map((a) => a.id);
   const moreItems = [
-    ...(one?.href ? [{ label: `Open in ${one.group === 'versions' ? 'the Editor' : one.group === 'library' ? 'the Library' : one.group === 'directions' ? 'Present' : 'the Canvas'}`, icon: 'external', onSelect: () => navigate(one.href) }] : []),
+    ...(one?.href ? [{ label: `Open in ${one.group === 'versions' ? 'the Editor' : one.group === 'library' ? 'Storage' : one.group === 'directions' ? 'Present' : 'the Canvas'}`, icon: 'external', onSelect: () => navigate(one.href) }] : []),
     ...(one && one.kind !== 'audio' ? [{ label: 'Open the file', icon: 'eye', onSelect: () => window.open(one.src, '_blank', 'noopener') }] : []),
     // one picture or clip that worked can be kept: from then on it answers to its name after an @
     ...(one && one.kind !== 'audio' && one.group !== 'library' && stillOf(one) ? [{ label: 'Save to Library', icon: 'library', onSelect: () => keepInLibrary({ src: stillOf(one)!, name: one.name, projectId: p.id, prompt: one.prompt, video: one.kind === 'video' ? one.src : undefined, generationId: one.kept ? one.id : undefined }) }] : []),

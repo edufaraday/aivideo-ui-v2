@@ -411,10 +411,10 @@ function Canvas({ project }: { project: Project }) {
       const open = target.closest<HTMLElement>('[data-open]')?.dataset.open;
       if (open?.startsWith('lib:')) {
         const id = open.slice(4);
-        items.push({ label: 'Open in the Library', icon: 'library', onSelect: () => openRef(open) });
-        items.push('sep', { label: 'Copy item ID', icon: 'copy', hint: id, onSelect: () => void copyText(id, 'Library ID copied') });
+        items.push({ label: 'Open in Storage', icon: 'library', onSelect: () => openRef(open) });
+        items.push('sep', { label: 'Copy item ID', icon: 'copy', hint: id, onSelect: () => void copyText(id, 'ID copied') });
       } else {
-        items.push({ label: 'Open the Library', icon: 'library', onSelect: () => navigate(routes.library()) });
+        items.push({ label: 'Open Storage', icon: 'library', onSelect: () => navigate(routes.library()) });
       }
     } else if (key === null) {
       items.push({ label: 'Copy link to this canvas', icon: 'link', onSelect: () => void copyText(`${siteRoot()}${routes.canvas(project.id)}`, 'Link copied') });
@@ -929,12 +929,12 @@ function RefsFrame({ items, box, onOpen }: { items: LibraryItem[]; box: Box & { 
       data-ck-node="sys:refs"
       data-selected={selected ? 'true' : undefined}
       tabIndex={0}
-      aria-label={`References, ${items.length} from the Library`}
+      aria-label={`References, ${items.length} from Storage`}
       style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
     >
       <header className="cv-frame-h" data-ck-handle="">
         <h3 className="label">References</h3>
-        <span className="cv-n">{items.length} from the Library</span>
+        <span className="cv-n">{items.length} from Storage</span>
       </header>
       <ul className="cv-refs" style={{ gridTemplateColumns: `repeat(${box.cols}, ${REF_TILE}px)` }}>
         {items.map((i) => (

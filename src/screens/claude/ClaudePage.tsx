@@ -29,7 +29,7 @@ const CLI = `claude mcp add --transport http aivideo ${MCP_URL}`;
 
 /** The AIVideo MCP, grouped the way people think about the work. Names match the MCP exactly. */
 const TOOL_GROUPS: { name: string; desc: string; tools: string[] }[] = [
-  { name: 'Account and research', desc: 'Who you are, the clients you work with, credits and what the Library holds.', tools: ['get_context'] },
+  { name: 'Account and research', desc: 'Who you are, the clients you work with, credits and what Storage holds.', tools: ['get_context'] },
   { name: 'Projects', desc: 'Start a project, rename it and keep its brief up to date.', tools: ['create_project', 'rename_project', 'update_context'] },
   { name: 'Files and assets', desc: 'The footage, images, audio and documents a project uses.', tools: ['list_project_files', 'upload_file_to_project', 'move_project_file', 'copy_project_files', 'delete_project_files'] },
   { name: 'Library', desc: 'Save a logo, product, character, style, voice or skill for every project to use.', tools: ['create_library_reference'] },

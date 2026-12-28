@@ -418,6 +418,4 @@
 @container lf (max-width: 900px) { .lf-path > a.lf-path-top:not(:last-of-type) { display: none; } .lf-path > a:nth-of-type(2) { margin-left: -6px; } }
 @container lf (max-width: 640px) { .lf-head .lf-new { padding: 0 12px; font-size: 0; gap: 0; } .lf-head .lf-new .ic { margin: 0; } }
 /* Library, the folder Storage comes with: a folder like the others, a shade lighter, with a pin where theirs say whose they are */
-.lf-folder.is-shelf .lf-folder-back { background: var(--surface-3); }
-.lf-folder.is-shelf .lf-folder-by { color: var(--ink-2); }
 

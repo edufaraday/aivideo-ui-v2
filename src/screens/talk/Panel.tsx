@@ -149,7 +149,7 @@ export function TalkPanel({ talk, msgs, memory, onFold }: { talk: Talk; msgs: Av
           </ul>
           {pick ? (
             <RefPicker
-              anchor={addRef.current} width={Math.min(560, window.innerWidth - 24)} picked={keys} multi label="Add context: a project, a board, the Library, a source"
+              anchor={addRef.current} width={Math.min(560, window.innerWidth - 24)} picked={keys} multi label="Add context: a project, a board, Storage, a source"
               onPick={(info) => { if (keys.includes(info.key)) actions.talkDisconnect(talk.id, info.ref); else actions.talkConnect(talk.id, info.ref); }}
               onClose={() => setPick(false)}
             />

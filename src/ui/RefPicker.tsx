@@ -1,6 +1,7 @@
 /* "/" : reach anything that exists, from where you are writing.
 
-   One small window for every place that asks "which one?": projects, boards, the Library, conversations, folders.
+   One small window for every place that asks "which one?": projects, boards, Storage, conversations, folders.
+   Storage is walked as it is: Library first, then the folders, each gone into with the way back above.
    It is searched the moment it opens (the caret is already in its field), narrowed by kind with Tab, walked with
    the arrows, and what the arrows stand on shows itself on the right, as the thing it is: a clip or a render
    plays, a picture is the picture, a voice is a wave that can be heard. Nothing the list already says is repeated.
@@ -15,14 +16,17 @@ import { IntegrationMark } from './IntegrationMark';
 import { Avatar } from './parts';
 import { REF_KINDS, refInfo, searchRefs, type RefInfo } from '@/data/refs';
 import type { RefKind, State } from '@/data/types';
+import { storageAt, type Dir, type Where } from '@/screens/library/browse';
 import { Icon, type IconName } from './Icon';
 import './refpicker.css';
 import { ratioValue, skillOf } from '@/screens/home/skills';
 import { SkillPicture } from '@/screens/home/SkillPanel';
 
 export type RefPickerClose = { picked?: boolean; /** closed by Backspace in an empty field */ backspace?: boolean };
+/** a line of the list: something to take, or a folder of Storage to go into */
+type Row = { key: string; info?: RefInfo; dir?: Dir };
 
-export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Search projects, the Library, connected sources', place = 'auto', width, onPick, onClose }: {
+export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Search projects, Storage, connected sources', place = 'auto', width, onPick, onClose }: {
   /** it opens under this element's left edge, or over it when there is no room below */
   anchor: HTMLElement | null;
   kinds?: RefKind[];
@@ -47,8 +51,17 @@ export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Sea
   const scopes = useMemo(() => REF_KINDS.filter((k) => !kinds || kinds.includes(k.kind)), [kinds]);
   const found = useMemo(() => searchRefs(s, q, scope, { kinds }), [s, q, scope, kinds]);
   const items = found.items;
-  const at = Math.min(i, Math.max(0, items.length - 1));
-  const cur: RefInfo | undefined = items[at];
+  /* Storage with nothing typed is its own hierarchy: Library, the folders, and what a folder holds */
+  const [where, setWhere] = useState<Where>({ at: 'top' });
+  const browsing = scope === 'thing' && !q.trim();
+  const here = useMemo(() => (browsing ? storageAt(s, where) : null), [browsing, s, where]);
+  const rows: Row[] = useMemo(() => (here
+    ? [...here.dirs.map((dir): Row => ({ key: dir.key, dir })), ...here.items.slice(0, 120).map((x) => refInfo(s, { kind: 'thing', id: x.id })).filter((x): x is RefInfo => !!x).map((info): Row => ({ key: info.key, info }))]
+    : items.map((info): Row => ({ key: info.key, info }))), [here, items, s]);
+  const at = Math.min(i, Math.max(0, rows.length - 1));
+  const row: Row | undefined = rows[at];
+  const cur: RefInfo | undefined = row?.info;
+  const go = (to: Where) => { setWhere(to); setI(0); };
   const full = multi && max !== undefined && picked.length >= max;
   /* what the organization has not connected yet stands under the sources, one press from being one */
   const waiting = (!kinds || kinds.includes('source')) && (scope === 'source' || (scope === 'all' && /^(sl|di|me|ti|yo|wh|dr|no|gi|co|so)/i.test(q.trim())))
@@ -72,7 +85,7 @@ export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Sea
     window.addEventListener('resize', put);
     window.addEventListener('scroll', put, true);
     return () => { ro?.disconnect(); window.removeEventListener('resize', put); window.removeEventListener('scroll', put, true); };
-  }, [anchor, place, width, items.length === 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [anchor, place, width, rows.length === 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { input.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
@@ -80,7 +93,7 @@ export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Sea
     document.addEventListener('pointerdown', down, true);
     return () => document.removeEventListener('pointerdown', down, true);
   }, [anchor, onClose]);
-  useLayoutEffect(() => { box.current?.querySelector('.rp-i[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [at, scope, q]);
+  useLayoutEffect(() => { box.current?.querySelector('.rp-i[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [at, scope, q, where]);
 
   const take = (info: RefInfo, keep: boolean) => {
     if (multi && max !== undefined && picked.length >= max && !picked.includes(info.key)) return;
@@ -91,10 +104,18 @@ export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Sea
     if (e.nativeEvent.isComposing) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      if (items.length) setI((at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length);
+      if (rows.length) setI((at + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (cur) take(cur, e.shiftKey);
+      if (row?.dir) go(row.dir.to);
+      else if (cur) take(cur, e.shiftKey);
+    } else if (e.key === 'ArrowRight' && browsing && row?.dir) {
+      e.preventDefault();
+      go(row.dir.to);
+    } else if ((e.key === 'ArrowLeft' || e.key === 'Backspace') && browsing && here?.up) {
+      // a folder is left the way it was entered
+      e.preventDefault();
+      go(here.up);
     } else if (e.key === 'Tab') {
       e.preventDefault();
       const order: (RefKind | 'all')[] = ['all', ...scopes.map((k) => k.kind)];
@@ -131,7 +152,7 @@ export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Sea
           role="combobox"
           aria-expanded="true"
           aria-controls="rp-list"
-          aria-activedescendant={cur ? `rp-${cur.key}` : undefined}
+          aria-activedescendant={row ? `rp-${row.key}` : undefined}
           spellCheck={false}
           autoComplete="off"
         />
@@ -158,9 +179,30 @@ export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Sea
       ) : null}
       <div className="rp-body">
         <div className="rp-list" id="rp-list" role="listbox" aria-label="Results" aria-multiselectable={multi || undefined}>
-          {items.length ? items.map((it, n) => {
+          {here?.up ? (
+            <div className="rp-path">
+              <button type="button" className="rp-up" tabIndex={-1} aria-label="Back" onPointerDown={(e) => e.preventDefault()} onClick={() => go(here.up!)}><Icon name="chevronLeft" size={15} /></button>
+              {here.path.map((c) => <span key={c.name}><button type="button" tabIndex={-1} onPointerDown={(e) => e.preventDefault()} onClick={() => go(c.to)}>{c.name}</button><i aria-hidden="true">/</i></span>)}
+              <b className="ellipsis">{here.name}</b>
+            </div>
+          ) : null}
+          {rows.length ? rows.map((r, n) => {
+            if (r.dir) {
+              const d = r.dir;
+              return (
+                <button
+                  key={r.key} type="button" id={`rp-${r.key}`} role="option" tabIndex={-1} aria-selected={n === at} className="rp-i rp-i--dir"
+                  onPointerDown={(e) => e.preventDefault()} onPointerMove={() => { if (n !== at) setI(n); }} onClick={() => go(d.to)}
+                >
+                  <span className="rp-th is-dir" aria-hidden="true"><Icon name={d.icon as IconName} size={16} /></span>
+                  <span className="rp-i-t"><b className="ellipsis">{d.name}</b></span>
+                  <span className="rp-i-k">{d.n.toLocaleString()}<Icon name="chevronRight" size={13} /></span>
+                </button>
+              );
+            }
+            const it = r.info!;
             const on = picked.includes(it.key);
-            const head = scope === 'all' && !q.trim() && it.ref.kind !== items[n - 1]?.ref.kind ? REF_KINDS.find((k) => k.kind === it.ref.kind)?.many : null;
+            const head = scope === 'all' && !q.trim() && it.ref.kind !== rows[n - 1]?.info?.ref.kind ? REF_KINDS.find((k) => k.kind === it.ref.kind)?.many : null;
             return (
               <div key={it.key} role="presentation">
                 {head ? <div className="rp-h">{head}</div> : null}
@@ -184,7 +226,7 @@ export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Sea
               </div>
             );
           }) : (
-            <div className="rp-none">Nothing called “{q.trim()}”</div>
+            <div className="rp-none">{q.trim() ? <>Nothing called “{q.trim()}”</> : 'Nothing here yet'}</div>
           )}
           {waiting.length > 0 && (
             <div role="presentation">
@@ -199,7 +241,13 @@ export function RefPicker({ anchor, kinds, picked = [], multi, max, label = 'Sea
             </div>
           )}
         </div>
-        {cur ? <Preview s={s} info={cur} /> : <div className="rp-pre" aria-hidden="true" />}
+        {row?.dir ? (
+          <div className="rp-pre" key={row.key}>
+            <div className="rp-pre-m is-folder">
+              {row.dir.peek.length ? <div className="rp-fan" aria-hidden="true">{row.dir.peek.map((src, n, all) => <img key={src + n} src={src} alt="" style={{ ['--n' as string]: n - (all.length - 1) / 2 }} />)}</div> : <Icon name={row.dir.icon as IconName} size={34} />}
+            </div>
+          </div>
+        ) : cur ? <Preview s={s} info={cur} /> : <div className="rp-pre" aria-hidden="true" />}
       </div>
       {multi ? (
         <div className="rp-foot">

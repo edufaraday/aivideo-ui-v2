@@ -84,9 +84,8 @@ export interface Folder {
   by?: string;
   /** 'private': only the person who made it sees the folder and what is in it. 'team' (the default): everyone on the team. */
   access?: 'private' | 'team';
-  /** the section of the Projects page it sits under, and the sections inside it */
+  /** the section of the Projects page it sits under (State.spaceSections, key `<workspace>:projects`) */
   sectionId?: string;
-  sections?: SpaceSection[];
   /** people a private folder was shared with, and people asked by email */
   shared?: Record<string, ShareRole>;
   invited?: Invite[];
@@ -761,7 +760,6 @@ export interface State {
   /** each run of a skill: how many times, when last and by whom (Home puts the ones used last first) */
   skillRuns?: Record<string, { n: number; at: string; by: string }>;
   /** the sections at the top of the Projects page, by workspace */
-  projectSections?: Record<string, SpaceSection[]>;
   /** notifications each person has read: everything up to a time, and single ones after it */
   seen?: Record<string, { at?: string; ids: string[] }>;
 }

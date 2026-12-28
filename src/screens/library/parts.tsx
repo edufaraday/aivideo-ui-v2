@@ -182,7 +182,7 @@ export function ItemPanel({ itemId, onClose, onOpen }: { itemId: string; onClose
   const phone = useMedia(PHONE);
   const item = sel.libraryItem(s, itemId);
   const here = !!item && item.workspaceId === s.workspaceId;
-  const label = item ? `${item.name}, ${KIND_LABEL[item.kind].one.toLowerCase()}` : 'Library item';
+  const label = item ? `${item.name}, ${KIND_LABEL[item.kind].one.toLowerCase()}` : 'File';
   // Esc closes it, unless something of its own (a menu, a field) is taking the key
   useEffect(() => {
     const k = (e: KeyboardEvent) => {

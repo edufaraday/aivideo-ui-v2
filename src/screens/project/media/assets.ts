@@ -35,7 +35,7 @@ export type DrawerAsset = AssetRef & {
 export const GROUPS: { key: AssetGroup; label: string }[] = [
   { key: 'playground', label: 'Generated' },
   { key: 'uploads', label: 'Uploads' },
-  { key: 'library', label: 'From the Library' },
+  { key: 'library', label: 'From Storage' },
   { key: 'directions', label: 'Directions' },
   { key: 'versions', label: 'Versions' },
 ];

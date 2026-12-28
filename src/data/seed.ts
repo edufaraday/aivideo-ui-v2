@@ -121,7 +121,7 @@ export function seed(now = Date.now()): State {
     {
       id: 'prj_effects', workspaceId: 'greenlight', title: 'Hook tests: six effects', kind: 'ad', aspect: '9:16',
       poster: media.fx('photo_collage.jpg'),
-      brief: 'Internal. Six hooks on the same line, each with a different effect from the library, to pick two for paid tests.',
+      brief: 'Internal. Six hooks on the same line, each with a different effect from Storage, to pick two for paid tests.',
       createdAt: ago(5 * D), updatedAt: ago(2 * D), members: ['eduardo', 'marco', 'claude'],
       versionIds: ['ver_fx_1'], hasCanvas: true,
     },

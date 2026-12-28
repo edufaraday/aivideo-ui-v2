@@ -76,7 +76,7 @@ export function CanvasList({ project }: { project: Project }) {
             <ul className="cv-m-refs">
               {refs.map((i) => (
                 <li key={i.id} data-id={i.id}>
-                  <Link to={routes.libraryItem(i.id)} className="cv-m-ref" aria-label={`${i.name}, ${KIND_LABEL[i.kind].one}. Open in the Library`}>
+                  <Link to={routes.libraryItem(i.id)} className="cv-m-ref" aria-label={`${i.name}, ${KIND_LABEL[i.kind].one}. Open in Storage`}>
                     <span className="cv-m-ref-img">
                       {i.images[0] ? <img src={i.images[0]} alt="" loading="lazy" decoding="async" /> : <Icon name={KIND_LABEL[i.kind].icon} />}
                     </span>

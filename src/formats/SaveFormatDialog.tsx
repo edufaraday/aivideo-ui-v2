@@ -222,7 +222,7 @@ function SaveForm({ req, onClose }: { req: Req; onClose: () => void }) {
                 {tl && tls.length > 1 ? <li><Icon name="film" size={15} />{tl.name}{v ? ` v${v.n}` : ''}</li> : v ? <li><Icon name="film" size={15} />v{v.n}</li> : null}
               </ul>
               {made.length ? (
-                <ul className="fm-chips" aria-label="Library items it uses">
+                <ul className="fm-chips" aria-label="What it uses from Storage">
                   {made.slice(0, 7).map((i) => (
                     <li key={i.id} className="fm-chip" title={`${KIND_LABEL[i.kind].one}: ${i.name}`}>
                       <span className="fm-chip-th">{i.images[0] ? <img src={i.images[0]} alt="" loading="lazy" /> : <Icon name={KIND_LABEL[i.kind].icon} size={13} />}</span>
@@ -232,7 +232,7 @@ function SaveForm({ req, onClose }: { req: Req; onClose: () => void }) {
                   {made.length > 7 ? <li className="fm-chip fm-chip-more">+{made.length - 7}</li> : null}
                 </ul>
               ) : (
-                <p className="fm-field-h">It doesn’t use anything from the Library yet.</p>
+                <p className="fm-field-h">It doesn’t use anything from Storage yet.</p>
               )}
             </div>
           </div>

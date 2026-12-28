@@ -691,8 +691,42 @@ export const actions = {
     update((s) => {
       const p = s.projects.find((x) => x.id === projectId);
       if (!p) return;
+      const was = p.folderId ?? null;
       if (folderId && s.folders.some((f) => f.id === folderId)) p.folderId = folderId;
       else delete p.folderId;
+      // a section belongs to the place it is in: in another folder the project stands loose
+      if ((p.folderId ?? null) !== was) delete p.sectionId;
+    });
+  },
+  /* --- sections on the Projects page and inside a folder of projects: Storage's lists (spaceSections) under the
+     keys `<workspace>:projects` and `<workspace>:projects:<folder>`; add and rename are Storage's own actions --- */
+  setProjectSection(projectId: string, sectionId: string | undefined) {
+    update((s) => { const p = s.projects.find((x) => x.id === projectId); if (!p) return; if (sectionId) p.sectionId = sectionId; else delete p.sectionId; });
+  },
+  setFolderSection(folderId: string, sectionId: string | undefined) {
+    update((s) => { const f = s.folders.find((x) => x.id === folderId); if (!f) return; if (sectionId) f.sectionId = sectionId; else delete f.sectionId; });
+  },
+  /** a section goes; what sat under it stays, loose */
+  removeProjectsSection(key: string, id: string): { section: SpaceSection; index: number; projects: string[]; folders: string[] } | null {
+    let out: { section: SpaceSection; index: number; projects: string[]; folders: string[] } | null = null;
+    update((s) => {
+      const list = s.spaceSections?.[key]; if (!list) return;
+      const index = list.findIndex((q) => q.id === id); if (index < 0) return;
+      const projects = s.projects.filter((p) => p.sectionId === id).map((p) => p.id);
+      const folders = s.folders.filter((f) => f.sectionId === id).map((f) => f.id);
+      out = { section: { ...list[index] }, index, projects, folders };
+      list.splice(index, 1);
+      s.projects.forEach((p) => { if (p.sectionId === id) delete p.sectionId; });
+      s.folders.forEach((f) => { if (f.sectionId === id) delete f.sectionId; });
+    });
+    return out;
+  },
+  restoreProjectsSection(key: string, d: { section: SpaceSection; index: number; projects: string[]; folders: string[] }) {
+    update((s) => {
+      const list = ((s.spaceSections ??= {})[key] ??= []);
+      if (!list.some((q) => q.id === d.section.id)) list.splice(Math.min(d.index, list.length), 0, d.section);
+      s.projects.forEach((p) => { if (d.projects.includes(p.id)) p.sectionId = d.section.id; });
+      s.folders.forEach((f) => { if (d.folders.includes(f.id)) f.sectionId = d.section.id; });
     });
   },
   createProject(input: { title: string; kind: ProjectKind; aspect?: Aspect; brief: string; canvas?: boolean; poster?: string; blocks?: Omit<DocBlock, 'id'>[]; members?: string[]; /** what it was pointed at when it was asked for */ refs?: Ref[] }): string {
@@ -1458,7 +1492,7 @@ export const actions = {
       newId = `ver_${(tl ?? projectId).replace(/^(prj|tl)_/, '')}_${last.n + 1}_${Math.random().toString(36).slice(2, 5)}`;
       const v: Version = {
         ...last, id: newId, n: last.n + 1, createdAt: nowIso(), by: actor, via: actor === 'ava' ? undefined : via,
-        changes: working.length ? working.map((n) => ({ text: claudeSummary(n), noteId: n.id })) : [{ text: 'Re-rendered with the latest library.' }],
+        changes: working.length ? working.map((n) => ({ text: claudeSummary(n), noteId: n.id })) : [{ text: 'Re-rendered with what Library holds now.' }],
       };
       s.versions.push(v);
       p.versionIds.push(newId);
@@ -1695,7 +1729,7 @@ export const actions = {
       items.forEach((x) => {
         const id = uid('gen');
         ids.push(id);
-        s.generations.unshift({ id, projectId, kind: x.kind, prompt: x.name, model: 'Library', src: x.src, poster: x.poster, duration: x.duration, aspect: x.aspect ?? '9:16', status: 'ready', createdAt: nowIso(), by: s.viewer.personId, folder: 'From the Library', upload: true });
+        s.generations.unshift({ id, projectId, kind: x.kind, prompt: x.name, model: 'Storage', src: x.src, poster: x.poster, duration: x.duration, aspect: x.aspect ?? '9:16', status: 'ready', createdAt: nowIso(), by: s.viewer.personId, folder: 'From the Library', upload: true });
       });
     });
     return ids;
@@ -2021,7 +2055,7 @@ export const actions = {
         }
       }
       s.library.unshift({ id, workspaceId: s.workspaceId, images: [], tags: [], usedIn: [], createdAt: nowIso(), updatedAt: nowIso(), by: s.viewer.personId, ...placed, ...input });
-      s.activity.unshift({ id: uid('act'), workspaceId: s.workspaceId, actorId: s.viewer.personId, verb: 'added', text: `${input.name} to the Library`, createdAt: nowIso(), thumb: input.images?.[0] });
+      s.activity.unshift({ id: uid('act'), workspaceId: s.workspaceId, actorId: s.viewer.personId, verb: 'added', text: `${input.name} to ${input.kind === 'file' ? 'Storage' : 'Library'}`, createdAt: nowIso(), thumb: input.images?.[0] });
     });
     return id;
   },
