@@ -5,7 +5,14 @@
 
 /* ---------- the version at the foot, and the list ---------- */
 .rh { position: relative; flex: none; }
-.rh-btn { gap: 5px; font-variant-numeric: tabular-nums; }
+.rh-btn { gap: 6px; padding: 0 8px 0 11px; font-variant-numeric: tabular-nums; }
+.rh-n { color: var(--faint); font-weight: 500; transition: color var(--t-fast) var(--ease); }
+button.rh-btn:hover .rh-n, .rh-btn[aria-expanded="true"] .rh-n { color: var(--ink-2); }
+.rh-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+/* nothing rendered yet: it looks switched off, like the player controls of an empty timeline, and still opens */
+.rh-btn.is-none { color: color-mix(in srgb, var(--mute) 46%, transparent); }
+.rh-btn.is-none .ed-tl-c { color: inherit; }
+button.rh-btn.is-none:hover, .rh-btn.is-none[aria-expanded="true"] { color: var(--ink-2); }
 
 .rh-pop {
   position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 30; width: 380px; max-width: calc(100vw - 32px);
@@ -14,6 +21,10 @@
   -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
   animation: ed-pop var(--t-fast) var(--ease-out);
 }
+/* nothing to list: one line that says so, and one that says where the first one comes from */
+.rh-pop.is-none { width: max-content; max-width: min(280px, calc(100vw - 32px)); display: block; }
+.rh-none { margin: 0; padding: 13px 16px 14px; color: var(--mute); font: 400 12.5px/18px var(--font-ui); }
+.rh-none b { display: block; margin-bottom: 2px; color: var(--ink); font: 550 13px/18px var(--font-ui); }
 /* this timeline, or every render of the project */
 .rh-scope { display: flex; gap: 2px; padding: 8px 8px 2px; min-width: 0; }
 .rh-scope button { display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--mute); font: 550 12.5px/1 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
