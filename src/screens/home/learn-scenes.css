@@ -14,10 +14,8 @@
 .lrn.is-lead .ls { margin-left: calc(var(--lx, 0) * 1em); margin-top: calc(var(--ly, 0) * 1em); }
 .ls-ask { --lx: -2.7; --rx: 2.4; }
 .ls-brief { --lx: -2.3; --rx: 1.8; }
-/* where the middle of a scene's height is, for the open lesson */
-.ls-canvas { --sy: 10.8; --ly: 1.8; }
-.ls-library { --sy: 11.2; }
-.ls-editor { --sy: 8.7; --ly: 3; }
+.ls-canvas { --ly: 1.8; }
+.ls-editor { --ly: 3; }
 .ls svg, .ls img, .ls video { max-width: none; }
 .ls-p { position: absolute; left: calc(var(--x) * 1em); top: calc(var(--y) * 1em); width: calc(var(--w) * 1em); height: calc(var(--h) * 1em); rotate: var(--r, 0deg); }
 .ls .ic { width: 1.45em; height: 1.45em; stroke-width: 1.8; }
@@ -66,7 +64,8 @@
 .ls-todo { display: grid; grid-template-columns: 1.4em minmax(0, 1fr); column-gap: .75em; row-gap: .5em; align-items: start; white-space: nowrap; }
 .ls-box { display: grid; place-items: center; width: 1.4em; height: 1.4em; margin-top: .1em; border-radius: .4em; box-shadow: inset 0 0 0 .13em rgb(255 255 255 / .36); }
 .ls-todo.is-done .ls-box { background: var(--ink-2); box-shadow: none; color: #0a0a0b; }
-.ls-todo.is-done .ls-box .ic { width: 1em; height: 1em; stroke-width: 2.6; }
+.ls-todo .ls-box .ic { width: 1em; height: 1em; stroke-width: 2.6; color: #0a0a0b; }
+.ls-todo:not(.is-done) .ls-box .ic { opacity: 0; }
 .ls-todo.is-done .ls-t { color: var(--faint); text-decoration: line-through; }
 .ls-chips { grid-column: 2; display: flex; gap: .45em; }
 .ls-chip { display: inline-flex; align-items: center; gap: .42em; height: 2.05em; padding: 0 .8em 0 .2em; border-radius: 1.1em; background: rgb(255 255 255 / .08); font-size: 1.08em; color: var(--ink-2); white-space: nowrap; }
@@ -121,55 +120,82 @@
 .ls-done { display: grid; place-items: center; width: 1.5em; height: 1.5em; margin-left: auto; border-radius: 50%; background: rgb(255 255 255 / .1); color: var(--ink-2); }
 .ls-done .ic { width: 1em; height: 1em; stroke-width: 2.4; }
 
-/* ---------- 6. board ---------- */
+/* ---------- 6. board: at rest it is one moment of a drag: the card in the air, the column closed behind it, the
+   place waiting in the next one ---------- */
 .ls-col { border-radius: 1.4em; background: rgb(255 255 255 / .04); }
 .ls-col-h { position: absolute; left: 1.1em; top: .95em; display: flex; gap: .5em; font: 500 1.1em/1.2 var(--font-ui); color: var(--ink-2); white-space: nowrap; }
-.ls-col-h i { font-style: normal; color: var(--faint); }
-.ls-card { z-index: 1; display: grid; gap: .6em; padding: .5em .5em .75em; border-radius: 1.05em; background: #26262b; box-shadow: inset 0 0 0 .08em rgb(255 255 255 / .08); }
-.ls-card.is-up { z-index: 4; background: #2c2c32; box-shadow: inset 0 0 0 .08em rgb(255 255 255 / .18), 0 1.8em 3.6em rgb(0 0 0 / .66); }
-.ls-th { position: relative; left: auto; top: auto; display: block; width: 100%; height: 5.2em; border-radius: .7em; box-shadow: none; }
-.ls-th > img, .ls-th > video { object-position: 50% 22%; }
-.ls-ct { padding: 0 .3em; font-weight: 500; line-height: 1.24; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.ls-cf { display: flex; align-items: center; justify-content: space-between; gap: .5em; padding: 0 .3em; }
+.ls-card {
+  --flat: inset 0 0 0 .08em rgb(255 255 255 / .08), 0 0 0 rgb(0 0 0 / 0); --up: inset 0 0 0 .08em rgb(255 255 255 / .18), 0 1.8em 3.6em rgb(0 0 0 / .66);
+  z-index: 1; display: grid; align-content: space-between; height: 5.4em; padding: .75em .85em .8em; border-radius: 1.05em; background: #26262b; box-shadow: var(--flat);
+}
+.ls-ct { font-weight: 500; line-height: 1.24; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-cf { display: flex; align-items: center; justify-content: space-between; gap: .5em; }
 .ls-cf .ls-av { width: 2.2em; height: 2.2em; }
+.ls-rest { display: grid; gap: .7em; translate: 0 -6.1em; }
+.ls-drag { z-index: 4; translate: 7.4em .5em; rotate: 4deg; scale: 1.03; background: #2c2c32; box-shadow: var(--up); }
 .ls-slot { border-radius: 1.05em; border: .13em dashed rgb(255 255 255 / .22); background: rgb(255 255 255 / .025); }
 
-/* ---------- 7. library ---------- */
+/* ---------- 7. storage: a folder with three files standing in it ---------- */
 .ls-fold-b { border-radius: .5em 1.5em 1.5em 1.5em; background: #2a2a30; box-shadow: 0 1.4em 3.4em rgb(0 0 0 / .5); }
 .ls-fold-b::before { content: ""; position: absolute; left: 0; top: -1.45em; width: 7.4em; height: 2.4em; border-radius: 1em 1em 0 0; background: inherit; }
 .ls-fold-f { z-index: 2; display: grid; align-content: start; gap: .25em; padding: 1.15em 1.4em 1.15em 3.1em; border-radius: 1.5em; background: linear-gradient(180deg, #3c3c44, #313138); box-shadow: inset 0 .09em 0 rgb(255 255 255 / .14), 0 -.7em 1.8em rgb(0 0 0 / .34); }
 .ls-fold-n { display: flex; align-items: baseline; gap: .5em; font: 600 1.32em/1.25 var(--font-ui); letter-spacing: -.005em; white-space: nowrap; }
 .ls-fold-n i { font-style: normal; font-weight: 400; color: var(--mute); }
-.ls-secs { display: flex; align-items: center; gap: .5em; margin-top: .7em; }
-.ls-secs .ls-mark { width: 2.2em; height: 2.2em; margin-right: .1em; background: color-mix(in oklab, var(--ava) 18%, #36363d); }
-.ls-secs .ls-mark svg { width: 1.3em; height: 1.3em; }
-.ls-secs i { display: inline-flex; gap: .4em; height: 2.1em; padding: 0 .7em; border-radius: 1.1em; background: rgb(255 255 255 / .09); font: 500 1em/2.1 var(--font-ui); font-style: normal; color: var(--ink-2); white-space: nowrap; }
-.ls-secs b { font-weight: 500; color: var(--mute); }
 .ls-file { z-index: 1; border-radius: .8em; box-shadow: 0 0 0 .09em rgb(255 255 255 / .16), 0 .6em 1.6em rgb(0 0 0 / .5); }
-.ls-file.is-up { z-index: 4; box-shadow: 0 0 0 .09em rgb(255 255 255 / .2), 0 1.6em 3.2em rgb(0 0 0 / .66); }
-.ls-n { position: absolute; left: -.75em; top: -.75em; display: grid; place-items: center; min-width: 2em; height: 2em; padding: 0 .5em; border-radius: 1em; background: var(--ink); color: #0a0a0b; font: 600 1.05em/1 var(--font-ui); }
-.ls-file.is-up { overflow: visible; }
-.ls-file.is-up > img { border-radius: inherit; }
-.ls-fold-b.is-far, .ls-fold-f.is-far { opacity: .5; }
-.ls-fold-f.is-far { padding: .8em 1em; }
-.ls-fold-b.is-far::before { width: 3.8em; height: 1.9em; top: -1.1em; }
+.ls-tile { overflow: hidden; }
+/* a sound: its wave, in the part of the file that stands above the folder */
+.ls-tile.is-sound { display: flex; align-items: center; justify-content: center; gap: .24em; padding-bottom: 3.4em; background: #1b1b20; }
+.ls-tile.is-sound i { flex: none; width: .26em; border-radius: 1em; background: var(--ink-2); }
+/* a typeface */
+.ls-tile.is-type { padding: .9em 0 0 .85em; background: #eee9df; color: #17171a; }
+.ls-tile.is-type b { display: block; font: 380 3.5em/1 var(--font-display); font-variation-settings: "opsz" 40; letter-spacing: -.03em; }
+/* the brand's colours */
+.ls-tile.is-swatch { display: grid; grid-template-rows: 2.1em 2.1em 1fr; }
+.ls-tile.is-swatch i:nth-child(1) { background: #f26b4e; }
+.ls-tile.is-swatch i:nth-child(2) { background: #f3e3c3; }
+.ls-tile.is-swatch i:nth-child(3) { background: #1c7c6d; }
 
 /* ====================================================================================================
-   motion: the pieces of a live scene breathe, each on its own beat; the caret blinks, the playhead runs, the line
-   draws itself.
+   motion: a live scene does the thing it shows. Floating pieces breathe, the caret blinks, the playhead runs, the
+   line draws itself, the to-do is ticked, the card is dragged to the next column, the files rise from the folder.
    ==================================================================================================== */
+
 @keyframes ls-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -.32em; } }
 @keyframes ls-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
 @keyframes ls-run { from { translate: -5.4em 0; } to { translate: 9em 0; } }
 @keyframes ls-write { 0%, 6% { stroke-dashoffset: 100; } 46%, 100% { stroke-dashoffset: 0; } }
-@keyframes ls-nudge { 0%, 100% { translate: 0 0; } 45% { translate: .5em -.3em; } 60% { translate: .5em -.3em; scale: .92; } 72% { translate: .5em -.3em; scale: 1; } }
+@keyframes ls-tick-box { 0%, 30%, 96%, 100% { background-color: transparent; box-shadow: inset 0 0 0 .13em rgb(255 255 255 / .36); } 38%, 88% { background-color: var(--ink-2); box-shadow: inset 0 0 0 .13em rgb(255 255 255 / 0); } }
+@keyframes ls-tick-ic { 0%, 30%, 96%, 100% { opacity: 0; } 38%, 88% { opacity: 1; } }
+@keyframes ls-tick-t { 0%, 30%, 96%, 100% { color: var(--ink); } 38%, 88% { color: var(--faint); } }
+/* the drag: at home in its column, lifted, across (36% is the picture at rest, where a live scene starts), let go
+   in the place that waits, held, gone; then it is back at home */
+@keyframes ls-drag {
+  0% { translate: 0 0; rotate: 0deg; scale: 1; opacity: 0; box-shadow: var(--flat); }
+  5%, 10% { translate: 0 0; rotate: 0deg; scale: 1; opacity: 1; box-shadow: var(--flat); }
+  17% { translate: .4em -.5em; rotate: 4deg; scale: 1.03; opacity: 1; box-shadow: var(--up); animation-timing-function: ease-in; }
+  36% { translate: 7.4em .5em; rotate: 4deg; scale: 1.03; opacity: 1; box-shadow: var(--up); animation-timing-function: ease-out; }
+  50% { translate: 12.8em -.3em; rotate: 3deg; scale: 1.03; opacity: 1; box-shadow: var(--up); }
+  57%, 88% { translate: 12.8em 0; rotate: 0deg; scale: 1; opacity: 1; box-shadow: var(--flat); }
+  94%, 100% { translate: 12.8em 0; rotate: 0deg; scale: 1; opacity: 0; box-shadow: var(--flat); }
+}
+@keyframes ls-close { 0%, 10% { translate: 0 0; } 21%, 90% { translate: 0 -6.1em; } 100% { translate: 0 0; } }
+@keyframes ls-wait { 0%, 9% { opacity: 0; } 17%, 90% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@keyframes ls-rise { 0%, 100% { translate: 0 0; } 50% { translate: 0 -1.2em; } }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ls.is-live > .ls-g, .ls.is-live > .ls-cur, .ls.is-live > .ls-card.is-up, .ls.is-live > .ls-file.is-up, .ls.is-live > .ls-pick { animation: ls-bob 4.6s ease-in-out infinite; }
+  .ls.is-live > .ls-g, .ls.is-live > .ls-pick { animation: ls-bob 4.6s ease-in-out infinite; }
   .ls.is-live > :nth-child(2n) { animation-delay: -1.5s; }
   .ls.is-live > :nth-child(3n) { animation-delay: -2.9s; }
   .ls.is-live .ls-caret { animation: ls-blink 1.05s linear infinite; }
   .ls.is-live .ls-ph { animation: ls-run 5.5s linear infinite; }
   .ls.is-live .ls-ink path { animation: ls-write 3.6s var(--ease) infinite; }
-  .ls.is-live > .ls-cur { animation: ls-nudge 3.2s var(--ease) infinite; }
+  .ls.is-live .ls-todo:not(.is-done) .ls-box { animation: ls-tick-box 3.6s var(--ease) infinite; }
+  .ls.is-live .ls-todo:not(.is-done) .ls-box .ic { animation: ls-tick-ic 3.6s var(--ease) infinite; }
+  .ls.is-live .ls-todo:not(.is-done) > .ls-t { animation: ls-tick-t 3.6s var(--ease) infinite; }
+  .ls.ls-board.is-live > .ls-drag { animation: ls-drag 4.6s cubic-bezier(.4, 0, .2, 1) -1.656s infinite; }
+  .ls.ls-board.is-live > .ls-rest { animation: ls-close 4.6s cubic-bezier(.4, 0, .2, 1) -1.656s infinite; }
+  .ls.ls-board.is-live > .ls-slot { animation: ls-wait 4.6s linear -1.656s infinite; }
+  .ls.ls-library.is-live > .ls-tile { animation: ls-rise 3s ease-in-out infinite; }
+  .ls.ls-library.is-live > .ls-tile.is-type { animation-delay: -1s; }
+  .ls.ls-library.is-live > .ls-tile.is-swatch { animation-delay: -2s; }
 }

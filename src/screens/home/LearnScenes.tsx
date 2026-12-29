@@ -1,9 +1,10 @@
-/* Home · tutorials: the pictures (prefix ls-). One scene per lesson: footage from the sample library with the
-   product's own pieces laid over it (the console, a page of the brief, frames on the Canvas, the timeline, a drawn
-   comment, cards of a board, a folder). A scene is drawn once, around a point at the top middle of its picture, in
-   its own unit (1em), and the three places that show it open a window of a different width on it: a small card
-   shows the middle, the large card and the open lesson show what lies around it too. The footage plays under the
-   pointer and in the open lesson; with reduced motion nothing moves. */
+/* Home · tutorials: the pictures (prefix ls-). One scene per tutorial, each with a source of its own: the console
+   over the host's footage, a page of the Doc, three looks of one video on the Canvas, a player over its clips, a
+   drawn comment on an illustration, cards of a board, a folder with what a brand keeps in it. A scene is drawn
+   once, around a point at the top middle of its picture, in its own unit (1em); a small card shows the middle of
+   it and the large card what lies around it too. Under the pointer a scene is live: footage plays, the to-do is
+   ticked, the card is dragged to the next column, the files rise from the folder. With reduced motion nothing
+   moves. */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from '@/ui/Icon';
 import './learn-scenes.css';
@@ -60,7 +61,7 @@ function Brief() {
       <span className="ls-p ls-page" style={at(-14.6, 2.2, 25.4, 30)}>
         <span className="ls-h">Spring teaser</span>
         <span className="ls-todo">
-          <i className="ls-box" />
+          <i className="ls-box"><Icon name="check" /></i>
           <span className="ls-t">Shoot the kitchen</span>
           <span className="ls-chips">
             <span className="ls-chip"><Who initials="SR" />Sofia</span>
@@ -124,11 +125,11 @@ function Draw() {
   );
 }
 
-/* ---------- 6. board: two columns, and one card on its way to the next ---------- */
-function Card({ title, poster, video, live, who, due, style, up }: { title: string; poster: string; video?: string; live?: boolean; who: string; due: string; style: CSSProperties; up?: boolean }) {
+/* ---------- 6. board: two columns of cards. At rest one card is in the air on its way to the next column; live,
+   it is picked up, the column closes behind it, and it lands in the place that waits ---------- */
+function Task({ title, who, due, style, drag }: { title: string; who: string; due: string; style?: CSSProperties; drag?: boolean }) {
   return (
-    <span className={`ls-p ls-card${up ? ' is-up' : ''}`} style={style}>
-      <Shot poster={poster} video={video} live={live} className="ls-th" />
+    <span className={`${style ? 'ls-p ' : ''}ls-card${drag ? ' ls-drag' : ''}`} style={style}>
       <span className="ls-t ls-ct">{title}</span>
       <span className="ls-cf"><Who initials={who} /><span className="ls-s">{due}</span></span>
     </span>
@@ -139,23 +140,32 @@ function Board() {
     <>
       <span className="ls-p ls-col" style={at(-12.2, 2, 11.8, 36)}><span className="ls-col-h">In production</span></span>
       <span className="ls-p ls-col" style={at(0.6, 2, 11.8, 36)}><span className="ls-col-h">In review</span></span>
-      <Card title="Fixed costs" poster="/media/poster/clip_charts.jpg" who="EA" due="Wed" style={at(-11.4, 4.8, 10.2)} />
-      <span className="ls-p ls-slot" style={at(1.4, 4.8, 10.2, 11)} />
-      <Card up title="Three rules" poster="/media/poster/clip_numbers.jpg" who="MR" due="Fri" style={at(-0.9, 5.9, 10.2, undefined, 4)} />
+      <span className="ls-p ls-rest" style={at(-11.4, 10.9, 10.2)}>
+        <Task title="Fixed costs" who="EA" due="Wed" />
+        <Task title="Spring teaser" who="SR" due="Mon" />
+        <Task title="Founder story" who="LO" due="Jun 3" />
+      </span>
+      <span className="ls-p ls-slot" style={at(1.4, 4.8, 10.2, 5.4)} />
+      <Task title="Launch film" who="JP" due="Thu" style={at(1.4, 10.9, 10.2, 5.4)} />
+      <Task title="Kitchen reel" who="EA" due="Tue" style={at(1.4, 17, 10.2, 5.4)} />
+      <Task drag title="Three rules" who="MR" due="Fri" style={at(-11.4, 4.8, 10.2, 5.4)} />
     </>
   );
 }
 
-/* ---------- 7. library: a folder with what is in it ---------- */
+/* ---------- 7. storage: a folder, and what a brand keeps in it: a sound, a typeface, its colours ---------- */
+const BARS = [1.1, 2.3, 3.5, 2.1, 4.2, 2.8, 1.5, 3.2, 2, 1.2];
 function Library() {
   return (
     <>
       <span className="ls-p ls-fold-b" style={at(-14.2, 6.8, 24, 14.4)} />
-      <Shot poster="/media/poster/clip_flow.jpg" className="ls-file" style={at(-11.2, 2.7, 6.6, 9.4, -8)} />
-      <Shot poster="/media/poster/clip_to3d.jpg" className="ls-file" style={at(-4.9, 1.5, 6.6, 9.4, 3)} />
-      <Shot poster="/media/poster/clip_ui.jpg" className="ls-file" style={at(1.4, 2.5, 6.6, 9.4, 9)} />
+      <span className="ls-p ls-file ls-tile is-sound" style={at(-11.2, 2.7, 6.6, 9.4, -8)}>
+        {BARS.map((v, k) => <i key={k} style={{ height: `${v}em` }} />)}
+      </span>
+      <span className="ls-p ls-file ls-tile is-type" style={at(-4.9, 1.5, 6.6, 9.4, 3)}><b>Aa</b></span>
+      <span className="ls-p ls-file ls-tile is-swatch" style={at(1.4, 2.5, 6.6, 9.4, 9)}><i /><i /><i /></span>
       <span className="ls-p ls-fold-f" style={at(-14.2, 8.5, 24, 12.7)}>
-        <span className="ls-fold-n">Client footage<i>24</i></span>
+        <span className="ls-fold-n">Brand kit<i>12</i></span>
       </span>
     </>
   );
