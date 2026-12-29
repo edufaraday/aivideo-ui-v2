@@ -333,7 +333,7 @@ export function Memory({ home, level, onLevel, onClose, page, start, onView }: M
 
   /* ---------- a row's picture ---------- */
   const pic = (bits: Bit[]) => (
-    <span className="mem-o" aria-hidden="true" style={{ '--n': bits.length } as CSSProperties}>
+    <span className="mem-o" aria-hidden="true">
       {bits.map((b, i) => {
         const st = { '--i': i } as CSSProperties;
         return b.k === 'n' ? <i key={i} className="mem-o-n" style={st}>{num(b.n)}</i>
@@ -351,7 +351,7 @@ export function Memory({ home, level, onLevel, onClose, page, start, onView }: M
 
   let surface: ReactNode;
   if (view.k === 'front') {
-    const faces = refs.map((i) => i.images[0]).filter((x): x is string => !!x).slice(0, 4);
+    const faces = refs.map((i) => i.images[0]).filter((x): x is string => !!x).slice(0, 3);
     const marks = connected.slice(0, 3);
     surface = (
       <nav className="mem-rows" aria-label="What AVA knows">
