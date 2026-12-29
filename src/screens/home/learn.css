@@ -23,11 +23,10 @@
 }
 .lrn-a:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
 
-/* the board a picture stands on: dark, dotted, lit from above in the lesson's colour */
+/* the board a picture stands on: dark, lit from above in the lesson's colour */
 .lrn-pic, .lrn-stage {
   background-color: var(--bg);
-  background-image: radial-gradient(74% 62% at 50% 0%, color-mix(in oklab, var(--h) 15%, transparent), transparent 72%), radial-gradient(rgb(255 255 255 / .11) .9px, transparent 1.3px);
-  background-size: auto, 16px 16px; background-position: 0 0, 7px 7px;
+  background-image: radial-gradient(74% 62% at 50% 0%, color-mix(in oklab, var(--h) 15%, transparent), transparent 72%);
 }
 .lrn-pic { --ls: calc(100cqw / 26); position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; container-type: size; transition: opacity var(--t-fast) var(--ease), filter var(--t-fast) var(--ease); }
 /* the foot of the picture goes dark so the title can be read */

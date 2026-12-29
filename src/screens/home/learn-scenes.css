@@ -17,6 +17,7 @@
 /* where the middle of a scene's height is, for the open lesson */
 .ls-canvas { --sy: 10.8; --ly: 1.8; }
 .ls-library { --sy: 11.2; }
+.ls-editor { --sy: 8.7; --ly: 3; }
 .ls svg, .ls img, .ls video { max-width: none; }
 .ls-p { position: absolute; left: calc(var(--x) * 1em); top: calc(var(--y) * 1em); width: calc(var(--w) * 1em); height: calc(var(--h) * 1em); rotate: var(--r, 0deg); }
 .ls .ic { width: 1.45em; height: 1.45em; stroke-width: 1.8; }
@@ -100,7 +101,7 @@
 .ls-wave rect { fill: rgb(255 255 255 / .38); }
 .ls-wave.is-2 { top: 10em; }
 .ls-wave.is-2 rect { fill: rgb(255 255 255 / .2); }
-.ls-ph { left: 24.1em; top: -.5em; width: .17em; height: 10.4em; border-radius: 1em; background: var(--pink); }
+.ls-ph { left: 24.1em; top: -.5em; width: .17em; height: 6.7em; border-radius: 1em; background: var(--pink); }
 .ls-ph::before { content: ""; position: absolute; left: -.42em; top: 0; width: 1em; height: 1.05em; border-radius: .28em .28em .5em .5em; background: var(--pink); }
 
 /* ---------- 5. draw ---------- */
