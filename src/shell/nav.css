@@ -1,0 +1,185 @@
+/* The shell (prefix sb- for the left navigation, top- for the phone strip).
+   A computer: the navigation is a quiet column on the left of Home, Projects and the Library, the page takes the
+   rest. Inside a project the work has the whole window and the navigation comes over it when asked for.
+   A phone: no column. A slim strip with the mark and you, and a tab bar for the places. */
+
+:root { --nav-w: 232px; }
+
+.app { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); height: 100dvh; background: var(--bg); }
+.app.nav-docked { grid-template-columns: var(--nav-w) minmax(0, 1fr); }
+.main { position: relative; min-width: 0; min-height: 0; height: 100dvh; overflow: hidden; }
+
+/* ---------- the navigation ---------- */
+.sb {
+  --sb-hover: color-mix(in srgb, var(--ink) 5%, transparent);
+  --sb-on: color-mix(in srgb, var(--ink) 8%, transparent);
+  position: relative; z-index: 30; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100dvh;
+  padding: 12px 10px 10px; color: var(--mute); font: 450 13.5px/1 var(--font-ui); letter-spacing: -.005em;
+  user-select: none; -webkit-user-select: none;
+}
+/* The column keeps its width whatever it holds. A list is one track that never grows past the column (an auto
+   track would stretch to its longest name and push the whole list out), so a long name ends in an ellipsis. */
+.sb ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
+.sb li { min-width: 0; }
+
+/* its top row is on the line of every page's first row: 12 + 40 / 2 = half of --topbar-h */
+.sb-top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 40px; margin-bottom: 10px; padding: 0 2px 0 10px; }
+.sb-logo { display: flex; align-items: center; height: 32px; color: var(--ink); opacity: .94; transition: opacity var(--t-fast) var(--ease); }
+.sb-logo:hover { opacity: 1; }
+/* search is at the top, always: the one thing asked for from every place */
+.sb-top-r { display: flex; align-items: center; gap: 2px; }
+.sb-find { color: var(--mute); }
+.sb-find:hover { color: var(--ink); }
+/* the way to put it away is there when the pointer is */
+.sb-toggle { color: var(--faint); opacity: 0; transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.sb:hover .sb-toggle, .sb-toggle:focus-visible { opacity: 1; }
+.sb-toggle:hover { color: var(--ink); }
+
+.sb-group { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; }
+.sb-i {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; height: 32px; padding: 0 10px; border: 0; border-radius: 9px;
+  background: none; color: var(--mute); font: inherit; letter-spacing: inherit; text-align: left; text-decoration: none; cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.sb-i:hover { background: var(--sb-hover); color: var(--ink); }
+.sb-i[aria-current="page"] { background: var(--sb-on); color: var(--ink); font-weight: 550; }
+.sb-i:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
+.sb-i > svg { flex: none; }
+.sb-l { min-width: 0; }
+.sb-i kbd { margin-left: auto; padding: 0; border: 0; background: none; color: var(--faint); font: 500 11px/1 var(--font-ui); letter-spacing: .02em; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.sb-i:hover kbd, .sb-i:focus-visible kbd { opacity: 1; }
+
+/* Tasks: the place, and its boards under it. The arrow folds them away. */
+.sb-tasks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; }
+.sb-row { position: relative; display: flex; min-width: 0; }
+.sb-row > .sb-i { padding-right: 34px; }
+.sb-fold { position: absolute; right: 5px; top: 5px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--faint); cursor: pointer; opacity: 0; transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.sb-fold .ic { transition: rotate 200ms var(--ease-out); }
+.sb-fold[aria-expanded="false"] { opacity: 1; }
+.sb-fold[aria-expanded="false"] .ic { rotate: -90deg; transition-duration: 150ms; }
+.sb-tasks:hover .sb-fold, .sb-fold:focus-visible { opacity: 1; }
+.sb-fold:hover { background: var(--sb-on); color: var(--ink); }
+.sb-fold:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
+.sb-sub { position: relative; }
+
+.sb-b { height: 28px; padding-left: 37px; }
+.sb-n { margin-left: auto; padding-left: 8px; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+/* not opened yet: the number is lit */
+.sb-n.is-new { color: var(--ink); font-weight: 600; }
+.sb-newb { color: var(--faint); }
+
+/* your projects: a small picture and a name */
+/* it scrolls up and down only: with overflow-y alone the other axis becomes "auto" and one wide row scrolls it sideways */
+.sb-scroll { flex: 1; min-width: 0; min-height: 0; margin: 0 -10px; padding: 0 10px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.sb-scroll::-webkit-scrollbar { display: none; }
+.sb-sec { margin-top: 22px; min-width: 0; }
+.sb-h { display: flex; align-items: center; height: 26px; padding: 0 10px; color: var(--faint); font-size: 11.5px; font-weight: 500; letter-spacing: .01em; }
+.sb-h { justify-content: space-between; }
+.sb-h-b { display: grid; place-items: center; width: 22px; height: 22px; margin-right: -4px; border: 0; border-radius: 7px; background: none; color: var(--faint); cursor: pointer; opacity: 0; transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.sb-sec:hover .sb-h-b, .sb-h-b:focus-visible { opacity: 1; }
+.sb-h-b:hover { background: var(--sb-hover); color: var(--ink); }
+.sb-p { height: 30px; font-size: 13px; }
+.sb-c > .navic { opacity: .7; margin: 0 1px; }
+.sb-c:hover > .navic, .sb-c[aria-current="page"] > .navic { opacity: 1; }
+.sb-more { color: var(--faint); font-size: 12px; padding-left: 38px; }
+.sb-none { margin: 2px 10px 0; color: var(--faint); font-size: 12px; line-height: 1.5; }
+.sb-thumb { flex: none; width: 18px; height: 18px; border-radius: 5px; background: var(--surface-2) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--line); opacity: .82; transition: opacity var(--t-fast) var(--ease); }
+.sb-p:hover .sb-thumb, .sb-p[aria-current="page"] .sb-thumb { opacity: 1; }
+
+/* a row that can be pinned: the pin is at its end, there when the pointer is (or the keyboard) */
+.sb-rowp > .sb-i { padding-right: 10px; }
+.sb-rowp:hover > .sb-i, .sb-rowp:focus-within > .sb-i { padding-right: 32px; }
+.sb-rowp:hover > .sb-i:not([aria-current="page"]) { background: var(--sb-hover); color: var(--ink); }
+.sb-pin {
+  position: absolute; right: 4px; top: 4px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 7px;
+  background: none; color: var(--faint); cursor: pointer; opacity: 0;
+  transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.sb-rowp:hover > .sb-pin, .sb-pin:focus-visible { opacity: 1; }
+.sb-pin:hover { background: var(--sb-on); color: var(--ink); }
+.sb-pin:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
+/* on a pinned row it is lit: a press takes the row off the list */
+.sb-pin.is-on { color: var(--ink-2); }
+.sb-pin.is-on .ic { fill: currentColor; fill-opacity: .9; }
+@media (hover: none) { .sb-pins .sb-pin { opacity: 1; } .sb-pins .sb-rowp > .sb-i { padding-right: 32px; } }
+/* a pinned row being carried to another place in the list */
+.sb-rowp.is-drag { opacity: .4; }
+.sb-rowp.is-over::before { content: ""; position: absolute; left: 10px; right: 10px; top: -1px; height: 2px; border-radius: 2px; background: var(--ink-2); }
+
+.sb-foot { flex: none; margin-top: 8px; }
+.sb-me { height: 40px; gap: 9px; color: var(--ink-2); }
+.sb-me .av { flex: none; }
+
+/* ---------- over the work (inside a project, or put away on the dashboard) ---------- */
+.sb.over {
+  position: fixed; z-index: 130; left: 8px; top: 8px; bottom: 8px; width: 248px; height: auto; border-radius: 18px;
+  background: var(--menu-bg); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6);
+  box-shadow: var(--shadow-float); opacity: 0; transform: translateX(-14px) scale(.985); transform-origin: 0 50%; pointer-events: none;
+  transition: opacity 140ms var(--ease), transform 200ms var(--ease);
+}
+.sb.over.is-open { opacity: 1; transform: none; pointer-events: auto; transition: opacity 160ms var(--ease), transform 320ms var(--ease-out); }
+.sb.over .sb-toggle { opacity: 1; }
+.nav-edge { position: fixed; z-index: 129; left: 0; top: 0; bottom: 0; width: 6px; }
+.nav-toggle { flex: none; color: var(--mute); }
+.nav-toggle:hover, .nav-toggle[aria-expanded="true"] { color: var(--ink); }
+/* put away beside the dashboard: the button stands where it stands in a project's bar, on the same line */
+.nav-float { position: fixed; z-index: 35; left: 14px; top: calc((var(--topbar-h) - 34px) / 2); }
+/* and every page begins after it: its gutter is the button's slot, so nothing a page starts with can sit under it */
+@media (min-width: 761px) {
+  .app:not(.nav-docked):not(.in-prj):not(.bare) > .main { --gut: var(--nav-slot); }
+}
+
+/* ---------- phones: no column; a strip with the mark and you, and a tab bar ---------- */
+.top, .tabbar { display: none; }
+@media (max-width: 760px) {
+  :root { --gut: 16px; --topbar-h: 52px; }
+  .app, .app.nav-docked { grid-template-columns: minmax(0, 1fr); }
+  .sb, .nav-edge, .nav-float { display: none; }
+  .top {
+    position: fixed; z-index: 40; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 4px;
+    height: var(--topbar-h); padding: 0 8px 0 16px; pointer-events: none;
+  }
+  .top::before {
+    content: ""; position: absolute; inset: 0 0 -24px 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(var(--bg) 0, color-mix(in srgb, var(--bg) 86%, transparent) 55%, transparent);
+  }
+  .top > * { pointer-events: auto; }
+  .top .spacer { flex: 1; pointer-events: none; }
+  .top-logo { display: flex; align-items: center; height: 40px; color: var(--ink); }
+  .top-find { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); }
+  .top-bell { position: relative; margin-left: -4px; text-decoration: none; }
+  .top-bell[aria-current="page"] { color: var(--ink); }
+  .top-bell.is-new::after { content: ""; position: absolute; right: 9px; top: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); }
+  .top-me { display: grid; place-items: center; width: 40px; height: 40px; margin-left: 0; padding: 0; border: 0; border-radius: 50%; background: none; }
+  .app > .main > .page { padding-top: var(--topbar-h); }
+  .app.has-tabbar .main { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); }
+  .app.has-tabbar .main > .page { padding-bottom: 8px; }
+  .tabbar {
+    position: fixed; z-index: 90; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+    height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); padding: 6px 8px env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  }
+  .tb-i { display: grid; justify-items: center; align-content: center; gap: 3px; border: 0; background: none; color: var(--mute); font: 500 11px/1 var(--font-ui); -webkit-tap-highlight-color: transparent; }
+  .tb-i[aria-current="page"], .tb-i[aria-pressed="true"] { color: var(--ink); }
+  .tb-ava[aria-pressed="true"] { color: var(--ava); }
+  .app:has(> .main > .lb) > .top::before { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) { .sb.over, .sb.over.is-open { transition: none; transform: none; } }
+
+/* ---------- something is carried over the window (the Library's landing places, drops.tsx) ---------- */
+.sb-i.is-over { background: var(--ink); color: var(--bg); }
+.sb-i.is-over svg { color: var(--bg); }
+/* one line at the foot of the window: what letting go here will do */
+.lf-drophint {
+  position: fixed; z-index: 310; left: 50%; bottom: 26px; translate: -50% 0; display: inline-flex; align-items: center; gap: 9px;
+  max-width: min(560px, calc(100vw - 32px)); height: 40px; padding: 0 16px 0 13px; border-radius: var(--r-pill); pointer-events: none;
+  background: var(--ink); color: var(--bg); font: 500 14px/1 var(--font-ui); white-space: nowrap; box-shadow: var(--shadow-float);
+  animation: lf-hint var(--t-fast) var(--ease-out) both;
+}
+.lf-drophint span { overflow: hidden; text-overflow: ellipsis; }
+@keyframes lf-hint { from { opacity: 0; translate: -50% 6px; } to { opacity: 1; translate: -50% 0; } }
+
+/* New project: the first thing in the navigation, as a new conversation is the first thing in a chat. */
+.sb-new { color: var(--ink); font-weight: 550; }
+.sb-new-ic { flex: none; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--pink); color: #fff; }

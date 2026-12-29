@@ -10,6 +10,7 @@ import {
   type BoardObject, type ColorKey, type CommentObj, type FrameObj, type ImageObj, type LineObj, type ShapeObj, type StampObj, type StickyObj, type TextObj,
 } from './board';
 import { CkIcon } from './icons';
+import { useCanvasSettings } from './settings';
 
 export type ObjOps = {
   setText: (id: string, text: string) => void;
@@ -218,10 +219,34 @@ function ImageView({ o, selected, single, editable, ops }: ViewProps & { o: Imag
           src={o.src} alt={o.name} draggable={false} decoding="async" loading="lazy"
           onLoad={o.ratio ? undefined : (e) => { const i = e.currentTarget; if (i.naturalWidth) ops.setRatio(o.id, i.naturalHeight / i.naturalWidth); }}
         />
+        {o.video ? <ClipOver src={o.video} /> : null}
       </div>
       {o.name ? <figcaption className="ck2-image-c">{o.name}</figcaption> : null}
       {selected && single && editable ? <Handles kind="ratio" /> : null}
     </figure>
+  );
+}
+
+/** A clip over its still. With "Autoplay videos" on it plays, silently and in a loop, where it lies; off, it plays
+    while the pointer is on it. The still stays underneath, so nothing jumps when the film arrives or leaves. */
+export function ClipOver({ src }: { src: string }) {
+  const { autoplay } = useCanvasSettings();
+  const [over, setOver] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const host = ref.current?.parentElement;
+    if (!host || autoplay) return;
+    const on = () => setOver(true), off = () => setOver(false);
+    host.addEventListener('pointerenter', on);
+    host.addEventListener('pointerleave', off);
+    return () => { host.removeEventListener('pointerenter', on); host.removeEventListener('pointerleave', off); setOver(false); };
+  }, [autoplay]);
+  const play = autoplay || over;
+  return (
+    <span ref={ref} className="ck2-clip" data-on={play ? '' : undefined}>
+      {play ? <video src={src} muted loop playsInline autoPlay preload="metadata" draggable={false} onPlaying={(e) => e.currentTarget.setAttribute('data-live', '')} /> : null}
+      <i className="ck2-clip-m" aria-hidden="true"><svg viewBox="0 0 12 12" width="9" height="9"><path d="M3.2 1.8v8.4L10 6z" fill="currentColor" /></svg></i>
+    </span>
   );
 }
 
@@ -366,8 +391,10 @@ export function ThreadCard({ comment, me, canModerate, ops, onSend, onResolve, o
   );
 }
 
-export function SelToolbar({ objs, onColor, onDuplicate, onForward, onBackward, onLock, onDelete }: {
+export function SelToolbar({ objs, extra, onColor, onDuplicate, onForward, onBackward, onLock, onDelete }: {
   objs: BoardObject[];
+  /** the host's own verbs for this selection: they lead, and the toolbar keeps to Duplicate and Delete beside them */
+  extra?: ReactNode;
   onColor: (c: ColorKey) => void;
   onDuplicate: () => void;
   onForward: () => void;
@@ -411,7 +438,10 @@ export function SelToolbar({ objs, onColor, onDuplicate, onForward, onBackward, 
           <span className="ck2-sw is-cur" data-color={cur} aria-hidden="true" />
         </button>
       ) : null}
-      {stampsOnly ? null : (
+      {extra ? <>{extra}<span className="ck2-tb-sep" aria-hidden="true" /></> : null}
+      {stampsOnly ? null : extra ? (
+        <button type="button" className="ck2-tbb" aria-label="Duplicate" title="Duplicate  ⌘D" onClick={onDuplicate}><CkIcon name="duplicate" /></button>
+      ) : (
         <>
           <button type="button" className="ck2-tbb" aria-label="Duplicate" title="Duplicate  ⌘D" onClick={onDuplicate}><CkIcon name="duplicate" /></button>
           <button type="button" className="ck2-tbb" aria-label="Bring forward" title="Bring forward  ]" onClick={onForward}><CkIcon name="forward" /></button>

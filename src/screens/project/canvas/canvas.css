@@ -10,7 +10,7 @@
 .cv-node { position: absolute; }
 
 /* title block at the world origin */
-.cv-title { position: absolute; left: 0; top: 0; width: 980px; display: grid; gap: 14px; pointer-events: none; }
+.cv-title { position: absolute; left: 0; top: 0; width: 784px; display: grid; gap: 14px; pointer-events: none; }
 .cv-title-k { font: 600 13px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
 .cv-title h2 {
   font: 300 48px/1.05 var(--font-display); letter-spacing: -.03em; font-variation-settings: 'opsz' 72; color: var(--ink);
@@ -19,6 +19,46 @@
 .cv-title p:not(.cv-title-k) {
   font-size: 16px; line-height: 1.55; color: var(--mute); max-width: 760px;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+}
+
+/* what this person was asked to do here: one line from the Doc, with its day. On the screen, not on the board */
+.cv-ask {
+  flex: 0 1 auto; min-width: 0; max-width: 520px; height: 40px;
+  display: flex; align-items: center; gap: 10px; padding: 0 16px 0 12px; border-radius: var(--r-pill);
+  background: var(--bg-raise); box-shadow: inset 0 0 0 1px var(--line), var(--shadow-1); animation: pop var(--t-med) var(--ease);
+}
+.cv-ask-ck {
+  flex: none; width: 18px; height: 18px; padding: 0; border: 1.5px solid var(--mute); border-radius: 50%; background: none;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.cv-ask-ck:hover { border-color: var(--ink); background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.cv-ask-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 14px; font-weight: 500; }
+.cv-ask-t:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cv-ask-d { flex: none; color: var(--mute); font-size: 13px; }
+.cv-ask-d.late { color: var(--pink-2); }
+@media (max-width: 900px) { .cv-ask { position: absolute; left: 0; top: 48px; max-width: 100%; } }
+
+/* a take on its way: it holds its place on the board until the picture is there */
+.cv-take { position: absolute; display: grid; gap: 8px; pointer-events: none; animation: fade var(--t-med) var(--ease); }
+.cv-take-m {
+  position: relative; display: grid; place-items: center; overflow: hidden; border-radius: var(--r-media);
+  background: var(--surface-2); color: var(--faint);
+}
+.cv-take-m .ic { width: 22px; height: 22px; animation: cv-breathe 2.4s var(--ease) infinite; }
+.cv-take-m::before {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / .06) 50%, transparent 70%);
+  animation: cv-sheen 1.8s var(--ease) infinite;
+}
+:root[data-theme="light"] .cv-take-m::before { background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / .85) 50%, transparent 70%); }
+.cv-take-m i { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 2px; overflow: hidden; border-radius: 2px; background: var(--line-2); }
+.cv-take-m i::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; border-radius: inherit; background: var(--ink-2); animation: cv-indet 1.5s var(--ease) infinite; }
+.cv-take-c { height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font-size: 13px; }
+@keyframes cv-sheen { to { transform: translateX(100%); } }
+@keyframes cv-indet { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes cv-breathe { 50% { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) {
+  .cv-take, .cv-take-m .ic, .cv-take-m::before, .cv-take-m i::after { animation: none; }
 }
 
 /* frames: directions, storyboard, references */
@@ -47,7 +87,7 @@
   font-size: 14px; line-height: 1.55; color: var(--mute);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 9; line-clamp: 9; overflow: hidden;
 }
-.cv-quote { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: start; padding-top: 16px; border-top: 1px solid var(--line); }
+.cv-quote { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: start; padding-top: 6px; }
 .cv-quote blockquote {
   margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-2);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden;
@@ -68,11 +108,12 @@
 .cv-sq { position: relative; display: grid; place-items: center; flex: none; overflow: hidden; border-radius: var(--r-media); background: var(--surface-2); }
 .cv-sq img { display: block; max-width: none; border-radius: 6px; object-fit: contain; -webkit-user-drag: none; box-shadow: 0 1px 2px rgb(0 0 0 / .18); }
 .cv-sq img.is-unsized { object-fit: contain; box-shadow: none; border-radius: 0; }
+.cv-sq-m { position: relative; display: block; flex: none; overflow: hidden; border-radius: 6px; }
 .cv-sq-ic { display: grid; place-items: center; color: var(--mute); }
 .cv-sq-ic .ic { width: 30px; height: 30px; }
 
 /* storyboard */
-.cv-story { display: flex; gap: 16px; align-items: start; }
+.cv-story { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; }
 .cv-story li { display: grid; gap: 8px; flex: none; }
 .cv-cap { display: grid; gap: 2px; min-width: 0; font-size: 13px; line-height: 1.35; }
 .cv-cap a { font-weight: 600; color: var(--ink); justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -83,36 +124,17 @@
 .cv-refs { display: grid; gap: 16px; align-content: start; }
 .cv-refs li { display: grid; gap: 8px; min-width: 0; }
 
-.cv-empty { position: absolute; isolation: isolate; display: grid; gap: 28px; width: 680px; animation: cv-empty-in var(--t-med) var(--ease); }
+.cv-empty { position: absolute; isolation: isolate; display: grid; gap: 28px; width: 784px; animation: cv-empty-in var(--t-med) var(--ease); }
 @keyframes cv-empty-in { from { opacity: 0; transform: translateY(6px); } }
-.cv-empty.is-ro { width: 560px; }
 .cv-empty-h { position: relative; display: grid; gap: 10px; }
-.cv-empty-k { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
 .cv-empty-h b { font: 300 44px/1.04 var(--font-display); letter-spacing: -.03em; font-variation-settings: 'opsz' 72; color: var(--ink); }
-.cv-empty-h span { max-width: 440px; font-size: 16px; line-height: 1.5; color: var(--mute); }
-
-/* the scenery: a frame, a card, a sticky and AVA's cursor, drawn in flat hairline */
-.cv-empty-art { position: absolute; z-index: -1; right: -96px; top: -168px; width: 420px; height: 300px; pointer-events: none; }
-.cv-art-l { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.cv-art-line { stroke: var(--line-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.cv-art-mark { stroke: var(--faint); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.cv-art-face { fill: var(--surface); }
-.cv-art-fill { fill: var(--line-2); }
-.cv-art-well { fill: var(--surface-2); }
-.cv-art-link { stroke: var(--faint); stroke-width: 1.25; stroke-dasharray: 3 4; }
-.cv-art-dot { fill: var(--bg); stroke: var(--faint); stroke-width: 1.25; }
-.cv-art-sticky { fill: var(--yellow-soft); }
-.cv-art-ink { stroke: var(--faint); stroke-width: 1.5; stroke-linecap: round; }
-.cv-art-ptr { fill: var(--ava); stroke: var(--bg); stroke-width: 1.25; stroke-linejoin: round; }
-.cv-art-tag { fill: var(--ava); }
-.cv-art-tagt { font: 700 9px/1 var(--font-ui); letter-spacing: .06em; fill: #fff; }
 
 /* the ways in: flat cards, the same family as the Editor's blank stage */
-.cv-starts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cv-starts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .cv-start {
   position: relative;
-  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; gap: 4px 16px; align-items: center;
-  min-height: 96px; padding: 18px 44px 18px 18px; border: 0; border-radius: var(--r-card);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center;
+  min-height: 80px; padding: 18px 44px 18px 18px; border: 0; border-radius: var(--r-card);
   background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
   color: var(--ink); text-align: left; cursor: pointer;
   transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
@@ -121,7 +143,7 @@
 .cv-start:active { transform: none; }
 .cv-start:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .cv-start-ic {
-  grid-row: 1 / 3; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-media);
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-media);
   color: var(--ink-2); background: var(--surface-2); transition: background var(--t-fast) var(--ease);
 }
 .cv-start:hover .cv-start-ic { background: var(--surface-3); }
@@ -129,42 +151,58 @@
 .cv-start.note .cv-start-ic { color: var(--yellow); background: var(--yellow-soft); }
 :root[data-theme="light"] .cv-start.note .cv-start-ic { color: color-mix(in srgb, var(--yellow) 55%, #000); }
 .cv-start-ic .ic { width: 20px; height: 20px; }
-.cv-start-t { align-self: end; font: 600 15.5px/1.25 var(--font-ui); letter-spacing: -.01em; }
-.cv-start-l { align-self: start; font-size: 13px; line-height: 1.4; color: var(--mute); }
+.cv-start-t { font: 600 15.5px/1.25 var(--font-ui); letter-spacing: -.01em; }
 .cv-start-go { position: absolute; right: 18px; top: 50%; margin-top: -7px; color: var(--mute); opacity: 0; transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .cv-start:hover .cv-start-go, .cv-start:focus-visible .cv-start-go { opacity: 1; color: var(--ink); }
 
 /* ---------- the project's own floating chrome (the kit draws the rest) ---------- */
-.cv-actions { position: absolute; z-index: 21; right: 16px; top: 16px; display: flex; align-items: flex-start; gap: 8px; }
-.cv-actions .btn { height: 40px; background: var(--bg-raise); box-shadow: inset 0 0 0 1px var(--line), var(--shadow-1); }
-.cv-actions .btn:hover { background: var(--surface-2); }
-
-/* ---------- search (/): the Library canvas's field, flat; the list of what it found drops under it ---------- */
-.cv-search-w { position: relative; }
-.cv-search {
-  display: flex; align-items: center; gap: 8px; width: 280px; height: 40px; padding: 0 8px 0 13px;
-  border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--bg-raise); box-shadow: var(--shadow-1);
-  color: var(--mute); cursor: text; transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), width var(--t-fast) var(--ease);
+.cv-bar {
+  position: absolute; z-index: 21; left: 16px; right: 16px; top: 16px; display: flex; align-items: flex-start; gap: 8px;
+  pointer-events: none; transition: left var(--t-med) var(--ease);
 }
-.cv-search:focus-within { border-color: var(--ink-2); box-shadow: 0 0 0 3px var(--pink-soft), var(--shadow-1); }
-.cv-search .ic { width: 16px; height: 16px; flex: none; }
-.cv-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; color: var(--ink); font: 400 14px/1 var(--font-ui); }
+.cv-bar > * { pointer-events: auto; }
+
+/* ---------- bottom right, with the view controls: Search and Present in one glass pill (the kit draws the view) ---------- */
+.cv-dock {
+  position: relative; display: flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; padding: 4px; border-radius: var(--r-pill);
+  background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid var(--line); box-shadow: var(--shadow-1);
+  transition: border-color var(--t-fast) var(--ease);
+}
+.cv-dock:has(.cv-search input:focus) { border-color: var(--line-2); }
+.cv-dock-b {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; height: 28px; padding: 0 11px 0 8px; border: 0; border-radius: var(--r-pill);
+  background: none; color: var(--ink-2); font: 500 12.5px/1 var(--font-ui); white-space: nowrap;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.cv-dock-b .ic { width: 16px; height: 16px; flex: none; }
+.cv-dock-b:hover { background: var(--surface-2); color: var(--ink); }
+
+/* Search: a mark that opens into a field in place. The pill grows to the left; nothing beside it moves. */
+.cv-search { position: relative; display: flex; align-items: center; flex: 0 1 auto; min-width: 28px; width: 28px; height: 28px; border-radius: var(--r-pill); transition: width 300ms var(--ease-out), background var(--t-fast) var(--ease); }
+.cv-search.is-open { width: 264px; background: var(--surface); }
+.cv-search-b { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-2); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.cv-search-b .ic { width: 16px; height: 16px; }
+.cv-search:not(.is-open) .cv-search-b:hover { background: var(--surface-2); color: var(--ink); }
+.cv-search.is-open .cv-search-b { color: var(--mute); cursor: text; }
+.cv-search input { flex: 1 1 0; min-width: 0; width: 0; height: 28px; padding: 0; border: 0; background: none; outline: none; color: var(--ink); font: 400 13.5px/1 var(--font-ui); opacity: 0; transition: opacity 200ms var(--ease) 60ms; }
+.cv-search:not(.is-open) input { pointer-events: none; transition: none; }
+.cv-search.is-open input { opacity: 1; padding-right: 10px; }
 .cv-search input::placeholder { color: var(--faint); }
 .cv-search input::-webkit-search-cancel-button { display: none; }
-.cv-search kbd { flex: none; margin-right: 2px; }
-.cv-search-x { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--mute); }
+.cv-search-n { flex: none; padding: 0 6px 0 2px; color: var(--mute); font-size: 11.5px; animation: ck2-fade var(--t-fast) var(--ease); }
+.cv-search-x { display: grid; place-items: center; flex: none; width: 22px; height: 22px; margin-right: 3px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); animation: ck2-fade var(--t-med) var(--ease); }
 .cv-search-x:hover { background: var(--surface-3); color: var(--ink); }
+@media (max-width: 640px) { .cv-search.is-open { width: min(52vw, 220px); } .cv-dock.is-searching .cv-dock-b span, .cv-dock-b span { display: none; } .cv-dock-b { padding: 0 6px; } }
+@media (prefers-reduced-motion: reduce) { .cv-search { transition: none; } }
 
+/* what it found stands on the field, the best match first */
 .cv-results {
-  position: absolute; right: 0; top: calc(100% + 8px); width: 380px; max-width: calc(100vw - 32px); padding: 6px;
-  border-radius: 14px; background: var(--bg-raise); border: 1px solid var(--line-2); box-shadow: var(--shadow-2);
-  animation: pop var(--t-fast) var(--ease);
+  position: absolute; left: -5px; bottom: calc(100% + 14px); width: 380px; max-width: calc(100vw - 32px); padding: 6px;
+  border-radius: 16px; background: var(--menu-bg, var(--bg-raise)); border: 1px solid var(--line-2); box-shadow: var(--shadow-float, var(--shadow-2));
+  transform-origin: 20% 100%; animation: ck2-set-in 180ms var(--ease-out);
 }
-.cv-results ul { margin: 0; padding: 0; list-style: none; max-height: min(56vh, 440px); overflow-y: auto; overscroll-behavior: contain; }
-.cv-results-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 6px 10px 6px; font-size: 12px; color: var(--mute); }
-.cv-results-h > span:first-child { font-weight: 600; letter-spacing: .06em; text-transform: uppercase; font-size: 11px; }
-.cv-results-k { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
-.cv-results-k kbd { min-width: 18px; height: 18px; font-size: 10.5px; }
+.cv-results ul { margin: 0; padding: 0; list-style: none; max-height: min(50vh, 400px); overflow-y: auto; overscroll-behavior: contain; }
 .cv-result {
   display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px;
   min-height: 48px; padding: 6px 10px 6px 6px; border-radius: 9px; cursor: pointer; color: var(--ink);
@@ -179,7 +217,6 @@
 .cv-result-k { font-size: 11.5px; color: var(--faint); white-space: nowrap; }
 .cv-results mark { background: none; color: var(--ink); font-weight: 650; box-shadow: inset 0 -1px 0 currentColor; }
 .cv-results-more, .cv-results-none { margin: 0; padding: 8px 10px 6px; font-size: 12.5px; line-height: 1.45; color: var(--mute); }
-.cv-results-more { border-top: 1px solid var(--line); margin-top: 4px; }
 .cv-results-none { padding: 10px; }
 
 /* what doesn't match fades (the rules come from the search itself); this eases it */
@@ -198,8 +235,6 @@
 }
 @media (prefers-reduced-motion: reduce) { .cv-pulse { animation-duration: 1.2s; transform: none; } }
 
-@media (max-width: 1080px) { .cv-search { width: 220px; } }
-@media (max-width: 900px) { .cv-search { width: 180px; } .cv-search kbd { display: none; } }
 
 
 /* ====================================================================================================

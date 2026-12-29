@@ -146,8 +146,9 @@ function audioMeta(src: string): Promise<Meta> {
 export const kindOfFile = (f: File): MediaKind | null =>
   f.type.startsWith('video/') ? 'video' : f.type.startsWith('image/') ? 'image' : f.type.startsWith('audio/') ? 'audio' : null;
 
-/** Add files to the panel. Returns how many were taken and how many skipped. Thumbnails and lengths fill in after. */
-export function ingest(pid: string, files: File[], folder: string): { added: Upload[]; skipped: number } {
+/** Add files to the panel. Returns how many were taken and how many skipped. Thumbnails and lengths fill in after;
+    `onMeta` hears about each file once its length and shape are known. */
+export function ingest(pid: string, files: File[], folder: string, onMeta?: (u: Upload, m: Meta) => void): { added: Upload[]; skipped: number } {
   const added: Upload[] = [];
   const mimes = new Map<string, string>();
   let skipped = 0;
@@ -168,6 +169,7 @@ export function ingest(pid: string, files: File[], folder: string): { added: Upl
     read.then((m) => {
       if (!Object.keys(m).length) return;
       patchLocal(pid, (x) => ({ uploads: x.uploads.map((y) => (y.id === u.id ? { ...y, ...m } : y)) }));
+      onMeta?.(u, m);
     });
   });
   return { added, skipped };

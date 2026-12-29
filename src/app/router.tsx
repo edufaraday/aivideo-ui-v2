@@ -6,10 +6,21 @@ export type Loc = { path: string; search: string; hash: string };
 
 /* Where the site lives: '' locally, '/aivideo-ui-v2' on GitHub Pages. App paths never include it. */
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
+/* Storage: the address bar says /storage, and the one folder Storage comes with is /storage/library (its folders are
+   /storage/library/characters, …/styles, …/other). Inside the app these paths are still /library…, so every older
+   link and every place that reads the path keeps working; only what the browser shows, and takes, changes. */
+const KINDS = 'brand|character|product|style|voice|skill|file';
+/* a kind's folder is named as people say it: in the plural, and what is none of the named kinds is "other" */
+const FOLDER: Record<string, string> = { brand: 'other', character: 'characters', product: 'products', style: 'styles', voice: 'voices', skill: 'skills', file: 'files' };
+const KIND_OF: Record<string, string> = Object.fromEntries(Object.entries(FOLDER).map(([k, f]) => [f, k]));
+const LIB_KIND = new RegExp(`^/library/(${KINDS})(?=/|$)`);
+const STO_KIND = new RegExp(`^/storage/library/(${KINDS}|${Object.values(FOLDER).join('|')})(?=/|$)`);
+const shown = (p: string) => (p === '/library/shelf' ? '/storage/library' : LIB_KIND.test(p) ? p.replace(LIB_KIND, (_, k: string) => `/storage/library/${FOLDER[k] ?? k}`) : p.replace(/^\/library(?=\/|$)/, '/storage'));
+const inner = (p: string) => (p === '/storage/library' ? '/library/shelf' : STO_KIND.test(p) ? p.replace(STO_KIND, (_, k: string) => `/library/${KIND_OF[k] ?? k}`) : p.replace(/^\/storage(?=\/|$)/, '/library'));
 /** a browser path → the app's path (drops the base) */
-export const appPath = (p: string) => (BASE && (p === BASE || p.startsWith(BASE + '/')) ? p.slice(BASE.length) || '/' : p);
+export const appPath = (p: string) => inner(BASE && (p === BASE || p.startsWith(BASE + '/')) ? p.slice(BASE.length) || '/' : p);
 /** an app path → the browser path (adds the base) */
-export const withBase = (p: string) => BASE + appPath(p);
+export const withBase = (p: string) => BASE + shown(appPath(p));
 /** the site's root as an absolute URL, for links people copy: siteRoot() + routes.project(id) */
 export const siteRoot = () => window.location.origin + BASE;
 let loc: Loc = read();
@@ -28,6 +39,12 @@ export function onNavigate(f: () => void): () => void {
   return () => { subs.delete(f); };
 }
 window.addEventListener('popstate', emit);
+
+/* The last place that was not inside a project or a review link: where a project's back arrow returns to. */
+const isPlace = (p: string) => !p.startsWith('/p/') && !p.startsWith('/share/');
+let place = isPlace(loc.path) ? loc.path : '/';
+subs.add(() => { if (isPlace(loc.path)) place = loc.path; });
+export const lastPlace = () => place;
 
 export function navigate(to: string, opts: { replace?: boolean; keepScroll?: boolean } = {}) {
   const url = new URL(to, window.location.origin);
@@ -99,12 +116,14 @@ export const routes = {
     const s = sp.toString();
     return `/p/${id}${s ? '?' + s : ''}`;
   },
+  /** the project's page; with a line's id the page opens on that line */
+  doc: (id: string, block?: string) => `/p/${id}/doc${block ? '#' + block : ''}`,
   canvas: (id: string) => `/p/${id}/canvas`,
   present: (id: string, dir?: string) => `/p/${id}/present${dir ? '?d=' + dir : ''}`,
   /** a library canvas (the last one opened when no id), or a section kind in the main library */
   library: (idOrKind?: string) => (idOrKind ? `/library/${idOrKind}` : '/library'),
   libraryItem: (id: string, libraryId?: string) => (libraryId ? `/library/${libraryId}/item/${id}` : `/library/item/${id}`),
-  /** a review link: the list of videos when several are shared, or one video's preview with tl */
+  /** the link to all videos: the page of folders and videos, or one of its videos with tl */
   share: (shareId: string, q?: { t?: number; note?: string; tl?: string }) => {
     const sp = new URLSearchParams();
     if (q?.t !== undefined) sp.set('t', q.t.toFixed(1));
@@ -112,6 +131,21 @@ export const routes = {
     const s = sp.toString();
     return `/share/${shareId}${q?.tl ? '/' + q.tl : ''}${s ? '?' + s : ''}`;
   },
-  playground: (id: string) => `/p/${id}/playground`,
+  /** the link to one draft: this version of this video, and nothing else */
+  draft: (shareId: string, timelineId: string, n: number, q?: { t?: number; note?: string }) => {
+    const sp = new URLSearchParams();
+    if (q?.t !== undefined) sp.set('t', q.t.toFixed(1));
+    if (q?.note) sp.set('note', q.note);
+    const s = sp.toString();
+    return `/share/${shareId}/${timelineId}/v${n}${s ? '?' + s : ''}`;
+  },
+  /** what is for you: comments, tasks given to you, invitations, new cuts */
+  notifications: () => '/notifications',
+  /** tasks: everything that is yours, or one board */
+  tasks: (boardId?: string) => (boardId ? `/tasks/${boardId}` : '/tasks'),
+  /** a conversation with AVA that is not a project (yet) */
+  talk: (id: string) => `/c/${id}`,
+  /** Memory: what AVA knows, at the organization or (with a folder's or a project's id) at that level */
+  context: (levelId?: string) => (levelId ? `/memory?in=${levelId}` : '/memory'),
   claude: () => '/claude',
 };

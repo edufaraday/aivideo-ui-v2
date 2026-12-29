@@ -163,7 +163,6 @@ export function Present({ project }: { project: Project }) {
           <div className="pr-empty">
             <div className="empty">
               <b>No directions yet</b>
-              <span>{studio ? 'Directions on this project’s canvas show up here, one at a time, the way reviewers see them.' : `When the studio shares directions for ${project.title}, you’ll choose one here.`}</span>
               {studio ? (
                 <button type="button" className="btn" onClick={() => navigate(routes.canvas(project.id))}><Icon name="frame" />Back to canvas</button>
               ) : (
@@ -303,7 +302,6 @@ function ClientDecision({ project, d, chosen, onOpen }: { project: Project; d: D
       <button type="button" className={`btn lg ${chosen ? 'line' : 'pri'}`} onClick={() => actions.chooseDirection(d.id)}>
         {chosen ? `Choose ${d.code} instead` : 'Choose this direction'}
       </button>
-      {!chosen ? <p className="pr-hintline">The studio hears about it right away. You can undo it.</p> : null}
     </div>
   );
 }

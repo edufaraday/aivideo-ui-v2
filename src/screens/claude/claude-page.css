@@ -36,7 +36,7 @@
 @keyframes cl-breathe { 50% { opacity: .35; } }
 
 .cl-rows { padding: 2px 22px; }
-.cl-rows > li + li { border-top: 1px solid var(--line); }
+
 
 /* controls sitting on a panel need a well that differs from the panel itself */
 .cl-connect .seg, .cl-rows .seg { background: var(--bg-raise); }
@@ -53,7 +53,7 @@
 .cl-addr-row .input { flex: 1; height: 40px; background: var(--bg-raise); font-size: 14px; color: var(--ink); }
 .cl-addr-row .btn { min-height: 40px; }
 
-.cl-how { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; justify-items: start; padding-top: 22px; border-top: 1px solid var(--line); min-width: 0; }
+.cl-how { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; justify-items: start; padding-top: 8px; min-width: 0; }
 .cl-how-b { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; width: 100%; min-width: 0; }
 .cl-how p { color: var(--ink-2); max-width: 64ch; }
 .cl-how p code, .cl-steps code {

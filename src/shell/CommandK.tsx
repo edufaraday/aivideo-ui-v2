@@ -2,9 +2,10 @@
    Opens on ⌘K / Ctrl+K anywhere and on the OPEN_CMDK window event (the sidebar's Search).
    On phones it takes the whole screen: the field at the top, big rows under the thumb, Cancel to leave. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { actions, fmtTime, sel, useAppState } from '@/data/store';
+import { actions, fmtTime, getState, sel, useAppState, VIEWERS } from '@/data/store';
 import type { Note, Person, Project, State, Version } from '@/data/types';
 import { match, navigate, routes, useLocation } from '@/app/router';
+import { openPath, startProject } from '@/app/open';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
 import { Timecode } from '@/ui/parts';
@@ -12,6 +13,7 @@ import { copyText, toast } from '@/ui/toast';
 import { MCP_URL } from '@/claude/handoff';
 import { usePhone } from '@/screens/project/canvas/usePhone';
 import { OPEN_CMDK } from './events';
+import { isPhone, openChat } from './side';
 import './cmdk.css';
 
 const LIMIT = 6;
@@ -19,10 +21,10 @@ const LIMIT = 6;
 type Action = { id: string; label: string; icon?: string; ava?: boolean; hint?: string; keys: string; run: () => void };
 
 /** The project a path is inside, if any: /p/:id and its views. */
-function projectInPath(path: string): { id: string; view: 'video' | 'playground' | 'canvas' | 'present' } | null {
+function projectInPath(path: string): { id: string; view: 'video' | 'doc' | 'canvas' | 'present' } | null {
   let m: Record<string, string> | null;
   if ((m = match('/p/:id', path))) return { id: m.id, view: 'video' };
-  if ((m = match('/p/:id/playground', path))) return { id: m.id, view: 'playground' };
+  if ((m = match('/p/:id/doc', path))) return { id: m.id, view: 'doc' };
   if ((m = match('/p/:id/canvas', path))) return { id: m.id, view: 'canvas' };
   if ((m = match('/p/:id/present', path))) return { id: m.id, view: 'present' };
   return null;
@@ -92,24 +94,43 @@ function buildActions(s: State, path: string): Action[] {
   const here = (to: string) => (to === '/' ? path === '/' : path.startsWith(to));
   const A: Action[] = [];
 
-  if (studio) A.push({ id: 'new', label: 'New project', icon: 'plus', keys: 'create start add make', run: () => navigate('/?new=1') });
+  // a new project, at once, in the Editor
+  if (studio) A.push({ id: 'new', label: 'New project', icon: 'plus', keys: 'create start add make new project video editor timeline doc canvas blank', run: () => { startProject(); } });
   if (!guest) {
-    A.push(s.avaOpen
-      ? { id: 'ava', label: 'Close AVA', ava: true, hint: '⌘J', keys: 'ava copilot assistant chat hide panel', run: () => actions.avaToggle(false) }
-      : { id: 'ava', label: 'Open AVA', ava: true, hint: '⌘J', keys: 'ava copilot assistant chat ask help generate edit', run: () => actions.avaToggle(true) });
+    // the chat: the project's panel on a computer, a sheet on a phone
+    if (isPhone()) {
+      A.push(s.avaOpen
+        ? { id: 'ava', label: 'Close the chat', ava: true, hint: '⌘J', keys: 'ava copilot assistant chat hide panel', run: () => actions.avaToggle(false) }
+        : { id: 'ava', label: 'Open the chat', ava: true, hint: '⌘J', keys: 'ava copilot assistant chat ask help generate edit', run: () => actions.avaToggle(true) });
+    } else if (projectInPath(path)) {
+      A.push({ id: 'ava', label: 'Chat with the team and AVA', ava: true, hint: '⌘J', keys: 'ava copilot assistant chat ask help generate edit message team panel', run: () => openChat() });
+    }
   }
-  // inside a project: its other views, Playground first (the one people look for)
+  if (studio) {
+    // a conversation with AVA needs no project; the ones already had are a few letters away
+    A.push({ id: 'chat-new', label: 'New chat with AVA', ava: true, keys: 'new chat conversation ask ava talk question', run: () => navigate('/c/new') });
+    sel.talks(s).slice(0, 8).forEach((t) => {
+      const to = t.projectId && sel.project(s, t.projectId) ? routes.doc(t.projectId) : routes.talk(t.id);
+      A.push({ id: `chat-${t.id}`, label: t.title, icon: 'chat', keys: `chat conversation ava ${t.title.toLowerCase()}`, run: () => navigate(to) });
+    });
+    // tasks: every board is a place
+    A.push({ id: 'tasks', label: 'Go to Tasks', icon: 'board', keys: 'go open tasks kanban board my tasks todo', run: () => navigate('/tasks') });
+    (s.boards ?? []).filter((b) => b.workspaceId === s.workspaceId).forEach((b) => {
+      A.push({ id: `board-${b.id}`, label: b.name, icon: 'board', keys: `board tasks kanban ${b.name.toLowerCase()}`, run: () => navigate(`/tasks/${b.id}`) });
+    });
+  }
+  // inside a project: its other views
   const inP = guest ? null : projectInPath(path);
   const p = inP ? sel.project(s, inP.id) : undefined;
   if (inP && p) {
     const name = p.title.toLowerCase();
-    if (studio && inP.view !== 'playground') {
-      A.push({ id: 'go-playground', label: 'Go to Playground', icon: 'sparkle', keys: `go open playground generate images video audio ${name}`, run: () => navigate(`/p/${p.id}/playground`) });
+    if (inP.view !== 'doc') {
+      A.push({ id: 'go-doc', label: 'Go to Doc', icon: 'doc', keys: `go open doc page brief script tasks ${name}`, run: () => navigate(routes.doc(p.id)) });
     }
     if (inP.view !== 'video' && (studio || p.versionIds.length)) {
-      A.push({ id: 'go-editor', label: 'Go to Editor', icon: 'film', keys: `go open editor video player notes cut ${name}`, run: () => navigate(routes.project(p.id)) });
+      A.push({ id: 'go-editor', label: 'Go to Editor', icon: 'film', keys: `go open editor video player comments cut ${name}`, run: () => navigate(routes.project(p.id)) });
     }
-    if (studio && inP.view !== 'canvas' && (p.hasCanvas || sel.directions(s, p.id).length)) {
+    if (studio && inP.view !== 'canvas') {
       A.push({ id: 'go-canvas', label: 'Go to Canvas', icon: 'frame', keys: `go open canvas board directions ${name}`, run: () => navigate(routes.canvas(p.id)) });
     }
     if (!studio && inP.view !== 'present' && sel.directions(s, p.id).length) {
@@ -117,19 +138,16 @@ function buildActions(s: State, path: string): Action[] {
     }
   }
   if (!guest) {
-    ([['/', 'Home', 'home'], ['/projects', 'Projects', 'projects']] as const).forEach(([to, name, icon]) => {
+    ([['/', 'Home', 'home'], ['/projects', 'Projects', 'projects'], ['/notifications', 'Notifications', 'bell']] as const).forEach(([to, name, icon]) => {
       if (here(to)) return;
-      A.push({ id: `go-${name.toLowerCase()}`, label: `Go to ${name}`, icon, keys: 'go open page navigate', run: () => navigate(to) });
+      A.push({ id: `go-${name.toLowerCase()}`, label: `Go to ${name}`, icon, keys: `go open page navigate${to === '/notifications' ? ' inbox notifications unread mentions assigned activity news' : ''}`, run: () => navigate(to) });
     });
     A.push({ id: 'copy-mcp', label: 'Copy the AIVideo MCP address', icon: 'link', keys: 'connect mcp server url install setup', run: () => void copyText(MCP_URL, 'MCP address copied') });
   }
-  A.push({
-    id: 'theme', label: dark ? 'Switch to light appearance' : 'Switch to dark appearance', icon: dark ? 'sun' : 'moon',
-    keys: 'toggle appearance theme dark light mode', run: () => actions.setTheme(dark ? 'light' : 'dark'),
+  VIEWERS.filter((id) => id !== s.viewer.personId).forEach((id) => {
+    const x = sel.person(s, id);
+    A.push({ id: `as-${id}`, label: `View as ${x.short}, ${x.title.toLowerCase()}`, icon: 'user', hint: 'Demo', keys: `view as switch user person teammate ${x.name} ${x.title}`, run: () => { actions.viewAs(id); navigate('/'); } });
   });
-  if (role !== 'studio') A.push({ id: 'as-studio', label: 'View as studio (Eduardo)', icon: 'user', hint: 'Demo', keys: 'view as role switch user', run: () => { actions.viewAs('studio'); navigate('/'); } });
-  if (role !== 'client') A.push({ id: 'as-client', label: 'View as client (Laura)', icon: 'user', hint: 'Demo', keys: 'view as role switch user', run: () => { actions.viewAs('client'); navigate('/'); } });
-  if (role !== 'guest') A.push({ id: 'as-guest', label: 'View as a guest with a review link', icon: 'link', hint: 'Demo', keys: 'view as role switch user share', run: () => { actions.viewAs('guest'); navigate(routes.share('gl-money-lesson')); } });
   A.push({
     id: 'reset', label: 'Reset the demo', icon: 'history', hint: 'Demo', keys: 'restart start over clear seed',
     run: () => { actions.resetDemo(); navigate('/'); toast('The demo is back where it started'); },
@@ -137,7 +155,7 @@ function buildActions(s: State, path: string): Action[] {
   return A;
 }
 
-const SUGGESTED = ['go-playground', 'go-present', 'go-editor', 'new', 'ava', 'go-projects', 'theme', 'go-home', 'as-studio', 'as-client'];
+const SUGGESTED = ['new', 'go-doc', 'go-canvas', 'go-present', 'go-editor', 'ava', 'go-projects', 'go-home'];
 
 /* ====================================================================================================
    results
@@ -182,7 +200,7 @@ function buildGroups(s: State, path: string, q: string): Group[] {
         const p = projects.find((x) => x.id === n.projectId);
         return p ? [{ kind: 'note', key: `n-${n.id}`, n, p, v: sel.version(s, n.versionId), author: sel.person(s, n.authorId) }] : [];
       });
-    if (ns.length) groups.push({ id: 'notes', title: 'Notes', rows: ns });
+    if (ns.length) groups.push({ id: 'notes', title: 'Comments', rows: ns });
   }
 
   // an action whose name says the word ("light appearance") beats things that only mention it somewhere
@@ -193,7 +211,10 @@ function buildGroups(s: State, path: string, q: string): Group[] {
   // groups are ordered by how well their best row's name matches, so the strongest answer is always on top
   const best = (g: Group) => Math.min(...g.rows.map((r) => r.kind === 'project' ? rank(r.p.title) : r.kind === 'action' ? arank(r.a.label) : r.kind === 'note' ? rank(r.n.body) + 0.5 : 2));
   const order = ['projects', 'notes', 'actions'];
-  return groups.sort((a, b) => best(a) - best(b) || order.indexOf(a.id) - order.indexOf(b.id));
+  groups.sort((a, b) => best(a) - best(b) || order.indexOf(a.id) - order.indexOf(b.id));
+  // files are found in the Library, which has the whole page for it: the last row hands the words over
+  if (!guest) groups.push({ id: 'library', title: 'Storage', rows: [{ kind: 'action', key: 'a-lib-search', a: { id: 'lib-search', label: `Search Storage for “${q.trim()}”`, icon: 'library', keys: '', run: () => navigate(`/library?q=${encodeURIComponent(q.trim())}`) } }] });
+  return groups;
 }
 
 /** the folder a project sits in on the Projects page; '' when loose */
@@ -204,7 +225,8 @@ function folderName(s: State, p: Project): string {
 function runRow(row: Row, role: State['viewer']['role']) {
   switch (row.kind) {
     case 'project':
-      navigate(row.p.versionIds.length || role === 'studio' ? routes.project(row.p.id) : routes.present(row.p.id));
+      void role;
+      navigate(openPath(getState(), row.p));
       return;
     case 'note':
       navigate(routes.project(row.p.id, { v: row.v?.n, t: row.n.t, note: row.n.id }));
@@ -304,7 +326,7 @@ function Palette({ onClose }: { onClose: () => void }) {
             aria-autocomplete="list"
             aria-activedescendant={act >= 0 ? `ck-opt-${act}` : undefined}
             aria-label="Search and commands"
-            placeholder={guest ? 'Type a command' : phone ? 'Search or type a command' : 'Search projects and notes, or type a command'}
+            placeholder={guest ? 'Type a command' : phone ? 'Search or type a command' : 'Search projects and comments, or type a command'}
             value={q}
             onChange={(e) => { setQ(e.target.value); setActive(0); }}
             onKeyDown={onKey}
@@ -343,7 +365,6 @@ function Palette({ onClose }: { onClose: () => void }) {
         ) : (
           <div className="ck-empty" id="ck-list">
             <b>No matches for “{q.trim()}”</b>
-            <span>{guest ? 'Try “appearance” or “view as”.' : 'Try a project name, words from a note, a timecode like 1:06, or an ID.'}</span>
           </div>
         )}
 

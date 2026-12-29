@@ -2,10 +2,10 @@
 
 **Live:** https://edufaraday.github.io/aivideo-ui-v2/
 
-A clickable prototype of a much simpler AIVideo: no company switcher, no statuses (folders only), no left menu inside
-projects, a minimal dashboard focused on the input with an MCP setup banner and a short course, AVA as the copilot
-(with `/` for skills and the Library), video comments offered to AVA as context, and a shared Canvas.
-Everything runs in the browser: the data is demo data, saved in your browser's local storage.
+A clickable prototype of AIVideo: a quiet navigation on the left, projects with three views (Doc, Canvas, Editor)
+and one side panel on the right that holds the Chat (the team and AVA) and the Notes on the video. Home is the
+field, recent projects and what needs you. DESIGN.md, "The structure", has the reasoning. Everything runs in the
+browser: the data is demo data, saved in your browser's local storage.
 
 ## Run it locally
 
@@ -42,19 +42,22 @@ Then open http://localhost:5207. Node 18 or newer.
 
 ## A two-minute tour
 
-1. **Home** — the header cycles intents, each with its own stage; below it, two rows of projects beside Team
-   activity, your saved **Formats** (*Use template* / *Preview*), and the desktop app.
-2. **Money lesson: Fixed costs** → **Editor**: media panel on the left (Media, Text, Captions, Transitions, Effects,
-   Audio, with the prompt box inside), the player and timeline in the middle, **AVA** on the right (⌘J). Notes show as
-   markers; click one to open it. **Preview** in the top bar shows what the client sees, with the comments panel.
-3. **Family Hub: creator UGC** has three videos (Jordan, Dana, Mia) as tabs above the player. Its review link
-   (Share → *See what they see*) opens on a page of video cards first.
-4. **Playground** — everything generated for the project, and the console to make more.
-5. Pick notes → **Send to Claude** → the tray hands them to Claude Code on your computer; the next version comes back.
-6. **Holiday campaign: key art** → *Canvas* for the studio; *Present* for the client to choose.
-7. **Library** — a canvas of sections. *Add library section* on the left island; switch or create libraries from the
-   title. Drop files anywhere, or make a voice in place.
-8. ⋯ in any project → **Save as a format**. Account menu → **View as** client or guest. Try it all at phone size.
+1. **Home.** Type in the field and press Enter: AVA picks the view the work starts in. Or press Doc, Canvas or
+   Editor under it for a blank one. Below: recent projects, then notifications (a task given to you comes first).
+2. **Money lesson: Fixed costs**, Editor: the film, with the Chat and the Notes in the panel on the right (⌘J).
+   The pink **+** opens the media panel, the pen draws on the frame, **Timeline** (T) opens the timeline.
+3. **Doc**: the brief, with pictures, clips and sound in the writing. "/" on an empty line makes an image, a
+   video, a voice or a storyboard of the script, in place; select a sentence and press "See it"; drag anything in
+   from the Media Panel. "@Marco cut a 15 second version by Friday" makes the line Marco's task, on his Home.
+4. **Holiday campaign: key art**, Canvas: the pink + opens the Media Panel with its prompt box; Present is what the
+   client chooses from.
+5. **Library**: **Team** and **Mine** at the top; Characters, Styles, Voices and Products (the + on each makes a
+   new one); folders that show what is inside them. Open a folder and switch Grid, List, Board. "All files" is the
+   search over every project's files, by type, project and time.
+6. **Share** in a project: *One draft* is one version of one video; *All videos* is the project's videos in their
+   folders, with a tick for each one the link shows. Preview opens what the other person gets.
+7. The menu on your name, **View as**: Sofia, Ana, Marco, Laura the client, or a guest on a link. Navigation inside
+   a project: the button at the top left, the window's left edge, or ⌘\. Try it at phone size.
 
 Everything you change is kept in your browser. Account menu → *Reset the demo* starts over.
 

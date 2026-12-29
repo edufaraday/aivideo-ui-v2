@@ -25,11 +25,17 @@ export function forgetLibrary(lib: string) {
 
 /** What a thing is made of: a voice is audio, a skill is text, everything else is pictures. Pictures move freely
     between characters, products, styles and brand; a voice stays a voice and a skill stays a skill. */
-export const itemMedia = (i: LibraryItem): IntakeMedia => (i.kind === 'voice' ? 'audio' : i.kind === 'skill' ? 'text' : 'image');
+export const itemMedia = (i: LibraryItem): IntakeMedia => {
+  if (i.kind === 'file') return i.file?.type === 'audio' ? 'audio' : i.file?.type === 'code' || i.file?.type === 'other' ? 'text' : 'image';
+  return i.kind === 'voice' ? 'audio' : i.kind === 'skill' ? 'text' : 'image';
+};
 /** can a section of kind `k` hold this thing? (a custom section holds anything) */
-export const canHold = (k: SectionKind, i: LibraryItem) => k === 'custom' || fits(itemMedia(i), k);
+export const canHold = (k: SectionKind, i: LibraryItem) => k === 'custom' || k === 'file' || fits(itemMedia(i), k);
 /** the kinds a thing can become */
-export const kindsFor = (i: LibraryItem): LibraryKind[] => (['brand', 'character', 'product', 'style', 'voice', 'skill'] as LibraryKind[]).filter((k) => fits(itemMedia(i), k));
+export const kindsFor = (i: LibraryItem): LibraryKind[] => [
+  ...(i.kind === 'file' ? (['file'] as LibraryKind[]) : []),
+  ...(['brand', 'character', 'product', 'style', 'voice', 'skill'] as LibraryKind[]).filter((k) => fits(itemMedia(i), k)),
+];
 
 /** the order sections are offered in */
 export const PRESETS: LibraryKind[] = ['character', 'voice', 'product', 'style', 'brand', 'skill'];
@@ -49,6 +55,7 @@ export const SECTION_HINT: Record<SectionKind, string> = {
   brand: 'Logo, colours and type',
   skill: 'Instructions AVA and Claude follow',
   custom: 'Holds any kind of thing',
+  file: 'Clips, pictures, sound and documents',
 };
 
 /** a kind in a sentence: "character", "voice", "brand item" */

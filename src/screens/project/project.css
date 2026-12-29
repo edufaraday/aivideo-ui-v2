@@ -1,42 +1,91 @@
-/* Project frame: a flat top bar over a full-height body. Views own everything inside .prj-body. */
-.prj { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; min-width: 0; background: var(--bg); }
-.prj-body { position: relative; min-height: 0; min-width: 0; }
-/* AVA docks below the header (see shell.css): the body makes room for it, in step with the opening column */
-@media (min-width: 761px) {
-  .app.in-prj .prj-body { margin-right: var(--ava-col, 0px); transition: margin-right var(--t-med) var(--ease); }
-}
-@media (min-width: 761px) and (prefers-reduced-motion: reduce) { .app.in-prj .prj-body { transition: none; } }
+/* Project frame: the project's strip over a full-height body, and the side panel (chat, notes) on its right.
+   Views own everything inside .prj-body. The strip says where you are (the navigation, the title), shows the
+   project's three frames as they are right now, and keeps Share. Everything else comes when called. */
+.prj { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; min-width: 0; background: var(--bg); }
+/* the room holds the work and, on its right, the side panel. In the Editor the timeline is the floor under both:
+   it runs across the whole window, and the room gives it height as it unfolds. */
+.prj-room { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); min-height: 0; min-width: 0; }
+.prj-body { position: relative; grid-column: 1; grid-row: 1; min-height: 0; min-width: 0; }
+.prj-room > .side { grid-column: 2; grid-row: 1; }
+.prj-floor { position: relative; z-index: 8; min-width: 0; container: prj-floor / inline-size; }
 
 .ptb {
   position: relative; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px;
-  height: var(--topbar-h); padding: 0 12px 0 10px; border-bottom: 1px solid var(--line); background: var(--bg);
+  height: var(--topbar-h); padding: 0 16px 0 14px; background: var(--bg);
 }
 .ptb-l, .ptb-r { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ptb-r { justify-content: flex-end; }
 .ptb-c { display: flex; justify-content: center; }
-.ptb-title { font-size: 15px; font-weight: 600; letter-spacing: -.01em; min-width: 0; cursor: default; }
-.ptb-title-in { font-size: 15px; font-weight: 600; letter-spacing: -.01em; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); padding: 4px 8px; min-width: 200px; }
+.ptb-title { flex: 0 1 auto; font: 500 15px/1.2 var(--font-ui); letter-spacing: -.01em; min-width: 72px; cursor: default; color: var(--ink); margin: 0; }
+.ptb-title.is-field, .ptb-name-w { margin: 0 -2px 0 -8px; }
+/* the name is a field waiting to be one: the pointer over it shows where, a click writes in the same place */
+.ptb-name { display: flex; max-width: 100%; min-width: 0; height: 30px; align-items: center; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: text; transition: background var(--t-fast) var(--ease); }
+.ptb-name:hover { background: var(--surface); }
+.ptb-name:focus-visible { outline: 2px solid var(--line-2); outline-offset: 0; }
+.ptb-name-w { position: relative; display: inline-grid; align-items: center; height: 30px; }
+.ptb-name-w::after { content: attr(data-v); visibility: hidden; white-space: pre; padding: 0 8px; grid-area: 1 / 1; overflow: hidden; }
+.ptb-name-in { grid-area: 1 / 1; width: 100%; min-width: 60px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; letter-spacing: inherit; box-shadow: inset 0 0 0 1px var(--line-2); }
+.ptb-name-in:focus { outline: none; }
+
+/* where the project stands: its board, and after the slash its column (BoardControl.tsx) */
+/* names go whole, never half a word: data-fit is set by the control after it has measured the bar */
+.bc { position: relative; display: inline-flex; align-items: center; flex: none; height: 32px; padding: 2px; border-radius: 11px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.bc-board, .bc-stage { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 28px; border: 0; background: none; font: 500 12.5px/1 var(--font-ui); white-space: nowrap; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.bc-board { padding: 0 8px; border-radius: 9px 5px 5px 9px; color: var(--mute); }
+.bc-board > .ic { flex: none; }
+/* a long name never widens the bar: it is cut here, and the tooltip says all of it */
+.bc-board > span, .bc-stage > span { line-height: 16px; min-width: 0; }
+.bc-board > span { max-width: 132px; }
+.bc-stage > span { max-width: 148px; }
+@media (max-width: 1180px) { .bc-board > span { max-width: 96px; } .bc-stage > span { max-width: 120px; } }
+.bc-stage { padding: 0 5px 0 7px; border-radius: 5px 9px 9px 5px; color: var(--ink); font-weight: 550; }
+.bc[data-fit="stage"] .bc-board > span, .bc[data-fit="marks"] .bc-board > span, .bc[data-fit="marks"] .bc-stage > span { display: none; }
+.bc-board:hover { background: var(--surface-3); color: var(--ink); }
+.bc-stage:hover, .bc-stage[aria-expanded="true"] { background: var(--surface-3); }
+.bc-stage .ed-tl-c { flex: none; }
+.bc-stage-g { flex: none; color: var(--ink-2); overflow: visible; }
+.bc-stage-g[data-done] { color: var(--ink); }
+.menu .bc-stage-g { width: 16px; height: 16px; margin: 0 1px; }
+/* on no board: a quiet mark, which says what it is for when the pointer comes near the name */
+.bc-add { display: inline-flex; align-items: center; flex: none; height: 28px; padding: 0 7px; border: 0; border-radius: 9px; background: none; color: var(--faint); font: 500 12.5px/1 var(--font-ui); white-space: nowrap; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
+.bc-add > span { display: block; max-width: 0; margin-left: 0; opacity: 0; overflow: hidden; transition: max-width var(--t-med) var(--ease-out), opacity var(--t-fast) var(--ease), margin-left var(--t-med) var(--ease-out); }
+.ptb-l:hover .bc-add, .bc-add:focus-visible, .bc-add[aria-expanded="true"] { color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.ptb-l:hover .bc-add[data-room] > span, .bc-add[data-room]:focus-visible > span, .bc-add[data-room][aria-expanded="true"] > span { max-width: 120px; margin-left: 6px; opacity: 1; }
+.bc-add:hover, .bc-add[aria-expanded="true"] { background: var(--surface); color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .bc-add > span { transition: none; } }
+/* the project's name is always here, at the top left, next to the button that opens the navigation */
 .ptb-ver { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 10px; border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font: 600 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; flex: none; }
 .ptb-ver:hover { background: var(--surface-2); }
 .ptb-ver .mute { font-weight: 500; }
+
+/* the three frames: paper, wall, screen. The one you are in is lit and named; the others wait, dimmed. */
+.ptb-tabs { position: relative; display: flex; align-items: center; gap: 4px; }
+/* the mark under the one that is open: one shape, which glides to the name that was pressed */
+.ptb-mark { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 14px; background: var(--surface); pointer-events: none; }
+.ptb-mark[data-ready] { transition: transform 340ms var(--ease-out), width 340ms var(--ease-out); }
+.ptb-tab {
+  position: relative; display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 14px 0 8px; border: 0; border-radius: 14px; background: none;
+  color: var(--mute); font: 500 13.5px/1 var(--font-ui); letter-spacing: -.005em; white-space: nowrap;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.ptb-tab .mf { --mf-w: 40px; opacity: .55; filter: saturate(.7); transition: opacity var(--t-med) var(--ease), filter var(--t-med) var(--ease), transform var(--t-med) var(--ease-out), box-shadow var(--t-med) var(--ease); }
+.ptb-tab:hover { color: var(--ink); }
+.ptb-tab:hover .mf { opacity: .9; transform: translateY(-1px); }
+.ptb-tab[aria-pressed="true"] { color: var(--ink); }
+.ptb-tab[aria-pressed="true"] .mf { opacity: 1; filter: none; }
+:root[data-theme="light"] .ptb-mark { background: var(--surface-2); }
+
 @keyframes spin { to { rotate: 360deg; } }
 
-.share-link { display: flex; align-items: center; gap: 10px; color: var(--mute); }
-.share-opts { display: grid; gap: 8px; }
-.share-opt { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 14px; background: none; text-align: left; color: var(--ink); }
-.share-opt .ic { margin-top: 2px; color: var(--mute); }
-.share-opt span { display: grid; gap: 2px; }
-.share-opt b { font-weight: 600; font-size: 14px; }
-.share-opt small { color: var(--mute); font-size: 13px; }
-.share-opt[aria-checked="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.share-opt[aria-checked="true"] .ic { color: var(--ink); }
-.share-people { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 
 .ptb-l { gap: 6px; }
 .ptb-back { flex: none; color: var(--mute); }
 .ptb-back:hover { color: var(--ink); }
 @media (max-width: 1280px) { .ptb-preview span, .ptb-preview .ic:last-child:not(:first-child) { display: none; } .ptb-preview { width: 34px; padding: 0; } }
+/* on a computer the chat is the panel on the right; this button is the phone's way in, and so is the way back */
 .ptb-ava { color: var(--ava); }
+@media (min-width: 761px) { .ptb-ava, .ptb-back { display: none; } }
+@media (max-width: 760px) { .ptb .nav-toggle { display: none; } }
 .ptb-ava[aria-pressed="true"] { background: var(--ava-soft); color: var(--ava); }
 .ptb-ava:hover { color: var(--ava); background: var(--ava-soft); }
 
@@ -47,7 +96,8 @@
   .ptb-r { grid-area: r; gap: 2px; }
   .ptb-c { grid-area: c; padding: 0 4px; }
   .ptb-tabs { width: 100%; }
-  .ptb-tabs button { flex: 1; justify-content: center; }
+  .ptb-tab { flex: 1; justify-content: center; height: 40px; padding: 0 8px; }
+  .ptb-tab .mf { --mf-w: 30px; }
   .ptb-r > [aria-haspopup="menu"] { display: none; }
   .ptb-share span { display: none; }
   .ptb-preview { display: none; }
@@ -59,13 +109,9 @@
 /* phones: while typing a note, give the player the second row back */
 @media (max-width: 760px) { .prj:has(.vv[data-kb]) .ptb-c { display: none; } }
 
-/* share dialog: the videos the link opens on */
-.share-vids { display: grid; gap: 10px; }
-.share-vids-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
-.share-vid { display: grid; gap: 4px; flex: none; width: 72px; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; }
-.share-vid-img { position: relative; display: block; aspect-ratio: 9 / 16; overflow: hidden; border-radius: 10px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast); }
-.share-vid-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.share-vid:hover .share-vid-img { transform: translateY(-2px); box-shadow: var(--shadow-1); }
-.share-vid-n { font-size: 12.5px; font-weight: 600; }
-.share-vid-v { color: var(--mute); font-size: 11px; }
 .ptb-preview .ic:last-child:not(:first-child) { width: 14px; height: 14px; color: var(--faint); }
+
+/* ---------- moving between the views (src/app/slide.ts): the new one comes up in place ---------- */
+:root[data-swap] .prj-body > *, :root[data-swap] .prj-floor { animation: prj-view-in 200ms var(--ease-out) both; }
+@keyframes prj-view-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ptb-mark[data-ready] { transition: none; } }

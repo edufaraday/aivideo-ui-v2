@@ -24,7 +24,7 @@ export function SaveFormatDialog() {
     const on = (e: Event) => {
       const d = (e as CustomEvent<{ projectId?: string; timelineId?: string } | undefined>).detail;
       if (getState().viewer.role !== 'studio') {
-        toast('Formats are saved by the studio. Ask them to keep this one.');
+        toast('Templates are saved by the studio. Ask them to keep this one.');
         return;
       }
       setReq({ projectId: d?.projectId ?? '', timelineId: d?.timelineId, n: ++n });
@@ -101,7 +101,7 @@ function SaveForm({ req, onClose }: { req: Req; onClose: () => void }) {
     if (!p || !canSave) return;
     const id = actions.saveAsFormat(p.id, { name: name.trim(), category, description: desc.trim(), timelineId: tl?.id });
     onClose();
-    if (id) toast('Saved as a format', { action: { label: 'See it', run: () => navigate(formatsHref(id)) }, ms: 6000 });
+    if (id) toast('Saved as a template', { action: { label: 'See it', run: () => navigate(formatsHref(id)) }, ms: 6000 });
   };
 
   // the project picker is a radio group: arrows move the choice
@@ -120,24 +120,23 @@ function SaveForm({ req, onClose }: { req: Req; onClose: () => void }) {
   const footer = p ? (
     <>
       <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-      <button type="submit" form="fm-save-form" className="btn pri" disabled={!canSave}>Save as a format</button>
+      <button type="submit" form="fm-save-form" className="btn pri" disabled={!canSave}>Save as a template</button>
     </>
   ) : (
     <button type="button" className="btn" onClick={onClose}>Close</button>
   );
 
   return (
-    <Dialog open onClose={onClose} title="Save as a format" width={800} footer={footer}>
+    <Dialog open onClose={onClose} title="Save as a template" width={800} footer={footer}>
       {!p ? (
         <div className="empty fm-save-empty">
           <b>Nothing to save yet</b>
-          <span>When a project has a cut, save it here so the team can make it again.</span>
         </div>
       ) : (
         <form id="fm-save-form" className="fm-save" onSubmit={submit} noValidate>
           <div className="fm-save-l">
             <FormatFace id={`preview-${p.id}`} poster={v?.poster ?? p.poster} name={name.trim() || p.title} summary={summary} scenes={scenes} by={me} />
-            <p className="fm-save-cap">How it will look in Formats</p>
+            <p className="fm-save-cap">How it will look in Templates</p>
           </div>
 
           <div className="fm-save-r">
@@ -212,7 +211,6 @@ function SaveForm({ req, onClose }: { req: Req; onClose: () => void }) {
             <label className="fm-field">
               <span className="fm-field-l">What makes it work</span>
               <textarea className="textarea fm-desc" value={desc} onChange={(e) => setDesc(e.target.value)} rows={3} placeholder="The structure in a sentence or two: the hook, the turn, the close." />
-              <small className="fm-field-h">The team, AVA and Claude read this when they make one.</small>
             </label>
 
             <div className="fm-keep">
@@ -224,7 +222,7 @@ function SaveForm({ req, onClose }: { req: Req; onClose: () => void }) {
                 {tl && tls.length > 1 ? <li><Icon name="film" size={15} />{tl.name}{v ? ` v${v.n}` : ''}</li> : v ? <li><Icon name="film" size={15} />v{v.n}</li> : null}
               </ul>
               {made.length ? (
-                <ul className="fm-chips" aria-label="Library items it uses">
+                <ul className="fm-chips" aria-label="What it uses from Storage">
                   {made.slice(0, 7).map((i) => (
                     <li key={i.id} className="fm-chip" title={`${KIND_LABEL[i.kind].one}: ${i.name}`}>
                       <span className="fm-chip-th">{i.images[0] ? <img src={i.images[0]} alt="" loading="lazy" /> : <Icon name={KIND_LABEL[i.kind].icon} size={13} />}</span>
@@ -234,7 +232,7 @@ function SaveForm({ req, onClose }: { req: Req; onClose: () => void }) {
                   {made.length > 7 ? <li className="fm-chip fm-chip-more">+{made.length - 7}</li> : null}
                 </ul>
               ) : (
-                <p className="fm-field-h">It doesn’t use anything from the Library yet.</p>
+                <p className="fm-field-h">It doesn’t use anything from Storage yet.</p>
               )}
             </div>
           </div>

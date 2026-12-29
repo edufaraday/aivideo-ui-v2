@@ -1,0 +1,45 @@
+/* A conversation with AVA as a page (prefix talk-). A bar with its name on the left, the one way on (make it a
+   project) on the right, and the conversation in a column down the middle. */
+.talk { display: flex; flex-direction: column; overflow: hidden; }
+.talk-bar { flex: none; display: flex; align-items: center; gap: 10px; height: var(--topbar-h); padding: 0 16px 0 22px; min-width: 0; }
+/* the navigation's button rests in this corner when the navigation is put away */
+@media (min-width: 761px) { .app:not(.nav-docked) .talk-bar { padding-left: var(--nav-slot); } }
+.talk-mark { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: color-mix(in srgb, var(--ava) 16%, transparent); color: var(--ava); }
+.talk-title { margin: 0; min-width: 0; color: var(--ink); font: 600 15px/1.3 var(--font-ui); letter-spacing: -.01em; }
+.talk-title-in { flex: 0 1 420px; min-width: 120px; height: 32px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--surface-2); color: var(--ink); font: 600 15px/1 var(--font-ui); letter-spacing: -.01em; outline: 2px solid var(--pink); outline-offset: -2px; }
+.talk-place { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 0; border-radius: 13px; background: var(--surface); color: var(--mute); font: 500 12px/1 var(--font-ui); cursor: pointer; transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.talk-place:hover { background: var(--surface-2); color: var(--ink); }
+.talk-make { flex: none; gap: 8px; }
+.talk-make .navic { margin-left: -2px; }
+
+.talk-body { position: relative; flex: 1; min-height: 0; display: flex; }
+.talk-body > .chat { flex: 1 1 0; min-width: 0; height: auto; }
+/* the conversation keeps a reading width, and the field under it the same */
+.talk-body .av-thread, .talk-body .chat-empty, .talk-body .av-foot { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
+.talk-body .av-thread { gap: 16px; padding-top: 34px; padding-bottom: 44px; }
+.talk-body .chat .av-foot { padding-bottom: 26px; }
+/* on a page the two faces have room to be themselves: a person's line is a heading, AVA's answer is for reading */
+.talk-body .cm-bub { font-size: 22px; line-height: 1.26; letter-spacing: -.02em; }
+.talk-body .cm-line { margin-top: 34px; }
+.talk-body .av-thread > .cm-line:first-child, .talk-body .cm-when + .cm-line { margin-top: 0; }
+.talk-body .cm-when { margin-top: 34px; }
+.talk-body .cm-when:first-child { margin-top: 0; }
+.talk-body .cm { gap: 14px; }
+.talk-body .av-m { gap: 14px; }
+.talk-body .av-txt { font-size: 15.5px; line-height: 1.62; }
+.talk-body .av-sug, .talk-body .av-link { font-size: 14.5px; }
+.talk-body .av-work-h { font-size: 13px; }
+/* nothing said yet: three lines you could say, set the way yours will be, waiting in grey above the field */
+.talk-body .chat-empty { gap: 4px; padding-bottom: 22px; }
+.talk-body .chat-empty .av-sug { min-height: 0; padding: 4px 0; color: var(--faint); font: 600 22px/1.26 var(--font-ui); letter-spacing: -.02em; text-align: left; }
+.talk-body .chat-empty .av-sug::before { content: none; }
+.talk-body .chat-empty .av-sug:hover, .talk-body .chat-empty .av-sug:focus-visible { color: var(--ink); }
+
+@media (max-width: 760px) {
+  .talk-body .cm-bub, .talk-body .chat-empty .av-sug { font-size: 19px; }
+  .talk-body .av-txt { font-size: 15px; }
+  .talk-body .cm-line, .talk-body .cm-when { margin-top: 26px; }
+  /* the page already keeps clear of the strip at the top; the way on is in the three-dot menu, so the name has the line */
+  .talk-bar { height: 48px; padding: 0 8px 0 16px; }
+  .talk-make { display: none; }
+}

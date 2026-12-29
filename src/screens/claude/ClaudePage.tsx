@@ -29,7 +29,7 @@ const CLI = `claude mcp add --transport http aivideo ${MCP_URL}`;
 
 /** The AIVideo MCP, grouped the way people think about the work. Names match the MCP exactly. */
 const TOOL_GROUPS: { name: string; desc: string; tools: string[] }[] = [
-  { name: 'Account and research', desc: 'Who you are, the clients you work with, credits and what the Library holds.', tools: ['get_context'] },
+  { name: 'Account and research', desc: 'Who you are, the clients you work with, credits and what Storage holds.', tools: ['get_context'] },
   { name: 'Projects', desc: 'Start a project, rename it and keep its brief up to date.', tools: ['create_project', 'rename_project', 'update_context'] },
   { name: 'Files and assets', desc: 'The footage, images, audio and documents a project uses.', tools: ['list_project_files', 'upload_file_to_project', 'move_project_file', 'copy_project_files', 'delete_project_files'] },
   { name: 'Library', desc: 'Save a logo, product, character, style, voice or skill for every project to use.', tools: ['create_library_reference'] },
@@ -42,7 +42,7 @@ const TOOL_COUNT = TOOL_GROUPS.reduce((n, g) => n + g.tools.length, 0);
 
 const VERB: Record<ActivityVerb, string> = {
   commented: 'Commented on', approved: 'Approved', delivered: 'Delivered', shared: 'Shared', added: 'Added',
-  resolved: 'Resolved a note on', chose: 'Chose', liked: 'Liked', requested: 'Requested',
+  resolved: 'Resolved a note on', chose: 'Chose', liked: 'Liked', requested: 'Requested', assigned: 'Assigned', invited: 'Invited to',
 };
 
 /** Studio people move between clients; following a link into another client's project switches to it.
@@ -131,7 +131,7 @@ function TwoKinds() {
         </div>
         <p>
           Your copilot inside AIVideo. {phone ? <>Open it anywhere from the AVA tab.</> : <>Open it anywhere with <kbd>⌘J</kbd>.</>}{' '}
-          It reads notes, generates in the Playground and edits the cut.
+          It reads notes, generates on the Canvas and edits the cut.
         </p>
         {s.viewer.role !== 'guest' ? (
           <div className="cl-who-f">

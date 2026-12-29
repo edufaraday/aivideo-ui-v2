@@ -1,0 +1,191 @@
+/* Memory (prefix mem-): a place like Storage. See Memory.tsx for why each part is there.
+   One line at the top (the title, or the path back), one column down the middle on the field's own edges, AVA's
+   field at the foot. Nothing is boxed and nothing is ruled. */
+.sheet.mem-sheet {
+  width: min(880px, calc(100vw - 32px)); height: min(780px, calc(100dvh - 40px)); max-height: none;
+  grid-template-rows: minmax(0, 1fr); padding: 0; overflow: hidden;
+}
+.mem-page { height: 100%; min-height: 0; min-width: 0; }
+:where(.mem) button:where(:not(.btn):not(.ib)) { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.mem { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; min-width: 0; outline: none; }
+
+/* ---------- the first row: where this is on the left; whose memory, its history and New on the right ---------- */
+.mem-top { display: flex; align-items: center; gap: 8px; min-width: 0; height: 64px; padding: 0 14px 0 26px; }
+.mem--page .mem-top { height: var(--topbar-h); padding: 0 var(--gut); }
+/* in a window the title stands on the column's own edge */
+.mem:not(.mem--page) .mem-top { padding-left: max(26px, calc((100% - 760px) / 2 + 14px)); }
+.mem-top > .spacer { flex: 1 1 0; min-width: 0; }
+.mem-top > .ib { flex: none; color: var(--mute); }
+.mem-top > .ib:hover, .mem-top > .ib.is-on { color: var(--ink); }
+.mem-top > .ib.is-on { background: var(--surface); }
+.mem-top .place-new { margin-left: 4px; }
+.mem-title { margin: 0; font: 600 17px/1.2 var(--font-ui); letter-spacing: -.015em; color: var(--ink); white-space: nowrap; }
+/* the path stands where Storage's does: its first sign on the page's edge */
+.mem-crumbs { display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 40px; margin-left: -14px; white-space: nowrap; }
+.mem-crumb { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.mem-crumb > i { flex: none; color: var(--faint); font-style: normal; font-size: 14px; }
+.mem-crumb > .menu-wrap { min-width: 0; }
+.mem-crumbs button, .mem-crumbs b {
+  display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; max-width: 300px; height: 32px; padding: 0 10px; border-radius: var(--r-pill);
+  color: var(--mute); font: 500 14px/1 var(--font-ui); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.mem-crumbs > button { flex: none; }
+.mem-crumbs button:hover, .mem-crumbs button[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+.mem-crumbs .is-here { color: var(--ink); font-weight: 600; }
+.mem-crumbs .ic { flex: none; }
+.mem-crumbs button.is-here > .ic { color: var(--mute); margin-right: -3px; }
+.mem-scope {
+  display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; max-width: 240px; height: 36px; padding: 0 10px 0 13px; border-radius: var(--r-pill);
+  color: var(--mute); font: 500 14px/1 var(--font-ui); white-space: nowrap; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.mem-scope:hover, .mem-scope[aria-expanded="true"] { background: var(--surface); color: var(--ink); }
+.mem-scope > .ic { flex: none; }
+
+/* ---------- the body: one column, the field at its foot ---------- */
+.mem-b { position: relative; min-height: 0; min-width: 0; display: flex; }
+.mem-b > .chat { flex: 1 1 0; min-width: 0; height: auto; }
+.mem .mem-b .chat[data-start] { justify-content: flex-start; padding-bottom: 0; }
+.mem .mem-b .chat[data-start] .av-body { flex: 1; display: block; min-height: 0; }
+.mem .mem-b .chat[data-start] .av-scroll { position: absolute; }
+.mem .mem-b .chat[data-start] .av-content { min-height: 100%; display: flex; flex-direction: column; }
+.mem .mem-b .chat .av-foot { padding-bottom: 22px; }
+/* the column's words stand on the field's edges. On a wide page the column is in the middle; on a narrow one it
+   starts where the title does */
+.mem-surface { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: 760px; margin: 0 auto; padding: 14px 14px 40px; min-width: 0; }
+.mem:not(.mem--page) .mem-surface { padding-top: 4px; }
+.mem--page .mem-surface { max-width: calc(732px + 2 * var(--gut)); padding-left: var(--gut); padding-right: var(--gut); }
+.mem--page .mem-b .chat .av-foot { max-width: calc(732px + 2 * var(--gut)); padding-left: var(--gut); padding-right: var(--gut); }
+.mem-surface[data-view="front"] { padding-bottom: 6px; }
+
+/* what the field is for: there once it is being written in, gone with the first word */
+.mem-asks { display: grid; justify-items: start; gap: 2px; margin-top: auto; padding-top: 24px; opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--t-med) var(--ease), transform var(--t-med) var(--ease-out); }
+.mem .chat:has(.av-foot textarea:focus) .mem-asks, .mem-asks:focus-within { opacity: 1; transform: none; pointer-events: auto; }
+.mem .mem-b .chat:has(.av-foot .av-comp.has) .mem-asks { opacity: 0; transform: translateY(6px); pointer-events: none; }
+.mem-asks > button { max-width: 100%; margin-left: -10px; padding: 6px 10px; border-radius: 10px; font: 400 14px/1.4 var(--font-ui); color: var(--mute); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.mem-asks > button:hover { background: var(--surface); color: var(--ink); }
+
+/* ---------- a list of places: Memory's five, and Knowledge's subjects ---------- */
+.mem-rows { display: grid; gap: 2px; min-width: 0; animation: mem-in 320ms var(--ease-out) both; }
+@keyframes mem-in { from { opacity: 0; transform: translateY(6px); } }
+.mem-row {
+  display: flex; align-items: center; gap: 14px; width: calc(100% + 32px); min-width: 0; margin: 0 -16px; padding: 14px 16px; border-radius: 16px;
+  transition: background var(--t-fast) var(--ease);
+}
+.mem-row:hover { background: var(--surface); }
+.mem-row-b { flex: 1; display: grid; gap: 3px; min-width: 0; }
+.mem-row-b > b { display: flex; align-items: baseline; gap: 8px; min-width: 0; font: 500 17px/1.3 var(--font-ui); letter-spacing: -.012em; color: var(--ink); }
+/* how much is in it stands by the name, quietly */
+.mem-row-b > b > i { font: 400 14px/1 var(--font-ui); font-style: normal; letter-spacing: 0; color: var(--faint); font-variant-numeric: tabular-nums; }
+.mem-row-b > span { font: 400 14px/1.45 var(--font-ui); color: var(--mute); }
+.mem-row-new { flex: none; display: inline-flex; align-items: center; gap: 7px; font: 400 13px/1 var(--font-ui); font-style: normal; color: var(--ink-2); white-space: nowrap; }
+.mem-row-new::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ava); }
+.mem-row > .ic { flex: none; color: var(--faint); transition: color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
+.mem-row:hover > .ic { color: var(--ink-2); transform: translateX(2px); }
+
+/* ---------- a row's picture: its own things, small and overlapping ---------- */
+/* Each thing is ringed in the colour behind it, which is what cuts the overlap. Under the pointer the things open
+   a little from their middle (--i is a thing's place, --n how many there are); they arrive one after another. */
+.mem-row { --ring: var(--bg); }
+.mem-sheet .mem-row { --ring: var(--bg-raise); }
+.mem-row:hover { --ring: var(--surface); }
+.mem-o { flex: none; display: flex; align-items: center; width: 82px; height: 36px; margin-right: 6px; }
+.mem-o > * {
+  flex: none; box-shadow: 0 0 0 2.5px var(--ring);
+  transition: transform 280ms var(--ease-out), box-shadow var(--t-fast) var(--ease);
+  animation: mem-o-in 440ms var(--ease-out) backwards; animation-delay: calc(80ms + var(--r, 0) * 45ms + var(--i, 0) * 45ms);
+}
+@keyframes mem-o-in { from { opacity: 0; transform: translateX(-8px) scale(.8); } }
+.mem-o > * + * { margin-left: -7px; }
+.mem-row:hover .mem-o > *, .mem-row:focus-visible .mem-o > * { transform: translateX(calc(var(--i, 0) * 4px)); }
+.mem-o-n { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 9px; border-radius: 16px; background: var(--surface-2); color: var(--ink); font: 500 13px/1 var(--font-ui); font-style: normal; font-variant-numeric: tabular-nums; }
+.mem-o-who { display: grid; border-radius: 50%; }
+.mem-o-who .av { width: 32px; height: 32px; font-size: 12px; }
+.mem-o-mk, .mem-o-add { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); }
+.mem-o-add { background: none; box-shadow: inset 0 0 0 1.5px var(--line-2) !important; color: var(--mute); }
+.mem-o-doc { position: relative; width: 24px; height: 32px; border-radius: 4px; background: var(--paper); }
+.mem-o-doc::before { content: ""; position: absolute; left: 4px; right: 7px; top: 7px; height: 2px; border-radius: 1px; background: var(--paper-ink); opacity: .75; box-shadow: 0 5px 0 rgb(25 24 22 / .3), 0 9px 0 rgb(25 24 22 / .3), 0 13px 0 rgb(25 24 22 / .3); }
+.mem-o-th { width: 32px; height: 32px; border-radius: 9px; object-fit: cover; background: var(--surface-2); }
+
+/* ---------- lines: a subject, a file's, an answer's ---------- */
+.mem-list, .mem-src, .mem-hist { display: grid; gap: 26px; min-width: 0; animation: mem-in 320ms var(--ease-out) both; }
+.mem-none { margin: 0; padding: 12px 0; font: 400 15px/1.5 var(--font-ui); color: var(--faint); }
+.mem-all { display: inline-flex; align-items: center; gap: 2px; justify-self: start; height: 30px; margin: 4px 0 0 -8px; padding: 0 8px; border-radius: 8px; font: 400 13.5px/1 var(--font-ui); color: var(--mute); }
+.mem-all:hover { background: var(--surface); color: var(--ink); }
+.mem-g { display: grid; gap: 0; min-width: 0; }
+.mem-g > h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font: 400 13.5px/1.5 var(--font-ui); color: var(--mute); }
+
+/* ---------- files and integrations: one thing a row ---------- */
+.mem-s, .mem-s-b { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.mem-s { width: calc(100% + 24px); margin: 0 -12px; padding: 9px 12px; border-radius: 12px; transition: background var(--t-fast) var(--ease); }
+button.mem-s:hover, .mem-s.is-doc:hover { background: var(--surface); }
+.mem-s-b { flex: 1; }
+.mem-s-m { position: relative; flex: none; display: grid; place-items: center; width: 30px; height: 30px; overflow: visible; color: var(--mute); }
+.mem-s-m .dc { position: absolute; left: 50%; top: 50%; translate: -50% -50%; scale: .46; }
+.mem-s b { flex: none; max-width: 46%; font: 500 15px/1.4 var(--font-ui); color: var(--ink); }
+.mem-s-l { flex: 1; min-width: 0; font: 400 13.5px/1.4 var(--font-ui); color: var(--mute); }
+.mem-s-at { flex: none; max-width: 32%; font: 400 12.5px/1.4 var(--font-ui); font-style: normal; color: var(--faint); }
+.mem-s em { flex: none; font: 400 13.5px/1 var(--font-ui); font-style: normal; color: var(--faint); font-variant-numeric: tabular-nums; }
+.mem-s.is-doc { position: relative; }
+.mem-s-x { position: absolute; right: 4px; top: 50%; translate: 0 -50%; opacity: 0; color: var(--mute); background: var(--surface); }
+.mem-s.is-doc:hover em { visibility: hidden; }
+.mem-s.is-doc:hover .mem-s-x, .mem-s-x:focus-visible { opacity: 1; }
+.mem-more { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mem-more > button { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 9px; border-radius: 16px; background: var(--surface); color: var(--mute); font: 400 13px/1 var(--font-ui); }
+.mem-more > button:hover { background: var(--surface-2); color: var(--ink); }
+.mem-int { min-width: 0; animation: mem-in 320ms var(--ease-out) both; }
+.mem-int .ip { padding: 4px 0 24px; overflow: visible; }
+.mem-reading { position: sticky; bottom: 10px; display: grid; gap: 6px; margin-top: auto; padding-top: 24px; }
+.mem-reading > span { display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border-radius: 14px; background: var(--surface-2); font: 400 13px/1.3 var(--font-ui); color: var(--ink); }
+.mem-reading .dc { transform: scale(.6); margin: -8px; }
+.mem-reading em { margin-left: auto; font-style: normal; color: var(--mute); white-space: nowrap; }
+
+/* ---------- what changed, day by day ---------- */
+.mem-day { display: grid; gap: 2px; min-width: 0; }
+.mem-day > h3 { margin: 0 0 6px; font: 400 13.5px/1.5 var(--font-ui); color: var(--mute); }
+.mem-day > .ch { margin: 0 -8px; }
+
+/* a file is held over the page */
+.mem-drop { position: absolute; inset: 8px; z-index: 5; display: grid; place-items: center; border-radius: 20px; background: color-mix(in srgb, var(--bg) 82%, transparent); box-shadow: inset 0 0 0 1.5px var(--ink-2); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); pointer-events: none; }
+.mem-drop > span { display: grid; justify-items: center; gap: 10px; color: var(--ink); font: 500 16px/1.3 var(--font-ui); }
+
+/* ---------- a rule, written where the rules are ---------- */
+.mem-new { display: flex; align-items: center; gap: 10px; height: 46px; margin: 0 -12px -8px; padding: 0 14px; border-radius: 14px; background: var(--surface); color: var(--mute); }
+.mem-new:focus-within { box-shadow: inset 0 0 0 1px var(--line-2); }
+.mem-new > input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--ink); font: 400 15px/1 var(--font-ui); }
+.mem-new > input::placeholder { color: var(--mute); opacity: 1; }
+
+/* ---------- references: the Library's things AVA draws on here ---------- */
+.mem-refs { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 20px 14px; min-width: 0; }
+.mem-ref { display: grid; gap: 3px; min-width: 0; text-align: left; }
+.mem-ref-p { display: grid; place-items: center; aspect-ratio: 1; margin-bottom: 6px; overflow: hidden; border-radius: var(--r-media); background: var(--surface); color: var(--mute); }
+.mem-ref-p > img { width: 100%; height: 100%; object-fit: cover; transition: transform var(--t-med) var(--ease-out); }
+.mem-ref:hover .mem-ref-p > img { transform: scale(1.04); }
+.mem-ref > b { font: 500 13.5px/1.3 var(--font-ui); color: var(--ink); }
+.mem-ref > span { font: 400 12.5px/1.3 var(--font-ui); color: var(--mute); }
+
+@media (max-width: 760px) {
+  .app > .main > .mem-page { padding-top: var(--topbar-h); }
+  .mem--page .mem-top { height: 52px; padding: 0 12px 0 var(--gut); }
+  .mem--page .mem-b .chat .av-foot { padding-left: 14px; padding-right: 14px; }
+  .mem-top { gap: 4px; }
+  .mem-top .place-new { padding: 0 12px; font-size: 0; gap: 0; margin-left: 0; }
+  .mem-scope { max-width: 128px; padding: 0 6px 0 10px; }
+  /* inside a page the path has the row: whose memory it is is chosen on the first page */
+  .mem-top:has(.mem-crumbs) .mem-scope { display: none; }
+  .mem:not(.mem--page) .mem-top { padding-left: 18px; }
+  .mem-crumbs button, .mem-crumbs b { max-width: 132px; padding: 0 7px; }
+  .mem-crumbs { margin-left: -8px; gap: 1px; }
+  .mem-surface, .mem--page .mem-surface { padding: 6px var(--gut) 32px; }
+  .mem-row { width: calc(100% + 20px); margin: 0 -10px; padding: 12px 10px; gap: 12px; }
+  .mem-row-b > b { font-size: 16px; }
+  /* three things at most, a little closer */
+  .mem-o { margin-right: 0; }
+  .mem-s b { max-width: 60%; }
+  .mem-s-x { opacity: 1; }
+  .sheet.mem-sheet { width: 100%; height: calc(100dvh - 24px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mem-rows, .mem-list, .mem-src, .mem-hist, .mem-int, .mem-o > * { animation: none !important; }
+  .mem-o > * { transition: none; }
+  .mem-asks { transition: none; }
+}

@@ -1,0 +1,93 @@
+/* The references sheet (MiniLibrary.tsx): the Library at the console's width. It shares its place and its frame with
+   the console's other sheet (.md-set in media.css); what is here is its inside. */
+.ml { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); height: min(430px, var(--md-room, 58vh)); overflow: hidden; }
+.ml-h { display: flex; align-items: center; gap: 8px; padding: 10px 10px 0 10px; }
+.ml-search {
+  display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; height: 34px; padding: 0 6px 0 10px; border-radius: var(--r-pill); background: var(--surface);
+  color: var(--mute); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow var(--t-fast) var(--ease);
+}
+.ml-search:focus-within { color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.ml-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--ink); font: 400 13px/1 var(--font-ui); }
+.ml-search input::placeholder { color: var(--faint); }
+.ml-search-x { display: grid; flex: none; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); }
+.ml-search-x:hover { background: var(--surface-3); color: var(--ink); }
+.ml-n { flex: none; color: var(--mute); font-size: 12px; }
+
+.ml-where { display: flex; align-items: center; min-height: 44px; padding: 8px 10px 6px; }
+.ml-where .seg { width: 100%; }
+.ml-where .seg button { flex: 1; }
+.ml-trail { display: flex; align-items: center; gap: 2px; min-width: 0; color: var(--mute); font-size: 13px; }
+.ml-trail .ib { margin-right: 2px; }
+.ml-crumb { display: inline-flex; flex: none; align-items: center; gap: 2px; }
+.ml-crumb button { max-width: 110px; padding: 3px 4px; overflow: hidden; border: 0; border-radius: 6px; background: none; color: var(--mute); font: inherit; white-space: nowrap; text-overflow: ellipsis; }
+.ml-crumb button:hover { background: var(--surface-2); color: var(--ink); }
+.ml-crumb i { color: var(--faint); font-style: normal; }
+.ml-trail b { min-width: 0; padding-left: 4px; color: var(--ink); font-weight: 600; }
+
+/* what is picked so far: any of it can be taken out from here */
+.ml-tray { display: flex; gap: 6px; margin: 0; padding: 0 12px 8px; overflow-x: auto; list-style: none; scrollbar-width: none; }
+.ml-tray::-webkit-scrollbar { display: none; }
+.ml-tray-i { position: relative; display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--surface-2); animation: md-pop var(--t-fast) var(--spring); }
+.ml-tray-i img { width: 100%; height: 100%; max-width: none; border-radius: 8px; object-fit: cover; }
+.ml-tray-i .ml-wave { width: 18px; height: 14px; }
+.ml-tray-i button {
+  position: absolute; right: -4px; top: -4px; display: grid; place-items: center; width: 15px; height: 15px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--ink); color: var(--bg); opacity: 0; transition: opacity var(--t-fast);
+}
+.ml-tray-i:hover button, .ml-tray-i button:focus-visible { opacity: 1; }
+
+.ml-b { display: grid; align-content: start; gap: 16px; min-height: 0; padding: 2px 12px 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.ml-b ul { margin: 0; padding: 0; list-style: none; }
+.ml-sec { display: grid; gap: 8px; min-width: 0; }
+.ml-sh { display: flex; align-items: baseline; gap: 6px; margin: 0; color: var(--mute); font: 600 12px/1.2 var(--font-ui); }
+.ml-sh .n { color: var(--faint); font-weight: 500; }
+
+/* the Library's kinds, as on its front: a few faces, the name, how many */
+.ml-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.ml-kind {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; width: 100%; min-width: 0; height: 46px; padding: 0 11px 0 8px;
+  border: 0; border-radius: 12px; background: var(--surface); color: var(--ink); text-align: left;
+  transition: background var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+.ml-kind:hover { background: var(--surface-2); }
+.ml-kind:active { transform: scale(.98); }
+.ml-kind-pv { display: flex; align-items: center; width: 58px; height: 30px; color: var(--mute); }
+.ml-kind-pv img {
+  position: relative; z-index: calc(3 - var(--i)); flex: none; width: 30px; height: 30px; max-width: none; margin-left: calc(min(var(--i), 1) * -16px); border-radius: 8px; object-fit: cover;
+  background: var(--surface-3); box-shadow: 0 0 0 1.5px var(--surface); transition: margin var(--t-med) var(--ease), box-shadow var(--t-fast);
+}
+.ml-kind:hover .ml-kind-pv img { box-shadow: 0 0 0 1.5px var(--surface-2); }
+.ml-kind-pv .ml-wave { width: 100%; height: 20px; }
+.ml-kind-t { display: flex; min-width: 0; font-size: 12.5px; }
+.ml-kind-t b { min-width: 0; font-weight: 600; }
+.ml-kind-n { color: var(--mute); font-size: 11px; }
+
+.ml-folders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; padding-top: 6px; }
+.ml-folders .md-fold { width: 100%; }
+
+/* things: the picture whole, the name under it */
+.ml-g { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; }
+.ml-i { display: grid; gap: 5px; width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--mute); text-align: left; }
+.ml-pv {
+  position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 10px; background: var(--surface);
+  transition: box-shadow var(--t-fast) var(--ease), transform var(--t-fast) var(--ease), background var(--t-fast);
+}
+.ml-pv img { position: absolute; inset: 7%; width: 86%; height: 86%; max-width: none; border-radius: 5px; object-fit: contain; }
+.ml-pv .ml-wave { width: 62%; height: 38%; color: var(--ink-2); }
+.ml-i:hover .ml-pv { background: var(--surface-2); box-shadow: 0 0 0 1px var(--line-2); }
+.ml-i:hover .ml-l { color: var(--ink-2); }
+.ml-i:active .ml-pv { transform: scale(.97); }
+.ml-i[aria-pressed="true"] .ml-pv { box-shadow: 0 0 0 2px var(--ink); }
+.ml-i[aria-pressed="true"] .ml-l { color: var(--ink); }
+.ml-i[aria-disabled="true"] { cursor: default; }
+.ml-i[aria-disabled="true"] .ml-pv { opacity: .4; box-shadow: none; }
+.ml-i:focus-visible { outline: none; }
+.ml-i:focus-visible .ml-pv { outline: 2px solid var(--pink); outline-offset: 2px; }
+.ml-on { position: absolute; z-index: 1; left: 4px; top: 4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); color: var(--bg); animation: md-pop var(--t-fast) var(--spring); }
+.ml-clip { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; min-width: 18px; height: 16px; padding: 0 4px; border-radius: 5px; background: rgb(0 0 0 / .66); color: #fff; font-size: 9.5px; }
+.ml-l { font-size: 11px; line-height: 14px; transition: color var(--t-fast); }
+.ml-more, .ml-none { margin: 0; color: var(--faint); font-size: 12px; text-align: center; }
+.ml-none { padding: 34px 0; color: var(--mute); }
+
+.ml-wave { display: inline-flex; align-items: center; justify-content: space-between; gap: 1.5px; }
+.ml-wave i { flex: 1; min-width: 1.5px; max-width: 3px; border-radius: 2px; background: currentColor; }

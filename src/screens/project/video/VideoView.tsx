@@ -1,29 +1,24 @@
-/* Video view: editor and review in one. The player is the hero; the timeline and the media panel stay out of the way
-   until asked for.
-   - The Editor (the studio, on a desktop or tablet) has no notes panel: AVA is the only column on the right. Notes are
-     still there: yellow markers on the scrubber and pins on the timeline's Notes lane open a floating note card, and
-     N opens a floating composer at the playhead. Above the player, the project's timelines are tabs.
-   - The review link (mode 'share', one timeline) is the same player with the comments panel on the right: no media
-     panel, timeline, AVA or Claude, and only what the client may see. Clients opening the project in the app get the
-     same comments panel.
+/* Video view: the player of a render, with its notes. (The studio's Editor, on a computer, is Editor.tsx: it
+   shows a timeline's composition. This shows what a timeline made.)
+   - The player is the hero. Under it, one row of transport.
+   - It is what a client sees in the app, what a review link shows (mode 'share'), what a phone shows, and what
+     the render viewer shows (`viewer`: one render, opened from the project's render history, the Editor or the
+     Library). In all of them the notes sit beside the player, with the field to add one under them.
    - Phones keep the one-handed layout: player, a thumb-row transport, the notes, the composer at the bottom. */
-import './video.css'; // before Timeline, which brings its own stylesheet (tl- classes)
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as RDragEvent, type ReactNode, type SyntheticEvent } from 'react';
-import { actions, fmtTime, getState, sel, useAppState } from '@/data/store';
+import './video.css';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { createPortal, flushSync } from 'react-dom';
+import { actions, getState, sel, useAppState } from '@/data/store';
 import type { Note, Project, Stroke, Timeline as TimelineT, Version } from '@/data/types';
 import { navigate, routes, setQuery, useLocation } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { toast } from '@/ui/toast';
-import { AvaGlyph } from '@/ui/NavIcon';
-import { AssetsDrawer } from '../AssetsDrawer';
+import { side, useSide } from '@/shell/side';
 import { Player, type MediaHandlers } from './Player';
 import { DrawBar, Transport } from './Transport';
-import { Timeline, itemsFromDrop, useTimelineAdds } from './Timeline';
-import { ASSET_MIME } from '../media/assets';
-import { addToTimeline, TIMELINE_ADD, type TimelineAdd } from '@/shell/events';
+import { PlatformOverlay, PreviewMenu } from './Preview';
 import { NotesPanel } from './NotesPanel';
 import { Composer, type Visibility } from './Composer';
-import { ComposerCard, NoteCard, VersionAbout } from './NoteCard';
 import { TimelineTabs } from './TimelineTabs';
 import {
   approvedIdOf, aspectRatio, chooseVersion, clamp, fixedIn, isOpen, notesFor, pickTimeline, readLS, reviewIdOf, shareTimelines,
@@ -34,10 +29,11 @@ import { useKeyboardRoom, usePhone, useStable, useWidthClass } from './hooks';
 const EMPTY_STROKES: Stroke[] = [];
 const EMPTY_NOTES: Note[] = [];
 const EMPTY_SHOWN: { id: string; strokes: Stroke[] }[] = [];
-const NO_APPROVE = null;
-const noop = () => {};
+/** keys are the player's, except while someone is writing or talking in the chat */
+const NOT_OURS = 'input, textarea, select, [contenteditable="true"], [contenteditable=""], .chat, .ava-dock, .ctray, .ad';
 
-/** Comments panel width by the room the view has (review link and clients; the Editor has no panel). */
+/** How wide the notes are beside the player, by the room the view has (review links; in the app they are in the
+    side panel). */
 function sizeFor(w: number): string {
   if (w >= 1100) return '';
   if (w >= 760) return 'w-m'; // 340px panel
@@ -46,68 +42,67 @@ function sizeFor(w: number): string {
 }
 
 type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
-type From = 'scrubber' | 'timeline';
 
-/** Open AVA and put the cursor in its composer. */
-function askAva() {
-  actions.avaToggle(true);
-  window.setTimeout(() => document.querySelector<HTMLElement>('.ava-dock textarea')?.focus(), 90);
-}
-
-export function VideoView({ project, mode, timelineId }: { project: Project; mode: 'app' | 'share'; timelineId?: string }) {
+export function VideoView({ project, mode, timelineId, pin, viewer }: {
+  project: Project; mode: 'app' | 'share'; timelineId?: string;
+  /** a link to one draft: this version of the video and no other */
+  pin?: number;
+  /** the render viewer: this render (a version's id), whatever the address says about timelines and versions */
+  viewer?: string;
+}) {
   const s = useAppState();
   const { query } = useLocation();
   const phone = usePhone();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const studio = s.viewer.role === 'studio';
   const full = studio && mode === 'app';
-  /** the desktop Editor: no notes panel, AVA is the right column */
-  const editor = full && !phone;
-  const [assetsOpen, setAssetsOpen] = useState(false);
-  const toggleAssets = useCallback(() => setAssetsOpen((o) => !o), []);
-  // the Editor has no comments panel to size; elsewhere the panel narrows, then goes under the player
-  const size = useWidthClass(rootRef, (w) => (editor ? '' : sizeFor(w)), editor);
+  const shown = viewer ? sel.version(s, viewer) : undefined;
+  /** the notes sit in this view: a review link, a phone, a client, the render viewer */
+  const inline = true;
+  // beside the player the notes narrow, then go under it
+  const size = useWidthClass(rootRef, (w) => sizeFor(w), false);
   useKeyboardRoom(rootRef, phone);
 
   const tlParam = query.get('tl');
   const noteParam = query.get('note');
   const tl = useMemo<TimelineT | undefined>(() => {
+    if (shown) return sel.timeline(s, shown.timelineId);
     if (mode === 'app') return pickTimeline(s, project, tlParam, noteParam);
     const byId = timelineId ? sel.timeline(s, timelineId) : undefined;
     if (byId && byId.projectId === project.id) return byId;
     return shareTimelines(s, project)[0] ?? sel.mainTimeline(s, project.id);
-  }, [s, project, mode, tlParam, noteParam, timelineId]);
-  // The URL names the timeline the player shows, so the top bar (versions, Send, Preview) always agrees with it:
-  // a link into another timeline's note gets its ?tl=, and a ?tl= this viewer can't see (or that doesn't exist) goes.
+  }, [s, project, mode, tlParam, noteParam, timelineId, shown]);
+  // The URL names the video the player shows, so the top bar (versions, Share) always agrees with it:
+  // a link into another video's note gets its ?tl=, and a ?tl= this viewer can't see (or that doesn't exist) goes.
   const tlId = tl?.id;
   useEffect(() => {
-    if (mode !== 'app' || !tlId) return;
+    if (mode !== 'app' || !tlId || viewer) return;
     const main = sel.mainTimeline(getState(), project.id);
     const want = main && main.id === tlId ? null : tlId;
     if ((tlParam || null) !== want) setQuery({ tl: want });
-  }, [mode, tlId, tlParam, project.id]);
+  }, [mode, tlId, tlParam, project.id, viewer]);
   const tlCount = sel.timelines(s, project.id).length;
   const sharedCount = sel.sharedTimelines(s, project.id).length;
   const multi = tlCount > 1;
 
-  const versions = useMemo(() => versionsFor(s, project, mode, tl), [s, project, mode, tl]);
-  const v = chooseVersion(s, project, mode, versions, query.get('v'), noteParam, tl);
+  const versions = useMemo(
+    () => (pin ? sel.versions(s, project.id, tl?.id).filter((x) => x.n === pin) : versionsFor(s, project, mode, tl)),
+    [s, project, mode, tl, pin],
+  );
+  const v = shown ?? chooseVersion(s, project, mode, versions, query.get('v'), noteParam, tl);
   // anyone who can see two versions can compare them (the version menus offer it)
   const cmpN = Number(query.get('compare'));
   const cmpV = v && cmpN && cmpN !== v.n ? versions.find((x) => x.n === cmpN) : undefined;
 
-  // the Editor always shows its timelines (the + lives there); elsewhere only when there's more than one to pick
-  const showTabs = mode === 'app' && (editor || (studio ? tlCount > 1 : sharedCount > 1));
-  // the Review adds "What changed in vN" at the end of the bar (memoised there, so the tabs don't redraw per frame).
-  // In the Editor the tabs are the timeline's header (seq); elsewhere they sit above the player.
-  const tabsFor = (aside?: ReactNode, seq?: boolean) => (showTabs ? <TimelineTabs project={project} current={tl} canEdit={editor} compact={phone} aside={aside} seq={seq} /> : null);
+  // a project's videos are tabs above the player, once it has more than one (not in the viewer: it is one render)
+  const showTabs = mode === 'app' && !viewer && (studio ? tlCount > 1 : sharedCount > 1);
+  const tabs = showTabs ? <TimelineTabs project={project} current={tl} canEdit={false} compact={phone} /> : null;
 
-  const cls = ['vv', editor ? 'editor' : '', editor ? 'with-assets' : '', mode === 'share' ? 'share' : '', showTabs ? 'has-tabs' : '', phone ? 'phone' : size]
+  const cls = ['vv', 'inline', mode === 'share' ? 'share' : '', viewer ? 'in-viewer' : '', showTabs ? 'has-tabs' : '', phone ? 'phone' : size]
     .filter(Boolean).join(' ');
 
   return (
     <div className={cls} ref={rootRef} data-id={project.id}>
-      {editor ? <AssetsDrawer project={project} open={assetsOpen} onToggle={toggleAssets} /> : null}
       {v ? (
         <Review
           key={`${project.id}:${tl?.id ?? ''}`}
@@ -119,245 +114,46 @@ export function VideoView({ project, mode, timelineId }: { project: Project; mod
           cmpV={cmpV}
           mode={mode}
           full={full}
-          editor={editor}
+          inline={inline}
           phone={phone}
-          onToggleAssets={editor ? toggleAssets : undefined}
-          tabsFor={tabsFor}
+          tabs={tabs}
         />
       ) : (
-        <EmptyStage project={project} tl={tl} mode={mode} editor={editor} tabs={editor ? null : tabsFor()} seqTabs={editor ? (aside: ReactNode) => tabsFor(aside, true) : null} onOpenAssets={editor ? () => setAssetsOpen(true) : undefined} />
+        <EmptyStage project={project} tl={tl} mode={mode} tabs={tabs} />
       )}
     </div>
   );
 }
 
 /* ---------- nothing rendered yet ---------- */
-/** How long an empty timeline's ruler runs before anything is on it. */
-const BLANK_LEN = 30;
-/** a quiet, fixed waveform for the blank stage: decoration, the same every time */
-const WAVE = Array.from({ length: 72 }, (_, i) => 0.18 + 0.82 * Math.abs(Math.sin(i * 0.47) * Math.cos(i * 0.13 + 0.8)));
-/** bespoke line icons for the blank stage's ways in */
-function StartIc({ kind }: { kind: 'drop' | 'format' }) {
-  return kind === 'drop' ? (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3.5" y="8.5" width="13" height="11" rx="2.2" opacity=".45" />
-      <rect x="7.5" y="4.5" width="13" height="11" rx="2.2" />
-      <path d="M14 13V7.6M11.6 9.8 14 7.4l2.4 2.4" />
-    </svg>
-  ) : (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="6" width="11" height="3.6" rx="1.2" />
-      <rect x="6" y="11.2" width="13" height="3.6" rx="1.2" opacity=".55" />
-      <rect x="3" y="16.4" width="8" height="3.6" rx="1.2" opacity=".55" />
-      <path d="M16.5 3.5v17" />
-    </svg>
-  );
-}
-
-function EmptyStage({ project: p, tl, mode, editor, tabs, seqTabs: seqTabsFor, onOpenAssets }: { project: Project; tl?: TimelineT; mode: ViewMode; editor: boolean; tabs: ReactNode; seqTabs?: ((aside: ReactNode) => ReactNode) | null; onOpenAssets?: () => void }) {
+function EmptyStage({ project: p, tl, mode, tabs }: { project: Project; tl?: TimelineT; mode: ViewMode; tabs: ReactNode }) {
   const s = useAppState();
   const studio = s.viewer.role === 'studio';
   const dirs = sel.directions(s, p.id).length;
   const share = mode === 'share';
-  // the Editor's empty timeline takes what the media panel adds, like any other
-  useTimelineAdds(editor);
-
-  /* the timeline, open or closed as the person left it, with empty lanes over a default length */
-  const tlOpen = editor && s.timelineOpen;
-  const [t, setT] = useState(0);
-  const blankV = useMemo<Version>(() => ({
-    id: `blank:${tl?.id ?? p.id}`, projectId: p.id, timelineId: tl?.id ?? '', n: 0, src: '', poster: '', duration: BLANK_LEN,
-    createdAt: p.createdAt, by: s.viewer.personId, changes: [],
-  }), [p.id, p.createdAt, tl?.id, s.viewer.personId]);
-  const toggle = (
-    <button
-      type="button"
-      className="btn ghost sm vv-tlsec-toggle"
-      aria-expanded={tlOpen}
-      aria-controls={tlOpen ? 'vv-timeline' : undefined}
-      onClick={() => actions.setTimelineOpen(!getState().timelineOpen)}
-      title={tlOpen ? 'Hide timeline  T' : 'Display timeline  T'}
-      aria-label={tlOpen ? 'Hide timeline' : 'Display timeline'}
-    >
-      {tlOpen ? null : <><Icon name="timeline" /><span>Display timeline</span></>}
-      <Icon name={tlOpen ? 'chevronDown' : 'chevronUp'} size={14} />
-    </button>
-  );
-  useEffect(() => {
-    if (!editor) return;
-    const k = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || e.key.toLowerCase() !== 't') return;
-      const tg = e.target as HTMLElement | null;
-      if (tg?.closest?.('input, textarea, select, [contenteditable="true"], .ava-dock, .ctray') || document.querySelector('.dialog, .sheet, .menu, [aria-modal="true"]')) return;
-      e.preventDefault();
-      actions.setTimelineOpen(!getState().timelineOpen);
-    };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [editor]);
-
-  /* the stage takes footage: from the media panel or the computer, onto the timeline */
-  const fileRef = useRef<HTMLInputElement | null>(null);
-  const [over, setOver] = useState(false);
-  const take = (items: TimelineAdd[]) => {
-    if (!items.length) { toast('That can’t go on the timeline. Try a clip, a picture or a sound.'); return; }
-    items.forEach(addToTimeline);
-  };
-  /* the first clip that lands here (dropped, picked, or added from the media panel) becomes v1: the stage turns
-     into the normal player with that footage */
-  const tlId = tl?.id;
-  useEffect(() => {
-    if (!editor || !tlId) return;
-    const h = (e: Event) => {
-      const it = (e as CustomEvent<TimelineAdd>).detail;
-      if (!it || it.lane !== 'video' || !it.src) return;
-      if (it.poster && it.poster === it.src) return; // a picture stays a timeline item; footage becomes the cut
-      const src = it.src;
-      const make = (duration: number) => {
-        const id = actions.firstCut(p.id, tlId, { src, poster: it.poster, duration: Math.max(1, duration), label: it.label || 'your footage' });
-        if (id) toast(`${it.label || 'Your footage'} is v1. Play it, note on it, or keep building.`);
-      };
-      if (it.duration) { make(it.duration); return; }
-      // a file from the computer: read its length first (a picture or unreadable file gets 5s, like a still)
-      const probe = document.createElement('video');
-      let done = false;
-      const finish = (d: number) => { if (done) return; done = true; probe.removeAttribute('src'); make(d); };
-      probe.preload = 'metadata';
-      probe.muted = true;
-      probe.onloadedmetadata = () => finish(Number.isFinite(probe.duration) && probe.duration > 0 ? probe.duration : 5);
-      probe.onerror = () => finish(5);
-      window.setTimeout(() => finish(5), 2500);
-      probe.src = src;
-    };
-    window.addEventListener(TIMELINE_ADD, h);
-    return () => window.removeEventListener(TIMELINE_ADD, h);
-  }, [editor, tlId, p.id]);
-  const dropProps = editor ? {
-    onDragOver: (e: RDragEvent<HTMLElement>) => {
-      if (!e.dataTransfer.types.includes(ASSET_MIME) && !e.dataTransfer.types.includes('Files')) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'copy';
-      if (!over) setOver(true);
-    },
-    onDragLeave: (e: RDragEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); },
-    onDrop: (e: RDragEvent<HTMLElement>) => {
-      if (!e.dataTransfer.types.includes(ASSET_MIME) && !e.dataTransfer.types.includes('Files')) return;
-      e.preventDefault();
-      setOver(false);
-      take(itemsFromDrop(e.dataTransfer));
-    },
-  } : {};
-  const ar = aspectRatio(tl?.aspect ?? p.aspect);
-  const name = tl && sel.timelines(s, p.id).length > 1 ? tl.name : p.title;
-
-  const starts = studio && !share ? [
-    { id: 'ava', cls: 'ava', icon: <AvaGlyph size={22} />, title: 'Ask AVA for a first cut', line: 'Describe it. AVA writes, casts and cuts it.', go: askAva },
-    { id: 'drop', cls: '', icon: <StartIc kind="drop" />, title: 'Drop footage or pictures', line: 'Clips, stills and sound go on the timeline.', go: () => fileRef.current?.click() },
-    // build it yourself: the timeline opens with the media panel beside it, ready to drag into
-    { id: 'timeline', cls: '', icon: <StartIc kind="format" />, title: 'Start from timeline', line: 'Open the timeline and media, and build it yourself.', go: () => { actions.setTimelineOpen(true); onOpenAssets?.(); } },
-  ] : [];
-
   return (
     <>
-      <section className={`vv-stage vv-stage-empty${tabs ? ' has-tabs' : ''}${seqTabsFor ? ' has-tlsec' : ''}${tlOpen ? ' tl-open' : ''}`} aria-label="Player">
+      <section className={`vv-stage vv-stage-empty${tabs ? ' has-tabs' : ''}`} aria-label="Player">
         {tabs}
-        {starts.length ? (
-          <div className={`vv-start${over ? ' over' : ''}`} {...dropProps}>
-            <div className="vv-start-stage" style={{ '--ar': ar } as CSSProperties} aria-hidden="true">
-              <span className="vv-start-ghost g2" />
-              <span className="vv-start-ghost g1" />
-              <div className="vv-start-frame">
-                <i className="vv-start-c tl" /><i className="vv-start-c tr" /><i className="vv-start-c bl" /><i className="vv-start-c br" />
-                <span className="vv-start-tc mono">00:00:00</span>
-                <span className="vv-start-focus">
-                  <svg viewBox="0 0 48 48" width="48" height="48" fill="none">
-                    <circle className="r1" cx="24" cy="24" r="21" strokeWidth="1" />
-                    <circle className="r2" cx="24" cy="24" r="14" strokeWidth="1" strokeDasharray="2 3" />
-                    <path className="pl" d="M21 18.5v11l9-5.5z" />
-                  </svg>
-                </span>
-                <span className="vv-start-frame-l">{over ? 'Drop to add to the timeline' : 'Ready when you are'}</span>
-                <svg className="vv-start-wave" viewBox="0 0 72 10" preserveAspectRatio="none">
-                  {WAVE.map((h, i) => <rect key={i} x={i + 0.3} y={(10 - h * 10) / 2} width="0.4" height={h * 10} rx="0.2" />)}
-                </svg>
-              </div>
+        <div className="empty vv-empty">
+          <b>{share ? 'Nothing to review yet' : tl ? `Nothing rendered on ${tl.name} yet` : 'No video yet'}</b>
+          {!share && !studio && dirs ? (
+            <div className="vv-empty-row">
+              {/* same choice as the project top bar: clients with directions see them presented, not the canvas */}
+              <button type="button" className="btn sm" onClick={() => navigate(routes.present(p.id))}><Icon name="present" />See the directions</button>
             </div>
-            <div className="vv-start-copy">
-              <p className="vv-start-k mono">Blank stage<span aria-hidden="true"> · </span>{tl?.aspect ?? p.aspect}</p>
-              <h2 className="vv-start-h">{name}</h2>
-              <p className="vv-start-p">Nothing on the timeline yet. Pick a way in.</p>
-              <div className="vv-start-grid">
-                {starts.map((c) => (
-                  <button key={c.id} type="button" className={`vv-start-card ${c.cls}`} data-start={c.id} onClick={c.go}>
-                    <span className="vv-start-ic">{c.icon}</span>
-                    <span className="vv-start-t">{c.title}</span>
-                    <span className="vv-start-l">{c.line}</span>
-                    <svg className="vv-start-go" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5" /></svg>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <input
-              ref={fileRef}
-              type="file"
-              hidden
-              multiple
-              accept="video/*,image/*,audio/*"
-              onChange={(e) => {
-                const fs = [...(e.currentTarget.files ?? [])];
-                e.currentTarget.value = '';
-                if (!fs.length) return;
-                const dt = new DataTransfer();
-                fs.forEach((f) => dt.items.add(f));
-                take(itemsFromDrop(dt));
-              }}
-            />
-          </div>
-        ) : (
-          <div className="empty vv-empty">
-            <b>{share ? 'Nothing to review yet' : tl ? `Nothing rendered on ${tl.name} yet` : 'No video yet'}</b>
-            <span>When the studio sends a version, it plays here.</span>
-            {!share && !studio && dirs ? (
-              <div className="vv-empty-row">
-                {/* same choice as the project top bar: clients with directions see them presented, not the canvas */}
-                <button type="button" className="btn sm" onClick={() => navigate(routes.present(p.id))}><Icon name="present" />See the directions</button>
-              </div>
-            ) : null}
-          </div>
-        )}
-        {/* the timeline section keeps its tabs even before anything is rendered, so switching never moves */}
-        {seqTabsFor ? <div className="vv-tlsec">{seqTabsFor(toggle)}</div> : null}
-        {editor ? (
-          <div className="vv-tl-wrap" inert={!tlOpen ? true : undefined}>
-            {tlOpen ? (
-              <Timeline
-                key={blankV.id}
-                project={p}
-                version={blankV}
-                aspect={tl?.aspect}
-                duration={BLANK_LEN}
-                time={t}
-                playing={false}
-                notes={EMPTY_NOTES}
-                onSeek={setT}
-                onSelectNote={noop}
-                blank
-              />
-            ) : null}
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </section>
-      {!editor ? (
-        <aside className="vv-panel" aria-label="Notes">
-          <p className="vv-panel-none">Notes appear here once there’s a version to watch.</p>
-        </aside>
-      ) : null}
+      <aside className="vv-panel" aria-label="Comments">
+        <p className="vv-panel-none">No comments yet.</p>
+      </aside>
     </>
   );
 }
 
-/* ---------- the review: player, transport, timeline, notes ---------- */
-function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, phone, onToggleAssets, tabsFor }: {
+/* ---------- the review: player, transport, notes ---------- */
+function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, inline, phone, tabs }: {
   project: Project;
   tl?: TimelineT;
   multi: boolean;
@@ -366,13 +162,11 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
   cmpV?: Version;
   mode: ViewMode;
   full: boolean;
-  /** desktop Editor: floating note cards instead of the notes panel */
-  editor: boolean;
+  /** the notes sit in this view; otherwise they are drawn into the side panel */
+  inline: boolean;
   phone: boolean;
-  /** only when the assets drawer is shown */
-  onToggleAssets?: () => void;
-  /** the timeline tabs, if this view shows them, with something at the far end of the bar */
-  tabsFor: (aside?: ReactNode, seq?: boolean) => ReactNode;
+  /** the project's videos as tabs, when it has more than one */
+  tabs: ReactNode;
 }) {
   const s = useAppState();
   const { query } = useLocation();
@@ -400,11 +194,13 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
   /* phones, guests: the name card is open (and opens again whenever a name is needed anew) */
   const [nameOpen, setNameOpen] = useState(true);
   useEffect(() => { if (needsName) setNameOpen(true); }, [needsName]);
-  /* the Editor: the floating composer is open, and where the open note card is anchored */
-  const [composerOpen, setComposerOpen] = useState(false);
-  const composerRef = useRef(composerOpen);
-  composerRef.current = composerOpen;
-  const [from, setFrom] = useState<From>('scrubber');
+  /* on a computer the notes are the side panel's Notes face: this view draws them into the place the panel gives */
+  const panel = useSide();
+  const host = inline ? null : panel.host;
+  const inlineRef = useRef(inline);
+  inlineRef.current = inline;
+  /** N asked for the note field before the panel had drawn it: the words go there as soon as it is */
+  const wantFocus = useRef(false);
 
   /* notes */
   const allNotes = useMemo(() => notesFor(s, p, v, mode), [s, p, v, mode]);
@@ -416,16 +212,21 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
   const selectedId = selected?.id ?? null;
   const notesRef = useRef(allNotes);
   notesRef.current = allNotes;
-  // the Editor steps through every note on the version (its markers show them all); the panel through its tab
-  const stepList = editor ? allNotes : listNotes;
-  const listRef = useRef(stepList);
-  listRef.current = stepList;
+  const listRef = useRef(listNotes);
+  listRef.current = listNotes;
+  const openCount = openNotes.length;
 
-  // a link to a resolved or fixed note opens the All tab so the note is visible
+  // a note that is picked (a marker, a link) is read where the notes are; a resolved or fixed one opens the All tab
   useEffect(() => {
-    if (selected && !isOpen(selected)) setTab('all');
+    if (!selected) return;
+    if (!isOpen(selected)) setTab('all');
+    if (!inline) side.show('notes');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId]);
+  // the side panel says Notes (and how many are open) while this video is on screen
+  const offer = useRef(Symbol('video')).current;
+  useEffect(() => { side.offerNotes(offer, inline ? null : openCount); }, [offer, inline, openCount]);
+  useEffect(() => () => side.offerNotes(offer, null), [offer]);
 
   /* playback: one state for the whole view */
   const mainRef = useRef<HTMLVideoElement | null>(null);
@@ -437,7 +238,7 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(() => readLS('aivideo.video.muted') === '1');
   const [rate, setRate] = useState(1);
-  const [ar, setAr] = useState(() => aspectRatio(tl?.aspect ?? p.aspect));
+  const [ar, setAr] = useState(() => aspectRatio(v.aspect ?? tl?.aspect ?? p.aspect));
   const [loadErr, setLoadErr] = useState(false);
   const [fs, setFs] = useState(false);
   const [frameW, setFrameW] = useState(0);
@@ -581,12 +382,13 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
       prevV.current = v.id;
       durRef.current = v.duration;
       setDur(v.duration);
+      // a render made in the Editor keeps its own dimensions (a plain video says its own when it loads)
+      if (v.aspect) setAr(aspectRatio(v.aspect));
       setPlaying(false);
       setLoadErr(false);
       setDrawMode(false);
       setDraft(EMPTY_STROKES);
       setFrozenT(null);
-      setComposerOpen(false);
     }
     if (key === wrote.current && !vChanged) return;
     wrote.current = key;
@@ -594,7 +396,7 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
     const tNum = tParam !== null && tParam !== '' && isFinite(Number(tParam)) ? Number(tParam) : null;
     const target = tNum ?? n?.t ?? (vChanged ? 0 : null);
     if (target !== null) seek(target);
-  }, [v.id, v.duration, noteParam, tParam, seek]);
+  }, [v.id, v.duration, v.aspect, noteParam, tParam, seek]);
 
   const writeQuery = useCallback((patch: { note?: string | null; t?: number | null }) => {
     const cur = new URLSearchParams(window.location.search);
@@ -619,18 +421,14 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
   }, [time, playing, writeQuery]);
 
   /* selection */
-  const selectNote = useCallback((id: string, src: From = 'scrubber') => {
+  const selectNote = useCallback((id: string) => {
     const n = notesRef.current.find((x) => x.id === id);
     if (!n) return;
     mainRef.current?.pause();
-    setFrom(src);
-    // an empty composer gives way to the note (and lets go of its held moment and the pen); words or a drawing stay
-    if (composerRef.current && !hasText.current && !draftRef.current.length) closeComposer();
+    if (!inlineRef.current) side.show('notes');
     writeQuery({ note: id, t: n.t });
     seek(n.t);
   }, [seek, writeQuery]);
-  const selectFromTimeline = useCallback((id: string) => selectNote(id, 'timeline'), [selectNote]);
-  const selectFromScrubber = useCallback((id: string) => selectNote(id, 'scrubber'), [selectNote]);
   const deselect = useCallback(() => writeQuery({ note: null }), [writeQuery]);
   const goNote = useCallback((n: Note) => {
     if (n.versionId === vIdRef.current) { selectNote(n.id); return; }
@@ -640,10 +438,6 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
   const goVersion = useCallback((num: number, t: number) => {
     setQuery({ v: num, t: t.toFixed(1), note: null, compare: null }, { push: true });
   }, []);
-  // the Editor has no notes panel to open with the version card: what changed, and which notes it fixed, sit at the
-  // end of the timeline tabs instead
-  const aboutEl = useMemo(() => (editor ? <VersionAbout version={v} versions={versions} fixed={fixed} onGoNote={goNote} /> : undefined), [editor, v, versions, fixed, goNote]);
-  const tabs = editor ? null : tabsFor(aboutEl);
   // phones compare by flipping: the other version becomes the one playing, at the same moment
   const flipTo = useCallback((num: number) => {
     setQuery({ v: num, compare: vNRef.current, t: timeRef.current.toFixed(1), note: null });
@@ -663,24 +457,16 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
     const cur = selectedId ? list.findIndex((n) => n.id === selectedId) : -1;
     const t = timeRef.current;
     const next = cur >= 0 ? list[cur + dir] : dir > 0 ? list.find((n) => n.t > t + 0.05) : [...list].reverse().find((n) => n.t < t - 0.3);
-    if (next) selectNote(next.id, from);
+    if (next) selectNote(next.id);
   };
-  // the note card's ←/→ go round the version
-  const stepCard = useStable((dir: 1 | -1) => {
-    const list = notesRef.current;
-    if (!list.length) return;
-    const i = selectedId ? list.findIndex((n) => n.id === selectedId) : -1;
-    const next = list[((i < 0 ? (dir > 0 ? -1 : 0) : i) + dir + list.length) % list.length];
-    if (next) selectNote(next.id, from);
-  });
 
   /* the note under the playhead while playing */
   const nowId = useMemo(() => {
-    if (!playing || editor) return null;
+    if (!playing) return null;
     let best: string | null = null;
     for (const n of listNotes) if (time >= n.t - 0.5 && time <= (n.tEnd ?? n.t) + 3) best = n.id;
     return best;
-  }, [playing, time, listNotes, editor]);
+  }, [playing, time, listNotes]);
 
   /* guests name themselves before their words go on the record */
   const requestName = useCallback(() => {
@@ -694,34 +480,30 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
   }, []);
   const unfreeze = useCallback(() => setFrozenT(null), []);
 
-  /* the Editor's floating composer: it holds the moment it opened on */
-  const openComposer = useStable(() => {
-    if (composerRef.current) { focusRef.current?.focus({ preventScroll: true }); return; }
-    mainRef.current?.pause();
-    if (frozenRef.current === null) setFrozenT(timeRef.current);
-    if (selectedId) deselect();
-    setComposerOpen(true);
+  /* N: the words go in the note field, wherever it is on this screen */
+  const openNote = useStable(() => {
+    if (!inline) {
+      wantFocus.current = true;
+      flushSync(() => side.show('notes'));
+    }
+    const el = focusRef.current;
+    if (el) { wantFocus.current = false; el.focus({ preventScroll: true }); }
   });
-  const closeComposer = useStable(() => {
-    setComposerOpen(false);
-    setDrawMode(false);
-    setDraft(EMPTY_STROKES);
-    setFrozenT(null);
-    hasText.current = false;
-  });
-  // focus the words when the card opens
+  // the field can arrive a render after the panel does
   useLayoutEffect(() => {
-    if (composerOpen && !drawMode) focusRef.current?.focus({ preventScroll: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [composerOpen]);
+    if (!wantFocus.current || !focusRef.current) return;
+    wantFocus.current = false;
+    focusRef.current.focus({ preventScroll: true });
+  });
 
   const startDraw = () => {
     if (needsName) { requestName(); return; }
     mainRef.current?.pause();
     if (frozenRef.current === null) setFrozenT(timeRef.current);
     else if (Math.abs(timeRef.current - frozenRef.current) > 0.05) seek(frozenRef.current);
-    // a drawing belongs to a note: in the Editor, drawing opens the composer (it steps aside while you draw)
-    if (editor && !composerRef.current) { if (selectedId) deselect(); setComposerOpen(true); }
+    // a drawing belongs to a new note: the one that was open steps aside, and the notes come up to take the words
+    if (selectedId) deselect();
+    if (!inline) side.show('notes');
     setDrawMode(true);
   };
   const stopDraw = () => {
@@ -744,9 +526,7 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
     setDraft(EMPTY_STROKES);
     setFrozenT(null);
     setDrawMode(false);
-    setComposerOpen(false);
     hasText.current = false;
-    setFrom('scrubber');
     writeQuery({ note: id, t });
   });
 
@@ -799,72 +579,15 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
   const toggleMute = useCallback(() => setMuted((m) => !m), []);
   const unmute = useCallback(() => setMuted(false), []);
 
-  /* timeline (the studio's Editor): open or closed is remembered per person in the store */
-  const tlAllowed = editor;
-  const tlOpen = tlAllowed && s.timelineOpen;
-  const [tlMounted, setTlMounted] = useState(tlOpen);
-  useEffect(() => {
-    if (tlOpen) { setTlMounted(true); return; }
-    const id = window.setTimeout(() => setTlMounted(false), 320);
-    return () => window.clearTimeout(id);
-  }, [tlOpen]);
-  const toggleTimeline = () => actions.setTimelineOpen(!getState().timelineOpen);
-  // The timeline section's header: the project's timelines as tabs, then what changed in this version and show/hide.
-  // Memoised on what it shows, so the tabs don't redraw with every frame of playback.
-  const seqTabs = useMemo(() => {
-    if (!tlAllowed) return null;
-    const toggle = (
-      <button
-        type="button"
-        className="btn ghost sm vv-tlsec-toggle"
-        aria-expanded={tlOpen}
-        aria-controls={tlMounted ? 'vv-timeline' : undefined}
-        onClick={() => actions.setTimelineOpen(!getState().timelineOpen)}
-        title={tlOpen ? 'Hide timeline  T' : 'Display timeline  T'}
-        aria-label={tlOpen ? 'Hide timeline' : 'Display timeline'}
-      >
-        {tlOpen ? null : <><Icon name="timeline" /><span>Display timeline</span></>}
-        <Icon name={tlOpen ? 'chevronDown' : 'chevronUp'} size={14} />
-      </button>
-    );
-    return tabsFor(<>{aboutEl}{toggle}</>, true);
-    // tabsFor only changes with the project, timeline and roles, which remount this Review
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tlAllowed, tlOpen, tlMounted, aboutEl]);
-  // the media panel puts things on the timeline; it opens itself to show them
-  useTimelineAdds(tlAllowed, full && !tlAllowed ? () => toast('The timeline needs a wider window. Open this project on a computer to add to it.') : undefined);
 
-  /* the Editor's note card: open while a note is selected and the video rests */
-  const cardNote = editor && selected && !playing && !composerOpen ? selected : undefined;
-  // playing moves on from the note
-  useEffect(() => {
-    if (editor && playing && new URLSearchParams(window.location.search).get('note')) deselect();
-  }, [editor, playing, deselect]);
-  // a click anywhere else on the stage closes the card (markers and pins pick another note instead; showing the
-  // timeline, sound and full screen leave it open, and it follows its marker to where they move it)
-  useEffect(() => {
-    const stage = stageRef.current;
-    if (!editor || !stage || !selectedId) return;
-    const down = (e: PointerEvent) => {
-      const t = e.target as Element | null;
-      if (!t || t.closest('.vv-float, .vv-mk, .tl-pin, .tl-range, .tl-more, .vv-nchip, .vv-notebtn, .vv-tlsec, .vv-about, [data-keep]')) return;
-      deselect();
-    };
-    stage.addEventListener('pointerdown', down);
-    return () => stage.removeEventListener('pointerdown', down);
-  }, [editor, selectedId, deselect]);
-  const shareVersions = useMemo(() => (p.shareId ? versionsFor(s, p, 'share', tl) : []), [s, p, tl]);
-  const cardIndex = cardNote ? allNotes.findIndex((n) => n.id === cardNote.id) : -1;
-  const previewable = !!cardNote && cardNote.visibility === 'everyone' && shareVersions.some((x) => x.id === cardNote.versionId);
-
-  /* keys. Ignored while typing, while a menu or dialog owns the keyboard, and while focus is in the AVA dock or the
-     Claude tray (their buttons are not the player's). The note card handles its own ←/→ and Esc first. */
+  /* keys. Ignored while typing, while a menu or dialog owns the keyboard, and while focus is in the chat, the
+     Media Panel or the Claude tray (their buttons are not the player's). */
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     const tgt = e.target as HTMLElement | null;
-    if (tgt?.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""], .ava-dock, .ctray')) return;
-    if (document.querySelector('.dialog, .sheet, .menu, .sb-overlay, [aria-modal="true"]')) return;
+    if (tgt?.closest?.(NOT_OURS)) return;
+    if (document.querySelector('.dialog, .sheet, .menu, [aria-modal="true"]')) return;
     const onControl = !!tgt?.closest?.('button, a[href], summary');
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     switch (k) {
@@ -883,12 +606,9 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
       case 'n':
         e.preventDefault();
         if (needsName) requestName();
-        else if (editor) openComposer();
-        else focusRef.current?.focus();
+        else openNote();
         break;
       case 'd': e.preventDefault(); toggleDraw(); break;
-      case 't': if (tlAllowed) { e.preventDefault(); toggleTimeline(); } break;
-      case 'a': if (onToggleAssets) { e.preventDefault(); onToggleAssets(); } break;
       case 'm': e.preventDefault(); toggleMute(); break;
       case 'f': e.preventDefault(); toggleFs(); break;
       case '[': e.preventDefault(); stepNote(-1); break;
@@ -899,7 +619,6 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
         break;
       case 'Escape':
         if (drawMode) { e.preventDefault(); stopDraw(); }
-        else if (composerOpen) { e.preventDefault(); closeComposer(); }
         else if (selectedId) { e.preventDefault(); deselect(); }
         break;
     }
@@ -910,40 +629,9 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
     return () => window.removeEventListener('keydown', h);
   }, []);
 
-  const transportW = editor ? Math.min(800, Math.max(620, frameW + 120)) : Math.min(720, Math.max(560, frameW));
+  const transportW = Math.min(720, Math.max(560, frameW));
   const typing = phone && composing && !drawMode;
   const naming = phone && needsName && nameOpen;
-  const layoutKey = `${tlOpen ? 1 : 0}|${tlMounted ? 1 : 0}|${Math.round(frameW)}|${fs ? 1 : 0}|${drawMode ? 1 : 0}`;
-  const atT = frozenT ?? time;
-
-  // the Editor's note tools, in the transport: how many are open (opens the first), and Note (N)
-  const noteTools = editor ? (
-    <>
-      {allNotes.length ? (
-        <button
-          type="button"
-          className={`vv-nchip${openNotes.length ? '' : ' done'}`}
-          onClick={() => { const n = openNotes[0] ?? allNotes[0]; if (n) selectNote(n.id, 'scrubber'); }}
-          aria-label={openNotes.length ? `${openNotes.length} open ${openNotes.length === 1 ? 'note' : 'notes'}. Open the first` : `All ${allNotes.length} notes are resolved. Open the first`}
-          title={openNotes.length ? 'Open the first open note. [ and ] step through them' : 'Open the first note'}
-        >
-          {openNotes.length ? <span className="vv-nchip-dot" aria-hidden="true" /> : <Icon name="check" size={13} />}
-          <span className="mono">{openNotes.length || allNotes.length}</span>
-          <span className="vv-nchip-t">{openNotes.length ? (openNotes.length === 1 ? 'open note' : 'open notes') : 'resolved'}</span>
-        </button>
-      ) : null}
-      <button
-        type="button"
-        className="ib vv-notebtn"
-        aria-pressed={composerOpen}
-        onClick={() => (composerOpen ? closeComposer() : openComposer())}
-        aria-label={composerOpen ? 'Close the new note' : `Add a note at ${fmtTime(time)}`}
-        title={composerOpen ? 'Close the new note  Esc' : 'Note at the playhead  N'}
-      >
-        <Icon name="note" />
-      </button>
-    </>
-  ) : null;
 
   const composerEl = (
     <Composer
@@ -959,25 +647,53 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
       strokes={draft}
       onClearStrokes={clearStrokes}
       full={full}
-      needsName={editor ? false : needsName}
+      needsName={needsName}
       onPost={post}
       focusRef={focusRef}
       compact={phone}
-      onComposing={editor ? noop : setComposing}
-      approve={editor ? NO_APPROVE : approve}
+      onComposing={setComposing}
+      approve={approve}
       nameOpen={nameOpen}
       onNameOpen={setNameOpen}
+    />
+  );
+
+  const notesEl = (
+    <NotesPanel
+      project={p}
+      version={v}
+      versions={versions}
+      mode={mode}
+      full={full}
+      allNotes={allNotes}
+      listNotes={listNotes}
+      tab={tab}
+      onTab={setTab}
+      fixed={fixed}
+      compareWith={cmpV}
+      selectedId={selectedId}
+      nowId={nowId}
+      onSelect={selectNote}
+      onSeek={seek}
+      onGoNote={goNote}
+      onGoVersion={goVersion}
+      compact={phone}
+      onNeedName={requestName}
+      shareTl={multi ? tl?.id : undefined}
+      reviewId={reviewId}
     />
   );
 
   return (
     <>
       <section
-        className={`vv-stage${tabs ? ' has-tabs' : ''}${tlAllowed ? ' has-tl' : ''}${tlOpen ? ' tl-open' : ''}${fs ? ' fs' : ''}${typing ? ' typing' : ''}${naming ? ' naming' : ''}`}
+        className={`vv-stage${tabs ? ' has-tabs' : ''}${fs ? ' fs' : ''}${typing ? ' typing' : ''}${naming ? ' naming' : ''}`}
         ref={stageRef}
         aria-label="Player"
       >
         {tabs}
+        {/* the room takes the picture's light */}
+        {v.poster ? <div className="vv-glow" aria-hidden="true" style={{ backgroundImage: `url(${v.poster})` }} /> : null}
         <Player
           v={v}
           cmpV={cmpV}
@@ -1003,6 +719,7 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
           compact={phone}
           muted={muted}
           onUnmute={unmute}
+          over={drawMode || cmpV ? null : <PlatformOverlay projectId={p.id} aspect={ar} at={{ t: time, len: dur }} />}
         />
         <div className="vv-tr-row">
           {drawMode ? (
@@ -1029,96 +746,22 @@ function Review({ project: p, tl, multi, v, versions, cmpV, mode, full, editor, 
               fullscreen={fs}
               onToggle={toggle}
               onSeek={seek}
-              onSelectNote={selectFromScrubber}
+              onSelectNote={selectNote}
               onRate={setRate}
               onMute={toggleMute}
               onFullscreen={toggleFs}
-              extra={noteTools}
+              preview={<PreviewMenu projectId={p.id} aspect={ar} look="ic" compact={phone} />}
             />
           )}
         </div>
-        {tlAllowed ? <div className="vv-tlsec">{seqTabs}</div> : null}
-        {tlAllowed ? (
-          <div className="vv-tl-wrap" inert={!tlOpen ? true : undefined}>
-            {tlMounted ? (
-              <Timeline
-                project={p}
-                version={v}
-                aspect={tl?.aspect}
-                duration={dur}
-                time={time}
-                playing={playing}
-                notes={allNotes}
-                selected={selected}
-                onSeek={seek}
-                onSelectNote={selectFromTimeline}
-              />
-            ) : null}
-          </div>
-        ) : null}
-
-        {cardNote ? (
-          <NoteCard
-            stageRef={stageRef}
-            layoutKey={layoutKey}
-            project={p}
-            timeline={tl}
-            multi={multi}
-            note={cardNote}
-            version={v}
-            versions={versions}
-            index={Math.max(0, cardIndex)}
-            total={allNotes.length}
-            from={from}
-            previewable={previewable}
-            openCount={openNotes.filter((n) => n.status === 'open').length}
-            onClose={deselect}
-            onStep={stepCard}
-            onGoVersion={goVersion}
-          />
-        ) : null}
-        {editor && composerOpen ? (
-          <ComposerCard
-            stageRef={stageRef}
-            layoutKey={layoutKey}
-            frac={dur > 0 ? atT / dur : 0}
-            hidden={drawMode}
-            onClose={closeComposer}
-            hasText={getHasText}
-          >
-            {composerEl}
-          </ComposerCard>
-        ) : null}
       </section>
 
-      {!editor ? (
-        <aside className={`vv-panel${typing ? ' typing' : ''}`} aria-label="Notes">
-          <NotesPanel
-            project={p}
-            version={v}
-            versions={versions}
-            mode={mode}
-            full={full}
-            allNotes={allNotes}
-            listNotes={listNotes}
-            tab={tab}
-            onTab={setTab}
-            fixed={fixed}
-            compareWith={cmpV}
-            selectedId={selectedId}
-            nowId={nowId}
-            onSelect={selectFromScrubber}
-            onSeek={seek}
-            onGoNote={goNote}
-            onGoVersion={goVersion}
-            compact={phone}
-            onNeedName={requestName}
-            shareTl={multi ? tl?.id : undefined}
-            reviewId={reviewId}
-          />
+      {inline ? (
+        <aside className={`vv-panel${typing ? ' typing' : ''}`} aria-label="Comments">
+          {notesEl}
           {composerEl}
         </aside>
-      ) : null}
+      ) : host ? createPortal(<>{notesEl}{composerEl}</>, host) : null}
     </>
   );
 }

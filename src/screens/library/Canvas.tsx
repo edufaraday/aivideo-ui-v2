@@ -15,7 +15,7 @@ import { routes, siteRoot } from '@/app/router';
 import { Icon } from '@/ui/Icon';
 import { copyText, toast } from '@/ui/toast';
 import { CanvasStage, useCkSelected, type BoardObject, type CanvasStageHandle, type LayerEntry, type MenuEntry } from '@/canvaskit';
-import { emptyCopy, kindWord, reducedMotion, things } from './bits';
+import { emptyCopy, kindWord, reducedMotion } from './bits';
 import { SectionButton } from './Chrome';
 import {
   addLabel, boardKey, canHold, legacyNotes, MAKE_ANY, oneWord, SECTION_HINT, sectionIcon, sectionMenuLabel, SECTION_KINDS,
@@ -112,6 +112,22 @@ export function LibraryCanvas({
     const x = c.x + dx, y = c.y + dy, z = c.z;
     h.flyTo({ x: (ins.l - x) / z, y: (ins.t - y) / z, w: aw / z, h: ah / z }, { animate: false, maxZoom: z, pad: 0 });
   };
+
+  /** The first look at a library: its whole width from the title down, as far as the window reaches. Everything
+      at once would be too small to read on a library of any size; this is large enough to read, and the rest is a
+      scroll away. */
+  const firstView = useCallback(({ w: aw, h: ah }: { w: number; h: number }): Rect | null => {
+    const lay = L.current.layout;
+    if (!lay.sections.length) return null;
+    const x0 = Math.min(TITLE.x, ...lay.sections.map((x) => x.x));
+    const x1 = Math.max(TITLE.x + 1, ...lay.sections.map((x) => x.x + x.w));
+    const bottom = Math.max(...lay.sections.map((x) => x.y + x.h));
+    const w = x1 - x0;
+    const h = (w + 48) * (ah / aw) - 48;
+    // everything already fits at that size: frame it all, as usual
+    if (bottom - TITLE.y <= h) return null;
+    return { x: x0, y: TITLE.y, w, h: Math.max(1, h) };
+  }, []);
 
   const itemRect = (id: string): Rect | null => {
     const p = L.current.layout.items.get(id);
@@ -414,7 +430,7 @@ export function LibraryCanvas({
   const contextMenu = useCallback((key: string | null, target: HTMLElement): MenuEntry[] => {
     const c = L.current;
     if (key === null) {
-      return [{ label: 'Copy link to this library', icon: 'link', onSelect: () => void copyText(`${siteRoot()}${routes.library(c.lib.id)}`, 'Link copied') }];
+      return [{ label: 'Copy link to this folder', icon: 'link', onSelect: () => void copyText(`${siteRoot()}${routes.library(c.lib.id)}`, 'Link copied') }];
     }
     if (!key.startsWith('sec:')) return [];
     const id = key.slice(4);
@@ -490,6 +506,7 @@ export function LibraryCanvas({
         rightInset={rightInset}
         zoomLift={zoomLift}
         seedObjects={seed}
+        firstView={firstView}
         onObjectsChange={onObjectsChange}
         onMoveNodes={onMoveNodes}
         onActivate={onActivate}
@@ -501,7 +518,7 @@ export function LibraryCanvas({
         layers={layers}
         chrome={chrome}
       >
-        <TitleBlock lib={lib} wsName={wsName} sections={lib.sections.length} total={items.length} />
+        <TitleBlock lib={lib} />
         {empty ? <EmptyBoard studio={studio} onAdd={onAddSection} /> : null}
         {layout.sections.map((sec) => {
           const entries = bySec.get(sec.id) ?? EMPTY_LIST;
@@ -556,12 +573,10 @@ function placeGhost(gh: HTMLElement, G: { px: number; py: number; offX: number; 
    the title block, like a project canvas's
    ==================================================================================================== */
 
-const TitleBlock = memo(function TitleBlock({ lib, wsName, sections, total }: { lib: Library; wsName: string; sections: number; total: number }) {
+const TitleBlock = memo(function TitleBlock({ lib }: { lib: Library }) {
   return (
     <header className="lb-titleb" data-ck-bounds="" style={{ left: TITLE.x, top: TITLE.y, width: TITLE.w }}>
-      <p className="lb-titleb-k">Library · {sections} {sections === 1 ? 'section' : 'sections'} · {things(total)}</p>
       <h1 className="lb-titleb-h">{lib.name}</h1>
-      {lib.description ? <p className="lb-titleb-d">{lib.description}</p> : null}
     </header>
   );
 });
@@ -569,10 +584,7 @@ const TitleBlock = memo(function TitleBlock({ lib, wsName, sections, total }: { 
 function EmptyBoard({ studio, onAdd }: { studio: boolean; onAdd: (k: SectionKind) => void }) {
   return (
     <div className="lb-emptyb" data-ck-bounds="" style={{ left: EMPTY_CARD.x, top: EMPTY_CARD.y, width: EMPTY_CARD.w }}>
-      <b>{studio ? 'Start with a section' : 'Nothing in this library yet'}</b>
-      <span>{studio
-        ? 'A section holds one kind of thing, or anything if it’s custom. Pick one here or with Library Section on the left, or drop files anywhere.'
-        : 'The studio adds to it as they make things for you. You can still leave a comment or a stamp.'}</span>
+      <b>{studio ? 'Start with a section' : 'Nothing in this folder yet'}</b>
       {studio ? (
         <div className="lb-emptyb-k">
           {SECTION_KINDS.map((k) => (

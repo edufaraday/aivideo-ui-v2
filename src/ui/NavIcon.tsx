@@ -3,7 +3,7 @@
    without any extra colour. */
 import type { CSSProperties } from 'react';
 
-export type NavIconName = 'home' | 'projects' | 'library' | 'search' | 'new' | 'ava' | 'inbox';
+export type NavIconName = 'home' | 'projects' | 'library' | 'search' | 'new' | 'ava' | 'inbox' | 'tasks' | 'chat' | 'bell';
 
 export function NavIcon({ name, active, size = 20, style }: { name: NavIconName; active?: boolean; size?: number; style?: CSSProperties }) {
   const fill = active ? 'currentColor' : 'none';
@@ -35,6 +35,21 @@ export function NavIcon({ name, active, size = 20, style }: { name: NavIconName;
           <circle cx="10.8" cy="10.8" r="6.2" {...common} fill="currentColor" fillOpacity={soft} />
           <path d="m15.5 15.5 4.5 4.5" {...common} />
         </>
+      ) : name === 'tasks' ? (
+        <>
+          {/* a board: three columns, each as far along as its work */}
+          <rect x="4" y="4.5" width="4.6" height="15" rx="1.6" {...common} fill="currentColor" fillOpacity={soft} />
+          <rect x="9.7" y="4.5" width="4.6" height="9" rx="1.6" {...common} fill="currentColor" fillOpacity={active ? 1 : 0} />
+          <rect x="15.4" y="4.5" width="4.6" height="12" rx="1.6" {...common} fill="currentColor" fillOpacity={soft} />
+        </>
+      ) : name === 'bell' ? (
+        <>
+          {/* a bell: what is for you */}
+          <path d="M12 4.4a5.6 5.6 0 0 0-5.6 5.6v3.5l-1.6 2.7a.7.7 0 0 0 .6 1h13.2a.7.7 0 0 0 .6-1l-1.6-2.7V10A5.6 5.6 0 0 0 12 4.4z" {...common} fill="currentColor" fillOpacity={soft} />
+          <path d="M10 19.7a2.1 2.1 0 0 0 4 0" {...common} />
+        </>
+      ) : name === 'chat' ? (
+        <path d="M5 6.6A1.6 1.6 0 0 1 6.6 5h10.8A1.6 1.6 0 0 1 19 6.6v7.3a1.6 1.6 0 0 1-1.6 1.6h-5.3L8.4 18.7v-3.2H6.6A1.6 1.6 0 0 1 5 13.9z" {...common} fill="currentColor" fillOpacity={soft} />
       ) : name === 'new' ? (
         <path d="M12 6v12M6 12h12" {...common} strokeWidth={2} />
       ) : name === 'inbox' ? (

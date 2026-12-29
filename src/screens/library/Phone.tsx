@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode 
 import type { Library, LibraryItem } from '@/data/types';
 import { Icon } from '@/ui/Icon';
 import { Sheet } from '@/ui/parts';
-import { emptyCopy, reducedMotion, things } from './bits';
+import { emptyCopy, reducedMotion } from './bits';
 import { boardNotes, sectionIcon, sectionMenuLabel, SECTION_KINDS } from './model';
 import type { SectionKind } from './layout';
 import { SectionHead, type SectionOps } from './SectionHead';
@@ -110,9 +110,7 @@ export function PhoneLibrary({
   return (
     <div className="lb-m" ref={scroller}>
       <header className="lb-m-head">
-        <p className="lb-m-k"><Icon name="library" size={14} />Library · {lib.sections.length} {lib.sections.length === 1 ? 'section' : 'sections'} · {things(items.length)}</p>
         {switcher}
-        {lib.description ? <p className="lb-m-d">{lib.description}</p> : null}
         {search}
       </header>
       {ordered.length ? (
@@ -135,8 +133,7 @@ export function PhoneLibrary({
 
       {!ordered.length ? (
         <div className="lb-m-start">
-          <b>{studio ? 'Start with a section' : 'Nothing in this library yet'}</b>
-          <span>{studio ? 'A section holds one kind of thing, or anything if it’s custom.' : 'The studio adds to it as they make things for you.'}</span>
+          <b>{studio ? 'Start with a section' : 'Nothing in this folder yet'}</b>
           {studio ? (
             <div className="lb-m-kinds">
               {SECTION_KINDS.map((k) => (
@@ -181,7 +178,7 @@ export function PhoneLibrary({
               <span>{elsewhere.n} in {elsewhere.name}.</span>
               <button type="button" className="btn" onClick={elsewhere.open}>Open {elsewhere.name}</button>
             </>
-          ) : <span>Search looks at names, what AVA and Claude read, and tags.</span>}
+          ) : null}
         </div>
       )}
 
@@ -233,7 +230,6 @@ export function PhoneLibrary({
               </button>
             ))}
           </div>
-          <p className="lb-meta lb-m-add-n">To make a character, a voice or anything else, use Add in its section.</p>
         </div>
         <span aria-hidden="true" />
       </Sheet>

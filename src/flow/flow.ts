@@ -16,17 +16,19 @@
    of the motion. */
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { actions, getState } from '@/data/store';
+import { actions, docHtml, getState } from '@/data/store';
+import { isPhone, side } from '@/shell/side';
 import type { Aspect, ProjectKind, State } from '@/data/types';
 import { getLocation, navigate, onNavigate, routes, type Loc } from '@/app/router';
 import { threadKeyFor } from '@/ava/engine';
+import { ingest, UPLOADS } from '@/screens/project/media/local';
 import { analyze, type Analysis, type FlowView } from './intent';
 import { FlowTimeline, type TrackOpts } from './timeline';
 import { bake, morph, rectOf, textMirror, type MorphHandle, type MorphOpts, type Rect } from './morph';
 import { EASE, T, type Timing } from './timing';
 import { arrive as arriveEditor } from './arrive/editor';
 import { arrive as arriveCanvas } from './arrive/canvas';
-import { arrive as arrivePlayground } from './arrive/playground';
+import { arrive as arriveDoc } from './arrive/doc';
 import './flow.css';
 
 export type { FlowView, Analysis } from './intent';
@@ -67,7 +69,7 @@ export function useFlow(): FlowSnapshot {
 }
 /** a flow is on screen right now */
 export const flowBusy = () => snap.phase === 'letgo' || snap.phase === 'assemble';
-/** the prompt a view should start with when the flow is bringing it in (the Playground's console) */
+/** the prompt a view should start with when the flow is bringing it in */
 export function flowSeed(projectId: string, view: FlowView): string | undefined {
   return flowBusy() && snap.projectId === projectId && snap.view === view ? snap.prompt : undefined;
 }
@@ -76,7 +78,7 @@ export function flowSeed(projectId: string, view: FlowView): string | undefined 
    contract for src/flow/arrive/*
    ==================================================================================================== */
 
-export interface FlowFile { id: string; name: string; type: string }
+export interface FlowFile { id: string; name: string; type: string; file?: File }
 export type FlowMode = 'full' | 'reduced' | 'phone';
 
 /** the dashboard's parts, as they were at Enter (still mounted, fading, until settle) */
@@ -108,6 +110,8 @@ export interface ArriveCtx {
   prompt: string;
   files: FlowFile[];
   analysis: Analysis;
+  /** AVA's first words, when the start gave them (StartOpts.opening) */
+  opening?: { reply: string; suggestions?: string[] };
   /** the project screen (.prj), its header (.ptb) and its body (.prj-body) */
   root: HTMLElement;
   header: HTMLElement | null;
@@ -158,9 +162,9 @@ const VIEWS: Record<FlowView, {
   text: 'fade' | 'ride';
   arrive: Arrive;
 }> = {
-  editor: { route: (id) => routes.project(id), ava: true, input: '.app > .ava-dock .av-comp', root: '.vv', rail: '.vv > .ad', stage: '.vv-start-stage, .vv-stage > :not(.vv-start)', text: 'fade', arrive: arriveEditor },
-  canvas: { route: (id) => routes.canvas(id), ava: true, input: '.app > .ava-dock .av-comp', root: '.cv', rail: null, stage: '.ck2-vp', text: 'fade', arrive: arriveCanvas },
-  playground: { route: (id) => routes.playground(id), ava: false, input: '.pg > .pg-con', root: '.pg', rail: null, stage: '.pg-body', text: 'ride', arrive: arrivePlayground },
+  editor: { route: (id) => routes.project(id), ava: true, input: '.side .av-comp', root: '.vv', rail: '.vv > .ad', stage: '.vv-start-stage, .vv-stage > :not(.vv-start)', text: 'fade', arrive: arriveEditor },
+  canvas: { route: (id) => routes.canvas(id), ava: true, input: '.side .av-comp', root: '.cv', rail: null, stage: '.ck2-vp', text: 'fade', arrive: arriveCanvas },
+  doc: { route: (id) => routes.doc(id), ava: true, input: '.side .av-comp', root: '.dv', rail: null, stage: '.dv-page', text: 'fade', arrive: arriveDoc },
 };
 
 /* ====================================================================================================
@@ -177,6 +181,17 @@ export interface StartOpts {
   /** the project's brief when it is more than the prompt (attached files listed), and its poster */
   brief?: string;
   poster?: string;
+  /** A start without AVA (the Doc, Canvas and Editor buttons under the field): no reading of the prompt, nothing
+      travels, the dashboard crossfades into a blank project in `view`. The prompt may be empty. */
+  plain?: boolean;
+  /** the project's name when it is not read from the prompt, the lines its page starts with, who else is on it */
+  title?: string;
+  blocks?: Parameters<typeof actions.createProject>[0]['blocks'];
+  members?: string[];
+  /** what the sentence pointed at ("/"): it becomes the first thing the project knows */
+  refs?: Parameters<typeof actions.createProject>[0]['refs'];
+  /** what AVA says first when the start knows it better than the view does (a skill that was run: its first step) */
+  opening?: { reply: string; suggestions?: string[] };
   /** called once the flow has settled (the dashboard is gone) / once Esc has put everything back */
   onSettle?: () => void;
   onCancel?: () => void;
@@ -281,9 +296,10 @@ function findDash(): Dash | null {
   };
 }
 
-const incoming = () => ({
+/* The chat is part of the project now (its side panel), so it arrives with the project: nothing docks on its own. */
+const incoming = (): { main: HTMLElement | null; dock: HTMLElement | null } => ({
   main: document.querySelector<HTMLElement>('.app > .main:not([data-flow-layer])'),
-  dock: document.querySelector<HTMLElement>('.app > .ava-dock'),
+  dock: null,
 });
 
 /* ====================================================================================================
@@ -296,14 +312,18 @@ export function startFlow(o: StartOpts): boolean {
   if (run || flowBusy()) return false;
   const prompt = o.prompt.trim();
   const found = findDash();
-  if (!prompt || !found) return false;
+  if ((!prompt && !o.plain) || !found) return false;
   // the pill is measured and copied as it rests: a hover or focus transition still running on it is done now
   finishCss([found.pill]);
   const dash = findDash() ?? found;
 
-  const mode: FlowMode = media('(max-width: 760px)') ? 'phone' : media('(prefers-reduced-motion: reduce)') ? 'reduced' : 'full';
+  // Every start is the same short passage: the dashboard (its navigation with it) fades and the project comes up
+  // under it, with the chat open on what was just typed (buildSimple). The long choreography ('full') is not used.
+  const mode = (media('(max-width: 760px)') ? 'phone' : 'reduced') as FlowMode;
   const files = o.files ?? [];
-  const analysis = analyze(prompt, { hasFootage: files.some((f) => f.type.startsWith('video/')), heroIntent: o.heroIntent });
+  const read = analyze(prompt, { hasFootage: files.some((f) => f.type.startsWith('video/')), heroIntent: o.heroIntent });
+  // a view that was chosen, not read: no words decided it, so none are underlined
+  const analysis: Analysis = o.view && o.view !== read.view ? { ...read, view: o.view, matches: [], reason: o.view === 'doc' ? 'this starts with writing it down' : read.reason } : read;
   const view = o.view ?? analysis.view;
   const slow = o.slow ?? sessionSlow() ?? 1;
 
@@ -336,7 +356,7 @@ export function startFlow(o: StartOpts): boolean {
 
   // Whatever happens to the clock (a tab that stops drawing frames, a screen that never mounts), the app is never
   // left locked: well after the flow should have ended, it is taken to its end.
-  const total = (mode === 'full' ? T.end : mode === 'phone' ? T.phone.duration : T.reduced.duration) * Math.max(1, slow);
+  const total = (mode === 'full' ? T.end : mode === 'phone' ? T.phone.duration : T.room.duration) * Math.max(1, slow);
   r.watchdog = later(() => { if (run === r && !r.done && !r.held && !r.cancelling) finishNow(r); }, total + 2500);
 
   if (mode !== 'full') {
@@ -396,8 +416,8 @@ function letGo(r: Run) {
 
   // Opacity always leaves on SOFT (EXIT still has a fifth left one frame before its end: a blink); EXIT is for
   // the positions only.
-  // 0–200: "Would you like to" and the idea dots
-  [one('.hm-lead'), one('.hm-dots')].forEach((el) => {
+  // 0–200: "Would you like to", the three ways to start and the idea dots
+  [one('.hm-lead'), one('.hm-start'), one('.hm-dots')].forEach((el) => {
     if (!el) return;
     tl.to(el, { opacity: 0 }, { ...T.lead, easing: EASE.SOFT });
     tl.to(el, { transform: 'translateY(-6px)' }, { ...T.lead, easing: EASE.EXIT });
@@ -481,15 +501,29 @@ function mount(r: Run) {
     // sentence as AVA's first bubble beside it, readable twice
     const brief = r.o.brief ?? r.o.prompt;
     const id = actions.createProject({
-      title: r.analysis.title, kind: hero?.kind ?? 'ad', aspect: hero?.aspect, brief: r.view === 'canvas' && brief.trim() === r.o.prompt ? '' : brief,
-      canvas: r.view === 'canvas' || !!hero?.canvas, poster: r.o.poster,
+      title: r.o.title ?? r.analysis.title, kind: hero?.kind ?? 'ad', aspect: hero?.aspect, brief: r.view === 'canvas' && brief.trim() === r.o.prompt ? '' : brief,
+      canvas: r.view === 'canvas' || !!hero?.canvas, poster: r.o.poster, members: r.o.members, refs: r.o.refs,
+      // the page keeps what was said, whichever view the project opens in
+      blocks: r.o.blocks ?? (r.o.prompt ? [{ type: 'p', html: docHtml(r.o.prompt) }] : undefined),
     });
     r.projectId = id;
-    if (v.ava) {
+    // what was dropped with the message is the project's media from the first moment, whichever view opens
+    const brought = (r.o.files ?? []).map((f) => f.file).filter((f): f is File => !!f);
+    if (brought.length) {
+      // a project that starts from footage takes the footage's shape, not the shape of an idea that was on screen
+      let shaped = false;
+      ingest(id, brought, UPLOADS, (u, m) => {
+        if (shaped || u.kind !== 'video' || !m.aspect) return;
+        shaped = true;
+        actions.shapeProject(id, m.aspect);
+      });
+    }
+    if (v.ava && !r.o.plain) {
       // the prompt is the first thing said in this project's conversation with AVA
       r.thread = threadKeyFor(getState(), id);
       r.messageId = actions.avaPush(r.thread, { role: 'user', authorId: me, text: r.o.prompt });
-      if (r.mode !== 'phone' && !getState().avaOpen) { actions.avaToggle(true); r.openedAva = true; }
+      // on a computer the chat is the project's side panel: it is open on arrival, with these words in it
+      if (!isPhone()) side.show('chat');
     }
     navigate(v.route(id));
     set({ projectId: id, layered: true });
@@ -508,7 +542,7 @@ function mount(r: Run) {
     const root = main?.querySelector('.prj');
     const there = !!root && !!root.querySelector(v.root)
       && (r.mode !== 'full' || (!!root.querySelector('.ptb-tabs [aria-pressed="true"]') && !!document.querySelector(v.input)))
-      && (!r.messageId || r.mode === 'phone' || !!document.querySelector(`.av-u[data-id="${r.messageId}"]`));
+      && (!r.messageId || r.mode !== 'full' || !!document.querySelector(`.av-u[data-id="${r.messageId}"]`));
     stable = there ? stable + 1 : 0;
     if (stable >= 2 || performance.now() - t0 > 3000) { build(r); return; }
     later(check);
@@ -523,7 +557,7 @@ function mount(r: Run) {
 function ctxFor(r: Run, tl: FlowTimeline, layer: HTMLElement, root: HTMLElement, dock: HTMLElement | null): ArriveCtx {
   const qa = <E extends HTMLElement = HTMLElement>(sel: string) => [...root.querySelectorAll<E>(sel)];
   return {
-    tl, T, E: EASE, mode: r.mode, view: r.view, projectId: r.projectId!, prompt: r.o.prompt, files: r.o.files ?? [], analysis: r.analysis,
+    tl, T, E: EASE, mode: r.mode, view: r.view, projectId: r.projectId!, prompt: r.o.prompt, files: r.o.files ?? [], analysis: r.analysis, opening: r.o.opening,
     root, header: root.querySelector<HTMLElement>('.ptb'), body: root.querySelector<HTMLElement>('.prj-body') ?? root,
     dock, dockNew: !r.dockBefore, thread: r.thread, messageId: r.messageId, dest: r.dest, dash: r.dash, layer, travelers: r.travelers,
     morph: (src, dst, o) => morph(tl, layer, src, dst, o),
@@ -744,13 +778,31 @@ function build(r: Run) {
 /** reduced motion and phones: the two layers crossfade (phones: the project rises 8px). Nothing travels. */
 function buildSimple(r: Run, main: HTMLElement, root: HTMLElement, dock: HTMLElement | null) {
   const { tl, dash } = r;
-  const d = r.mode === 'phone' ? T.phone.duration : T.reduced.duration;
-  const outs = [dash.main, dash.sidebar, document.querySelector<HTMLElement>('.tabbar')].filter((x): x is HTMLElement => !!x);
-  const ins = [main, dock].filter((x): x is HTMLElement => !!x);
-  outs.forEach((el) => tl.to(el, { opacity: 0 }, { at: 0, duration: d, easing: EASE.SOFT }));
-  ins.forEach((el) => tl.from(el, r.mode === 'phone' ? { opacity: 0, transform: `translateY(${T.phone.rise}px)` } : { opacity: 0 }, { at: 0, duration: d, easing: EASE.SOFT }));
+  const calm = media('(prefers-reduced-motion: reduce)');
   const v = VIEWS[r.view];
   const input = document.querySelector<HTMLElement>(v.input);
+  // the room: the Line that was typed in is the Line at the foot of the project. It glides there, whole.
+  const glide = r.mode === 'reduced' && !calm && !!dock && !!input;
+  const d = r.mode === 'phone' ? T.phone.duration : glide ? T.room.duration : T.reduced.duration;
+  const top = document.querySelector<HTMLElement>('.app > .top');
+  const outs = [dash.main, dash.sidebar, top, document.querySelector<HTMLElement>('.tabbar')].filter((x): x is HTMLElement => !!x);
+  if (glide && dock) {
+    const from = dash.geo.pill;
+    const to = rectOf(dock);
+    const sx = to.w > 0 ? from.w / to.w : 1;
+    // the field itself leaves the dashboard at once: the one on its way is the only one on screen
+    dash.pill.style.visibility = 'hidden';
+    r.undo.push(() => { dash.pill.style.visibility = ''; });
+    dock.style.transformOrigin = '50% 100%';
+    r.undo.push(() => { dock.style.transformOrigin = ''; });
+    tl.from(dock, { transform: `translate(${from.x + from.w / 2 - (to.x + to.w / 2)}px, ${from.y + from.h - (to.y + to.h)}px) scale(${sx})` }, { at: 0, duration: T.room.duration, easing: EASE.TRAVEL });
+    outs.forEach((el) => tl.to(el, { opacity: 0 }, { at: 0, duration: T.room.out, easing: EASE.SOFT }));
+    tl.from(main, { opacity: 0 }, { at: T.room.inAt, duration: T.room.in, easing: EASE.SOFT });
+  } else {
+    const ins = [main, dock].filter((x): x is HTMLElement => !!x);
+    outs.forEach((el) => tl.to(el, { opacity: 0 }, { at: 0, duration: d, easing: EASE.SOFT }));
+    ins.forEach((el) => tl.from(el, r.mode === 'phone' ? { opacity: 0, transform: `translateY(${T.phone.rise}px)` } : { opacity: 0 }, { at: 0, duration: d, easing: EASE.SOFT }));
+  }
   r.dest = { input, field: input?.querySelector('textarea') ?? null, tab: root.querySelector<HTMLElement>('.ptb-tabs [aria-pressed="true"]'), rail: null };
   // the view's tracks are for the full choreography; only what it does after settling applies here
   const still = new FlowTimeline();
@@ -795,7 +847,8 @@ function settle(r: Run) {
   flushSync(() => set({ phase: 'settled', out: null, layered: false }));
   const field = r.dest.field;
   dispose(r);
-  if (field?.isConnected && r.mode !== 'phone') caretToEnd(field);
+  // a start without words leaves the caret to the view (the page's title); a prompt goes on in the chat
+  if (field?.isConnected && r.mode !== 'phone' && !r.o.plain) caretToEnd(field);
   // AVA opened for this project goes away with it (as the Editor's always did): back on the dashboard there is
   // one question and one field again
   if (r.openedAva && r.projectId) {

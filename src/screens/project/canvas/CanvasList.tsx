@@ -76,7 +76,7 @@ export function CanvasList({ project }: { project: Project }) {
             <ul className="cv-m-refs">
               {refs.map((i) => (
                 <li key={i.id} data-id={i.id}>
-                  <Link to={routes.libraryItem(i.id)} className="cv-m-ref" aria-label={`${i.name}, ${KIND_LABEL[i.kind].one}. Open in the Library`}>
+                  <Link to={routes.libraryItem(i.id)} className="cv-m-ref" aria-label={`${i.name}, ${KIND_LABEL[i.kind].one}. Open in Storage`}>
                     <span className="cv-m-ref-img">
                       {i.images[0] ? <img src={i.images[0]} alt="" loading="lazy" decoding="async" /> : <Icon name={KIND_LABEL[i.kind].icon} />}
                     </span>
@@ -133,7 +133,6 @@ export function CanvasList({ project }: { project: Project }) {
         {empty ? (
           <div className="empty cv-m-empty">
             <b>Nothing on this canvas yet</b>
-            <span>{canEdit ? 'Directions, text, sticky notes and comments you add on a computer show up here as a list.' : 'The studio hasn’t added anything here yet.'}</span>
           </div>
         ) : null}
       </div>
@@ -204,7 +203,7 @@ function VersionRow({ project, v, s }: { project: Project; v: Version; s: State 
       <span className="cv-m-ver-b">
         <span className="cv-m-ver-t"><b className="mono">v{v.n}</b>{state ? <span className="tag">{state}</span> : null}</span>
         {change ? <span className="cv-m-ver-c">{change}</span> : null}
-        <span className="cv-m-ver-m">{by} · {fmtAgo(v.createdAt)}</span>
+        <span className="cv-m-ver-m">{fmtAgo(v.createdAt)}</span>
       </span>
       <Icon name="chevronRight" />
     </Link>

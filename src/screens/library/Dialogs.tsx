@@ -24,12 +24,12 @@ export function NewLibraryDialog({ open, onClose, onCreate }: { open: boolean; o
     <Dialog
       open={open}
       onClose={onClose}
-      title="New library"
+      title="New folder"
       width={520}
       footer={(
         <>
           <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button type="submit" form={formId} className="btn ink" disabled={!name.trim()}>Create library</button>
+          <button type="submit" form={formId} className="btn ink" disabled={!name.trim()}>Create folder</button>
         </>
       )}
     >
@@ -39,7 +39,7 @@ export function NewLibraryDialog({ open, onClose, onCreate }: { open: boolean; o
           <input id={nameId} className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Spring campaign references" maxLength={60} autoFocus autoComplete="off" />
         </div>
         <div className="field">
-          <label htmlFor={descId}>Description <small>Optional. AVA and Claude read it.</small></label>
+          <label htmlFor={descId}>Description <small>Optional</small></label>
           <textarea id={descId} className="textarea" value={desc} onChange={(e) => setDesc(e.target.value)} rows={2} maxLength={200} placeholder="What it’s for" />
         </div>
         <fieldset className="lb-dlg-set">
@@ -70,7 +70,7 @@ export function RenameLibraryDialog({ lib, open, onClose, onRename }: { lib: Lib
     <Dialog
       open={open}
       onClose={onClose}
-      title="Rename library"
+      title="Rename folder"
       width={440}
       footer={(
         <>
@@ -99,7 +99,7 @@ export function DeleteLibraryDialog({ lib, count, open, onClose, onDelete }: { l
       footer={(
         <>
           <button type="button" className="btn ghost" onClick={onClose} autoFocus>Cancel</button>
-          <button type="button" className="btn lb-danger" onClick={onDelete}>Delete library</button>
+          <button type="button" className="btn lb-danger" onClick={onDelete}>Delete folder</button>
         </>
       )}
     >
@@ -134,7 +134,7 @@ export function KindDialog({ section, items, open, onClose, onApply }: {
       ? `1 thing here becomes ${k === 'brand' ? 'a' : /^[aeiou]/.test(one) ? 'an' : 'a'} ${one}. You can undo it.`
       : changing
         ? `${changing === items.length ? 'All ' : ''}${things(changing)} here become ${kindWord(k, 2)}. You can undo it.`
-        : items.length ? `Everything here is already ${kindWord(k, 2)}.` : `New things here will be ${kindWord(k, 2)}.`;
+        : items.length ? `Everything here is already ${kindWord(k, 2)}.` : `New items here will be ${kindWord(k, 2)}.`;
   return (
     <Dialog
       open={open}

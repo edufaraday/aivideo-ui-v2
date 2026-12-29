@@ -1,9 +1,9 @@
 /* Phones: the sidebar becomes a tab bar with the places people use from a phone.
-   Home, Projects, Search (the palette) and AVA (full screen). Not shown inside a project. */
+   Home, Projects, Tasks and Library (the studio's) and AVA (full screen). Search is in the strip at the top.
+   Not shown inside a project. */
 import { actions, useAppState } from '@/data/store';
 import { Link, useLocation } from '@/app/router';
 import { NavIcon } from '@/ui/NavIcon';
-import { openCommandK } from './events';
 
 export function TabBar() {
   const s = useAppState();
@@ -17,9 +17,16 @@ export function TabBar() {
       <Link to="/projects" className="tb-i" aria-current={at('/projects') ? 'page' : undefined}>
         <NavIcon name="projects" active={at('/projects')} size={22} /><span>Projects</span>
       </Link>
-      <button className="tb-i" onClick={openCommandK} aria-label="Search and commands">
-        <NavIcon name="search" size={22} /><span>Search</span>
-      </button>
+      {s.viewer.role === 'studio' ? (
+        <>
+          <Link to="/tasks" className="tb-i" aria-current={at('/tasks') ? 'page' : undefined}>
+            <NavIcon name="tasks" active={at('/tasks')} size={22} /><span>Tasks</span>
+          </Link>
+          <Link to="/library" className="tb-i" aria-current={at('/library') ? 'page' : undefined}>
+            <NavIcon name="library" active={at('/library')} size={22} /><span>Storage</span>
+          </Link>
+        </>
+      ) : null}
       <button className="tb-i tb-ava" aria-pressed={s.avaOpen} onClick={() => actions.avaToggle()}>
         <NavIcon name="ava" active={s.avaOpen} size={22} /><span>AVA</span>
       </button>

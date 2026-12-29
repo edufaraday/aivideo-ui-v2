@@ -5,6 +5,7 @@ import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent } from
 import type { LibraryItem, LibraryKind, Project, VoiceTake } from '@/data/types';
 import { actions, fmtAgoLong, fmtTime, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
 import { Link, routes } from '@/app/router';
+import { openPath } from '@/app/open';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
 import { Segmented, StatusPill } from '@/ui/parts';
@@ -22,6 +23,10 @@ const upper = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 /** "a product", "an item" */
 const aWord = (w: string) => `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`;
 const DEFAULT_SETTINGS: Settings = { stability: 0.5, style: 0.4, speed: 1 };
+
+/** a plain file is named for what it is */
+const fileWord = (item: LibraryItem) => (item.file?.type === 'video' ? 'Clip' : item.file?.type === 'image' ? 'Picture' : item.file?.type === 'audio' ? 'Sound' : 'Document');
+const fileIcon = (item: LibraryItem) => (item.file?.type === 'video' ? 'film' : item.file?.type === 'image' ? 'image' : item.file?.type === 'audio' ? 'wave' : 'doc');
 
 /** Enter commits, Esc throws the edit away (and does not close the inspector). */
 function lineKeys(revert: () => void) {
@@ -61,7 +66,7 @@ export function InspectorBody({ itemId, onClose, onMoveKind, onMoveTo, onDelete,
         </header>
         <div className="lb-insp-b">
           <div className="empty">
-            <b>{other ? `This is in ${other.name}’s Library.` : 'This isn’t in the Library.'}</b>
+            <b>{other ? `This is in ${other.name}’s Storage.` : 'This isn’t in Storage.'}</b>
             <span>{other ? 'Switch to that client to open it.' : 'It may have been deleted, or it belongs to another client.'}</span>
             {other ? <button type="button" className="btn" onClick={() => actions.setWorkspace(other.id)}>Switch to {other.name}</button> : <button type="button" className="btn" onClick={onClose}>Back to the Library</button>}
           </div>
@@ -76,10 +81,14 @@ export function InspectorBody({ itemId, onClose, onMoveKind, onMoveTo, onDelete,
   const libs = sel.libraries(s);
   // a voice stays a voice and a skill stays a skill; pictures can be any of the picture kinds
   const kinds = kindsFor(item);
+  // what a plain file can become: a picture or a clip a character, a product or a style; a sound a voice
+  const casts = kinds.filter((k) => k === 'character' || k === 'product' || k === 'style' || k === 'voice');
   return (
     <>
       <header className="lb-insp-h">
-        {studio && kinds.length > 1 ? (
+        {item.kind === 'file' ? (
+          <span className="lb-insp-kind"><Icon name={fileIcon(item)} size={16} /><span className="label">{fileWord(item)}</span></span>
+        ) : studio && kinds.length > 1 ? (
           <span className="lb-insp-kind">
             <Icon name={K.icon} size={16} />
             <label className="vh" htmlFor={kindId}>Kind</label>
@@ -95,8 +104,25 @@ export function InspectorBody({ itemId, onClose, onMoveKind, onMoveTo, onDelete,
         <button type="button" className="ib" onClick={onClose} aria-label="Close" title="Close  Esc"><Icon name="close" /></button>
       </header>
       <div className="lb-insp-b" key={item.id} data-id={item.id}>
-        {item.kind === 'voice' || item.kind === 'skill' ? null : <Preview item={item} studio={studio} />}
+        {item.kind === 'voice' || item.kind === 'skill' || (item.kind === 'file' && !item.images.length) ? null : <Preview item={item} studio={studio} />}
+        {item.kind === 'file' && item.file?.type === 'audio' && item.audio ? (
+          <section className="lb-insp-sec lb-insp-sound">
+            <PlayButton playKey={item.id} src={item.audio} name={item.name} />
+            <LiveWave playKey={item.id} seed={item.id} bars={44} className="lb-insp-wave" />
+          </section>
+        ) : null}
+        {item.kind === 'file' && !item.images.length && item.file?.text ? <pre className="lb-insp-code mono">{item.file.text}</pre> : null}
         <TitleBlock item={item} studio={studio} where={at ? at.sec.title : undefined} />
+        {studio && item.kind === 'file' && casts.length ? (
+          <section className="lb-insp-sec lb-insp-cast" aria-label="Make it a">
+            <h3 className="label">Make it a</h3>
+            <div className="lb-cast">
+              {casts.map((k) => (
+                <button key={k} type="button" className="btn sm" onClick={() => onMoveKind(item.id, k)}><Icon name={KIND_LABEL[k].icon} size={15} />{KIND_LABEL[k].one}</button>
+              ))}
+            </div>
+          </section>
+        ) : null}
         {isSessionItem(item) ? <p className="lb-note">Part of this lives in the browser tab it was added in, and is gone after a reload. Upload a smaller image to keep it.</p> : null}
         {item.kind === 'voice' ? <VoiceStudio item={item} studio={studio} /> : null}
         <Reads item={item} studio={studio} />
@@ -165,7 +191,8 @@ export function InspectorBody({ itemId, onClose, onMoveKind, onMoveTo, onDelete,
    ==================================================================================================== */
 
 function Preview({ item, studio }: { item: LibraryItem; studio: boolean }) {
-  const hasClip = item.kind === 'character' && !!item.video;
+  const isFile = item.kind === 'file';
+  const hasClip = (item.kind === 'character' || isFile) && !!item.video;
   const spec = item.kind === 'brand' && !!(item.colors?.length || item.fonts?.length);
   const [at, setAt] = useState<number | 'clip'>(hasClip ? 'clip' : 0);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -227,7 +254,7 @@ function Preview({ item, studio }: { item: LibraryItem; studio: boolean }) {
           ) : null}
         </div>
       )}
-      {n > 1 || hasClip ? (
+      {n > 1 || (hasClip && !isFile) ? (
         <div className="lb-thumbs" role="group" aria-label="Images">
           {hasClip ? (
             <button type="button" className="lb-thumb" aria-pressed={clip} aria-label="Clip" onClick={() => setAt('clip')}>
@@ -241,7 +268,7 @@ function Preview({ item, studio }: { item: LibraryItem; studio: boolean }) {
           ))}
         </div>
       ) : null}
-      {studio ? (
+      {studio && !isFile ? (
         <div className="lb-row lb-pv-tools">
           <button type="button" className="btn ghost xs" onClick={() => fileRef.current?.click()}><Icon name="plus" size={14} />Add images</button>
           {n && !clip ? <button type="button" className="btn ghost xs" onClick={removeCurrent}><Icon name="trash" size={14} />Remove this one</button> : null}
@@ -253,14 +280,14 @@ function Preview({ item, studio }: { item: LibraryItem; studio: boolean }) {
   );
 }
 
-function BigSwatches({ item }: { item: LibraryItem }) {
+export function BigSwatches({ item }: { item: LibraryItem }) {
   return (
     <div className="lb-insp-sec">
-      <div className="lb-insp-sec-h"><h3 className="label">Colours</h3><span className="lb-meta">Each one copies its hex</span></div>
+      <div className="lb-insp-sec-h"><h3 className="label">Colours</h3></div>
       <ul className="lb-swb-list">
         {(item.colors ?? []).map((c) => (
           <li key={c.hex + c.name}>
-            <button type="button" className="lb-swb" onClick={() => void copyText(c.hex, `Copied ${c.name} ${c.hex.toUpperCase()}`)} aria-label={`Copy ${c.name}, ${c.hex}`}>
+            <button type="button" className="lb-swb" onClick={() => void copyText(c.hex, `Copied ${c.name} ${c.hex.toUpperCase()}`)} aria-label={`Copy ${c.name}, ${c.hex}`} title={`Copy ${c.hex.toUpperCase()}`}>
               <span className="lb-swb-c" style={{ background: c.hex }} />
               <span className="lb-swb-t"><b className="ellipsis">{c.name}</b><code className="mono">{c.hex.toUpperCase()}</code></span>
             </button>
@@ -271,7 +298,7 @@ function BigSwatches({ item }: { item: LibraryItem }) {
   );
 }
 
-function Specimens({ item }: { item: LibraryItem }) {
+export function Specimens({ item }: { item: LibraryItem }) {
   return (
     <div className="lb-insp-sec">
       <h3 className="label">Type</h3>
@@ -320,7 +347,7 @@ function TitleBlock({ item, studio, where }: { item: LibraryItem; studio: boolea
 function Reads({ item, studio }: { item: LibraryItem; studio: boolean }) {
   const id = useId();
   const d = useDraft(item.description, (v) => actions.updateLibraryItem(item.id, { description: v }), { normalize: (v) => v.trim() });
-  const ph = item.kind === 'skill' ? 'One line: what this skill is for.' : 'When and how to use this. AVA and Claude read it every time they use it.';
+  const ph = item.kind === 'skill' ? 'One line: what this skill is for.' : 'When and how to use this';
   return (
     <section className="lb-insp-sec" aria-labelledby={id}>
       <div className="lb-insp-sec-h">
@@ -337,7 +364,7 @@ function Reads({ item, studio }: { item: LibraryItem; studio: boolean }) {
   );
 }
 
-function Tags({ item, studio }: { item: LibraryItem; studio: boolean }) {
+export function Tags({ item, studio }: { item: LibraryItem; studio: boolean }) {
   const [draft, setDraft] = useState('');
   const add = (value: string) => {
     const t = value.trim();
@@ -392,7 +419,7 @@ function UsedIn({ item, studio }: { item: LibraryItem; studio: boolean }) {
           {projects.map((p) => {
             const vs = sel.visibleVersions(s, p.id);
             const poster = vs[vs.length - 1]?.poster ?? p.poster;
-            const href = p.versionIds.length || studio ? routes.project(p.id) : routes.present(p.id);
+            const href = openPath(s, p);
             return (
               <li key={p.id}>
                 <Link to={href} className="lb-used-i" data-id={p.id} draggable={false}>
@@ -415,7 +442,7 @@ function UsedIn({ item, studio }: { item: LibraryItem; studio: boolean }) {
    voice studio
    ==================================================================================================== */
 
-function VoiceStudio({ item, studio }: { item: LibraryItem; studio: boolean }) {
+export function VoiceStudio({ item, studio }: { item: LibraryItem; studio: boolean }) {
   const s = useAppState();
   const settings = item.voice?.settings ?? DEFAULT_SETTINGS;
   const takes = item.voice?.takes ?? [];
@@ -510,8 +537,8 @@ function VoiceStudio({ item, studio }: { item: LibraryItem; studio: boolean }) {
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); generate(); } }}
           />
           <div className="lb-say-row">
-            <span className="lb-meta">{busy ? 'Generating a take…' : words ? `${words} ${words === 1 ? 'word' : 'words'} · about ${Math.max(1, Math.round(words / 2.5))} s` : `${modKey()}Enter to generate`}</span>
-            <button type="button" className="btn pri sm" onClick={generate} disabled={!text.trim() || !!busy}>
+            <span className="lb-meta">{busy ? 'Generating a take…' : words ? `${words} ${words === 1 ? 'word' : 'words'} · about ${Math.max(1, Math.round(words / 2.5))} s` : ''}</span>
+            <button type="button" className="btn pri sm" onClick={generate} disabled={!text.trim() || !!busy} title={`Generate  ${modKey() === '⌘' ? '⌘' : 'Ctrl '}↵`}>
               <Icon name="sparkle" />{busy ? 'Generating…' : 'Generate'}
             </button>
           </div>
@@ -532,7 +559,7 @@ function VoiceStudio({ item, studio }: { item: LibraryItem; studio: boolean }) {
             {takes.map((tk) => <TakeRow key={tk.id} itemId={item.id} take={tk} who={sel.person(s, tk.by).short} />)}
           </ul>
         ) : (
-          <p className="lb-meta">{studio ? 'No takes yet. Type a line above and generate one.' : 'No takes yet.'}</p>
+          <p className="lb-meta">{studio ? 'No takes yet.' : 'No takes yet.'}</p>
         )}
       </section>
     </div>
@@ -557,7 +584,7 @@ function TakeRow({ itemId, take, who }: { itemId: string; take: VoiceTake; who: 
    skill editor
    ==================================================================================================== */
 
-function SkillEditor({ item, studio }: { item: LibraryItem; studio: boolean }) {
+export function SkillEditor({ item, studio }: { item: LibraryItem; studio: boolean }) {
   const trigId = useId();
   const bodyId = useId();
   const sk = item.skill ?? { trigger: '', body: '' };

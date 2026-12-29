@@ -108,7 +108,7 @@ export function Scrubber({ time, duration, notes, selectedId, onSeek, onSelectNo
             data-id={n.id}
             className={`vv-mk ${isOpen(n) ? 'open' : 'done'}${n.id === selectedId ? ' sel' : ''}`}
             style={{ left: pct(n.t) }}
-            aria-label={`Note at ${fmtTime(n.t)} by ${sel.person(s, n.authorId).name}`}
+            aria-label={`Comment at ${fmtTime(n.t)} by ${sel.person(s, n.authorId).name}`}
             // the selected note's card is already open above it: no tooltip on top of it
             onPointerEnter={(e) => { if (e.pointerType === 'mouse' && n.id !== selectedId) setTip(n.id); }}
             onPointerLeave={() => setTip((x) => (x === n.id ? null : x))}

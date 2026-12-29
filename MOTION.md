@@ -1,5 +1,43 @@
 # The Flow: dashboard → workspace as one continuous interaction
 
+> **December round.** The Flow now ends in the Doc, the Canvas or the Editor. The Playground view is gone (its prompt
+> box lives in the Media Panel and what it makes lands on the Canvas), so everything below that describes the
+> Playground's arrival is history. Two things are new: the **Doc** arrival (`src/flow/arrive/doc.ts`: the page's title
+> and its lines come up from the top down, each rising a few pixels into place, a sheet laid where the field was), and
+> **plain starts**: Doc, Canvas or Editor under the field open a project in that view with the same motion but without
+> AVA (no thread, no storyboard, no reply), because the person asked for a place, not for help. The caret is left
+> where the writing goes on.
+
+> **The structure (December, fourth pass).** The Line is gone: the conversation lives in the side panel and the
+> navigation is back on the left (DESIGN.md, "The structure"). What is true now, and wins over the note below:
+>
+> - **Home to a project**: a plain cross-fade, 200 ms (`T.reduced`); phones rise 8 px over 240 ms. Nothing travels,
+>   because there is no field at the foot of a project to travel to. The chat opens in the side panel with what
+>   was typed.
+> - **Between a project's three views**: unchanged, they slide (`src/app/slide.ts`).
+> - **The navigation over a project**: fades in over 160 ms and settles over 320 ms (`.sb.over.is-open`), leaves
+>   in 140 ms.
+> - **The timeline**: rises 8 px as it opens (`tl-in`). The side panel opens and closes without motion.
+> - Every one of these is skipped under `prefers-reduced-motion: reduce`.
+
+> **The room (December, third pass).** The interface was redrawn as one dark room with one Line (DESIGN.md, "The
+> room"), and the Flow became much quieter with it. What is true now:
+>
+> - **Home to a project** (`buildSimple` in `src/flow/flow.ts`, `T.room` in `timing.ts`): Home lets go in 220 ms, the
+>   project fades in from 120 ms over 380 ms, and the Line glides from the middle of Home to the foot of the project
+>   in 620 ms (`--ease-out`). The Line is the only thing that travels, so the eye follows what the person just
+>   wrote. Phones cross-fade. The long choreography below (travelers, the chip that becomes a tab, the sidebar's
+>   hairline) is history: there is no sidebar and no chip, and its code path (`mode: 'full'`) is no longer reached.
+> - **The conversation stays folded.** Nothing opens on arrival. While AVA works, one line above the Line names the
+>   step; when she is done her answer rises 8 px into place above the Line in 420 ms (`ln-peek-in`) and leaves on
+>   the first click on the work or after 30 s.
+> - **Between a project's three frames** (`src/app/slide.ts`): they stand side by side, so the room slides that
+>   way in 520 ms on `cubic-bezier(.16, 1, .3, 1)` using the browser's view transitions; the strip and the Line
+>   stay still. Without view transitions, or with reduced motion, the view simply changes.
+> - **Arriving on Home** (`room-home.css`): greeting, Line, the three starts and the cards rise 12 px, 640 ms each,
+>   70 ms apart at the top and 50 ms apart along the cards. Once, on arrival, never on later updates.
+> - Every one of these is skipped under `prefers-reduced-motion: reduce`.
+
 A motion design experiment on UI v2. The user types a prompt in the dashboard's input and presses Enter. The system
 reads what they want, picks the view that suits it (Editor, Canvas or Playground), creates the project and takes them
 there. **The user should be in the right view before they notice the page has changed.** No reload, no hard cut, no

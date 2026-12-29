@@ -115,7 +115,7 @@ if (!store.__flowFootageOn) {
   }, true);
   document.addEventListener('drop', (e) => {
     const t = e.target instanceof Element ? e.target : null;
-    if (t?.closest('.hm-comp')) [...(e.dataTransfer?.files ?? [])].forEach(hold);
+    if (t?.closest('.hm-page')) [...(e.dataTransfer?.files ?? [])].forEach(hold);
   }, true);
 }
 
@@ -197,7 +197,7 @@ function answerChips(ctx: ArriveCtx) {
   if (!thread) return;
   const w = wordsOf(ctx.prompt);
   const here = () => getLocation().path.startsWith(`/p/${projectId}`);
-  const hasCut = () => sel.versions(getState(), projectId).length > 0;
+  const hasCut = () => { const st = getState(); const tl = sel.mainTimeline(st, projectId); return sel.versions(st, projectId).length > 0 || !!(tl && st.comps?.[tl.id]?.tracks.length); };
   const acts: Record<string, () => string> = {
     [CHIP_TIMELINE]: () => {
       // the blank stage's own way in opens the timeline with the media panel beside it
@@ -209,7 +209,7 @@ function answerChips(ctx: ArriveCtx) {
         : 'The timeline is open, with your media beside it. Drag a clip onto the track to begin.';
     },
     [chipDescribe(w)]: () => {
-      window.setTimeout(() => document.querySelector<HTMLElement>('.ava-dock textarea')?.focus({ preventScroll: true }), 0);
+      window.setTimeout(() => document.querySelector<HTMLElement>('.side textarea.av-ta, .ava-dock textarea')?.focus({ preventScroll: true }), 0);
       return `Tell me who it’s for, how long it should run and the one thing it has to say. I’ll cut a first version from that.`;
     },
   };
@@ -349,7 +349,7 @@ export function arrive(ctx: ArriveCtx) {
 
   /* ---------- 860–1300: the timeline strip rises into place, last (with the timeline under it, when it is open) ---------- */
   const rise = { transform: `translateY(${ED.strip.rise}px)` };
-  [ctx.q('.vv-stage > .vv-tlsec'), ctx.q('.vv-stage > .vv-tl-wrap')].forEach((el) => {
+  [ctx.q('.vv-stage > .vv-tlsec'), ctx.q('.vv-stage > .vv-tl-wrap'), ctx.q('.prj-floor')].forEach((el) => {
     if (!el) return;
     tl.from(el, { transform: rise.transform }, { at: ED.strip.at, duration: ED.strip.duration, easing: E.ENTER });
     tl.from(el, { opacity: 0 }, { at: ED.strip.at, duration: 360, easing: E.SOFT });

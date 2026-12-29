@@ -1,8 +1,7 @@
 /* The project's videos, as tabs. A project can hold several timelines (one per speaker, Ad 1–4, a cut-down…); each
-   has its own versions, notes, review and approval, and the selected one drives the whole Editor.
-   In the Editor they are the timeline's own header (`seq`), like sequence tabs in an editing program; for clients and
-   on phones they sit above the player. Name per tab (v2: no status dots); double-click (or F2) renames; + makes a
-   new blank one at once, the same shape as the first. */
+   has its own versions and notes, and the selected one drives the whole Editor. One row, no folders.
+   For clients and on phones the tabs sit above the player. Name per tab (v2: no status dots); double-click (or F2)
+   renames; + makes a new blank one at once, the same shape as the first. */
 import { memo, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { actions, getState, sel, useAppState } from '@/data/store';
 import type { Project, ProjectStatus, Timeline } from '@/data/types';

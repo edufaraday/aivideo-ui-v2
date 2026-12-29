@@ -3,10 +3,11 @@
    layers), made of framed sections. A preset section (Characters, Voices, Products…) gives what lands in it its
    kind; a custom section holds anything. Every section adds things the same way: "+ Add <kind>" in its header opens
    one draft card. Drop things in, make things in place; the section an item sits in is what AVA and Claude read. */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { LibraryItem, LibraryKind } from '@/data/types';
 import { actions, getState, KIND_LABEL, LIBRARY_KINDS, sel, useAppState } from '@/data/store';
 import { navigate, routes } from '@/app/router';
+import { openChat } from '@/shell/side';
 import { Icon } from '@/ui/Icon';
 import { AvaGlyph } from '@/ui/NavIcon';
 import { Sheet } from '@/ui/parts';
@@ -15,7 +16,7 @@ import { stopAudio } from './audio';
 import { kindWord, lsGet, lsSet, matches, PHONE, reducedMotion, things, useMedia, useToastShown } from './bits';
 import { LibraryCanvas, type LibCanvasApi } from './Canvas';
 import { LibrarySwitcher, SearchBox } from './Chrome';
-import { ACCENTS, CreateSheet, draftHasContent, draftParts, newDraft, type Draft, type DraftPatch } from './Create';
+import { ACCENTS, CreateSheet, draftHasContent, draftParts, newDraft, type Draft, type DraftPatch, voiceOf } from './Create';
 import { DeleteLibraryDialog, KindDialog, NewLibraryDialog, RenameLibraryDialog, type Start } from './Dialogs';
 import { InspectorBody } from './Inspector';
 import {
@@ -33,12 +34,19 @@ type Batch = { key: string; rows: Row[]; at: { x: number; y: number } | null; ta
 type Veil = { sec: string | null; item: string | null; media: IntakeMedia | 'mixed' | null };
 type Dlg = { t: 'new' } | { t: 'rename' } | { t: 'delete' } | { t: 'kind'; secId: string } | null;
 
-export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemId?: string; libraryId?: string }) {
+export function Library({ kind, itemId, libraryId, lead, views }: {
+  kind?: LibraryKind;
+  itemId?: string;
+  libraryId?: string;
+  /** a folder shown as its board: where it is (in place of the switcher) and the Grid, List, Board switch */
+  lead?: ReactNode;
+  views?: ReactNode;
+}) {
   const s = useAppState();
   const phone = useMedia(PHONE);
   const studio = s.viewer.role === 'studio';
   const ws = sel.workspace(s);
-  const libs = useMemo(() => sel.libraries(s), [s.libraries, s.workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const libs = useMemo(() => sel.libraries(s), [s.libraries, s.workspaceId, s.viewer.personId]); // eslint-disable-line react-hooks/exhaustive-deps
   const counts = useMemo(() => {
     const m = new Map<string, number>();
     s.library.forEach((i) => { if (i.libraryId) m.set(i.libraryId, (m.get(i.libraryId) ?? 0) + 1); });
@@ -47,7 +55,9 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
 
   /* ---------- which library is open ---------- */
 
-  const asked = sel.libraryById(s, libraryId);
+  // someone else's own library is not a place this person can be
+  const found = sel.libraryById(s, libraryId);
+  const asked = found?.ownerId && found.ownerId !== s.viewer.personId ? undefined : found;
   const foreign = asked && asked.workspaceId !== s.workspaceId ? asked : undefined;
   const own = asked && !foreign ? asked : undefined;
   const fallback = libs.find((l) => l.id === lsGet(lastKey(s.workspaceId))) ?? libs[0];
@@ -315,7 +325,7 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
   /* AVA opens beside the inspector on desktop; on a phone AVA takes the screen, so the item sheet steps aside */
   const askAva = () => {
     if (L.current.phone && L.current.itemId) closeItem();
-    actions.avaToggle(true);
+    openChat();
   };
 
   /* ---------- sections ---------- */
@@ -429,7 +439,7 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
     setDraft(null);
     actions.deleteLibrary(l.id);
     forgetLibrary(l.id);
-    navigate(next ? routes.library(next.id) : routes.library(), { replace: true });
+    navigate(routes.library(), { replace: true });
     toast(`Deleted ${l.name}`);
   };
 
@@ -453,7 +463,7 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
     const secIds = new Set(ids.map((id) => sel.libraryItem(st, id)?.sectionId));
     const one = secIds.size === 1 ? sel.libraryById(st, l.id)?.sections.find((x) => secIds.has(x.id)) : undefined;
     const where = one?.title ?? l.name;
-    toast(rows.length === 1 ? `Added ${rows[0].intake.name} to ${where}` : `Added ${rows.length} things to ${where}`, {
+    toast(rows.length === 1 ? `Added ${rows[0].intake.name} to ${where}` : `Added ${rows.length} items to ${where}`, {
       action: { label: 'Undo', run: () => ids.forEach((id) => actions.deleteLibraryItem(id)) },
     });
     reveal(ids);
@@ -473,7 +483,7 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
     const secId = target?.closest<HTMLElement>('[data-sec]')?.dataset.sec ?? null;
     const sec = secId ? l.sections.find((z) => z.id === secId) : undefined;
     const { list, skipped } = await intakesFrom(p);
-    if (skipped.length) toast(`Skipped ${skipped.slice(0, 2).join(', ')}${skipped.length > 2 ? ` and ${skipped.length - 2} more` : ''}. A library takes images, audio, video, .md and .txt.`);
+    if (skipped.length) toast(`Skipped ${skipped.slice(0, 2).join(', ')}${skipped.length > 2 ? ` and ${skipped.length - 2} more` : ''}. A folder takes images, audio, video, .md and .txt.`);
     if (!list.length) return;
     if (itemTarget) {
       const it = sel.libraryItem(getState(), itemTarget);
@@ -497,7 +507,7 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
   /** files chosen without a place (+ › Upload files…, the phone's +): AVA suggests where each goes */
   const onFiles = async (files: File[]) => {
     const { list, skipped } = await fromFiles(files);
-    if (skipped.length) toast(`Skipped ${skipped.slice(0, 2).join(', ')}. A library takes images, audio, video, .md and .txt.`);
+    if (skipped.length) toast(`Skipped ${skipped.slice(0, 2).join(', ')}. A folder takes images, audio, video, .md and .txt.`);
     if (list.length) suggest(list, null);
   };
 
@@ -571,13 +581,7 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
     const know = d.prompt.trim();
     let id: string;
     if (d.kind === 'voice') {
-      id = actions.addLibraryItem({
-        kind: 'voice', name, ...place,
-        description: know,
-        // DEMO ONLY: with no sample dropped, the voice "speaks" with the closest sample
-        audio: parts.audio ?? voiceSampleFor(`${d.name} ${d.prompt}`),
-        voice: { accent: ACCENTS[0], settings: { stability: 0.6, style: 0.3, speed: 1 }, takes: [] },
-      });
+      id = actions.addLibraryItem({ kind: 'voice', ...place, ...voiceOf(d) });
     } else if (d.kind === 'skill') {
       const text = [d.prompt.trim(), ...parts.texts].filter(Boolean).join('\n\n');
       const body = text || `# ${name}\n`;
@@ -619,7 +623,7 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
       if (e.defaultPrevented) return;
       const t = e.target as HTMLElement | null;
       const typing = !!t?.closest?.('input, textarea, select, [contenteditable="true"]');
-      const elsewhereFocus = !!t?.closest?.('.ava-dock, .ctray, .sb, .sb-overlay');
+      const elsewhereFocus = !!t?.closest?.('.ava-dock, .side, .ctray, .sb');
       const mod = e.metaKey || e.ctrlKey || e.altKey;
       if (e.key === '/' && !typing && !mod) {
         if (overlay()) return;
@@ -701,7 +705,7 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
       const target = document.elementFromPoint(e.clientX, e.clientY);
       internal = null;
       hide();
-      if (!L.current.studio) { toast('Only the studio adds to this library.'); return; }
+      if (!L.current.studio) { toast('Only the studio adds to this folder.'); return; }
       void L.current.handleDrop(p, e.clientX, e.clientY, target);
     };
     window.addEventListener('dragstart', onStart, true);
@@ -839,9 +843,10 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
   const chrome = (
     <>
       <header className="lb-top">
-        <LibrarySwitcher {...switcherProps} variant="pill" />
+        {lead ?? <LibrarySwitcher {...switcherProps} variant="pill" />}
         <span className="spacer" />
         {search}
+        {views}
       </header>
       {noMatches ? (
         <div className="lb-nomatch glass" role="status">
@@ -851,7 +856,7 @@ export function Library({ kind, itemId, libraryId }: { kind?: LibraryKind; itemI
         </div>
       ) : hits && elsewhere?.lib ? (
         <div className="lb-nomatch glass is-quiet" role="status">
-          <span>Also {elsewhere.total} in other libraries</span>
+          <span>Also {elsewhere.total} in other folders</span>
           <button type="button" className="btn xs" onClick={() => openElsewhere(elsewhere.lib!.id)}>Open {elsewhere.lib.name}</button>
         </div>
       ) : null}
@@ -922,16 +927,13 @@ function NoLibrary({ wsName, studio, foreign, onNew }: { wsName: string; studio:
             <p>It belongs to another team.</p>
             <div className="lb-none-a">
               {studio ? <button type="button" className="btn ink" onClick={() => actions.setWorkspace(foreign.ws.id)}>Switch to {foreign.ws.name}</button> : null}
-              <button type="button" className="btn" onClick={() => navigate(routes.library(), { replace: true })}>Open the Library</button>
+              <button type="button" className="btn" onClick={() => navigate(routes.library(), { replace: true })}>Open Storage</button>
             </div>
           </>
         ) : (
           <>
-            <h1 className="lb-none-h">No libraries yet</h1>
-            <p>{studio
-              ? 'A library is a canvas of sections: characters, voices, products, styles, brand, skills, or anything you need. AVA and Claude use what’s in it.'
-              : 'The studio sets one up as they make things for you.'}</p>
-            {studio ? <div className="lb-none-a"><button type="button" className="btn ink" onClick={onNew}><Icon name="plus" />New library</button></div> : null}
+            <h1 className="lb-none-h">No folders yet</h1>
+            {studio ? <div className="lb-none-a"><button type="button" className="btn ink" onClick={onNew}><Icon name="plus" />New folder</button></div> : null}
           </>
         )}
       </div>
@@ -946,11 +948,11 @@ function NoLibrary({ wsName, studio, foreign, onNew }: { wsName: string; studio:
 function DropVeil({ veil, studio, lib }: { veil: Veil; studio: boolean; lib: { name: string; sections: { id: string; title: string; kind: SectionKind }[] } }) {
   const s = useAppState();
   let title = `Drop to add to ${lib.name}`;
-  let sub = 'On a section to file it there. Anywhere else, AVA suggests where it goes.';
+  let sub = '';
   const sec = veil.sec ? lib.sections.find((x) => x.id === veil.sec) : undefined;
-  if (!studio) { title = 'Only the studio adds to this library'; sub = ''; }
+  if (!studio) { title = 'Only the studio adds to this folder'; sub = ''; }
   else if (veil.item) { const it = sel.libraryItem(s, veil.item); title = `Drop to add images to ${it?.name ?? 'this item'}`; sub = ''; }
-  else if (sec && sec.kind === 'custom') { title = `Drop into ${sec.title}`; sub = 'AVA suggests what kind each thing is.'; }
+  else if (sec && sec.kind === 'custom') { title = `Drop into ${sec.title}`; sub = ''; }
   else if (sec) {
     const k = sec.kind as LibraryKind;
     const ok = !veil.media || veil.media === 'mixed' || fits(veil.media, k);
@@ -1020,13 +1022,13 @@ function SuggestCard({ batch, target, docked, toastOn, trayOn, phone, onKind, on
             <span className="lb-sg-name ellipsis">{one.intake.name}</span>
             <div className="lb-sg-row">
               <KindSelect row={one} onKind={onKind} />
-              <button ref={keepRef} type="button" className="btn sm lb-ava-btn" onClick={onKeep}>Keep</button>
+              <button ref={keepRef} type="button" className="btn sm lb-ava-btn" onClick={onKeep}>Add</button>
             </div>
           </div>
         </div>
       ) : (
         <>
-          <p className="lb-sg-q lb-sg-lead">AVA sorted {batch.rows.length} things{target ? ` for ${target}` : ''}. Change any kind, then keep them.</p>
+          <p className="lb-sg-q lb-sg-lead">AVA sorted {batch.rows.length} items{target ? ` for ${target}` : ''}. Change any kind, then add them.</p>
           <ul className="lb-sg-list" data-wheel="">
             {batch.rows.map((r) => (
               <li key={r.intake.key}>
@@ -1038,7 +1040,7 @@ function SuggestCard({ batch, target, docked, toastOn, trayOn, phone, onKind, on
           </ul>
           <div className="lb-sg-f">
             <button type="button" className="btn ghost sm" onClick={onDiscard}>Don’t add</button>
-            <button ref={keepRef} type="button" className="btn sm lb-ava-btn" onClick={onKeep}>Keep all</button>
+            <button ref={keepRef} type="button" className="btn sm lb-ava-btn" onClick={onKeep}>Add all</button>
           </div>
         </>
       )}

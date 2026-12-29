@@ -19,8 +19,10 @@ pages when a person sends you a link.
   Status: open → claude (handed to Claude) → fixed (in a later version) or resolved (by a person).
   Visibility: everyone, or studio (never shown to clients). MCP: `list_comments`, `add_comment`,
   `reply_to_comment`, `resolve_comment`, `render_frame(review_comment_id)` to see a drawing.
-- Library item — `lib_…` of kind brand, character, product, style, voice, skill. Its `description` says when and
-  how to use it. MCP: `get_context(types=["library"], kind=[…])`, `create_library_reference`.
+- Library item — `lib_…` of kind brand, character, product, style, voice, skill, or file (a plain clip, picture,
+  sound or document). Its `description` says when and how to use it. It sits in a folder (`lbr_…`), in one of the
+  folder's sections. A folder with an owner is that person's own; without one it is the team's.
+  MCP: `get_context(types=["library"], kind=[…])`, `create_library_reference`.
 - Format — `fmt_…`, a project saved to be made again (name, category, summary, source project).
 - Direction — `dir_…`, a concept on a project's canvas (V1, V2…), status proposed, chosen or passed.
   MCP: `get_canvas_scene`, `update_canvas_nodes`.
@@ -33,8 +35,11 @@ pages when a person sends you a link.
 - `/p/{project_id}/playground` Everything generated for the project (`generations`), with the generation console.
 - `/p/{project_id}/canvas` The project's canvas (directions, references).
 - `/p/{project_id}/present?d={direction_id}` Directions, one per page, for the client to choose.
-- `/library/{library_id}`, `/library/{library_id}/item/{id}` A library: a canvas of sections. Preset sections give
-  items their kind (brand, character, product, style, voice, skill); custom sections hold any kind.
+- `/library?in=team|mine` The Library: the team's space or one's own, the four kinds and the folders.
+  `/library/{kind}` every character, style, voice or product of the space. `/library/files` every project's files.
+- `/library/{library_id}`, `/library/{library_id}/item/{id}` A folder, as a grid, a list or a board of sections.
+  Preset sections give items their kind (brand, character, product, style, voice, skill); custom sections hold
+  any kind, and plain files.
 - `/share/{share_id}` A review link. With several videos it lists them; `/share/{share_id}/{timeline_id}` is one
   video's preview with its comments.
 - `/claude` Connected Claude sessions and what Claude may do here.

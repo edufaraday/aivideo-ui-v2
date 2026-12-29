@@ -1,0 +1,11 @@
+/* The Notifications page (prefix nf-). Storage's top row and title; under it one column of rows at a width that
+   reads as sentences, on the line of the title. */
+/* the title's row ends where the rows end: what it offers (Mark all read) is on the list's own edge */
+.nf-in { gap: 28px; }
+.nf-in > .lf-head, .nf-days { max-width: 880px; }
+.nf-days { display: grid; gap: 32px; }
+.nf-day { display: grid; gap: 8px; min-width: 0; }
+.nf-dayh { margin: 0; font: 500 13px/20px var(--font-ui); color: var(--mute); }
+.nf-all { color: var(--mute); }
+.nf-all:hover { color: var(--ink); }
+.nf-none { margin: 0; font-size: 14px; line-height: 22px; color: var(--mute); }

@@ -74,6 +74,9 @@ export const T = {
 
   /* ---------- the simple variants ---------- */
   reduced: { duration: 200 },
+  /** the room (December): the dashboard fades, the project fades in under it, and the Line glides from the middle
+      of the page to the foot of the screen */
+  room: { duration: 620, out: 220, inAt: 120, in: 380 },
   phone: { duration: 240, rise: 8 },
 } as const;
 

@@ -1,13 +1,15 @@
-/* The media panel, beside the Editor and the Canvas. Closed, it is a 48px rail of its six tools; open, a panel
-   (392px by default, drag its edge between 340 and 520) with the tools as tabs: Media (the project's pictures,
-   clips and sound, with the prompt box at the foot), Text, Captions, Transitions, Effects and Audio. Everything it
+/* The media panel. It is not on screen until it is asked for: in the Editor and on the Canvas a small floating
+   island at the left holds a pink +, and that opens the panel beside it, over the work. In the Editor it is the
+   complete panel, with its tools as tabs: Media (the project's pictures, clips and sound, with the prompt box at
+   the foot), Text, Captions, Transitions, Effects and Audio. On the Canvas it is the media alone. Everything it
    makes goes on the timeline at the playhead, or drags onto the Canvas.
    Studio only, and desktop only: on phones the work takes the whole screen. */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type DragEvent as RDragEvent, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
-import { useAppState } from '@/data/store';
+import { actions, useAppState } from '@/data/store';
 import type { Project } from '@/data/types';
 import { useLocation } from '@/app/router';
 import { Icon } from '@/ui/Icon';
+import { PROMPT_SEED, toConsole, type PromptSeed } from '@/shell/events';
 import { stopAudio } from './playground/audio';
 import { usePhone } from './playground/model';
 import { CANVAS_TABS, TABS, TabIcon, type TabKey } from './media/icons';
@@ -17,7 +19,7 @@ import { CaptionsTab } from './media/CaptionsTab';
 import { TransitionsTab } from './media/TransitionsTab';
 import { EffectsTab } from './media/EffectsTab';
 import { AudioTab } from './media/AudioTab';
-import { LS, type PromptApi, type PromptPrefill, type TabProps } from './media/shared';
+import { LS, type PromptApi, type PromptPrefill, type PromptRef, type TabProps } from './media/shared';
 import type { Where } from './media/place';
 import './assets.css';
 import './media/media.css';
@@ -44,9 +46,17 @@ const readTab = (): TabKey => {
 /** The id of a project's media panel, for a button elsewhere that opens it (aria-controls). */
 export const mediaPanelId = (projectId: string) => `ad-panel-${projectId}`;
 
-/** floating: the Canvas's version. No rail; open, it floats over the board to the right of the canvas island
-    (whose pink + opens it), with only the tools that make sense on a canvas. Starts closed on every visit. */
-export function AssetsDrawer({ project, open, onToggle, floating = false }: { project: Project; open: boolean; onToggle: () => void; floating?: boolean }) {
+/** floating: no rail; open, it floats over the work to the right of the island whose pink + opens it. On the
+    Canvas it is the media alone; with tabsHead (the Editor) it is the complete panel, tools as tabs. */
+export function AssetsDrawer({ project, open, onToggle, floating = false, tabsHead = false, startOpen = false, refsRequest = null }: {
+  project: Project; open: boolean; onToggle: () => void; floating?: boolean;
+  /** floating, with every tool as a tab and a close button (the Editor) */
+  tabsHead?: boolean;
+  /** the Editor of a project with footage and no cut yet: the panel is open on the way in */
+  startOpen?: boolean;
+  /** pictures picked outside the panel (on the board) to follow in the prompt box; a new `n` is a new request */
+  refsRequest?: { n: number; refs: PromptRef[] } | null;
+}) {
   const s = useAppState();
   const phone = usePhone();
   /** studio people on a computer; everyone else never sees the panel, so it leaves their memory alone */
@@ -67,13 +77,13 @@ export function AssetsDrawer({ project, open, onToggle, floating = false }: { pr
   const toggleRef = useRef(onToggle);
   toggleRef.current = onToggle;
 
-  /* every project opens with the media panel closed (AVA is the only panel open on the way in); the parent owns
+  /* every project opens with the media panel closed, unless it is waiting to be cut (startOpen); the parent owns
      the state, so it is asked once on the way into each project. */
   useEffect(() => {
     if (!shown || floating || synced.current === project.id) return;
     synced.current = project.id;
-    if (open) toggleRef.current();
-  }, [project.id, open, shown]);
+    if (open !== startOpen) toggleRef.current();
+  }, [project.id, open, shown, startOpen]);
   useEffect(() => { if (shown && !floating && synced.current === project.id) writeOpen(project.id, open); }, [open, project.id, shown, floating]);
   /* floating: Esc closes it and hands focus back to the + that opened it */
   useEffect(() => {
@@ -102,10 +112,19 @@ export function AssetsDrawer({ project, open, onToggle, floating = false }: { pr
 
   /* other tabs reach the prompt box through the Media tab (kept mounted, so a draft survives switching) */
   const openPrompt = useCallback((x: PromptPrefill) => {
-    setTab('media');
-    if (promptApi.current) requestAnimationFrame(() => promptApi.current?.prefill(x));
-    else pendingPrompt.current = x;
-  }, [setTab]);
+    actions.avaToggle(true);
+    toConsole({ prefill: x });
+  }, []);
+  /* the console is set up from somewhere else: a clip's "Continue this shot" hands over the frame the next shot
+     starts on (whoever asks has opened the panel) */
+  useEffect(() => {
+    const seed = (e: Event) => {
+      const d = (e as CustomEvent<PromptSeed>).detail;
+      openPrompt({ kind: d.kind, prompt: d.prompt, first: d.first ? { ...d.first, type: 'image' } : undefined });
+    };
+    window.addEventListener(PROMPT_SEED, seed);
+    return () => window.removeEventListener(PROMPT_SEED, seed);
+  }, [openPrompt]);
   useEffect(() => {
     if (open && tab === 'media' && pendingPrompt.current && promptApi.current) {
       const x = pendingPrompt.current;
@@ -114,11 +133,21 @@ export function AssetsDrawer({ project, open, onToggle, floating = false }: { pr
     }
   });
 
+  /* references picked on the board go into the prompt box once it is there (the panel may have to open first) */
+  const refsDone = useRef(0);
+  useEffect(() => {
+    if (!refsRequest || refsRequest.n === refsDone.current) return;
+    refsDone.current = refsRequest.n;
+    actions.avaToggle(true);
+    toConsole({ refs: refsRequest.refs });
+  });
+
   if (!shown || (floating && !open)) return null;
   const onCanvas = path.endsWith('/canvas');
-  const tabs = floating ? TABS.filter((t) => CANVAS_TABS.includes(t.key)) : TABS;
-  const cur: TabKey = floating ? 'media' : tabs.some((t) => t.key === tab) ? tab : 'media';
-  const where: Where = { projectId: project.id, onCanvas, tl: query.get('tl') };
+  const canvasOnly = floating && !tabsHead;
+  const tabs = canvasOnly ? TABS.filter((t) => CANVAS_TABS.includes(t.key)) : TABS;
+  const cur: TabKey = canvasOnly ? 'media' : tabs.some((t) => t.key === tab) ? tab : 'media';
+  const where: Where = { projectId: project.id, onCanvas, onDoc: path.endsWith('/doc'), tl: query.get('tl') };
   const panelId = mediaPanelId(project.id);
   const props: TabProps = { project, where, cols, openPrompt };
 
@@ -193,7 +222,7 @@ export function AssetsDrawer({ project, open, onToggle, floating = false }: { pr
   };
 
   return (
-    <aside ref={rootRef} className={`ad${floating ? ' is-float' : ''}`} aria-label="Media panel" style={{ '--ad-w': `${w}px` } as CSSProperties} onDragOver={onFilesOver} onDrop={onFilesDrop}>
+    <aside ref={rootRef} className={`ad${floating ? ' is-float' : ''}${floating && tabsHead ? ' has-head' : ''}`} aria-label="Media panel" style={{ '--ad-w': `${w}px` } as CSSProperties} onDragOver={onFilesOver} onDrop={onFilesDrop}>
       {!open ? (
         <div className="ad-rail">
           {TABS.map((t, i) => (
@@ -213,16 +242,9 @@ export function AssetsDrawer({ project, open, onToggle, floating = false }: { pr
           <button
             type="button"
             className="ib ad-rail-pg"
-            aria-label="Create: open the media panel and type a prompt"
+            aria-label="Create with AVA"
             title="Create"
-            onClick={() => {
-              setTab('media'); pendingPrompt.current = {}; toggleRef.current();
-              // and if the frame-based focus is late (a background tab), the cursor still lands in the prompt
-              window.setTimeout(() => {
-                const ta = rootRef.current?.querySelector<HTMLTextAreaElement>('.ad-panel textarea');
-                if (ta && !rootRef.current?.contains(document.activeElement)) { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); }
-              }, 120);
-            }}
+            onClick={() => { actions.avaToggle(true); toConsole({}); }}
           >
             <Icon name="sparkle" />
           </button>
@@ -230,7 +252,7 @@ export function AssetsDrawer({ project, open, onToggle, floating = false }: { pr
       ) : (
         <div className="ad-panel" id={panelId}>
           {/* v2: on the Canvas the panel is just the media (no tab header); the island's + and Esc close it */}
-          <div className="ad-head" hidden={floating}>
+          <div className="ad-head" hidden={canvasOnly}>
             <div className="ad-tabs" role="tablist" aria-label="Media panel tools" onKeyDown={onTabsKey}>
               {tabs.map((t) => {
                 const on = t.key === cur;

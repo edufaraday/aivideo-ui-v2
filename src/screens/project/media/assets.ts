@@ -6,6 +6,7 @@ import type { Aspect, Project } from '@/data/types';
 import { routes } from '@/app/router';
 import type { TimelineAdd } from '@/shell/events';
 import { isRetiredSound, shortName } from '../playground/model';
+import { pathLabel } from './folders';
 import { UPLOADS, type Upload } from './local';
 
 export const ASSET_MIME = 'text/aivideo-asset';
@@ -25,6 +26,8 @@ export type DrawerAsset = AssetRef & {
   aspect?: Aspect;
   /** generations and uploads carry their folder */
   folder?: string;
+  /** kept with the project (made here, or footage someone brought in), not only in this browser */
+  kept?: boolean;
   prompt?: string;
   createdAt?: string;
 };
@@ -32,12 +35,13 @@ export type DrawerAsset = AssetRef & {
 export const GROUPS: { key: AssetGroup; label: string }[] = [
   { key: 'playground', label: 'Generated' },
   { key: 'uploads', label: 'Uploads' },
-  { key: 'library', label: 'From the Library' },
+  { key: 'library', label: 'From Storage' },
   { key: 'directions', label: 'Directions' },
   { key: 'versions', label: 'Versions' },
 ];
 
-const playground = (id: string) => routes.playground(id);
+/** what was generated lives on the project's board */
+const playground = (id: string) => routes.canvas(id);
 
 /** Everything a project can use, newest generations first. */
 export function useProjectAssets(project: Project): DrawerAsset[] {
@@ -46,11 +50,13 @@ export function useProjectAssets(project: Project): DrawerAsset[] {
     const out: DrawerAsset[] = [];
     sel.generations(s, project.id).forEach((g) => {
       if (g.status !== 'ready' || !g.src || isRetiredSound(g)) return;
+      // what a person brought in (client footage, references) is an upload, not something the project generated
+      const made = g.upload ? 'Uploaded' : 'Generated';
       out.push({
-        id: g.id, kind: g.kind, src: g.src, poster: g.poster ?? (g.kind === 'image' ? g.src : undefined), name: shortName(g.prompt),
-        from: g.folder ? `Generated · ${g.folder}` : 'Generated', group: 'playground', href: `${playground(project.id)}?g=${g.id}`,
-        duration: g.duration, sound: g.kind === 'audio' ? 'voice' : undefined, aspect: g.kind === 'image' ? '1:1' : g.aspect,
-        folder: g.folder, prompt: g.prompt, createdAt: g.createdAt,
+        id: g.id, kind: g.kind, src: g.src, poster: g.poster ?? (g.kind === 'image' ? g.src : undefined), name: g.upload ? g.prompt : shortName(g.prompt),
+        from: g.folder ? `${made} · ${pathLabel(g.folder)}` : made, group: g.upload ? 'uploads' : 'playground', href: g.upload ? '' : `${playground(project.id)}?g=${g.id}`,
+        duration: g.duration, sound: g.kind === 'audio' ? (g.upload ? 'sound' : 'voice') : undefined, aspect: g.kind === 'image' ? '1:1' : g.aspect,
+        folder: g.folder, prompt: g.prompt, createdAt: g.createdAt, kept: true,
       });
     });
     sel.library(s, undefined, project.workspaceId).filter((i) => i.usedIn.includes(project.id)).forEach((i) => {
@@ -72,7 +78,7 @@ export function useProjectAssets(project: Project): DrawerAsset[] {
         label: many && tl ? `${tl.name} v${v.n}` : `v${v.n}`,
         from: many && tl ? `Versions · ${tl.name}` : 'Versions',
         group: 'versions', href: routes.project(project.id, { tl: many ? tl?.id : undefined, v: v.n }), duration: v.duration,
-        aspect: tl?.aspect ?? project.aspect, createdAt: v.createdAt,
+        aspect: v.aspect ?? tl?.aspect ?? project.aspect, createdAt: v.createdAt,
       }));
     });
     return out;
@@ -82,7 +88,7 @@ export function useProjectAssets(project: Project): DrawerAsset[] {
 export function uploadAsset(u: Upload): DrawerAsset {
   return {
     id: u.id, kind: u.kind, src: u.src, poster: u.poster ?? (u.kind === 'image' ? u.src : undefined), name: u.name,
-    from: u.folder === UPLOADS ? 'Uploaded' : `Uploaded · ${u.folder}`, group: 'uploads', href: '', duration: u.duration,
+    from: u.folder === UPLOADS ? 'Uploaded' : `Uploaded · ${pathLabel(u.folder)}`, group: 'uploads', href: '', duration: u.duration,
     sound: u.kind === 'audio' ? 'sound' : undefined, aspect: u.kind === 'image' ? '1:1' : u.aspect ?? '16:9', folder: u.folder, createdAt: u.createdAt,
   };
 }
@@ -97,7 +103,15 @@ export function laneItem(a: DrawerAsset): TimelineAdd {
 /** A still to show for an asset: its poster, or the picture itself. Never a clip's file, which an <img> can't draw. */
 export const stillOf = (a: Pick<AssetRef, 'kind' | 'src' | 'poster'>): string | undefined => a.poster ?? (a.kind === 'image' ? a.src : undefined);
 
+/** What is being dragged out of the panel right now. While something is dragged over a target the browser hides
+    the payload; this is how the player and the timeline can show what is coming before it is dropped. */
+let carried: DrawerAsset | null = null;
+export const dragged = (): DrawerAsset | null => carried;
+const letGo = () => { window.setTimeout(() => { carried = null; }, 0); window.removeEventListener('dragend', letGo); window.removeEventListener('drop', letGo); };
+
 export function dragAsset(a: DrawerAsset, e: DragEvent<HTMLElement>, ghost?: HTMLElement | null) {
+  carried = a;
+  window.addEventListener('dragend', letGo); window.addEventListener('drop', letGo);
   // the canvas keeps what it receives: prefer a still that outlives this session over an object URL
   const payload: AssetRef = { id: a.id, kind: a.kind, src: a.src, poster: a.poster, name: a.label ?? a.name, from: a.from };
   e.dataTransfer.setData(ASSET_MIME, JSON.stringify(payload));
@@ -122,11 +136,12 @@ export const isFileDrag = (e: DragEvent<HTMLElement>) => e.dataTransfer.types.in
 /** height ÷ width of a tile: images are square, clips keep their shape */
 export function tileRatio(kind: 'video' | 'image' | 'audio', aspect?: Aspect): number {
   if (kind === 'image') return 1;
-  switch (aspect) {
-    case '16:9': return 9 / 16;
-    case '1:1': return 1;
-    case '4:5': return 5 / 4;
-    default: return 16 / 9;
-  }
+  const [w, h] = sidesOf(aspect);
+  return h / w;
 }
-export const ratioCss = (kind: 'video' | 'image' | 'audio', aspect?: Aspect) => (kind === 'image' ? '1 / 1' : aspect === '16:9' ? '16 / 9' : aspect === '1:1' ? '1 / 1' : aspect === '4:5' ? '4 / 5' : '9 / 16');
+/** the two sides of a shape, as written ("21:9" is 21 and 9); 9 and 16 when there is none */
+export const sidesOf = (aspect?: Aspect): [number, number] => {
+  const [w, h] = (aspect ?? '9:16').split(':').map(Number);
+  return w > 0 && h > 0 ? [w, h] : [9, 16];
+};
+export const ratioCss = (kind: 'video' | 'image' | 'audio', aspect?: Aspect) => { const [w, h] = kind === 'image' ? [1, 1] : sidesOf(aspect); return `${w} / ${h}`; };

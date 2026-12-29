@@ -1,0 +1,93 @@
+/* Renders (prefix rh- for the list, rv- for the viewer).
+   The list opens from the version at the foot of the Editor (upwards, beside Render) and, for the whole project, in a
+   window from the project's menu. The viewer is a sheet over whatever is on screen: the render on the left, its
+   own notes on the right. Roles only, no raw greys. */
+
+/* ---------- the version at the foot, and the list ---------- */
+.rh { position: relative; flex: none; }
+.rh-btn { gap: 5px; font-variant-numeric: tabular-nums; }
+
+.rh-pop {
+  position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 30; width: 380px; max-width: calc(100vw - 32px);
+  display: grid; grid-template-rows: auto minmax(0, 1fr); max-height: min(460px, 60dvh);
+  border-radius: 14px; background: var(--menu-bg); box-shadow: var(--shadow-float);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
+  animation: ed-pop var(--t-fast) var(--ease-out);
+}
+/* this timeline, or every render of the project */
+.rh-scope { display: flex; gap: 2px; padding: 8px 8px 2px; min-width: 0; }
+.rh-scope button { display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--mute); font: 550 12.5px/1 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rh-scope button:hover { color: var(--ink-2); }
+.rh-scope button[aria-pressed="true"] { background: rgb(255 255 255 / .07); color: var(--ink); }
+.rh-scope button span { color: var(--mute); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.rh-list { list-style: none; margin: 0; padding: 6px; overflow-y: auto; overscroll-behavior: contain; }
+.rh-row { position: relative; display: flex; align-items: center; border-radius: 10px; transition: background var(--t-fast) var(--ease); }
+.rh-row:hover, .rh-row:focus-within, .rh-row.is-on { background: rgb(255 255 255 / .06); }
+.rh-open {
+  flex: 1; min-width: 0; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 7px 8px; border: 0;
+  border-radius: 10px; background: none; color: var(--ink); text-align: left; font: inherit;
+}
+/* the render's own shape, as large as fits a 44 px square */
+.rh-pic { position: relative; justify-self: center; display: grid; place-items: center; width: min(44px, calc(44px * var(--ar, .5625))); aspect-ratio: var(--ar, .5625); border-radius: 6px; overflow: hidden; background: var(--stage); color: var(--faint); }
+.rh-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.rh-b { display: grid; gap: 3px; min-width: 0; }
+.rh-t { display: flex; align-items: center; gap: 6px; min-width: 0; font: 500 13px/1.2 var(--font-ui); }
+.rh-t b { font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
+.rh-t em { flex: none; font-style: normal; font: 500 11px/1 var(--font-ui); color: var(--ink-2); padding: 3px 6px; border-radius: var(--r-pill); background: rgb(255 255 255 / .07); }
+.rh-c { color: var(--mute); font-size: 12.5px; line-height: 1.3; }
+.rh-m { display: inline-flex; align-items: center; gap: 10px; color: var(--mute); font: 500 12px/1 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; transition: opacity var(--t-fast) var(--ease); }
+.rh-notes { display: inline-flex; align-items: center; gap: 4px; }
+.rh-notes.is-open { color: var(--yellow); }
+/* the file, on the row that is pointed at: it takes the place of the time */
+.rh-dl { position: absolute; right: 6px; top: 50%; margin-top: -15px; opacity: 0; color: var(--ink-2); }
+.rh-row:hover .rh-dl, .rh-dl:focus-visible { opacity: 1; }
+.rh-row:hover .rh-m time, .rh-row:focus-within .rh-m time { opacity: 0; }
+@media (hover: none) { .rh-dl { display: none; } }
+/* in its own window the list has the window's width */
+/* every render in view while the window has the room; only a long history scrolls */
+.rh-dlg { margin: -6px -10px -8px; max-height: calc(100dvh - 136px); overflow-y: auto; }
+.rh-dlg .rh-list { padding: 0; overflow: visible; }
+
+/* ---------- the viewer ---------- */
+.rv { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 28px; }
+.rv-scrim { position: absolute; inset: 0; background: var(--scrim); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: rv-fade var(--t-med) var(--ease); }
+.rv-sheet {
+  position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(1480px, 100%); height: min(940px, 100%);
+  border-radius: 22px; overflow: hidden; background: var(--bg); box-shadow: var(--shadow-2), 0 0 0 1px var(--line);
+  animation: rv-in var(--t-slow) var(--ease-out);
+}
+@keyframes rv-fade { from { opacity: 0; } }
+@keyframes rv-in { from { opacity: 0; scale: .985; translate: 0 10px; } }
+.rv-h { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 8px 12px 8px 20px; }
+.rv-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rv-id > .rh-hue { width: 10px; height: 10px; }
+.rv-names { display: grid; gap: 2px; min-width: 0; }
+.rv-names b { font: 600 15px/1.2 var(--font-ui); letter-spacing: -.01em; }
+.rv-names b span { font-variant-numeric: tabular-nums; }
+.rv-names b em { margin-left: 6px; font: 500 12px/1 var(--font-ui); font-style: normal; color: var(--mute); }
+.rv-names > span { color: var(--mute); font-size: 12.5px; line-height: 1.3; }
+.rv-link { padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.rv-link:hover { color: var(--ink); text-decoration-color: currentColor; }
+.rv-acts { display: flex; align-items: center; gap: 4px; flex: none; }
+.rv-acts a.btn { text-decoration: none; }
+.rv-sep { width: 10px; height: 20px; }
+.rv-body { min-height: 0; min-width: 0; }
+.rv-body > .vv { height: 100%; }
+/* inside the sheet the player is the render alone: no tabs of the project, and the notes keep their column */
+.vv.in-viewer .vv-stage { padding-bottom: 14px; }
+
+
+@media (max-width: 900px) {
+  .rv { padding: 0; }
+  .rv-sheet { width: 100%; height: 100%; border-radius: 0; }
+  .rv-acts .btn span, .rv-sep { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .rv-sheet, .rv-scrim, .rh-pop { animation: none; } }
+
+/* ---------- the bar: Download, one click away ---------- */
+.ptb-dl { flex: none; color: var(--ink-2); }
+.ptb-dl:hover { color: var(--ink); }
+.ptb-dl[disabled] { color: var(--faint); }
+.ptb-spin { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--line-2); border-top-color: var(--ink); animation: ptb-spin .8s linear infinite; }
+@keyframes ptb-spin { to { transform: rotate(360deg); } }

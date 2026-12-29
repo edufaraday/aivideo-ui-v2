@@ -10,19 +10,9 @@ import { waveBars } from './audio';
 /* ---------- copy ---------- */
 export const usedInText = (n: number) => (n ? `Used in ${n} ${n === 1 ? 'project' : 'projects'}` : '');
 
-/** what an empty section says, to the studio (who can fill it) and to clients (who can't). The studio's copy
-    points at the header's Add, which is the same on every section. */
-export function emptyCopy(kind: LibraryKind | 'custom', studio = true, phone = false): string {
-  if (!studio) return 'Nothing here yet. The studio adds to it as they make things for you.';
-  switch (kind) {
-    case 'brand': return phone ? 'Use Add to brand for a logo or a page from the brand guide.' : 'Drop a logo or a page from the brand guide, or use Add to brand.';
-    case 'character': return phone ? 'Use Add character for someone who appears in the videos.' : 'Drop a photo or a clip of someone in the videos, or use Add character.';
-    case 'product': return phone ? 'Use Add product for a product shot.' : 'Drop product shots, or use Add product.';
-    case 'style': return phone ? 'Use Add style for images that share a look.' : 'Drop a few images that share a look, or use Add style.';
-    case 'voice': return phone ? 'Use Add voice to bring a sample or design a voice.' : 'Drop an audio sample, or design a voice with Add voice.';
-    case 'skill': return phone ? 'Use Add skill to write one.' : 'Drop a .md or .txt file, or write one with Add skill.';
-    case 'custom': return phone ? 'Use Add to make something here.' : 'Drop anything here and AVA suggests its kind, or use Add.';
-  }
+/** what an empty section says: one plain line, the same everywhere */
+export function emptyCopy(_kind?: LibraryKind | 'custom', _studio = true, _phone = false): string {
+  return 'Nothing here yet.';
 }
 
 /** "1 voice", "3 voices", "3 brand items" (Brand has no plural of its own) */
@@ -47,8 +37,8 @@ export function matches(item: LibraryItem, q: string): boolean {
   return item.name.toLowerCase().includes(t) || item.description.toLowerCase().includes(t) || item.tags.some((x) => x.toLowerCase().includes(t));
 }
 
-/** "1 thing", "24 things" */
-export const things = (n: number) => `${n} ${n === 1 ? 'thing' : 'things'}`;
+/** "1 item", "24 items" */
+export const things = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
 
 /* ---------- environment ---------- */
 export const PHONE = '(max-width: 760px)';

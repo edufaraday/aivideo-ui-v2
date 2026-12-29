@@ -106,7 +106,7 @@ function storyboard(prompt: string): { scenes: Scene[]; arc: string } {
   return { scenes: beats.map((caption, i) => ({ title: `Scene ${i + 1}`, caption })), arc };
 }
 
-const RATIO: Record<Aspect, number> = { '9:16': 9 / 16, '16:9': 16 / 9, '1:1': 1, '4:5': 4 / 5 };
+const RATIO: Record<Aspect, number> = { '9:16': 9 / 16, '16:9': 16 / 9, '1:1': 1, '4:5': 4 / 5, '4:3': 4 / 3, '3:4': 3 / 4, '21:9': 21 / 9 };
 
 interface Plan { cols: number; rows: number; w: number; h: number; gapX: number; gapY: number; width: number; height: number }
 
@@ -367,6 +367,9 @@ function fieldToGrid(
 
 export function arrive(ctx: ArriveCtx) {
   const { tl, T, E, dash, projectId } = ctx;
+  // A plain start (the Canvas button on Home, without asking AVA): the board opens as it is, with its own ways in.
+  // Nobody asked for a storyboard, so none is laid.
+  if (!ctx.thread) { ctx.after(() => boardLaid(projectId)); return; }
   const vp = ctx.q('.ck2-vp');
   const stage = boardOf(projectId);
   const aspect = getState().projects.find((p) => p.id === projectId)?.aspect ?? '16:9';

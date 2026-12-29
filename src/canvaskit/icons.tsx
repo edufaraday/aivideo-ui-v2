@@ -10,6 +10,7 @@ const APP: Record<string, string> = {
   select: 'cursor', hand: 'hand', plus: 'plus', frame: 'frame', text: 'text', comment: 'note', layers: 'layers',
   upload: 'upload', image: 'image', eye: 'eye', lock: 'lock', duplicate: 'copy', trash: 'trash', close: 'close',
   check: 'check', checkCircle: 'checkCircle', send: 'send', more: 'more', fit: 'fit', minus: 'minus',
+  settings: 'settings',
 };
 
 const P: Record<string, string> = {

@@ -1,5 +1,6 @@
-/* Transport under the player: play, time, scrubber, speed, sound, full screen. As wide as the work, up to 720px.
-   In the Editor (no notes panel) the note tools ride here too: the open-notes count and the Note button.
+/* Transport under the player: play, time, scrubber, sound, full screen. As wide as the work, up to 720px.
+   For the people who cut, one more control sits before the sound: Timeline. While the timeline is open the strip
+   is the scrubber, so the scrubber's place is given to what the timeline offers for the thing picked on it.
    On a phone it is one thumb-sized row: play, time, scrubber, length, full screen (sound is on the frame when off).
    While drawing, the same row becomes the drawing bar, so the tools never cover the frame. */
 import { memo, type ReactNode } from 'react';
@@ -11,7 +12,7 @@ import { Scrubber } from './Scrubber';
 
 export const RATES = [0.5, 1, 1.5, 2];
 
-export function Transport({ width, compact, playing, time, duration, notes, selectedId, rate, muted, fullscreen, onToggle, onSeek, onSelectNote, onRate, onMute, onFullscreen, extra }: {
+export function Transport({ width, compact, playing, time, duration, notes, selectedId, rate, muted, fullscreen, onToggle, onSeek, onSelectNote, onRate, onMute, onFullscreen, extra, mid, preview }: {
   width: number;
   compact: boolean;
   playing: boolean;
@@ -28,8 +29,12 @@ export function Transport({ width, compact, playing, time, duration, notes, sele
   onRate: (r: number) => void;
   onMute: () => void;
   onFullscreen: () => void;
-  /** desktop: controls that sit right after the scrubber (the Editor's note tools) */
+  /** desktop: what sits right after the scrubber (the Timeline button) */
   extra?: ReactNode;
+  /** desktop: stands in for the scrubber (the timeline is open and is the scrubber) */
+  mid?: ReactNode;
+  /** how it is watched: a platform's overlay, the quality (Preview.tsx) */
+  preview?: ReactNode;
 }) {
   const playBtn = (
     <button type="button" className="ib vv-play" onClick={onToggle} aria-label={playing ? 'Pause' : 'Play'} title={compact ? undefined : playing ? 'Pause  Space' : 'Play  Space'}>
@@ -51,6 +56,7 @@ export function Transport({ width, compact, playing, time, duration, notes, sele
         <span className="vv-time-m mono" aria-hidden="true">{fmtTime(time)}</span>
         {scrubber}
         <span className="vv-time-m end mono" aria-hidden="true">{fmtTime(duration)}</span>
+        {preview}
         {fsBtn}
       </div>
     );
@@ -66,11 +72,12 @@ export function Transport({ width, compact, playing, time, duration, notes, sele
           <span>{fmtTime(duration)}</span>
         </span>
       </span>
-      {scrubber}
+      {mid ?? scrubber}
       {extra}
       <button type="button" className="ib" data-keep onClick={onMute} aria-label={muted ? 'Turn sound on' : 'Mute'} title={muted ? 'Sound on  M' : 'Mute  M'}>
         <Icon name={muted ? 'mute' : 'volume'} />
       </button>
+      {preview}
       {fsBtn}
     </div>
   );

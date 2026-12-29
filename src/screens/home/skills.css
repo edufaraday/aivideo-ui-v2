@@ -1,0 +1,246 @@
+/* Skills, seen as what they make (prefix sk-). Written with SkillPanel.tsx.
+
+   One panel hangs under Home's console on the same glass: the skills by name on the left, the one in hand beside
+   them (its preview, then its name, what it is for and its own steps). A skill's picture (sk-face) is the result
+   itself: a video, a set of pictures, a board of frames, a page, what a check found, a change to code. The frame
+   that shows it holds any proportion.
+   No rules are drawn between the parts: the list, the preview and the words are told apart by space alone.
+   Nothing here is pink: the console's send is the one primary action. */
+
+/* ---------- the glass ---------- */
+.sk-panel {
+  --sk-h: clamp(284px, calc(100dvh - 520px), 328px);
+  position: absolute; z-index: 2; left: 0; right: 0; top: calc(100% + 14px); display: grid; grid-template-columns: 194px minmax(0, 1fr); gap: 10px; padding: 10px; border-radius: 22px;
+  background: rgb(19 19 22 / .92);
+  -webkit-backdrop-filter: blur(28px) saturate(160%); backdrop-filter: blur(28px) saturate(160%);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .06) inset, 0 1px 0 rgb(255 255 255 / .05) inset, 0 30px 80px rgb(0 0 0 / .55);
+  transform-origin: 50% 0; animation: sk-in 420ms var(--ease-out) both;
+}
+@keyframes sk-in { from { opacity: 0; transform: translateY(-10px) scale(.985); } }
+
+/* ---------- the picture of a skill ---------- */
+.sk-face { position: absolute; inset: 0; display: block; overflow: hidden; background: var(--surface-2); }
+.sk-face img, .sk-face video { display: block; }
+.sk-face.is-video > img, .sk-face.is-video > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sk-face.is-video > video { opacity: 0; transition: opacity 260ms var(--ease); }
+.sk-face.is-video[data-on] > video { opacity: 1; }
+
+/* a set of pictures: side by side, as they are compared */
+.sk-face.is-images { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: #131315; }
+.sk-face.is-images img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.sk-face.is-images[data-play] img { animation: sk-fr-in 460ms var(--ease-out) backwards; animation-delay: calc(var(--n) * 60ms); }
+.sk-face.is-images.is-big { grid-template-columns: repeat(3, 1fr); gap: 5px; background: none; }
+.sk-face.is-images.is-big img { border-radius: 6px; }
+
+/* a board: frames in order on the dotted ground, each over its line */
+.sk-face.is-board {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px 7px; align-content: center; padding: 8px 12px;
+  background: radial-gradient(rgb(255 255 255 / .1) 1px, transparent 1.4px) 0 0 / 12px 12px, #131315;
+}
+.sk-fr { display: grid; gap: 4px; min-width: 0; min-height: 0; }
+.sk-fr-m { position: relative; display: block; aspect-ratio: 9 / 16; overflow: hidden; border-radius: 5px; background: var(--surface-3); box-shadow: 0 3px 10px rgb(0 0 0 / .5); }
+.sk-fr-m img, .sk-fr-m video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sk-fr-b { display: grid; gap: 3px; }
+.sk-fr-b i { display: block; height: 2px; border-radius: 2px; background: rgb(255 255 255 / .24); }
+.sk-fr-b i + i { width: 58%; background: rgb(255 255 255 / .14); }
+.sk-face.is-board[data-play] .sk-fr { animation: sk-fr-in 460ms var(--ease-out) backwards; animation-delay: calc(var(--n) * 70ms); }
+@keyframes sk-fr-in { from { opacity: 0; transform: translateY(7px) scale(.95); } }
+/* large: all of them in order, numbered, each at the format's own proportions */
+.sk-face.is-board.is-big { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 8px; align-content: center; padding: 12px; background-size: 16px 16px, auto; }
+.is-big .sk-fr-m { aspect-ratio: var(--ar, 9 / 16); border-radius: 6px; }
+.is-big .sk-fr-m > i { position: absolute; left: 4px; top: 4px; display: grid; place-items: center; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 5px; background: rgb(0 0 0 / .55); color: #fff; font: 600 9.5px/1 var(--font-ui); font-style: normal; font-variant-numeric: tabular-nums; }
+
+/* a page: a sheet of paper, lit by itself */
+.sk-face.is-page { background: #151517; }
+.sk-pg {
+  position: absolute; left: 10px; right: 10px; top: 14px; bottom: -12px; display: flex; flex-direction: column; gap: 7px; padding: 11px 10px; overflow: hidden;
+  border-radius: 6px 6px 0 0; background: var(--paper); color: var(--paper-ink); box-shadow: 0 8px 26px rgb(0 0 0 / .5); text-align: left;
+}
+.sk-pg-o { font: 600 5.5px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--paper-mute); }
+.sk-pg-t { font: 500 11px/1.16 var(--font-display); letter-spacing: -.01em; }
+.sk-pg-f { display: flex; gap: 8px; margin-top: 2px; }
+.sk-pg-f > span { display: grid; gap: 2px; min-width: 0; }
+.sk-pg-f b { font: 500 15px/1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.sk-pg-f i { font: 500 5px/1.1 var(--font-ui); font-style: normal; color: var(--paper-mute); }
+.sk-pg-d { display: flex; align-items: flex-end; gap: 3px; height: 28px; margin-top: 2px; }
+.sk-pg-d i { flex: 1; height: calc(var(--h) * 100%); min-height: 2px; border-radius: 1.5px 1.5px 0 0; background: var(--paper-ink); opacity: .82; transform-origin: 50% 100%; }
+.sk-face.is-page[data-play] .sk-pg-d i { animation: sk-bar 520ms var(--ease-out) backwards; animation-delay: calc(var(--n) * 45ms); }
+@keyframes sk-bar { from { transform: scaleY(0); } }
+.sk-pg-w { display: grid; gap: 5px; margin-top: 3px; }
+.sk-pg-w i { display: block; height: 2.5px; border-radius: 2px; background: var(--paper-line-2); }
+.sk-pg-w i:nth-child(2) { width: 82%; }
+.sk-pg-w i:nth-child(3) { width: 64%; }
+.sk-face.is-page.is-big .sk-pg { left: 22px; right: 22px; top: 22px; bottom: -16px; gap: 14px; padding: 26px 26px 0; border-radius: 10px 10px 0 0; }
+.is-big .sk-pg-o { font-size: 10px; }
+.is-big .sk-pg-t { font-size: 23px; line-height: 1.14; text-wrap: balance; }
+.is-big .sk-pg-f { gap: 22px; margin-top: 4px; }
+.is-big .sk-pg-f b { font-size: 38px; }
+.is-big .sk-pg-f i { font-size: 11px; line-height: 1.2; }
+.is-big .sk-pg-d { gap: 8px; height: 64px; }
+.is-big .sk-pg-d i { border-radius: 3px 3px 0 0; }
+.is-big .sk-pg-w { gap: 9px; margin-top: 6px; }
+.is-big .sk-pg-w span { display: block; font: 400 12px/1.35 var(--font-ui); color: var(--paper-ink-2); }
+
+/* what a check found: the cut it looked at, each thing to fix beside its moment, then what passed */
+.sk-face.is-report, .sk-face.is-code { background: #1a1a1d; text-align: left; }
+/* a column that wraps: a row that does not fit whole goes to a second column, which is out of sight, so no row is ever cut in half */
+.sk-rp { position: absolute; inset: 0; display: flex; flex-flow: column wrap; align-content: flex-start; gap: 7px 48px; padding: 10px 10px 8px; overflow: hidden; }
+.sk-rp > * { width: 100%; }
+.sk-rp-o { flex: none; font: 500 8px/1.2 var(--font-ui); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sk-rp-r { flex: none; display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 7px; align-items: start; }
+.sk-rp-m { position: relative; display: grid; place-items: center; aspect-ratio: var(--ar, 9 / 16); overflow: hidden; border-radius: 3px; background: var(--surface-3); color: var(--mute); }
+.sk-rp-m img, .sk-rp-m video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sk-rp-m.is-none { aspect-ratio: 1; border-radius: 50%; background: rgb(255 255 255 / .07); }
+.sk-rp-m.is-none svg { width: 9px; height: 9px; }
+.sk-rp-t { display: grid; gap: 2px; min-width: 0; font: 450 8.5px/1.3 var(--font-ui); color: var(--ink); }
+.sk-rp-t > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.sk-rp-t time { font: 500 7.5px/1 var(--font-mono); color: var(--mute); font-variant-numeric: tabular-nums; }
+.sk-rp-ok { flex: none; display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 7px; align-items: start; font: 400 8px/1.35 var(--font-ui); color: var(--mute); }
+.sk-rp-ok svg { justify-self: center; width: 9px; height: 9px; margin-top: 1px; }
+.sk-rp-ok[data-first] { margin-top: auto; }
+.sk-rp-ok + .sk-rp-ok { margin-top: -4px; }
+.sk-face.is-report[data-play] :is(.sk-rp-r, .sk-rp-ok) { animation: sk-fr-in 460ms var(--ease-out) backwards; animation-delay: calc(var(--n) * 80ms); }
+.sk-face.is-report.is-big .sk-rp { gap: 12px 48px; padding: 16px 16px 14px; }
+.is-big .sk-rp-o { font-size: 11.5px; }
+.is-big .sk-rp-r { grid-template-columns: 30px minmax(0, 1fr); gap: 11px; }
+.is-big .sk-rp-m { border-radius: 4px; }
+.is-big .sk-rp-m.is-none svg { width: 12px; height: 12px; }
+.is-big .sk-rp-t { gap: 4px; font-size: 12.5px; line-height: 1.36; }
+.is-big .sk-rp-t > span { -webkit-line-clamp: 3; }
+.is-big .sk-rp-t time { font-size: 10.5px; }
+.is-big .sk-rp-ok + .sk-rp-ok { margin-top: -7px; }
+.is-big .sk-rp-ok { grid-template-columns: 30px minmax(0, 1fr); gap: 11px; font-size: 11.5px; line-height: 1.3; }
+.is-big .sk-rp-ok svg { width: 11px; height: 11px; margin-top: 2px; }
+.is-big .sk-rp-ok > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* a change to code: what it bought in figures, then the lines that changed */
+.sk-cd { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 7px; padding: 10px 0 8px; overflow: hidden; }
+.sk-cd-f { flex: none; display: flex; gap: 12px; padding: 0 10px; }
+.sk-cd-f > span { display: grid; gap: 3px; min-width: 0; }
+.sk-cd-f b { display: flex; align-items: baseline; gap: 4px; font: 600 13px/1 var(--font-ui); letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sk-cd-f s { font: 450 7.5px/1 var(--font-ui); letter-spacing: 0; color: var(--faint); text-decoration-color: rgb(255 255 255 / .34); }
+.sk-cd-f i { font: 450 7px/1.2 var(--font-ui); font-style: normal; color: var(--mute); }
+.sk-cd-n { flex: none; padding: 0 10px; font: 500 7.5px/1 var(--font-mono); color: var(--mute); }
+.sk-cd-l { display: grid; align-content: start; min-height: 0; overflow: hidden; }
+.sk-cd-l > span { display: block; padding: 1.5px 6px 1.5px 0; font: 450 5.8px/1.5 var(--font-mono); color: var(--ink-2); white-space: pre; overflow: hidden; }
+.sk-cd-l i { display: inline-block; width: 14px; font-style: normal; text-align: center; color: var(--faint); }
+.sk-cd-l > span[data-sign="-"] { color: var(--mute); text-decoration: line-through; text-decoration-color: rgb(255 255 255 / .3); }
+.sk-cd-l > span[data-sign="-"] i { text-decoration: none; }
+.sk-cd-l > span[data-sign="+"] { background: rgb(255 255 255 / .07); color: var(--ink); }
+.sk-cd-l > span[data-sign="+"] i { color: var(--ink-2); }
+.sk-face.is-code[data-play] .sk-cd-l > span[data-sign="+"] { animation: sk-cd-in 420ms var(--ease-out) backwards; animation-delay: calc(240ms + var(--n) * 60ms); }
+@keyframes sk-cd-in { from { opacity: 0; transform: translateX(-6px); } }
+.sk-face.is-code.is-big .sk-cd { gap: 12px; padding: 16px 0 12px; }
+.is-big .sk-cd-f { gap: 22px; padding: 0 16px; }
+.is-big .sk-cd-f > span { gap: 5px; }
+.is-big .sk-cd-f b { gap: 7px; font-size: 26px; }
+.is-big .sk-cd-f s { font-size: 13px; }
+.is-big .sk-cd-f i { font-size: 11px; }
+.is-big .sk-cd-n { padding: 0 16px; font-size: 10.5px; }
+.is-big .sk-cd-l > span { padding: 2.5px 12px 2.5px 0; font-size: 9.6px; line-height: 1.55; }
+.is-big .sk-cd-l i { width: 26px; }
+
+/* ---------- the list: every skill by name, its result small beside it ---------- */
+.sk-list { display: flex; flex-direction: column; min-width: 0; height: var(--sk-h); }
+.sk-list-h { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 32px; padding: 0 8px 6px 10px; }
+.sk-list-h > span { font: 600 13px/1 var(--font-ui); letter-spacing: -.005em; color: var(--ink); }
+.sk-all { display: inline-flex; align-items: center; gap: 4px; font: 450 12.5px/1 var(--font-ui); color: var(--mute); text-decoration: none; }
+.sk-all:hover { color: var(--ink); }
+.sk-all .ic { transition: transform var(--t-fast) var(--ease); }
+.sk-all:hover .ic { transform: translateX(2px); }
+/* more skills than fit: the list runs on under its lower edge, which fades */
+.sk-items { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 14px; -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), transparent); mask-image: linear-gradient(#000 calc(100% - 22px), transparent); }
+.sk-items::-webkit-scrollbar { display: none; }
+.sk-item {
+  flex: none; display: flex; align-items: center; width: 100%; min-height: 34px; padding: 7px 10px; border: 0; border-radius: 10px; background: none; color: var(--ink-2);
+  font: 450 13.5px/1.3 var(--font-ui); text-align: left; cursor: pointer; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.sk-item:hover { color: var(--ink); }
+.sk-item[aria-selected="true"] { background: rgb(255 255 255 / .07); color: var(--ink); }
+.sk-item[data-taken] { background: rgb(255 255 255 / .12); font-weight: 550; }
+.sk-item-t { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* ---------- the one in hand: its preview, then what it is ---------- */
+.sk-detail { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 22px; min-width: 0; }
+/* the frame: one size for every skill; what it shows sits inside at its own proportions, on its own light */
+.sk-frame { position: relative; height: var(--sk-h); border-radius: 14px; overflow: hidden; background: #0d0d0f; container-type: size; display: grid; place-items: center; isolation: isolate; }
+.sk-amb { position: absolute; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; filter: blur(26px) saturate(120%); opacity: .34; z-index: -1; pointer-events: none; }
+.sk-fit { position: relative; width: min(100cqw, calc(100cqh * var(--ar))); aspect-ratio: var(--ar); overflow: hidden; transition: width 320ms var(--ease-out); }
+.sk-detail[data-kind="images"] .sk-fit { --block: calc(var(--ar) * 3 / 2); width: min(100cqw - 24px, calc((100cqh - 24px) * var(--block))); aspect-ratio: var(--block); overflow: visible; }
+.sk-detail:is([data-kind="board"], [data-kind="page"], [data-kind="report"], [data-kind="code"]) .sk-fit { width: 100cqw; height: 100cqh; aspect-ratio: auto; }
+.sk-detail:is([data-kind="board"], [data-kind="page"], [data-kind="report"], [data-kind="code"]) .sk-amb { display: none; }
+.sk-player { position: absolute; inset: 0; background: #000; isolation: isolate; }
+.sk-player > video, .sk-player-p { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sk-player-b { position: absolute; inset: 0; display: grid; place-items: center; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+.sk-player-b > span {
+  display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: rgb(0 0 0 / .46); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: opacity 160ms var(--ease), transform 200ms var(--ease-out);
+}
+.sk-player[data-on] .sk-player-b > span { opacity: 0; transform: scale(.82); }
+.sk-player[data-on] .sk-player-b:hover > span { opacity: 1; transform: none; }
+.sk-ctl {
+  position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 30px 8px 7px 12px;
+  background: linear-gradient(to top, rgb(0 0 0 / .66), transparent); pointer-events: none;
+}
+.sk-line { grid-column: 1 / -1; display: flex; align-items: center; gap: 3px; height: 14px; margin-right: 4px; pointer-events: auto; cursor: pointer; touch-action: none; }
+.sk-line > i { position: relative; flex: 1 1 0; min-width: 3px; height: 3px; overflow: hidden; border-radius: 2px; background: rgb(255 255 255 / .3); transition: height var(--t-fast) var(--ease); }
+.sk-line:hover > i { height: 5px; }
+.sk-line > i > b { position: absolute; inset: 0; display: block; background: #fff; transform-origin: 0 50%; }
+.sk-time { font: 550 11px/1 var(--font-ui); color: #fff; font-variant-numeric: tabular-nums; letter-spacing: .01em; white-space: nowrap; }
+.sk-time i { font-style: normal; font-weight: 450; color: rgb(255 255 255 / .6); }
+.sk-snd { pointer-events: auto; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: rgb(255 255 255 / .82); cursor: pointer; }
+.sk-snd:hover { color: #fff; background: rgb(255 255 255 / .14); }
+
+.sk-about { display: flex; flex-direction: column; min-width: 0; height: var(--sk-h); padding: 6px 6px 4px 0; }
+.sk-name { margin: 0; font: 600 18px/1.24 var(--font-ui); letter-spacing: -.014em; color: var(--ink); text-wrap: balance; }
+.sk-name i { margin-left: 7px; font: 500 11.5px/1 var(--font-ui); font-style: normal; letter-spacing: .01em; color: var(--faint); white-space: nowrap; }
+.sk-makes { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 6px 0 0; font: 400 13.5px/1.45 var(--font-ui); color: var(--ink-2); }
+/* what the skill does, in its own steps: the same for every skill, whatever it gives back. They take the room
+   that is left, and a step that does not fit whole is not shown in part */
+.sk-steps { flex: 0 1 auto; min-height: 0; display: flex; flex-flow: column wrap; align-content: flex-start; gap: 7px 40px; margin: 14px 0 0; padding: 0; list-style: none; overflow: hidden; }
+.sk-steps li { flex: none; width: 100%; display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: baseline; font: 400 13px/1.4 var(--font-ui); color: var(--ink-2); }
+.sk-steps li > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.sk-steps i { font: 500 11.5px/1 var(--font-mono); font-style: normal; color: var(--faint); }
+.sk-about-gap { flex: 1 0 8px; }
+/* format and length: two words that open */
+.sk-tune { display: flex; flex-wrap: wrap; gap: 6px; }
+.sk-tune-b {
+  display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px 0 11px; border: 0; border-radius: 9px; background: rgb(255 255 255 / .06); color: var(--ink-2);
+  font: 500 12.5px/1 var(--font-ui); font-variant-numeric: tabular-nums; cursor: pointer; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.sk-tune-b .ic { color: var(--mute); }
+.sk-tune-b:hover, .sk-tune-b[aria-expanded="true"] { background: rgb(255 255 255 / .11); color: var(--ink); }
+.sk-tune-b[data-changed] { background: rgb(255 255 255 / .16); color: var(--ink); }
+/* a low window: the description shortens, the parts close up */
+@media (max-height: 820px) {
+  .sk-makes { -webkit-line-clamp: 2; }
+  .sk-steps { margin-top: 10px; gap: 5px 40px; }
+}
+
+/* no room for three columns: the names lie in a row, the preview stands over the words */
+@media (max-width: 860px) {
+  .sk-panel { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .sk-list { height: auto; }
+  .sk-list-h { padding-bottom: 6px; }
+  .sk-items { flex-direction: row; gap: 4px; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; }
+  .sk-item { width: auto; min-height: 34px; padding: 0 12px; white-space: nowrap; background: rgb(255 255 255 / .04); }
+  .sk-items { padding-bottom: 2px; -webkit-mask-image: none; mask-image: none; }
+  .sk-detail { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: 16px; }
+  .sk-frame, .sk-about { height: 268px; }
+}
+@media (max-width: 560px) {
+  .sk-detail { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .sk-frame { height: 232px; }
+  .sk-about { height: auto; padding: 0 4px 4px; }
+  .sk-about-gap { min-height: 14px; }
+  /* a phone has no room under the console for all of it: the panel scrolls inside itself, clear of the tab bar */
+  .sk-panel { max-height: calc(100dvh - 440px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .sk-frame { height: 200px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-panel, .sk-face.is-board[data-play] .sk-fr, .sk-face.is-images[data-play] img, .sk-face.is-page[data-play] .sk-pg-d i,
+  .sk-face.is-report[data-play] :is(.sk-rp-r, .sk-rp-ok), .sk-face.is-code[data-play] .sk-cd-l > span { animation: none; }
+  .sk-fit { transition: none; }
+}
+

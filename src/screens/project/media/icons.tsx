@@ -65,3 +65,26 @@ export function SlidersIcon({ size = 18 }: { size?: number }) {
     </svg>
   );
 }
+
+/* ---- the console's slots: one family on a 24 grid, 1.5 line, round joins, drawn to read at 18 px ---- */
+function SlotGlyph({ d, size = 18 }: { d: string; size?: number }) {
+  return (
+    <svg className="ic md-si" viewBox="0 0 24 24" width={size} height={size} style={{ width: size, height: size }} aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+const FRAME_R = 'M10.75 5.5h6.75a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.75a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z';
+const FRAME_L = 'M6.5 5.5h6.75a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z';
+/** the frame a shot starts on: the frame, with the line it starts from before it */
+export const FirstFrameIcon = ({ size }: { size?: number }) => <SlotGlyph size={size} d={`M4.75 5.5v13${FRAME_R}`} />;
+/** the frame a shot ends on: the frame, with the line it ends at after it */
+export const LastFrameIcon = ({ size }: { size?: number }) => <SlotGlyph size={size} d={`M19.25 5.5v13${FRAME_L}`} />;
+/** pictures to follow */
+export const ImageRefIcon = ({ size }: { size?: number }) => <SlotGlyph size={size} d="M6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-9A2.5 2.5 0 0 1 6.5 5zM10.25 9.75a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0zM4.5 16l3.45-3.45a1.5 1.5 0 0 1 2.1 0L14 16.5M13 15.5l2-2a1.5 1.5 0 0 1 2.1 0l2.65 2.65" />;
+/** clips to follow */
+export const VideoRefIcon = ({ size }: { size?: number }) => <SlotGlyph size={size} d="M6 7h7a2.5 2.5 0 0 1 2.5 2.5v5A2.5 2.5 0 0 1 13 17H6a2.5 2.5 0 0 1-2.5-2.5v-5A2.5 2.5 0 0 1 6 7zM15.5 10.75l3.7-2.2a.85.85 0 0 1 1.3.73v5.44a.85.85 0 0 1-1.3.73l-3.7-2.2" />;
+/** sound to follow */
+export const AudioRefIcon = ({ size }: { size?: number }) => <SlotGlyph size={size} d="M9.5 17.25V7.4a1 1 0 0 1 .78-.98l7-1.6a1 1 0 0 1 1.22.98v9.45M9.5 17.25a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0zM18.5 15.25a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0z" />;
+/** a clip, carried on */
+export const ExtendIcon = ({ size }: { size?: number }) => <SlotGlyph size={size} d="M6 7h4.5A2.5 2.5 0 0 1 13 9.5v5a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5v-5A2.5 2.5 0 0 1 6 7zM16 12h4.75M18.5 9.5 21 12l-2.5 2.5" />;

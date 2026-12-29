@@ -21,7 +21,9 @@ export function arriveAva(ctx: ArriveCtx, o: AvaArrival) {
 
   // after settle, in every mode (on phones AVA is a sheet: the answer is there when it is opened)
   ctx.after(() => {
-    if (thread) avaReply(thread, o.reply, { suggestions: o.suggestions });
+    // a skill that was run speaks for itself: its first step, not why this view
+    const said = ctx.opening ?? o;
+    if (thread) avaReply(thread, said.reply, { suggestions: said.suggestions });
   });
   if (!dock) return;
 

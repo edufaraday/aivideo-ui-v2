@@ -1,44 +1,51 @@
-/* A project is one page with three views of the same work, one per part of the process:
-   Editor (play it, talk about it, cut it), Playground (generate the pieces) and Canvas (arrange ideas and directions).
-   The top bar is shared so the project always feels like one place. */
-import { useEffect, useRef, useState } from 'react';
+/* A project is one place with three views of the same work, in the order the work happens:
+   Doc (say what it is), Canvas (explore how it looks) and Editor (cut it: the project's timelines).
+   The top bar is shared so the project always feels like one place. It holds what belongs to the whole project,
+   whichever view is up: its render history (every render of every timeline, each with its own notes), its
+   context (what the project has learned), Download and Share, and AVA, whose panel is on the right. */
+import { SyncWithFolderDialog, syncedWith } from '@/screens/library/FromProject';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { actions, fmtAgoLong, getState, sel, useAppState } from '@/data/store';
 import type { Project } from '@/data/types';
-import { Link, navigate, routes, setQuery, useLocation, siteRoot } from '@/app/router';
+import { lastPlace, Link, navigate, routes, setQuery, useLocation } from '@/app/router';
+import { rememberView } from '@/app/open';
 import { Icon } from '@/ui/Icon';
-import { Avatar, Dialog, Menu } from '@/ui/parts';
-import { copyText, toast } from '@/ui/toast';
+import { Menu } from '@/ui/parts';
+import { toast } from '@/ui/toast';
 import { NavIcon } from '@/ui/NavIcon';
+import { NavToggle } from '@/shell/Sidebar';
+import { SidePanel, SideToggle } from '@/shell/SidePanel';
+import { BoardControl } from './BoardControl';
+import { side, useSide } from '@/shell/side';
+import { openSaveFormat } from '@/shell/events';
+import { usePhone } from '@/ava/AvaPanel';
+import { MiniFrame } from '@/ui/MiniFrame';
+import { swapTo } from '@/app/slide';
 import { VideoView } from './video/VideoView';
-import { PlaygroundView } from './playground/PlaygroundView';
+import { Editor } from './video/Editor';
+import { RendersDialog, cutAsRender, downloadRender, openRender, openRenders, renderName, useCut } from './renders';
+import { ContextSheet, FolderContextHost, OPEN_CONTEXT, mindCount } from './Context';
+import { DocView } from './doc/DocView';
 import { CanvasView } from './canvas/CanvasView';
 import { Present } from './canvas/Present';
+import { ShareDialog } from '@/screens/share/ShareDialog';
 import './project.css';
 
-export type ProjectViewName = 'video' | 'playground' | 'canvas' | 'present';
+export type ProjectViewName = 'doc' | 'video' | 'canvas' | 'present';
 
 export function ProjectScreen({ id, view }: { id: string; view: ProjectViewName }) {
   const s = useAppState();
   const p = sel.project(s, id);
+  const phone = usePhone();
+  /** the floor of the Editor: the timeline stands here, across the whole window, under the frame and the chat alike */
+  const [floor, setFloor] = useState<HTMLDivElement | null>(null);
 
-  // every project opens the same way: timeline and media panel closed, only AVA open
+  // every project opens on the work: the timeline and the media panel come when they are called
   useEffect(() => { if (p) { actions.touchRecent(p.id); actions.setTimelineOpen(false); } }, [p?.id]);
-
-  // In the Editor, AVA is the right-hand panel: it opens on the way in, unless it was closed there this session.
-  useEffect(() => {
-    if (view !== 'video' || s.viewer.role !== 'studio' || window.matchMedia('(max-width: 760px)').matches) return;
-    if (getState().avaOpen) return;
-    actions.avaToggle(true);
-    // AVA opened for the Editor goes away with it, unless someone kept it (closing or reopening it themselves)
-    const opened = getState().ava;
-    return () => { if (getState().avaOpen && getState().ava === opened) actions.avaToggle(false); };
-  }, [view, p?.id]);
-  const wasOpen = useRef(s.avaOpen);
-  useEffect(() => {
-    if (view === 'video' && wasOpen.current && !s.avaOpen) { try { sessionStorage.setItem('aivideo.ava.editorClosed', '1'); } catch { /* ignore */ } }
-    if (view === 'video' && !wasOpen.current && s.avaOpen) { try { sessionStorage.removeItem('aivideo.ava.editorClosed'); } catch { /* ignore */ } }
-    wasOpen.current = s.avaOpen;
-  }, [s.avaOpen, view]);
+  // the view this person had the project in is where it opens next time
+  useEffect(() => { if (p && view !== 'present') rememberView(getState(), p.id, view === 'video' ? 'editor' : view); }, [p?.id, view]);
+  // on a phone the chat is a sheet: it leaves with the project
+  useEffect(() => () => { window.setTimeout(() => { if (!window.location.pathname.includes('/p/') && getState().avaOpen) actions.avaToggle(false); }, 0); }, []);
 
   if (!p) {
     return (
@@ -46,49 +53,121 @@ export function ProjectScreen({ id, view }: { id: string; view: ProjectViewName 
     );
   }
   if (view === 'present') return <Present project={p} />;
+  /** the studio, on a computer: the Editor is the timeline. Everyone else, and every phone, watches renders. */
+  const desk = s.viewer.role === 'studio' && !phone;
   return (
     <div className="prj">
       <ProjectTopBar project={p} view={view} />
-      <div className="prj-body">{view === 'canvas' ? <CanvasView project={p} /> : view === 'playground' ? <PlaygroundView project={p} /> : <VideoView project={p} mode="app" />}</div>
+      {desk && view === 'video' ? <RenderLinks project={p} /> : null}
+      {/* the room: the work, and the chat beside it. Under both, in the Editor, the floor. */}
+      <div className="prj-room">
+        <div className="prj-body">{view === 'doc' ? <DocView project={p} /> : view === 'canvas' ? <CanvasView project={p} /> : desk ? <Editor project={p} floor={floor} /> : <VideoView project={p} mode="app" />}</div>
+        {!phone && s.viewer.role !== 'guest' ? <SidePanel projectId={p.id} /> : null}
+      </div>
+      {desk && view === 'video' ? <div className="prj-floor" ref={setFloor} /> : null}
     </div>
   );
 }
 
+/** A link to a note or to a version (Home, the feed, a task) names a render: in the Editor it opens that render,
+    with its notes, over the timeline. */
+function RenderLinks({ project: p }: { project: Project }) {
+  const s = useAppState();
+  const { query } = useLocation();
+  const note = query.get('note'), v = query.get('v'), tl = query.get('tl'), render = query.get('render');
+  useEffect(() => {
+    if (render || (!note && !v)) return;
+    const st = getState();
+    const byNote = note ? st.notes.find((n) => n.id === note && n.projectId === p.id)?.versionId : undefined;
+    const byN = v ? sel.versions(st, p.id, sel.timeline(st, tl)?.id).find((x) => x.n === Number(v))?.id : undefined;
+    const id = byNote || byN;
+    if (id) setQuery({ render: id, v: null });
+    else setQuery({ v: null, note: null });
+  }, [note, v, tl, render, p.id, s.versions.length]);
+  return null;
+}
+
 export function ProjectTopBar({ project: p, view }: { project: Project; view: ProjectViewName }) {
+  const phone = usePhone();
   const s = useAppState();
   const { query } = useLocation();
   const studio = s.viewer.role === 'studio';
   const tls = sel.timelines(s, p.id);
   const tl = sel.timeline(s, query.get('tl')) ?? tls[0];
-  const sharedTls = sel.sharedTimelines(s, p.id);
   const versions = sel.visibleVersions(s, p.id, tl?.id);
   const vNum = Number(query.get('v')) || versions[versions.length - 1]?.n;
   const v = versions.find((x) => x.n === vNum) ?? versions[versions.length - 1];
   const latest = versions[versions.length - 1];
   const [sharing, setSharing] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const titleRef = useRef<HTMLInputElement>(null);
+  /** the cut in the Editor: Download gives it as it is now, rendering first when it has changed */
+  const cut = useCut();
+  const [fetching, setFetching] = useState(false);
+  const download = async () => {
+    if (fetching) return;
+    setFetching(true);
+    const made = view === 'video' && cut.can ? await cutAsRender() : undefined;
+    setFetching(false);
+    const v = made ?? newest;
+    if (v) downloadRender(getState(), v);
+  };
+  const [context, setContext] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const desk = studio && !phone;
+  /** what Download gives: in the Editor the latest render of the timeline on screen, elsewhere the project's newest */
+  const newest = view === 'video' ? sel.latest(s, p.id, tl?.id) : [...s.versions].filter((x) => x.projectId === p.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  /** what AVA has in mind here: the project's own with its folder's and the organization's, as the window counts it */
+  const ctxCount = mindCount(s, { kind: 'project', id: p.id });
+  const renderCount = s.versions.filter((x) => x.projectId === p.id).length;
   const dirs = sel.directions(s, p.id);
+  const doc = sel.doc(s, p.id);
+  const snap = doc?.history.find((h) => h.id === query.get('h'));
+  const back = studio ? lastPlace() : '/';
+  // what the Canvas frame shows when small: the directions on the board, else the cuts pinned to it
+  const boardPics = [...dirs.map((d) => d.images[0]), ...sel.versions(s, p.id).map((x) => x.poster)].filter(Boolean).slice(0, 3);
+  /** Doc, Canvas, Editor: the press is answered here at once (the mark glides to it), then the view changes */
+  const [going, setGoing] = useState<'doc' | 'canvas' | 'video' | null>(null);
+  useEffect(() => { setGoing(null); }, [view]);
+  const at = going ?? view;
+  const go = (to: 'doc' | 'canvas' | 'video') => {
+    if (to === at) return;
+    setGoing(to);
+    swapTo(to === 'doc' ? routes.doc(p.id) : to === 'canvas' ? routes.canvas(p.id) : routes.project(p.id));
+  };
+  // the mark under the view that is open: one shape that moves, measured from the name it rests under
+  const tabs = useRef<HTMLDivElement>(null);
+  const [mark, setMark] = useState<{ x: number; w: number; ready: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const box = tabs.current;
+    if (!box) return;
+    const measure = () => {
+      const on = box.querySelector<HTMLElement>('.ptb-tab[aria-pressed="true"]');
+      setMark((m) => (on ? (m && m.x === on.offsetLeft && m.w === on.offsetWidth ? m : { x: on.offsetLeft, w: on.offsetWidth, ready: !!m }) : null));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [at, studio, dirs.length]);
 
-  useEffect(() => { if (editing) titleRef.current?.select(); }, [editing]);
+  useEffect(() => {
+    if (!studio) return;
+    const on = () => setContext(true);
+    window.addEventListener(OPEN_CONTEXT, on);
+    return () => window.removeEventListener(OPEN_CONTEXT, on);
+  }, [studio]);
 
   return (
     <header className="ptb">
       <div className="ptb-l">
-        <Link to={studio ? '/projects' : '/'} className="ib ptb-back" aria-label="Back to projects" title="Back to projects"><Icon name="chevronLeft" /></Link>
-        {editing && studio ? (
-          <input
-            ref={titleRef}
-            className="ptb-title-in"
-            defaultValue={p.title}
-            aria-label="Project title"
-            onBlur={(e) => { actions.renameProject(p.id, e.currentTarget.value); setEditing(false); }}
-            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setEditing(false); }}
-          />
-        ) : (
-          <h1 className="ptb-title ellipsis" onDoubleClick={() => studio && setEditing(true)} title={studio ? 'Double-click to rename' : p.title}>{p.title}</h1>
-        )}
-        {view === 'video' && versions.length ? (
+        {/* a computer: the navigation comes over the work. A phone has no column, so it has a way back. */}
+        <NavToggle />
+        <Link to={back} className="ib ptb-back" aria-label={back === '/' ? 'Back to Home' : 'Back'} title={back === '/' ? 'Home' : back === '/projects' ? 'Projects' : 'Back'}><Icon name="chevronLeft" /></Link>
+        {/* the name is written where it stands: one click, and it is a field */}
+        {studio ? <Title project={p} /> : <h1 className="ptb-title ellipsis" title={p.title}>{p.title.trim() || 'Untitled'}</h1>}
+        {/* where the project stands: its board and its column, in one control. A project on no board offers one here.
+            Nothing else stands beside the name. */}
+        {desk ? <BoardControl project={p} /> : null}
+        {!desk && view === 'video' && versions.length ? (
           <Menu
             width={340}
             items={[
@@ -112,16 +191,24 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
       </div>
 
       <div className="ptb-c">
-        <div className="seg ptb-tabs" role="tablist" aria-label="View">
-          <button role="tab" aria-pressed={view === 'video'} aria-selected={view === 'video'} onClick={() => navigate(routes.project(p.id))}><Icon name="film" size={15} />Editor</button>
+        {/* the three frames of the project, as they are right now: the page, the board, the latest cut */}
+        <div className="ptb-tabs" role="tablist" aria-label="View" ref={tabs}>
+          {mark ? <span className="ptb-mark" aria-hidden="true" data-ready={mark.ready || undefined} style={{ width: mark.w, transform: `translateX(${mark.x}px)` }} /> : null}
+          <button role="tab" className="ptb-tab" data-view="doc" aria-pressed={at === 'doc'} aria-selected={at === 'doc'} onClick={() => go('doc')}>
+            <MiniFrame view="doc" lines={Math.min(4, Math.max(2, (doc?.blocks.length ?? 0) - 1))} /><span>Doc</span>
+          </button>
           {studio ? (
-            <button role="tab" aria-pressed={view === 'playground'} aria-selected={view === 'playground'} onClick={() => navigate(`/p/${p.id}/playground`)}><Icon name="sparkle" size={15} />Playground</button>
-          ) : null}
-          {studio ? (
-            <button role="tab" aria-pressed={view === 'canvas'} aria-selected={view === 'canvas'} onClick={() => navigate(routes.canvas(p.id))}><Icon name="frame" size={15} />Canvas</button>
+            <button role="tab" className="ptb-tab" data-view="canvas" aria-pressed={at === 'canvas'} aria-selected={at === 'canvas'} onClick={() => go('canvas')}>
+              <MiniFrame view="canvas" images={boardPics} /><span>Canvas</span>
+            </button>
           ) : !studio && dirs.length ? (
-            <button role="tab" aria-pressed={false} aria-selected={false} onClick={() => navigate(routes.present(p.id))}><Icon name="present" size={15} />Directions</button>
+            <button role="tab" className="ptb-tab" data-view="canvas" aria-pressed={false} aria-selected={false} onClick={() => navigate(routes.present(p.id))}>
+              <MiniFrame view="canvas" images={boardPics} /><span>Directions</span>
+            </button>
           ) : null}
+          <button role="tab" className="ptb-tab" data-view="editor" aria-pressed={at === 'video'} aria-selected={at === 'video'} onClick={() => go('video')}>
+            <MiniFrame view="editor" poster={latest?.poster || p.poster || undefined} /><span>{studio ? 'Editor' : 'Video'}</span>
+          </button>
         </div>
       </div>
 
@@ -129,12 +216,24 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
         <Menu
           align="end"
           items={[
-            { label: sel.isPinned(s, p.id) ? 'Unpin from the menu' : 'Pin to the menu', icon: 'pin', onSelect: () => actions.togglePin(p.id) },
+            // the page's history lives here: asked for rarely, one click away when it is
+            ...(view === 'doc' && doc && doc.history.length ? [
+              { header: 'The page' } as const,
+              { label: 'Now', hint: `${sel.person(s, doc.updatedBy).short}, ${fmtAgoLong(doc.updatedAt)}`, checked: !snap, onSelect: () => setQuery({ h: null }) },
+              ...[...doc.history].reverse().map((h) => ({ label: `As ${sel.person(s, h.by).short} left it`, hint: fmtAgoLong(h.at), checked: h.id === snap?.id, onSelect: () => setQuery({ h: h.id }) })),
+              'sep' as const,
+            ] : []),
+            // what the project knows (instructions, what was said on renders, what worked): asked for now and then
+            ...(studio ? [
+              ...(renderCount ? [{ label: 'Renders', icon: 'render', hint: String(renderCount), onSelect: openRenders }] : []),
+              { label: 'Memory', icon: 'context', onSelect: () => setContext(true) },
+              { label: 'Sync with Folder', icon: 'folder', hint: syncedWith(s, p.id)[0]?.name, onSelect: () => setSyncing(true) },
+              'sep' as const,
+            ] : []),
+            { label: sel.isPinned(s, p.id) ? 'Unpin' : 'Pin for me', icon: 'pin', onSelect: () => actions.togglePin(p.id) },
             { label: sel.isFavorite(s, p.id) ? 'Remove from favourites' : 'Add to favourites', icon: 'star', onSelect: () => actions.toggleFavorite(p.id) },
-            'sep',
-            { label: 'Copy link to this moment', icon: 'link', onSelect: () => void copyText(window.location.href, 'Link copied') },
-            { label: 'Copy project ID', icon: 'copy', hint: p.id, onSelect: () => void copyText(p.id, 'Project ID copied') },
-            ...(p.shareId ? ['sep' as const, { label: 'Open the review link', icon: 'external', onSelect: () => navigate(routes.share(p.shareId!)) }] : []),
+            // what worked once is worth making again: the project becomes a template on Home
+            ...(studio && (p.versionIds.length || p.poster) ? [{ label: 'Save as a template', icon: 'copy', onSelect: () => openSaveFormat(p.id, view === 'video' ? tl?.id : undefined) }] : []),
             ...(studio ? ['sep' as const, {
               label: 'Delete project', icon: 'trash', danger: true,
               onSelect: () => {
@@ -147,72 +246,55 @@ export function ProjectTopBar({ project: p, view }: { project: Project; view: Pr
           ]}
           trigger={(t) => <button className="ib" {...t} aria-label="More"><Icon name="more" /></button>}
         />
-        {/* v2: no 'Preview as the client sees it' in the header */}
-        {p.shareId ? <button className="btn sm ptb-share" onClick={() => setSharing(true)} aria-label="Share"><Icon name="share" /><span>Share</span></button> : null}
-        {studio ? <button className="ib ptb-ava" aria-pressed={s.avaOpen} onClick={() => actions.avaToggle()} aria-label={s.avaOpen ? 'Close AVA' : 'Open AVA, your copilot'} title="AVA  ⌘J">
+        {/* the newest render, one click away */}
+        {studio ? (
+          <button
+            type="button" className="ib ptb-dl" disabled={!(newest?.src || (view === 'video' && cut.can))} aria-busy={fetching} onClick={() => void download()}
+            aria-label={fetching ? 'Rendering' : 'Download'} title={fetching ? 'Rendering' : view === 'video' && cut.can && cut.ahead ? `Download${cut.next ? ` as v${cut.next}` : ''}` : newest ? `Download ${renderName(s, newest)}` : 'Download'}
+          >{fetching ? <i className="ptb-spin" aria-hidden="true" /> : <Icon name="download" />}</button>
+        ) : null}
+        {p.shareId || studio ? <button className="btn sm ptb-share" onClick={() => { actions.ensureShare(p.id); setSharing(true); }} aria-label="Share"><Icon name="share" /><span>Share</span></button> : null}
+        {/* the chat: the panel on the right on a computer, a sheet on a phone */}
+        <SideToggle />
+        <button className="ib ptb-ava" aria-pressed={s.avaOpen} onClick={() => actions.avaToggle()} aria-label={s.avaOpen ? 'Close the chat' : 'Open the chat'}>
           <NavIcon name="ava" active={s.avaOpen} />
-        </button> : null}
+        </button>
       </div>
-      <ShareDialog project={p} open={sharing} onClose={() => setSharing(false)} />
+      <ShareDialog project={p} open={sharing} onClose={() => setSharing(false)} view={view} timelineId={tl?.id} versionN={view === 'video' && !desk ? v?.n : undefined} />
+      {studio ? <ContextSheet project={p} open={context} onClose={() => setContext(false)} onOpenRender={openRender} /> : null}
+      {studio ? <SyncWithFolderDialog project={p} open={syncing} onClose={() => setSyncing(false)} /> : null}
+      {studio ? <FolderContextHost /> : null}
+      {studio ? <RendersDialog project={p} /> : null}
     </header>
   );
 }
 
-export function ShareDialog({ project: p, open, onClose }: { project: Project; open: boolean; onClose: () => void }) {
-  const s = useAppState();
-  const [access, setAccess] = useState<'link' | 'team'>('link');
-  const url = `${siteRoot()}/share/${p.shareId}`;
-  const reviewers = p.members.map((id) => sel.person(s, id)).filter((x) => x.role === 'client');
-  const studio = p.members.map((id) => sel.person(s, id)).filter((x) => x.org === 'studio');
-  const rv = sel.version(s, p.reviewVersionId);
-  const sharedTls = sel.sharedTimelines(s, p.id);
+/** The project's name, at the top left. One click and it is a field, in the same place and the same letters: Enter
+    or a click elsewhere keeps what was written, Esc leaves it as it was. */
+function Title({ project: p }: { project: Project }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(p.title);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (!editing) setText(p.title); }, [p.title, editing]);
+  useEffect(() => { if (editing) ref.current?.select(); }, [editing]);
+  const name = p.title.trim() || 'Untitled';
+  if (!editing) {
+    return (
+      <h1 className="ptb-title is-field">
+        <button type="button" className="ptb-name" onClick={() => setEditing(true)} aria-label={`${name}. Rename the project`} title="Rename">
+          <span className="ellipsis">{name}</span>
+        </button>
+      </h1>
+    );
+  }
+  const keep = () => { const v = text.trim(); if (v && v !== p.title) actions.renameProject(p.id, v); setEditing(false); };
   return (
-    <Dialog open={open} onClose={onClose} title={`Share ${p.title}`} footer={<><button className="btn ghost" onClick={() => { onClose(); navigate(routes.share(p.shareId!)); }}><Icon name="eye" />Open the review link</button><button className="btn ink" onClick={() => void copyText(url, 'Review link copied')}><Icon name="link" />Copy link</button></>}>
-      <div className="share-link">
-        <Icon name="link" />
-        <input className="input mono" readOnly value={url} aria-label="Review link" onFocus={(e) => e.currentTarget.select()} />
-      </div>
-      {sharedTls.length > 1 ? (
-        <div className="share-vids">
-          <span className="label">The link opens on {sharedTls.length} videos</span>
-          <div className="share-vids-row">
-            {sharedTls.map((t) => {
-              const tv = sel.version(s, t.reviewVersionId);
-              return (
-                <button key={t.id} type="button" className="share-vid" data-id={t.id} title={`Preview ${t.name} v${tv?.n ?? ''}`} onClick={() => { onClose(); navigate(routes.share(p.shareId!, { tl: t.id })); }}>
-                  <span className="share-vid-img">{tv?.poster ? <img src={tv.poster} alt="" loading="lazy" /> : null}</span>
-                  <span className="share-vid-n ellipsis">{t.name}</span>
-                  <span className="share-vid-v mono">v{tv?.n ?? ''}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : null}
-      <div className="share-opts" role="radiogroup" aria-label="Who can open it">
-        <button role="radio" aria-checked={access === 'link'} className="share-opt" onClick={() => setAccess('link')}>
-          <Icon name="globe" /><span><b>Anyone with the link</b><small>Can watch and leave notes. They’re asked for a name.</small></span>
-        </button>
-        <button role="radio" aria-checked={access === 'team'} className="share-opt" onClick={() => setAccess('team')}>
-          <Icon name="lock" /><span><b>Only people on this project</b><small>People sign in to watch.</small></span>
-        </button>
-      </div>
-      <p className="t-small mute">
-        {sharedTls.length > 1
-          ? <>Reviewers see a page with a card for each video, then that video with its comments. Each shows only the versions you sent. Studio-only notes stay hidden.</>
-          : <>Reviewers only see {rv ? <>versions up to <b style={{ color: 'var(--ink)' }}>v{rv.n}</b>, the one you sent</> : 'versions you send for review'}. Studio-only notes stay hidden.</>}
-      </p>
-      {reviewers.length || studio.length ? (
-        <div className="share-people">
-          {[...reviewers, ...studio].map((x) => (
-            <div className="row" key={x.id}>
-              <Avatar person={x} size="sm" />
-              <span className="ellipsis" style={{ flex: 1 }}>{x.name} <span className="mute">· {x.title}</span></span>
-              <span className="mute t-small">{x.org === 'studio' ? 'Studio' : 'Reviewer'}</span>
-            </div>
-          ))}
-        </div>
-      ) : null}
-    </Dialog>
+    <span className="ptb-title ptb-name-w" data-v={text || ' '}>
+      <input
+        ref={ref} className="ptb-name-in" value={text} aria-label="Project name" spellCheck={false} autoComplete="off"
+        onChange={(e) => setText(e.target.value)} onBlur={keep}
+        onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setText(p.title); setEditing(false); } }}
+      />
+    </span>
   );
 }

@@ -1,0 +1,320 @@
+/* The Doc: the project's page, written straight onto the room. The same ground, ink and colours as the rest of the
+   app: no sheet, no shadow, nothing between the writing and the work around it. Nothing is drawn that is not the
+   writing or what it shows, until it is called. The caret is the accent. */
+.dv { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; background: var(--bg); container: dv / inline-size; }
+.dv-scroll { grid-row: 2; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 64px; scroll-padding: 96px 0 30vh; scrollbar-width: none; transition: padding-left var(--t-med) var(--ease); }
+.dv-scroll::-webkit-scrollbar { display: none; }
+.dv-page { position: relative; box-sizing: border-box; max-width: 760px; min-height: 100%; margin: 0 auto; padding: 52px 0 46vh; color: var(--ink); cursor: text; }
+.dv.ro .dv-page { cursor: auto; }
+@media (max-width: 900px) { .dv-scroll { padding: 0 48px; } .dv-page { padding-top: 36px; } }
+
+/* the project's media, one press away: the same pink + as on the Canvas and in the Editor, the same panel beside it */
+.dv-tools { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.dv-tools > * { pointer-events: auto; }
+.dv-isl { position: absolute; left: 16px; top: 50%; translate: 0 -50%; }
+.dv-tools > .ad.is-float { left: 72px; height: min(760px, calc(100% - 24px)); }
+.dv-tools > .ad.is-float .ad-panel { width: min(var(--ad-w, 392px), calc(100cqw - 104px)); }
+/* the page moves over, so the writing is never under the panel */
+.dv.media-open .dv-scroll { padding-left: min(calc(var(--ad-w, 392px) + 104px), 56cqw); }
+
+.dv-title { margin: 0 0 26px; font: 400 clamp(32px, 3.4vw, 44px)/1.08 var(--font-display); letter-spacing: -.025em; font-variation-settings: 'opsz' 60; color: var(--ink); outline: none; caret-color: var(--pink); overflow-wrap: anywhere; }
+.dv-title:empty::before { content: attr(data-ph); color: var(--faint); }
+
+/* ---------- a line ---------- */
+.dv-b { position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 3px 0; border-radius: 8px; }
+.dv-ed { flex: 1; min-width: 0; outline: none; font-size: 16.5px; line-height: 1.65; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--pink); cursor: text; }
+.dv-ed b { font-weight: 650; color: var(--ink); }
+.dv-ed a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+/* a Library thing named in the sentence: a name with weight, not a link to somewhere else */
+.dv-ed a[href^="/library/item/"] { text-decoration: none; font-weight: 560; color: var(--ink); background: var(--surface-2); border-radius: 6px; padding: 1px 6px; margin: 0 1px; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background var(--t-fast) var(--ease); }
+.dv-ed a[href^="/library/item/"]:hover { background: var(--surface-3); }
+.dv-thing { position: fixed; z-index: 380; width: 260px; display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); box-shadow: var(--shadow-1); pointer-events: none; animation: pop var(--t-fast) var(--ease); }
+.dv-thing-th { flex: none; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; background: var(--surface-3); display: grid; place-items: center; color: var(--mute); }
+.dv-thing-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dv-thing-tx { min-width: 0; display: grid; gap: 1px; }
+.dv-thing-tx b { font-size: 14px; font-weight: 600; color: var(--ink); }
+.dv-thing-tx small { font-size: 12px; color: var(--mute); }
+.dv-thing-tx .dv-thing-do { color: var(--faint); }
+.dv-ed::selection, .dv-ed *::selection, .dv-title::selection { background: var(--pink-soft); }
+/* the hint shows where the caret is (and on a page with nothing on it yet); a typed line always says what it is */
+.dv-ed:empty:focus::before, .dv-b:only-of-type .dv-ed:empty::before, .dv-b.t-p:first-of-type .dv-ed:empty::before, .dv-b:not(.t-p) .dv-ed:empty::before { content: attr(data-ph); color: var(--faint); pointer-events: none; }
+
+.dv-b.t-h { margin-top: 20px; }
+.dv-b.t-h .dv-ed { font-size: 21px; font-weight: 600; line-height: 1.35; letter-spacing: -.012em; color: var(--ink); }
+.dv-dot { flex: none; width: 5px; height: 5px; margin: 12px 5px 0 7px; border-radius: 50%; background: var(--mute); }
+.dv-b.t-quote .dv-ed { padding-left: 18px; border-left: 2px solid var(--line-2); font: italic 400 20px/1.5 var(--font-display); color: var(--ink); }
+
+/* ---------- a task: a line with a name and a day ---------- */
+.dv-check { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin: 4px 1px 0 0; padding: 0; border: 1.5px solid var(--faint); border-radius: 50%; background: none; color: transparent; transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast) var(--spring); }
+.dv-check:hover:not(:disabled) { border-color: var(--ink-2); color: var(--faint); }
+.dv-check:active:not(:disabled) { transform: scale(.86); }
+.dv-check[aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.dv-check:disabled { cursor: default; }
+.dv-b.t-task.done .dv-ed { color: var(--faint); text-decoration: line-through; text-decoration-thickness: 1px; }
+.dv-meta { display: inline-flex; align-items: center; gap: 2px; flex: none; margin: 0 -6px 0 0; user-select: none; }
+.dv-who, .dv-due, .dv-go { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--mute); font: 500 13px/1 var(--font-ui); white-space: nowrap; }
+button.dv-who:hover, button.dv-due:hover, .dv-go:hover, .dv-meta [aria-expanded="true"] { background: var(--surface); color: var(--ink); }
+.dv-due.soon { color: var(--ink); }
+.dv-go { gap: 3px; color: var(--faint); }
+.dv-who.none, .dv-due.none { width: 28px; padding: 0; justify-content: center; opacity: 0; transition: opacity var(--t-fast); }
+.dv-b:hover .none, .dv-b:focus-within .none, .none[aria-expanded="true"] { opacity: 1; }
+.dv-b.t-task.done .dv-meta { opacity: .5; }
+
+/* ---------- a note on a line: the same yellow as a note on a moment ---------- */
+.dv-pin { position: absolute; right: -44px; top: 4px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--faint); font: 700 11px/1 var(--font-ui); opacity: 0; transition: opacity var(--t-fast), background var(--t-fast); }
+.dv-b:hover > .dv-pin, .dv-pin:focus-visible, .dv-b.noted > .dv-pin { opacity: 1; }
+.dv-pin:hover { background: var(--surface); color: var(--ink); }
+.dv-pin.has { right: -39px; top: 9px; width: 18px; height: 18px; background: var(--yellow); color: var(--on-yellow); opacity: 1; }
+.dv-pin.has:empty { right: -35px; top: 13px; width: 10px; height: 10px; }
+.dv-pin.has:hover { background: var(--yellow); color: var(--on-yellow); transform: scale(1.15); }
+.dv-b.noted { background: var(--yellow-soft); box-shadow: 0 0 0 6px var(--yellow-soft); }
+.dv-b.flash { animation: dv-flash 1.8s var(--ease); }
+@keyframes dv-flash { 0%, 35% { background: var(--yellow-soft); box-shadow: 0 0 0 6px var(--yellow-soft); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
+
+.dv-notes { position: fixed; z-index: 190; display: grid; gap: 14px; padding: 14px; border: 1px solid var(--line-2); border-radius: 18px; background: var(--bg-raise); box-shadow: var(--shadow-2); max-height: min(70vh, 480px); overflow-y: auto; animation: pop var(--t-fast) var(--ease); }
+.dv-note { display: grid; gap: 6px; padding-bottom: 6px; }
+.dv-note-h { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.dv-note-h .mute { font-size: 12px; }
+.dv-note-ok { margin: -4px -4px -4px auto; color: var(--mute); }
+.dv-note p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.dv-reply { display: flex; align-items: flex-start; gap: 8px; margin-top: 4px; }
+.dv-reply .av { margin-top: 1px; }
+.dv-reply b { font-weight: 600; color: var(--ink); }
+.dv-note-f { display: flex; align-items: flex-end; gap: 8px; }
+.dv-note-in { flex: 1; min-width: 0; max-height: 120px; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface); color: var(--ink); font-size: 14px; line-height: 1.45; resize: none; outline: none; field-sizing: content; }
+.dv-note-in:focus { border-color: var(--yellow); }
+.dv-note-in::placeholder { color: var(--faint); }
+
+/* ---------- what is called: "/" and "@", the selection bar ---------- */
+.dv-pick { animation: pop var(--t-fast) var(--ease); }
+.dv-pick .menu-i.on { background: var(--surface-2); }
+.dv-bar { position: fixed; z-index: 190; translate: -50% 0; display: flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--bg-raise); box-shadow: var(--shadow-1); animation: pop var(--t-fast) var(--ease); }
+.dv-bar .ib { border-radius: 8px; }
+/* the first thing a selection can do here: be shown */
+.dv-bar-see { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 500 13px/1 var(--font-ui); white-space: nowrap; }
+.dv-bar-see:hover { background: var(--surface-2); }
+.dv-bar-sep { width: 8px; height: 18px; }
+
+/* ---------- footage and frames ---------- */
+.dv-media, .dv-frame { flex: 1; min-width: 0; margin: 12px 0 8px; }
+.dv-strip { display: flex; gap: 8px; height: 132px; overflow-x: auto; scrollbar-width: none; border-radius: 12px; }
+.dv-strip::-webkit-scrollbar { display: none; }
+.dv-th { position: relative; flex: none; display: grid; place-items: center; height: 100%; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--surface); color: var(--mute); transition: transform var(--t-fast) var(--ease); }
+.dv-th:hover { transform: translateY(-2px); }
+.dv-th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dv-th-d { position: absolute; left: 6px; bottom: 6px; height: 18px; padding: 0 5px; border-radius: 5px; background: rgb(0 0 0 / .6); color: #fff; font-size: 11px; line-height: 18px; }
+.dv-th.more { aspect-ratio: 1 / 1; font: 600 15px/1 var(--font-ui); color: var(--ink-2); }
+.dv-dropzone { display: flex; align-items: center; justify-content: center; gap: 10px; height: 96px; background: rgb(255 255 255 / .035); border-radius: 14px; color: var(--mute); font-size: 14px; cursor: pointer; transition: border-color var(--t-fast), color var(--t-fast); }
+.dv-dropzone:hover { border-color: var(--ink-2); color: var(--ink); }
+.dv-media.over .dv-strip, .dv-media.over .dv-dropzone { outline: 2px solid var(--pink); outline-offset: 4px; }
+.dv-cap { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; color: var(--mute); }
+.dv-cap b { font-weight: 600; color: var(--ink-2); }
+.dv-cap-b { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--mute); font: inherit; }
+.dv-cap-b:hover { color: var(--ink); }
+.dv-cap-b .ic { opacity: 0; transition: opacity var(--t-fast); }
+.dv-b:hover .dv-cap-b .ic, .dv-cap-b[aria-expanded="true"] .ic { opacity: 1; }
+.dv-frame-pic { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; width: 100%; aspect-ratio: 4 / 1.3; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: var(--surface); transition: transform var(--t-med) var(--ease), box-shadow var(--t-med); }
+.dv-frame-pic[data-n="1"] { grid-template-columns: 1fr; aspect-ratio: 16 / 9; }
+.dv-frame-pic[data-n="2"] { grid-template-columns: repeat(2, 1fr); aspect-ratio: 2 / 1.1; }
+.dv-frame-pic[data-n="3"] { grid-template-columns: repeat(3, 1fr); aspect-ratio: 3 / 1.2; }
+.dv-frame-pic:hover { transform: translateY(-2px); box-shadow: var(--shadow-1); }
+.dv-frame-pic img { width: 100%; height: 100%; object-fit: cover; min-height: 0; }
+.dv-frame.gone { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: rgb(255 255 255 / .035); border-radius: 14px; color: var(--mute); font-size: 14px; }
+
+/* ---------- media in the page (gallery.tsx): pictures, clips and sounds in the flow of the writing ---------- */
+.dg { flex: 1; min-width: 0; display: grid; gap: 8px; margin: 14px 0 10px; }
+.dg-row { display: flex; gap: 8px; width: 100%; }
+.dg-cell { min-width: 0; display: grid; align-content: start; gap: 8px; }
+.dg-it { position: relative; width: 100%; border-radius: 12px; overflow: hidden; background: var(--surface); isolation: isolate; }
+.dg-it img, .dg-it video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.dg-it img { animation: fade .5s var(--ease); }
+.dg-it video { opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.dg-it:hover video { opacity: 1; }
+.dg-open { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; border-radius: inherit; background: none; cursor: zoom-in; }
+.dg-open:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.dg-open:disabled { cursor: progress; }
+.dg-d { position: absolute; left: 8px; bottom: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 6px; background: rgb(0 0 0 / .55); color: #fff; font-size: 11px; pointer-events: none; }
+/* what can be done to one: only under the pointer */
+.dg-acts { position: absolute; right: 6px; top: 6px; z-index: 3; display: flex; gap: 4px; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.dg-it:hover .dg-acts, .dg-acts:focus-within, .dg-acts:has([aria-expanded="true"]) { opacity: 1; }
+.dg-act { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / .62); color: #fff; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.dg-act:hover, .dg-act[aria-expanded="true"] { background: rgb(0 0 0 / .86); }
+/* being made: the place is already there, and light moves across it */
+.dg-shim { position: absolute; inset: 0; z-index: 1; background: linear-gradient(100deg, transparent 32%, rgb(255 255 255 / .075) 50%, transparent 68%) 0 0 / 240% 100% no-repeat; }
+.dg-it.busy img { filter: saturate(.5) brightness(.62); animation: none; }
+@media (prefers-reduced-motion: no-preference) { .dg-shim { animation: dg-shim 1.5s linear infinite; } }
+@keyframes dg-shim { from { background-position: 130% 0; } to { background-position: -130% 0; } }
+:root[data-theme="light"] .dg-shim { background-image: linear-gradient(100deg, transparent 32%, rgb(0 0 0 / .06) 50%, transparent 68%); }
+
+/* a storyboard: every frame stands over the line it shows */
+.dg-line { margin: 0 2px; font-size: 12.5px; line-height: 1.4; color: var(--mute); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.dg-line .mono { margin-right: 6px; font-size: 11px; color: var(--faint); }
+.dg.board { gap: 14px; }
+
+/* a sound plays where it stands */
+.dg-snd { position: relative; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 8px; border-radius: 12px; background: var(--surface); overflow: hidden; }
+.dg-snd-play { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: var(--bg); transition: transform var(--t-fast) var(--spring); }
+.dg-snd-play:active { transform: scale(.92); }
+.dg-snd-wave { flex: 0 1 200px; display: flex; align-items: center; gap: 2px; height: 26px; min-width: 56px; overflow: hidden; }
+.dg-snd-wave i { flex: 1; min-width: 1px; border-radius: 1px; background: var(--faint); }
+.dg-snd-wave i.on { background: var(--ink); }
+.dg-snd-n { flex: 1; min-width: 0; font-size: 13.5px; color: var(--ink-2); }
+.dg-snd-d { flex: none; font-size: 12px; color: var(--mute); }
+.dg-snd .dg-act { flex: none; background: none; color: var(--mute); opacity: 0; }
+.dg-snd:hover .dg-act, .dg-snd .dg-act[aria-expanded="true"], .dg-snd .dg-act:focus-visible { opacity: 1; }
+.dg-snd .dg-act:hover { background: var(--surface-2); color: var(--ink); }
+.dg-snd.busy { padding: 0 16px; }
+
+/* what they are, and what can be done to all of them */
+.dg-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-height: 24px; margin: 0; font-size: 13px; line-height: 1.45; color: var(--mute); }
+.dg-cap-t { flex: 1 1 220px; min-width: 0; outline: none; cursor: text; overflow-wrap: anywhere; caret-color: var(--pink); }
+.dg-cap-t:empty::before { content: attr(data-ph); color: var(--faint); }
+.dv.ro .dg-cap-t { cursor: auto; }
+.dg-do { flex: none; display: inline-flex; align-items: center; gap: 2px; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.dv-b:hover .dg-do, .dg-do:focus-within, .dg-do:has([aria-expanded="true"]) { opacity: 1; }
+.dg-do-b { display: inline-grid; place-items: center; height: 24px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--mute); font: 500 12.5px/1 var(--font-ui); white-space: nowrap; }
+.dg-do-b.ic-only { width: 24px; padding: 0; }
+.dg-do-b:hover, .dg-do-b[aria-expanded="true"] { background: var(--surface); color: var(--ink); }
+@media (hover: none) { .dg-acts, .dg-do, .dg-snd .dg-act { opacity: 1; } }
+
+/* empty: one field that asks what should be here */
+.dg-ask { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 8px 0 14px; border-radius: 14px; background: var(--surface); }
+.dg-ask-g { flex: none; display: grid; }
+.dg-ask-in { flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: none; color: var(--ink); font: 400 15.5px/1.4 var(--font-ui); caret-color: var(--pink); }
+.dg-ask-in::placeholder { color: var(--faint); }
+.dg-ask-k { flex: none; display: inline-flex; gap: 2px; }
+.dg-ask-kb { height: 28px; padding: 0 9px; border: 0; border-radius: 8px; background: none; color: var(--faint); font: 500 12.5px/1 var(--font-ui); transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.dg-ask-kb:hover { color: var(--ink-2); }
+.dg-ask-kb[aria-checked="true"] { background: var(--surface-2); color: var(--ink); }
+.dg-ask-up { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); }
+.dg-ask-up:hover { background: var(--surface-2); color: var(--ink); }
+
+/* a drag over the page: a line where it would land, or the gallery it would join */
+.dv-dropline { position: absolute; left: 0; right: 0; height: 2px; border-radius: 1px; background: var(--pink); pointer-events: none; }
+.dv-b.drop .dg { outline: 2px solid var(--pink); outline-offset: 6px; border-radius: 14px; }
+
+/* ---------- the project's video, in the page ---------- */
+.dv-cut { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 22px; margin: 14px 0 10px; }
+.dv-cut-pic { position: relative; flex: none; height: min(380px, 48vh); border-radius: 14px; overflow: hidden; background: #000; }
+.dv-cut-pic img, .dv-cut-pic video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dv-cut-none { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; text-align: center; font-size: 13px; color: var(--mute); background: var(--surface); }
+.dv-cut-play { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: grid; place-items: center; width: 56px; height: 56px; padding: 0 0 0 3px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .5); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: transform var(--t-med) var(--ease-out), background var(--t-fast) var(--ease); }
+.dv-cut-play:hover { background: rgb(0 0 0 / .7); transform: scale(1.06); }
+.dv-cut-cap { position: relative; display: grid; justify-items: start; gap: 4px; min-width: 0; margin: 0; padding-bottom: 4px; font-size: 13.5px; color: var(--mute); }
+.dv-cut-cap b { font: 500 17px/1.25 var(--font-ui); letter-spacing: -.01em; color: var(--ink); }
+.dv-cut-open { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); }
+.dv-cut-open i { width: 7px; height: 7px; border-radius: 50%; background: var(--yellow); }
+.dv-cut-go { display: inline-flex; align-items: center; gap: 5px; height: 32px; margin-top: 10px; padding: 0 12px 0 14px; border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font: 500 13px/1 var(--font-ui); transition: background var(--t-fast) var(--ease); }
+.dv-cut-go:hover { background: var(--surface-2); }
+.dv-cut-more { position: absolute; left: 0; top: -36px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.dv-b:hover .dv-cut-more, .dv-cut-more[aria-expanded="true"], .dv-cut-more:focus-visible { opacity: 1; }
+.dv-cut-more:hover { background: var(--surface); color: var(--ink); }
+.dv-cut.wide { display: grid; gap: 12px; }
+.dv-cut.wide .dv-cut-pic { width: 100%; height: auto; }
+.dv-cut.wide .dv-cut-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.dv-cut.wide .dv-cut-go { margin: 0 0 0 auto; }
+.dv-cut.wide .dv-cut-more { position: static; }
+
+.dv-peek { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 56px 24px; background: rgb(0 0 0 / .88); animation: fade var(--t-med) var(--ease); }
+.dv-peek video, .dv-peek img { max-width: 100%; max-height: calc(100dvh - 128px); border-radius: 12px; }
+.dv-peek-x { position: absolute; right: 16px; top: 16px; color: #fff; }
+.dv-peek-x:hover { background: rgb(255 255 255 / .14); color: #fff; }
+.dv-peek-n { position: absolute; left: 0; right: 0; bottom: 22px; text-align: center; color: rgb(255 255 255 / .7); font-size: 13px; }
+
+/* ---------- reading an earlier state of the page ---------- */
+.dv-past { grid-row: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 40px; padding: 6px 16px; background: var(--yellow-soft); color: var(--ink); font-size: 13px; }
+
+@media (max-width: 760px) {
+  .dv-scroll { padding: 0 20px; }
+  .dv-page { padding: 28px 18px 40vh 0; }
+  .dv-tools { display: none; }
+  .dv-cut { display: grid; gap: 12px; }
+  .dv-cut-pic { height: auto; width: min(100%, 260px); }
+  .dg-ask-kb { padding: 0 6px; }
+  .dv-title { font-size: 30px; margin-bottom: 18px; }
+  .dv-ed { font-size: 16px; }
+  .dv-pin { right: -30px; }
+  .dv-pin.has { right: -26px; }
+  .dv-pin.has:empty { right: -22px; }
+  .dv-pin:not(.has) { display: none; }
+  .dv-strip { height: 108px; }
+  .dv-who.none, .dv-due.none { opacity: 1; }
+  /* a task's name and day go under its words: the sentence keeps the width */
+  .dv-b.t-task { flex-wrap: wrap; }
+  .dv-b.t-task .dv-ed { flex: 1 1 calc(100% - 40px); }
+  .dv-b.t-task .dv-meta { flex: 1 1 100%; margin: 0 0 6px 25px; }
+  .dv-notes { left: 12px !important; right: 12px; width: auto !important; top: auto !important; bottom: 12px; }
+}
+
+/* on a phone the page keeps a margin of its own on both sides */
+@media (max-width: 760px) {
+  .dv-scroll { padding: 0 8px; }
+  .dv-page { padding: 24px 20px 40vh 20px; }
+  .dv-pin { right: -14px; }
+  .dv-pin.has { right: -12px; }
+  .dv-pin.has:empty { right: -10px; }
+}
+
+/* ====================================================================================================
+   Round 6. How a line is set: one toolbar, floating near the bottom of the page and centred on it.
+   It never covers the line being written (the page scrolls clear of it) and never takes the caret.
+   ==================================================================================================== */
+.dv-fmt-w { position: sticky; bottom: 22px; z-index: 7; height: 0; display: flex; justify-content: center; align-items: flex-end; pointer-events: none; container: dvfmt / inline-size; }
+.dv-fmt {
+  pointer-events: auto; flex: none; display: flex; align-items: center; gap: 1px; max-width: 100%; padding: 5px; border-radius: 18px;
+  background: color-mix(in srgb, var(--bg-raise) 86%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow: var(--shadow-float); transition: opacity var(--t-med) var(--ease);
+  animation: dv-fmt-in var(--t-slow) var(--ease-out) both;
+}
+@keyframes dv-fmt-in { from { opacity: 0; transform: translateY(10px); } }
+/* no caret on the page: the toolbar waits, quieter */
+.dv-fmt.is-idle { opacity: .72; }
+.dv-fmt:hover, .dv-fmt:focus-within { opacity: 1; }
+.dv-fmt-g { display: contents; }
+.dv-fmt-b {
+  flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 11px; background: none; color: var(--ink-2); cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast), transform var(--t-fast);
+}
+.dv-fmt-b .ic { stroke-width: 1.75; }
+.dv-fmt-b:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+.dv-fmt-b:active:not(:disabled) { transform: scale(.94); }
+.dv-fmt-b[aria-pressed="true"] { background: var(--surface-3); color: var(--ink); }
+.dv-fmt-b:disabled, .dv-fmt-style:disabled { color: var(--faint); opacity: .55; cursor: default; }
+.dv-fmt-b:focus-visible, .dv-fmt-style:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
+.dv-fmt-style {
+  flex: none; display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 132px; height: 34px; padding: 0 9px 0 12px; border: 0; border-radius: 11px;
+  background: none; color: var(--ink); font: 500 13.5px/1 var(--font-ui); cursor: pointer; transition: background var(--t-fast) var(--ease);
+}
+.dv-fmt-style .ic { flex: none; color: var(--mute); }
+.dv-fmt-style:hover:not(:disabled), .dv-fmt-style[aria-expanded="true"] { background: var(--surface-2); }
+.dv-fmt-sep { flex: none; width: 10px; height: 18px; }
+/* a narrower page keeps the essentials */
+@container dvfmt (max-width: 720px) { .dv-fmt .is-more, .dv-fmt-g.is-undo { display: none; } .dv-fmt-style { width: 122px; } }
+@container dvfmt (max-width: 560px) { .dv-fmt-style, .dv-fmt-style + .dv-fmt-sep { display: none; } }
+@container dvfmt (max-width: 420px) { .dv-fmt-b { width: 30px; } .dv-fmt-sep { margin: 0 3px; } }
+/* with the toolbar there, the words selected only offer what is about them: show them, note them */
+.dv-bar-fmt { display: none; }
+/* the last line can always be scrolled clear of the toolbar */
+.dv:not(.ro) .dv-scroll { scroll-padding-bottom: max(30vh, 120px); }
+
+/* what the toolbar sets */
+.dv-ed u { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.dv-ed s { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--mute); }
+.dv-ed code { padding: 1px 6px; border-radius: 6px; background: var(--surface-2); font: 500 .88em/1.4 var(--font-mono); color: var(--ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.dv-b.al-center .dv-ed { text-align: center; }
+.dv-b.al-right .dv-ed { text-align: right; }
+.dv-b.t-quote.al-center .dv-ed, .dv-b.t-quote.al-right .dv-ed { padding-left: 0; border-left: 0; }
+.dv-b.t-quote.al-right .dv-ed { padding-right: 18px; border-right: 2px solid var(--line-2); }
+.dv-num { flex: none; min-width: 22px; margin: 0 0 0 2px; text-align: right; font-size: 16.5px; line-height: 1.65; font-variant-numeric: tabular-nums; color: var(--mute); user-select: none; }
+.dv-b.t-hr { align-items: center; padding: 16px 0; }
+.dv-b.t-hr hr { flex: 1; height: 1px; margin: 0; border: 0; background: var(--line-2); }
+.dv-hr-x { position: absolute; right: -44px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--faint); opacity: 0; cursor: pointer; transition: opacity var(--t-fast), background var(--t-fast), color var(--t-fast); }
+.dv-b.t-hr:hover .dv-hr-x, .dv-hr-x:focus-visible { opacity: 1; }
+.dv-hr-x:hover { background: var(--surface); color: var(--ink); }
+
+/* a phone keeps the page: formatting stays with the selected words there */
+@media (max-width: 760px) {
+  .dv-fmt-w { display: none; }
+  .dv-bar-fmt { display: revert; }
+  .dv-hr-x { right: -6px; opacity: 1; background: var(--bg); }
+}

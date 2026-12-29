@@ -10,13 +10,15 @@ import { clamp, NOTE_INK, simplify, strokePath } from './model';
 const MIN_STEP_PX = 2;
 const SIMPLIFY_PX = 0.75;
 
-export const DrawingLayer = memo(function DrawingLayer({ shown, draft, active, onStroke }: {
+export const DrawingLayer = memo(function DrawingLayer({ shown, draft, active, onStroke, onTap }: {
   /** strokes of notes that are visible right now */
   shown: { id: string; strokes: Stroke[] }[];
   /** strokes attached to the note being written */
   draft: Stroke[];
   active: boolean;
   onStroke: (s: Stroke) => void;
+  /** given, a press that does not move is a click (play, pause) and leaves no dot */
+  onTap?: () => void;
 }) {
   const liveRef = useRef<SVGPathElement | null>(null);
   const pts = useRef<[number, number][] | null>(null);
@@ -79,6 +81,7 @@ export const DrawingLayer = memo(function DrawingLayer({ shown, draft, active, o
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     if (!list || !r || (e.type === 'pointercancel' && list.length < 2)) return;
     const w = Math.max(1, r.width), h = Math.max(1, r.height);
+    if (onTap && list.length < 2) { onTap(); return; }
     const simple = simplify(list, SIMPLIFY_PX);
     // a tap leaves a dot, which is still a useful mark
     const out: [number, number][] = simple.length > 1 ? simple : [simple[0], [simple[0][0] + 1.5, simple[0][1] + 1.5]];

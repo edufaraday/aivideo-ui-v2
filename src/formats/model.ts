@@ -88,7 +88,7 @@ export function startFromFormat(formatId: string) {
     return;
   }
   navigate(routes.canvas(id));
-  toast(`New project from the “${f.name}” format`);
+  toast(`New project from the “${f.name}” template`);
 }
 
 /** Where "See it" goes after saving: Home, scrolled to the formats, with the new one lit. */

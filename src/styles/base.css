@@ -36,6 +36,10 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 0; }
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .num { font-variant-numeric: tabular-nums; }
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* cut along the line only: a line box as tight as its letters must not shave the tails of g, y and p */
+@supports (overflow-x: clip) { .ellipsis { overflow-x: clip; overflow-y: visible; } }
+/* a picture of another shape than its frame, shown whole instead of cut to it (see useWhole) */
+.is-whole.is-whole { object-fit: contain; background: #000; }
 .vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .spacer { flex: 1; }
 

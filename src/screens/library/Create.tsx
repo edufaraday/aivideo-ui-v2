@@ -1,21 +1,27 @@
-/* Making something new: one sheet for every kind. "Add <kind>" in a section's header opens it, floating above the
-   canvas (a bottom sheet on phones), so nothing on the board moves while it is open. Three things, top to bottom:
+/* Making something new: ONE window for every kind (a character, a style, a product, a voice, a skill, a brand
+   item). Whoever has made one has made them all. The same four things, in the same places, at the same sizes:
      the name     the hero line: "Name your character"
-     references   one drop area for all of them at once: photos and clips, a voice sample, a .md or .txt file.
-                  Click to browse. What lands shows as a neat row of thumbnails inside the area, which keeps its size.
+     references   what it is made from, all in one area: photos and clips, sounds, a .md or .txt file. Let go
+                  anywhere on the window, or press to browse. What lands is laid out inside the area, which keeps
+                  its size.
      the prompt   what AVA and Claude should know or make (for a skill, its instructions)
-   Cancel · Add <kind>. Esc cancels, Enter in the name moves to the prompt, ⌘Enter adds. Nothing reaches the library
-   until "Add". */
-import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+     the footer   where it will live · Cancel · Add <kind>
+   Only what a kind needs differs, and it sits inside that structure (voice.tsx): a voice's references are sounds
+   (one can also be recorded here or taken from the Library, and a voice with a sound is cloned from it), its six
+   properties are words under its description, and it can be heard in three takes before it is added.
+   Esc cancels, Enter in the name moves to the prompt, ⌘Enter adds. Nothing reaches the Library until "Add". */
+import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import type { LibraryKind } from '@/data/types';
-import { KIND_LABEL } from '@/data/store';
+import { KIND_LABEL, sel, useAppState } from '@/data/store';
 import { Icon } from '@/ui/Icon';
+import { Menu } from '@/ui/parts';
 import { toast } from '@/ui/toast';
 import { stopAudio } from './audio';
 import { modKey, uidLocal } from './bits';
-import { captureDrop, fromFiles, intakesFrom, itemInput, type Intake } from './intake';
+import { captureDrop, fromFiles, intakesFrom, itemInput, voiceSampleFor, type Intake } from './intake';
 import { addLabel, oneWord } from './model';
 import { Img, PlayButton } from './Tiles';
+import { Bars, VoiceProps, VoiceSound, VoiceTakes, clock, voiceMeta, voiceName, voiceValues, type VoiceTake, type VoiceValues } from './voice';
 
 export { oneWord } from './model';
 
@@ -31,6 +37,8 @@ export type Draft = {
   /** what AVA and Claude should know or make; a skill's instructions */
   prompt: string;
   refs: Ref[];
+  /** a voice's own: the properties set by hand, and the take that was chosen */
+  voice?: { set: VoiceValues; take?: string };
 };
 export type DraftPatch = Partial<Draft> | ((d: Draft) => Partial<Draft>);
 
@@ -43,23 +51,40 @@ const DROP: Record<LibraryKind, { accept: string; max: number; what: string }> =
   product: { accept: 'image/*', max: 12, what: 'Product shots from every angle' },
   style: { accept: 'image/*', max: 12, what: 'Images that share the look' },
   brand: { accept: 'image/*', max: 8, what: 'Logos and pages of the guide' },
-  voice: { accept: 'audio/*', max: 6, what: 'Voice samples, a few seconds each' },
+  voice: { accept: 'audio/*', max: 6, what: 'A sound of the voice' },
   skill: { accept: '.md,.markdown,.txt,text/markdown,text/plain', max: 6, what: '.md or .txt files' },
+  file: { accept: 'image/*,video/*,audio/*', max: 12, what: 'Pictures, clips and sound' },
 };
 const PROMPT_PH: Record<LibraryKind, string> = {
   character: 'Describe them for AVA and Claude: who they are, how they talk, when to use them.',
   product: 'Describe it for AVA and Claude: what it is, the price line, the words to use and avoid.',
   style: 'Describe the look for AVA and Claude: palette, framing, texture, when to use it.',
   brand: 'Tell AVA and Claude how to use it: where it goes, and what never to do.',
-  voice: 'Describe the voice for AVA and Claude: warm, unhurried, smiles on numbers…',
+  voice: 'Describe the voice: a warm British woman in her forties, unhurried…',
   skill: 'Write the instructions. What should AVA and Claude always do, and when?',
+  file: 'Say what it is, so it can be found later.',
 };
 
 export function newDraft(kind: LibraryKind, secId: string): Draft {
   return { key: uidLocal('draft'), kind, secId, name: '', prompt: '', refs: [] };
 }
 
-export const draftHasContent = (d: Draft) => !!(d.name.trim() || d.prompt.trim() || d.refs.length);
+export const draftHasContent = (d: Draft) => !!(d.name.trim() || d.prompt.trim() || d.refs.length || Object.values(d.voice?.set ?? {}).some(Boolean));
+
+/** A voice, as the Library keeps it: cloned from its sound when it has one, else the take that was chosen (or the
+    closest read to its description). DEMO ONLY: nothing is synthesized. */
+export function voiceOf(d: Draft) {
+  const values = voiceValues(d.prompt, d.voice?.set);
+  const meta = voiceMeta(values);
+  const sound = d.refs.find((r) => r.media === 'audio' && r.src);
+  const know = d.prompt.trim();
+  return {
+    name: d.name.trim() || voiceName(values) || 'New voice',
+    audio: sound?.src ?? d.voice?.take ?? voiceSampleFor(`${d.name} ${d.prompt} ${meta.line}`),
+    description: sound ? know || `Cloned from ${sound.name}` : [know, meta.line].filter(Boolean).join(' · '),
+    voice: { accent: meta.accent, settings: { stability: 0.6, style: 0.3, speed: meta.speed }, takes: [] },
+  };
+}
 
 /** the parts of a draft the library item is made from */
 export function draftParts(d: Draft) {
@@ -74,6 +99,8 @@ export function draftParts(d: Draft) {
   return { images, video, audio, texts };
 }
 
+const NO_VALUES: VoiceValues = {};
+
 const accepts = (kind: LibraryKind, i: Intake): Ref['media'] | null => {
   if (kind === 'voice') return i.media === 'audio' && i.src ? 'audio' : null;
   if (kind === 'skill') return i.media === 'text' || i.media === 'link' ? 'text' : null;
@@ -86,14 +113,17 @@ const accepts = (kind: LibraryKind, i: Intake): Ref['media'] | null => {
    the sheet
    ==================================================================================================== */
 
-export function CreateSheet({ draft, patch, onAdd, onCancel, docked }: {
+export function CreateSheet({ draft, patch, onAdd, onCancel, docked, where }: {
   draft: Draft;
   patch: (p: DraftPatch) => void;
   onAdd: () => void;
   onCancel: () => void;
   /** inside a phone's bottom sheet: no card of its own */
   docked?: boolean;
+  /** where it will live, when the sheet is opened outside a section (the Library's front page, a folder) */
+  where?: ReactNode;
 }) {
+  const s = useAppState();
   const kind = draft.kind;
   const K = KIND_LABEL[kind];
   const one = oneWord(kind);
@@ -103,6 +133,48 @@ export function CreateSheet({ draft, patch, onAdd, onCancel, docked }: {
   const fileRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const titleId = useId();
+
+  /* ---- a voice's own ---- */
+  const isVoice = kind === 'voice';
+  const set = draft.voice?.set ?? NO_VALUES;
+  const values = isVoice ? voiceValues(draft.prompt, set) : NO_VALUES;
+  const sounded = isVoice && draft.refs.some((r) => r.media === 'audio');
+  const described = !!draft.prompt.trim() || Object.keys(values).length > 0;
+  const [takes, setTakes] = useState<'making' | VoiceTake[] | null>(null);
+  const [pick, setPick] = useState(0);
+  const [rec, setRec] = useState<number | null>(null);
+  const round = useRef(0);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  // a recording counts up while it runs
+  useEffect(() => {
+    if (rec === null) return;
+    const t = window.setInterval(() => setRec((x) => (x === null ? x : x + 0.1)), 100);
+    return () => window.clearInterval(t);
+  }, [rec === null]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stopRec = () => {
+    const sec = rec ?? 0;
+    setRec(null);
+    if (sec < 1) return;
+    // DEMO ONLY: what was "recorded" plays as a sample read
+    patch((cur) => ({ refs: [...cur.refs, { id: uidLocal('ref'), media: 'audio' as const, name: 'Recording', src: voiceSampleFor('host') }].slice(0, spec.max) }));
+  };
+  const choose = (i: number, list: VoiceTake[]) => { setPick(i); patch((cur) => ({ voice: { set: cur.voice?.set ?? {}, take: list[i]?.src } })); };
+  const hear = () => {
+    if (!described) { promptRef.current?.focus(); return; }
+    stopAudio(`${draft.key}:`);
+    setTakes('making');
+    const n = ++round.current;
+    const first = voiceSampleFor(`${draft.prompt} ${Object.values(values).join(' ')}`);
+    const pool = [first, ...['teen', 'host', 'creator', ''].map(voiceSampleFor).filter((x) => x !== first)];
+    timer.current = window.setTimeout(() => {
+      const list = pool.slice(0, 3).map((src, i) => ({ key: `${draft.key}:take:${n}:${i}`, src }));
+      setTakes(list);
+      choose(0, list);
+    }, 1500);
+  };
+  const sounds = isVoice ? sel.library(s, 'voice').filter((i) => i.audio) : [];
+  const fromLibrary = (name: string, src: string) => patch((cur) => ({ refs: [...cur.refs, { id: uidLocal('ref'), media: 'audio' as const, name, src }].slice(0, spec.max), name: cur.name || `${name} clone` }));
 
   useEffect(() => {
     const t = window.setTimeout(() => nameRef.current?.focus({ preventScroll: true }), 40);
@@ -187,7 +259,7 @@ export function CreateSheet({ draft, patch, onAdd, onCancel, docked }: {
         value={draft.name}
         onChange={(e) => patch({ name: e.target.value })}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); promptRef.current?.focus(); } }}
-        placeholder={`Name your ${one}`}
+        placeholder={(isVoice && voiceName(values)) || `Name your ${one}`}
         maxLength={80}
         spellCheck={false}
         autoComplete="off"
@@ -199,6 +271,7 @@ export function CreateSheet({ draft, patch, onAdd, onCancel, docked }: {
             {draft.refs.map((r) => (
               <li key={r.id} className={`lb-make-ref is-${r.media}`} title={r.name}>
                 {r.media === 'image' || r.media === 'video' ? <Img src={r.poster ?? r.src} className="lb-make-m" icon={r.media === 'video' ? 'film' : 'image'} />
+                  : r.media === 'audio' && isVoice ? <VoiceSound k={`${draft.key}:${r.id}`} src={r.src ?? ''} name={r.name} />
                   : r.media === 'audio' ? <span className="lb-make-doc"><PlayButton playKey={`${draft.key}:${r.id}`} src={r.src ?? ''} name={r.name} size="sm" /><span className="ellipsis">{r.name}</span></span>
                   : <span className="lb-make-doc"><Icon name="skill" /><span className="ellipsis">{r.name}</span></span>}
                 {r.media === 'video' ? <span className="lb-make-badge" aria-hidden="true"><Icon name="film" size={11} /></span> : null}
@@ -211,29 +284,59 @@ export function CreateSheet({ draft, patch, onAdd, onCancel, docked }: {
               </li>
             )}
           </ul>
+        ) : rec !== null ? (
+          <div className="lb-make-rec">
+            <button type="button" className="lb-vrec" onClick={stopRec} aria-label="Stop recording" data-tip="Stop"><i /></button>
+            <Bars seed="rec" n={48} live />
+            <span className="lb-vlen mono">{clock(rec)}</span>
+          </div>
         ) : (
-          <button type="button" className="lb-make-empty" onClick={browse}>
-            <span className="lb-make-ic" aria-hidden="true"><Icon name="upload" /></span>
-            <span className="lb-make-l">Drop all your references here</span>
-            <span className="lb-make-s">{spec.what} · or <u>browse</u></span>
-          </button>
+          // the whole area browses; a voice has two more ways to bring its sound, said in the same line
+          <div className="lb-make-empty" role="button" tabIndex={0} onClick={(e) => { if (!(e.target as HTMLElement).closest('.lb-make-way')) browse(); }} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); browse(); } }}>
+            <span className="lb-make-ic" aria-hidden="true"><Icon name={isVoice ? 'voice' : 'upload'} /></span>
+            <span className="lb-make-l">{isVoice ? 'Drop a sound of the voice to clone it' : 'Drop all your references here'}</span>
+            {isVoice ? (
+              <span className="lb-make-s">
+                or <u>browse</u>
+                {' · '}<button type="button" className="lb-make-way" onClick={() => setRec(0)}>record</button>
+                {' · '}<Menu
+                  width={240} placement="top"
+                  items={sounds.length ? [{ header: 'Voices in the Library' }, ...sounds.map((i) => ({ label: i.name, icon: 'voice' as const, onSelect: () => fromLibrary(i.name, i.audio!) }))] : [{ header: 'No voices in the Library yet' }]}
+                  trigger={(t) => <button type="button" className="lb-make-way" {...t}>from the Library</button>}
+                />
+              </span>
+            ) : <span className="lb-make-s">{spec.what} · or <u>browse</u></span>}
+          </div>
         )}
       </div>
 
       <label className="vh" htmlFor={`${titleId}-p`}>{kind === 'skill' ? 'Instructions' : 'What AVA and Claude should know'}</label>
-      <textarea
-        id={`${titleId}-p`}
-        ref={promptRef}
-        className="lb-make-prompt"
-        value={draft.prompt}
-        onChange={(e) => patch({ prompt: e.target.value })}
-        placeholder={PROMPT_PH[kind]}
-        maxLength={kind === 'skill' ? 20000 : 1200}
-        rows={kind === 'skill' ? 6 : 3}
-      />
+      <div className="lb-make-box">
+        <textarea
+          id={`${titleId}-p`}
+          ref={promptRef}
+          className="lb-make-prompt"
+          value={draft.prompt}
+          onChange={(e) => patch({ prompt: e.target.value })}
+          placeholder={sounded ? 'Anything AVA and Claude should know about this voice' : PROMPT_PH[kind]}
+          maxLength={kind === 'skill' ? 20000 : 1200}
+          rows={kind === 'skill' ? 6 : 3}
+        />
+        {isVoice ? (
+          <div className="lb-make-row">
+            <VoiceProps prompt={draft.prompt} set={set} onSet={(next) => patch((cur) => ({ voice: { ...cur.voice, set: next } }))} />
+            {sounded ? null : (
+              <button type="button" className="lb-vhear" disabled={!described || takes === 'making'} onClick={hear} aria-label={Array.isArray(takes) ? 'Hear three new takes' : 'Hear three takes'} data-tip={Array.isArray(takes) ? 'Hear three new takes' : 'Hear three takes'}>
+                <Icon name={Array.isArray(takes) ? 'loop' : 'play'} size={14} />
+              </button>
+            )}
+          </div>
+        ) : null}
+      </div>
+      {isVoice && takes && !sounded ? <VoiceTakes takes={takes} pick={pick} onPick={(i) => Array.isArray(takes) && choose(i, takes)} /> : null}
 
       <footer className="lb-make-f">
-        <span className="lb-make-hint">{session ? 'Clips and large files stay in this tab only' : `${modKey()}Enter to add`}</span>
+        {where ?? <span className="lb-make-hint">{session ? 'Clips and large files stay in this tab only' : `${modKey()}Enter to add`}</span>}
         <span className="spacer" />
         <button type="button" className="btn ghost sm" onClick={onCancel}>Cancel</button>
         <button type="button" className="btn ink sm" onClick={onAdd}>{addLabel(kind)}</button>

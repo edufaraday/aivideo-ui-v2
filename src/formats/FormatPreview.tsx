@@ -41,7 +41,7 @@ function Body({ f, onClose }: { f: Format; onClose: () => void }) {
   const remove = () => {
     actions.deleteFormat(f.id);
     onClose();
-    toast(`Deleted the “${f.name}” format`);
+    toast(`Deleted the “${f.name}” template`);
   };
 
   return (
@@ -131,7 +131,7 @@ function Body({ f, onClose }: { f: Format; onClose: () => void }) {
             confirm ? (
               <span className="fm-pv-del">
                 <span>Delete for everyone?</span>
-                <button type="button" className="btn sm ghost" onClick={() => setConfirm(false)}>Keep</button>
+                <button type="button" className="btn sm ghost" onClick={() => setConfirm(false)}>Cancel</button>
                 <button type="button" className="btn sm line fm-pv-del-y" onClick={remove}>Delete</button>
               </span>
             ) : (

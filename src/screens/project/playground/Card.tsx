@@ -21,8 +21,8 @@ type MenuItem = Parameters<typeof Menu>[0]['items'][number];
 /** "Add to the Library" choices for a take, shared by the card, its ⋯ menu and the viewer. */
 export function libraryItems(g: Generation, inLibrary: boolean, onAct: (id: string, a: CardAct) => void): MenuItem[] {
   return [
-    ...(inLibrary ? [{ label: 'Open in the Library', icon: 'external', onSelect: () => onAct(g.id, 'library') }, 'sep' as const] : []),
-    { header: inLibrary ? 'Save again as' : 'Add to the Library as' },
+    ...(inLibrary ? [{ label: 'Open in Storage', icon: 'external', onSelect: () => onAct(g.id, 'library') }, 'sep' as const] : []),
+    { header: inLibrary ? 'Save again as' : 'Add to Library as' },
     ...saveKinds(g).map((k) => ({ label: KIND_LABEL[k].one, icon: KIND_LABEL[k].icon, onSelect: () => onAct(g.id, { save: k }) })),
   ];
 }
@@ -151,7 +151,7 @@ export const GenCard = memo(function GenCard({ g, cap, href, maker, touch, inLib
 
         {false && !pending && inLibrary ? (
           <div className="pg-tl">
-            <span className="pill-dark" title="In the Library"><Icon name="library" /></span>
+            <span className="pill-dark" title="In Library"><Icon name="library" /></span>
           </div>
         ) : null}
 

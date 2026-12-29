@@ -24,7 +24,7 @@ export function trayLabel(s: State, items: TrayItem[]): { title: string; names: 
   if (notes.length) parts.push(`${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`);
   if (vers.length) parts.push(`${vers.length} ${vers.length === 1 ? 'version' : 'versions'}`);
   if (dirs.length) parts.push(`${dirs.length} ${dirs.length === 1 ? 'direction' : 'directions'}`);
-  if (lib.length) parts.push(`${lib.length} from the Library`);
+  if (lib.length) parts.push(`${lib.length} from Storage`);
   if (projs.length) parts.push(`${projs.length} ${projs.length === 1 ? 'project' : 'projects'}`);
   const names = items.slice(0, 3).map((i) => nameOf(s, i)).filter(Boolean).join(', ');
   return { title: parts.join(' · ') || 'Nothing yet', names };
@@ -62,7 +62,7 @@ export function buildPrompt(s: State, items: TrayItem[], message = ''): string {
     const p = sel.project(s, pid); if (!p) return;
     const latest = sel.latest(s, pid);
     L.push('', `## Project: ${p.title}`, `- project_id: \`${p.id}\``, `- Link: ${origin()}/p/${p.id}${latest ? `?v=${latest.n}` : ''}`);
-    if (latest) L.push(`- Latest version: v${latest.n} (\`${latest.id}\`), ${fmtTime(latest.duration)}, ${p.aspect}`);
+    if (latest) L.push(`- Latest version: v${latest.n} (\`${latest.id}\`), ${fmtTime(latest.duration)}, ${latest.aspect ?? sel.timeline(s, latest.timelineId)?.aspect ?? p.aspect}`);
     L.push(`- Brief: ${p.brief}`);
   });
 
@@ -85,7 +85,7 @@ export function buildPrompt(s: State, items: TrayItem[], message = ''): string {
 
   const lib = items.filter((i) => i.kind === 'library').map((i) => sel.libraryItem(s, i.id)!).filter(Boolean);
   if (lib.length) {
-    L.push('', '## From the Library');
+    L.push('', '## From Storage');
     lib.forEach((it) => L.push(`- ${KIND_LABEL[it.kind].one}: **${it.name}** (\`${it.id}\`). ${it.description}`));
   }
 

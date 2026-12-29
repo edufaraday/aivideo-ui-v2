@@ -1,11 +1,14 @@
-/* Effects: the motion-design effects library, previewed on real renders, each whole inside the panel's square tile.
-   Hover plays one (mouse only, muted) in the same box; click puts it on the effects lane at the playhead. */
-import { memo, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+/* Effects: the motion-design effects library. Every preview is drawn on the same reference frame (the speaker of
+   /media/ref/a.svg, in the product's own pink and yellow), so the effect is the only thing that changes from tile to
+   tile and nobody's footage stands in for a demo. Hover or keyboard focus plays one; click puts it on the effects
+   lane at the playhead. */
+import { memo, type ReactNode } from 'react';
 import { Icon } from '@/ui/Icon';
-import { reducedMotion } from '../playground/model';
-import { arStyle, colsStyle, useTrueShape } from './frame';
+import { colsStyle } from './frame';
 import { place } from './place';
+import { REF } from './refs';
 import type { TabProps } from './shared';
+import './previews.css';
 
 const FX = (f: string) => `/media/fx/${f}`;
 type Effect = { id: string; name: string; what: string; tag: string };
@@ -27,6 +30,13 @@ export const EFFECTS: Effect[] = [
 export function EffectsTab({ where, cols }: TabProps) {
   return (
     <div className="md-pane">
+      {/* the brushwork of "Living painting", once for the tab */}
+      <svg className="fxp-defs" width="0" height="0" aria-hidden="true">
+        <filter id="fxp-brush" x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency=".11" numOctaves="2" seed="7" />
+          <feDisplacementMap in="SourceGraphic" scale="5" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </svg>
       <section className="md-sec" aria-labelledby="md-fx-h">
         <h3 className="md-sh" id="md-fx-h"><span className="label">Video effects</span><span className="md-sh-m">{EFFECTS.length}</span></h3>
         <ul className="md-grid" style={colsStyle(cols)}>
@@ -38,36 +48,11 @@ export function EffectsTab({ where, cols }: TabProps) {
 }
 
 const FxTile = memo(function FxTile({ fx, onAdd }: { fx: Effect; onAdd: () => void }) {
-  const [hot, setHot] = useState(false);
-  const timer = useRef(0);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  const enter = (e: RPointerEvent) => {
-    if (e.pointerType !== 'mouse' || reducedMotion()) return;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setHot(true), 140);
-  };
-  const leave = () => { window.clearTimeout(timer.current); setHot(false); };
-  const { ar, measure } = useTrueShape(fx.id, 9 / 16);
   return (
     <li data-id={`fx_${fx.id}`}>
-      <button
-        type="button"
-        className="md-fx"
-        onClick={onAdd}
-        onPointerEnter={enter}
-        onPointerLeave={leave}
-        onFocus={() => { if (!reducedMotion()) setHot(true); }}
-        onBlur={leave}
-        aria-label={`${fx.name}: ${fx.what}. Add at the playhead`}
-        title={`${fx.name} · ${fx.what}`}
-      >
+      <button type="button" className="md-fx" onClick={onAdd} aria-label={`${fx.name}: ${fx.what}. Add at the playhead`} title={`${fx.name} · ${fx.what}`}>
         <span className="md-frame">
-          <span className="md-fit" aria-hidden="true">
-            <span className="md-pic" style={arStyle(ar)}>
-              <img src={FX(`${fx.id}.jpg`)} alt="" loading="lazy" decoding="async" draggable={false} onLoad={measure} />
-              {hot ? <video src={FX(`${fx.id}.mp4`)} muted loop playsInline autoPlay preload="auto" onPlaying={(e) => e.currentTarget.classList.add('on')} /> : null}
-            </span>
-          </span>
+          <span className="fxp" data-fx={fx.id} aria-hidden="true">{preview(fx.id)}</span>
           <span className="md-act" aria-hidden="true"><Icon name="plus" size={14} /></span>
         </span>
         <span className="md-lab" aria-hidden="true">{fx.name}</span>
@@ -75,3 +60,32 @@ const FxTile = memo(function FxTile({ fx, onAdd }: { fx: Effect; onAdd: () => vo
     </li>
   );
 });
+
+const Pic = ({ src, className }: { src: string; className?: string }) => <img className={className} src={src} alt="" loading="lazy" decoding="async" draggable={false} />;
+
+/* what each effect does to the reference frame */
+function preview(id: string): ReactNode {
+  switch (id) {
+    case 'paper_cut': return <><Pic src={REF.speaker} /><i className="fxp-paper p3" /><i className="fxp-paper p2" /><i className="fxp-paper p1" /></>;
+    case 'clone_chorus': return <><Pic src={REF.stage} /><Pic src={REF.figure} className="fxp-clone c1" /><Pic src={REF.figure} className="fxp-clone c2" /><Pic src={REF.figure} className="fxp-clone c0" /></>;
+    case 'comic_panel': return <><span className="fxp-panel k1"><Pic src={REF.speaker} /></span><span className="fxp-panel k2"><Pic src={REF.speaker} /></span></>;
+    case 'kinetic_captions': return <><Pic src={REF.speaker} className="fxp-dim" /><span className="fxp-words"><b>Make</b><b>it</b><b>move</b></span></>;
+    case 'phone_mockup': return <span className="fxp-phone"><Pic src={REF.speaker} /><i /></span>;
+    case 'photo_collage': return <><Pic src={REF.speaker} /><span className="fxp-photo f1"><Pic src={REF.place} /></span><span className="fxp-photo f2"><Pic src={REF.stage} /></span><span className="fxp-photo f3"><Pic src={REF.place} /></span></>;
+    case 'orbit': return <><Pic src={REF.stage} /><span className="fxp-orbit is-back"><i><b /><b /><b /></i></span><Pic src={REF.figure} /><span className="fxp-orbit is-front"><i><b /><b /><b /></i></span></>;
+    case 'headline_match_ugc': return <><Pic src={REF.speaker} className="fxp-top" /><span className="fxp-head"><b><mark>Big</mark> news</b><i /><i /></span></>;
+    case 'checklist': return <><Pic src={REF.speaker} className="fxp-dim" /><span className="fxp-list"><i /><i /><i /></span></>;
+    case 'light_painting': return (
+      <>
+        <Pic src={REF.speaker} className="fxp-dark" />
+        <svg className="fxp-light" viewBox="0 0 240 240" preserveAspectRatio="xMidYMid slice">
+          <path className="fxp-light-g" d="M34 206C2 150 34 44 118 40s118 74 82 122-116 40-132-12 44-74 82-48" pathLength={100} />
+          <path className="fxp-light-c" d="M34 206C2 150 34 44 118 40s118 74 82 122-116 40-132-12 44-74 82-48" pathLength={100} />
+        </svg>
+      </>
+    );
+    case 'living_painting': return <><Pic src={REF.speaker} className="fxp-paint" /><i className="fxp-weave" /><i className="fxp-gilt" /></>;
+    case 'before_after': return <><Pic src={REF.speaker} className="fxp-before" /><span className="fxp-after"><Pic src={REF.speaker} /></span><i className="fxp-split" /></>;
+    default: return <Pic src={REF.speaker} />;
+  }
+}

@@ -1,0 +1,198 @@
+/* Preview (prefix pv-): the two controls, a platform's screen and interface over the picture, the safe zones, and a
+   softer picture at a lower quality. */
+.pv-btn {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; height: 28px; min-width: 28px; padding: 0 6px; border: 0; border-radius: 8px;
+  background: none; color: var(--mute); font: 550 11.5px/1 var(--font-ui); letter-spacing: .005em; white-space: nowrap; cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.pv-btn:hover, .pv-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+.pv-btn:focus-visible { outline: 2px solid var(--line-2); outline-offset: 1px; }
+/* something is on: the mark is lit and says what */
+.pv-btn.is-set { color: var(--ink); background: rgb(255 255 255 / .07); padding: 0 9px 0 7px; }
+.pv-btn.is-set.is-compact { padding: 0 6px; }
+.pv-btn.pv-ic { height: 36px; min-width: 36px; padding: 0 8px; border-radius: 10px; font-size: 12.5px; }
+.pv-btn.pv-ic.is-set { padding: 0 11px 0 8px; }
+.pv-btn.pv-ic.is-compact { height: 40px; min-width: 40px; justify-content: center; }
+/* the dimensions: always said, in figures */
+.pv-fmt { gap: 5px; padding: 0 8px 0 6px; font-variant-numeric: tabular-nums; }
+.pv-shape { flex: none; }
+/* a narrow bar: the mark alone, lit, with a point (its tip says which) */
+@media (max-width: 1200px) {
+  .pv-btn.pv-tk.is-set { padding: 0 6px; }
+  .pv-btn.pv-tk.is-set > span { display: none; }
+  .pv-btn.pv-tk.is-set::after { content: ""; width: 5px; height: 5px; margin-left: -3px; margin-top: 5px; align-self: flex-start; border-radius: 50%; background: var(--ink); }
+}
+.pv-btn.is-set.is-compact::after { content: ""; width: 5px; height: 5px; margin-left: -3px; align-self: flex-start; margin-top: 7px; border-radius: 50%; background: var(--ink); }
+
+/* ---------- the screen a platform plays on: a phone 393 by 852 points, or YouTube's player ---------- */
+.pv-nodev { display: contents; }
+.pv-dev {
+  position: relative; width: min(100cqw, calc(100cqh * var(--dar))); aspect-ratio: var(--dar); container-type: size;
+  overflow: hidden; border-radius: 16px; background: #000; isolation: isolate;
+  box-shadow: 0 30px 90px rgb(0 0 0 / .55), 0 0 0 1px rgb(255 255 255 / .07);
+}
+/* a phone's screen has a phone's corners: 48 of its 393 by 852 points */
+.pv-dev.is-phone { border-radius: 12.2% / 5.63%; }
+/* the picture's place: all of a player; on a phone, what the app leaves above its tabs (769 of 852 points) */
+.pv-va { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; container-type: size; }
+.pv-dev.is-phone > .pv-va { bottom: auto; height: calc(100% * 769 / 852); }
+.pv-va > .ed-frame { border-radius: 0; box-shadow: none; }
+/* a clip dragged over the stage lights the screen, as it lights the frame */
+.ed-area.is-over .pv-va > .ed-frame { box-shadow: none; }
+.ed-area.is-over .pv-dev { box-shadow: 0 0 0 2px var(--pink), 0 0 0 8px color-mix(in srgb, var(--pink) 16%, transparent), 0 30px 90px rgb(0 0 0 / .55); }
+/* a picture made for the phone fills that height, and its sides go past the screen */
+.pv-va.is-cover > .ed-frame { position: absolute; top: 0; left: 50%; width: calc(100cqh * var(--ar)); margin-left: calc(-50cqh * var(--ar)); }
+
+/* ---------- an interface over the picture. Every size is in the platform's own points: --u is one of them ---------- */
+.pv-ui { position: absolute; inset: 0; z-index: 2; container-type: size; overflow: hidden; border-radius: inherit; pointer-events: none; user-select: none; animation: pv-in 260ms var(--ease-out) both; }
+@keyframes pv-in { from { opacity: 0; } }
+.pv-s {
+  --u: calc(100cqw / 393);
+  position: absolute; inset: 0; color: #fff; text-align: left; white-space: normal;
+  font: 400 calc(14 * var(--u)) / 1.25 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+  letter-spacing: 0; text-shadow: 0 calc(.5 * var(--u)) calc(2.5 * var(--u)) rgb(0 0 0 / .38); -webkit-font-smoothing: antialiased;
+}
+.pv-s i, .pv-s em, .pv-s b { font-style: normal; }
+.pv-s > i, .pv-s p { display: block; }
+/* over a frame instead of a screen: the phone's screen is narrower than a 9:16 picture and runs on below it, where
+   the app's tabs are; what it cuts off each side is dimmed */
+.pv-ui.is-inframe > .pv-s:not(.pv-yt) { left: var(--pv-cut); right: var(--pv-cut); bottom: auto; height: var(--pv-h); --u: calc(100cqw * var(--pv-w) / 393); }
+.pv-ui.is-inframe:not([data-overlay="youtube"])::before, .pv-ui.is-inframe:not([data-overlay="youtube"])::after { content: ""; position: absolute; top: 0; bottom: 0; z-index: 1; width: var(--pv-cut); background: rgb(0 0 0 / .6); }
+.pv-ui.is-inframe::before { left: 0; }
+.pv-ui.is-inframe::after { right: 0; }
+.pv-i { display: block; flex: none; width: calc(var(--i, 26) * var(--u)); height: calc(var(--i, 26) * var(--u)); filter: drop-shadow(0 calc(.5 * var(--u)) calc(1.6 * var(--u)) rgb(0 0 0 / .32)); }
+.pv-flip { transform: scaleY(-1); }
+.pv-face {
+  display: grid; place-items: center; flex: none; width: calc(32 * var(--u)); height: calc(32 * var(--u)); border-radius: 50%; overflow: hidden;
+  background: var(--pv-brand, #2b2b2e); color: var(--pv-brand-ink, #fff); font: 700 calc(11 * var(--u)) / 1 var(--font-ui); letter-spacing: 0; text-shadow: none;
+}
+/* what the apps lay under their own words */
+.pv-shade-t, .pv-shade-b { position: absolute; left: 0; right: 0; }
+.pv-shade-t { top: 0; height: calc(140 * var(--u)); background: linear-gradient(rgb(0 0 0 / .3), rgb(0 0 0 / 0)); }
+.pv-shade-b { bottom: calc(83 * var(--u)); height: calc(260 * var(--u)); background: linear-gradient(rgb(0 0 0 / 0), rgb(0 0 0 / .44)); }
+
+/* a phone: the status bar around its island, a top row, the actions down the right, who and what at the bottom
+   left, the app's tabs over the home indicator */
+.pv-sb { position: absolute; left: 0; right: 0; top: 0; height: calc(54 * var(--u)); display: grid; grid-template-columns: 1fr calc(126 * var(--u)) 1fr; align-items: center; justify-items: center; padding-top: calc(5 * var(--u)); }
+.pv-sb b { font-size: calc(17 * var(--u)); font-weight: 600; line-height: 1; letter-spacing: -.01em; }
+.pv-sb svg { display: block; width: calc(70 * var(--u)); height: calc(14.4 * var(--u)); }
+.pv-island { display: block; width: calc(126 * var(--u)); height: calc(37 * var(--u)); border-radius: calc(18.5 * var(--u)); background: #000; }
+.pv-top { position: absolute; left: 0; right: 0; top: calc(54 * var(--u)); height: calc(44 * var(--u)); display: flex; align-items: center; justify-content: space-between; padding: 0 calc(16 * var(--u)); }
+.pv-rail { position: absolute; right: calc(8 * var(--u)); bottom: calc(96 * var(--u)); width: calc(52 * var(--u)); display: flex; flex-direction: column; align-items: center; gap: calc(17 * var(--u)); }
+.pv-act { display: flex; flex-direction: column; align-items: center; gap: calc(3 * var(--u)); }
+.pv-act em { font-size: calc(12 * var(--u)); font-weight: 600; line-height: 1.15; white-space: nowrap; }
+.pv-info { position: absolute; left: calc(12 * var(--u)); right: calc(80 * var(--u)); bottom: calc(97 * var(--u)); display: flex; flex-direction: column; align-items: flex-start; gap: calc(7 * var(--u)); min-width: 0; }
+.pv-info p { margin: 0; max-width: 100%; font-size: calc(14.5 * var(--u)); line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.pv-who { display: flex; align-items: center; gap: calc(9 * var(--u)); max-width: 100%; min-width: 0; }
+.pv-who b { min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-sound { display: flex; align-items: center; gap: calc(6 * var(--u)); max-width: 100%; min-width: 0; font-size: calc(13 * var(--u)); }
+.pv-sound em { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-sound .pv-i { filter: none; }
+.pv-prog { position: absolute; left: 0; right: 0; bottom: calc(83 * var(--u)); height: calc(2 * var(--u)); background: rgb(255 255 255 / .26); }
+.pv-prog::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--pv-at, .46) * 100%); background: #fff; }
+.pv-nav { position: absolute; left: 0; right: 0; bottom: 0; height: calc(83 * var(--u)); display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; align-items: start; padding: calc(8 * var(--u)) calc(4 * var(--u)) 0; background: #000; text-shadow: none; }
+.pv-nav > span { display: flex; flex-direction: column; align-items: center; gap: calc(3 * var(--u)); color: rgb(255 255 255 / .72); }
+.pv-nav > span.on { color: #fff; }
+.pv-nav em { font-size: calc(10 * var(--u)); font-weight: 500; line-height: 1.2; white-space: nowrap; }
+.pv-nav .pv-i { filter: none; }
+.pv-homebar { position: absolute; left: 50%; bottom: calc(8 * var(--u)); width: calc(134 * var(--u)); height: calc(5 * var(--u)); margin-left: calc(-67 * var(--u)); border-radius: calc(3 * var(--u)); background: #fff; }
+
+/* TikTok */
+.pv-tt-tabs { display: flex; align-items: center; gap: calc(19 * var(--u)); font-size: calc(16.5 * var(--u)); line-height: 1; }
+.pv-tt-tabs i { font-weight: 600; color: rgb(255 255 255 / .72); }
+.pv-tt-tabs b { position: relative; font-weight: 700; }
+.pv-tt-tabs b::after { content: ""; position: absolute; left: 50%; bottom: calc(-9 * var(--u)); width: calc(26 * var(--u)); height: calc(2.6 * var(--u)); margin-left: calc(-13 * var(--u)); border-radius: calc(1.3 * var(--u)); background: #fff; }
+.pv-tt .pv-rail { gap: calc(15 * var(--u)); }
+.pv-tt .pv-act em { font-size: calc(12.5 * var(--u)); }
+.pv-tt-av { position: relative; display: block; margin-bottom: calc(10 * var(--u)); }
+.pv-tt-av .pv-face { width: calc(47 * var(--u)); height: calc(47 * var(--u)); font-size: calc(15 * var(--u)); box-shadow: 0 0 0 calc(1.5 * var(--u)) #fff; }
+.pv-tt-av::after {
+  content: ""; position: absolute; left: 50%; bottom: calc(-10 * var(--u)); width: calc(21 * var(--u)); height: calc(21 * var(--u)); margin-left: calc(-10.5 * var(--u)); border-radius: 50%;
+  background: linear-gradient(#fff, #fff) center / calc(9.5 * var(--u)) calc(1.9 * var(--u)) no-repeat, linear-gradient(#fff, #fff) center / calc(1.9 * var(--u)) calc(9.5 * var(--u)) no-repeat, #fe2c55;
+}
+.pv-tt-disc {
+  width: calc(46 * var(--u)); height: calc(46 * var(--u)); margin-top: calc(4 * var(--u)); border-radius: 50%;
+  background: radial-gradient(circle, var(--pv-brand, #777) 0 27%, #0b0b0b 28% 41%, #2a2a2a 42% 44%, #141414 45% 61%, #2a2a2a 62% 64%, #141414 65% 100%);
+  box-shadow: 0 calc(1 * var(--u)) calc(4 * var(--u)) rgb(0 0 0 / .35);
+}
+.pv-tt-name { font-size: calc(16.5 * var(--u)); font-weight: 700; line-height: 1.2; }
+.pv-tt .pv-nav { padding-top: calc(7 * var(--u)); }
+.pv-tt-plus {
+  width: calc(43 * var(--u)); height: calc(28 * var(--u)); margin-top: calc(3 * var(--u)); border-radius: calc(8.5 * var(--u));
+  background: linear-gradient(#000, #000) center / calc(14 * var(--u)) calc(2.5 * var(--u)) no-repeat, linear-gradient(#000, #000) center / calc(2.5 * var(--u)) calc(14 * var(--u)) no-repeat, #fff;
+  box-shadow: calc(-4 * var(--u)) 0 0 #25f4ee, calc(4 * var(--u)) 0 0 #fe2c55;
+}
+
+/* Instagram Reels */
+.pv-ig-tabs { display: flex; align-items: baseline; gap: calc(17 * var(--u)); font-size: calc(22 * var(--u)); line-height: 1; letter-spacing: -.012em; }
+.pv-ig-tabs b { font-weight: 700; }
+.pv-ig-tabs i { font-weight: 700; color: rgb(255 255 255 / .62); }
+.pv-ig .pv-rail { right: calc(9 * var(--u)); bottom: calc(100 * var(--u)); width: calc(46 * var(--u)); gap: calc(19 * var(--u)); }
+.pv-ig .pv-act { gap: calc(5 * var(--u)); }
+.pv-ig-audio { display: grid; width: calc(27 * var(--u)); height: calc(27 * var(--u)); margin-top: calc(2 * var(--u)); border-radius: calc(7 * var(--u)); overflow: hidden; box-shadow: 0 0 0 calc(1.6 * var(--u)) #fff; }
+.pv-ig-audio .pv-face, .pv-ys-sound .pv-face { width: 100%; height: 100%; border-radius: 0; font-size: calc(9 * var(--u)); }
+.pv-ig .pv-info { left: calc(14 * var(--u)); right: calc(72 * var(--u)); bottom: calc(100 * var(--u)); gap: calc(9 * var(--u)); }
+.pv-ig .pv-who b { font-size: calc(14 * var(--u)); }
+.pv-ig-follow { flex: none; padding: calc(5.5 * var(--u)) calc(11 * var(--u)); border-radius: calc(8 * var(--u)); box-shadow: inset 0 0 0 calc(1 * var(--u)) rgb(255 255 255 / .82); font-size: calc(13 * var(--u)); font-weight: 600; line-height: 1.1; }
+.pv-ig .pv-info p { font-size: calc(14 * var(--u)); -webkit-line-clamp: 1; }
+.pv-ig .pv-sound { font-size: calc(12.5 * var(--u)); }
+.pv-ig .pv-nav { padding-top: calc(12 * var(--u)); }
+.pv-ig .pv-nav > span { color: #fff; }
+.pv-ig .pv-nav .pv-face { width: calc(26 * var(--u)); height: calc(26 * var(--u)); font-size: calc(9 * var(--u)); }
+
+/* YouTube Shorts */
+.pv-ys .pv-top { justify-content: flex-end; gap: calc(22 * var(--u)); padding: 0 calc(12 * var(--u)); }
+.pv-ys .pv-rail { right: calc(5 * var(--u)); bottom: calc(97 * var(--u)); width: calc(58 * var(--u)); gap: calc(13 * var(--u)); }
+.pv-ys .pv-act { gap: calc(5 * var(--u)); }
+.pv-ys .pv-act em { font-weight: 500; }
+.pv-ys .pv-act .pv-i { box-sizing: content-box; padding: calc(10 * var(--u)); border-radius: 50%; background: rgb(0 0 0 / .3); filter: none; }
+.pv-ys-sound { display: grid; width: calc(38 * var(--u)); height: calc(38 * var(--u)); margin-top: calc(3 * var(--u)); border-radius: calc(8 * var(--u)); overflow: hidden; box-shadow: 0 0 0 calc(1.5 * var(--u)) rgb(255 255 255 / .92); }
+.pv-ys-sound .pv-face { font-size: calc(12 * var(--u)); }
+.pv-ys .pv-info { right: calc(76 * var(--u)); bottom: calc(102 * var(--u)); gap: calc(10 * var(--u)); }
+.pv-ys .pv-who { gap: calc(10 * var(--u)); }
+.pv-ys .pv-who .pv-face { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
+.pv-ys .pv-who b { font-size: calc(15 * var(--u)); }
+.pv-ys-sub { flex: none; padding: calc(8.5 * var(--u)) calc(13 * var(--u)); border-radius: calc(18 * var(--u)); background: #fff; color: #0f0f0f; font-size: calc(13 * var(--u)); font-weight: 600; line-height: 1; text-shadow: none; }
+.pv-ys .pv-info p { font-size: calc(15 * var(--u)); }
+.pv-ys .pv-prog::after { background: #f03; }
+.pv-ys .pv-nav { background: #0f0f0f; }
+.pv-ys .pv-nav > span.pv-ys-add { margin-top: calc(-2 * var(--u)); color: #fff; }
+.pv-ys .pv-nav .pv-face { width: calc(25 * var(--u)); height: calc(25 * var(--u)); margin-bottom: calc(1 * var(--u)); font-size: calc(8.5 * var(--u)); }
+
+/* YouTube: its player 1280 wide */
+.pv-yt { --u: calc(100cqw / 1280); font-family: Roboto, "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; text-shadow: 0 0 calc(3 * var(--u)) rgb(0 0 0 / .5); }
+.pv-yt .pv-shade-t { height: calc(150 * var(--u)); background: linear-gradient(rgb(0 0 0 / .56), rgb(0 0 0 / 0)); }
+.pv-yt .pv-shade-b { bottom: 0; height: calc(200 * var(--u)); background: linear-gradient(rgb(0 0 0 / 0), rgb(0 0 0 / .6)); }
+.pv-yt-top { position: absolute; left: calc(24 * var(--u)); right: calc(24 * var(--u)); top: calc(20 * var(--u)); display: flex; align-items: center; gap: calc(14 * var(--u)); }
+.pv-yt-top .pv-face { width: calc(44 * var(--u)); height: calc(44 * var(--u)); font-size: calc(15 * var(--u)); }
+.pv-yt-top > span { display: flex; flex-direction: column; gap: calc(4 * var(--u)); min-width: 0; }
+.pv-yt-top b { font-size: calc(20 * var(--u)); font-weight: 500; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-yt-top em { font-size: calc(14 * var(--u)); line-height: 1.2; color: rgb(255 255 255 / .82); }
+.pv-yt-bar { position: absolute; left: calc(14 * var(--u)); right: calc(14 * var(--u)); bottom: calc(12 * var(--u)); display: flex; flex-direction: column; gap: calc(13 * var(--u)); }
+.pv-yt-track { position: relative; display: block; height: calc(4 * var(--u)); margin: 0 calc(6 * var(--u)); border-radius: calc(2 * var(--u)); background: rgb(255 255 255 / .26); }
+.pv-yt-track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; }
+.pv-yt-track .buf { width: min(100%, calc(var(--pv-at, .46) * 100% + 24%)); background: rgb(255 255 255 / .36); }
+.pv-yt-track .now { width: calc(var(--pv-at, .46) * 100%); background: #f03; }
+.pv-yt-track .now::after { content: ""; position: absolute; right: calc(-7 * var(--u)); top: 50%; width: calc(14 * var(--u)); height: calc(14 * var(--u)); margin-top: calc(-7 * var(--u)); border-radius: 50%; background: #f03; }
+.pv-yt-row { display: flex; align-items: center; gap: calc(10 * var(--u)); }
+.pv-yt-pill { display: flex; align-items: center; gap: calc(20 * var(--u)); height: calc(48 * var(--u)); padding: 0 calc(17 * var(--u)); border-radius: calc(24 * var(--u)); background: linear-gradient(rgb(255 255 255 / .1), rgb(255 255 255 / .1)), rgb(0 0 0 / .34); -webkit-backdrop-filter: blur(calc(14 * var(--u))) saturate(1.5); backdrop-filter: blur(calc(14 * var(--u))) saturate(1.5); }
+.pv-yt-pill.is-round { width: calc(48 * var(--u)); padding: 0; justify-content: center; }
+.pv-yt-pill em { font-size: calc(14 * var(--u)); font-weight: 500; white-space: nowrap; }
+.pv-yt-pill .pv-i { filter: none; }
+.pv-grow { flex: 1; }
+
+/* the two menus: their drawn marks are as quiet as the other menus' icons, and in Dimensions every row keeps the
+   check's place, so the sizes stay in one column */
+.menu-i > svg.tki { flex: none; color: var(--mute); }
+.menu-i:has(> .pv-shape)::after { content: "✓"; margin-left: 10px; font-weight: 700; visibility: hidden; }
+.menu-i:has(> .pv-shape)[aria-checked="true"]::after { visibility: visible; }
+.menu-i:has(> .pv-shape) small { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Safe zones: what is outside stays, dimmed; one clear area */
+.pv-safe > i { position: absolute; display: block; border-radius: 6px; box-shadow: 0 0 0 200vmax rgb(0 0 0 / .52); outline: 1px solid rgb(255 255 255 / .62); outline-offset: -1px; }
+
+/* a lower quality: the same picture, a little softer */
+.pv-soft { position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; }
+.pv-soft[data-q="720"] { -webkit-backdrop-filter: blur(.35px); backdrop-filter: blur(.35px); }
+.pv-soft[data-q="480"] { -webkit-backdrop-filter: blur(.9px); backdrop-filter: blur(.9px); }
+@media (prefers-reduced-motion: reduce) { .pv-ui { animation: none; } }

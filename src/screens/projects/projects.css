@@ -1,62 +1,7 @@
-/* All projects. Layout only; looks come from ui.css. Prefix: pj- */
-
-.pj-in.page-in { gap: 0; grid-template-columns: minmax(0, 1fr); }
-
-/* ---------- head ---------- */
-.pj-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
-.pj-head .page-head { min-width: 0; }
-
-/* ---------- toolbar: sticks to the top of the scroll area ---------- */
-.pj-bar {
-  position: sticky; top: 0; z-index: 5;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
-  padding: 12px 0;
-}
-/* background reaches the page gutters so cards (and their hover shadow) slide under it cleanly,
-   without widening the scroll area */
-.pj-bar::before {
-  content: ""; position: absolute; z-index: -1; inset: 0 calc(var(--gut) * -1);
-  background: var(--bg);
-  box-shadow: 0 1px 0 transparent;
-  transition: box-shadow var(--t-fast) var(--ease);
-}
-.pj-bar[data-stuck="true"]::before { box-shadow: 0 1px 0 var(--line); }
-
-/* no status filters in v2: a quiet count on the left, tools on the right */
-.pj-count { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-.pj-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
-
-.pj-search.search { width: 200px; min-width: 150px; flex: 0 1 200px; padding-right: 6px; transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
-.pj-search.search:hover { background: var(--surface-2); }
-.pj-search.search:focus-within { background: var(--surface); box-shadow: inset 0 0 0 1px var(--ink-2), 0 0 0 3px var(--pink-soft); }
-.pj-search-l { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 100%; cursor: text; }
-.pj-search input::-webkit-search-cancel-button,
-.pj-search input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
-.pj-search input::placeholder { color: var(--faint); }
-.pj-kbd { flex: none; margin-right: 2px; transition: opacity var(--t-fast); }
-.pj-search:focus-within .pj-kbd { opacity: 0; }
-.pj-x {
-  display: grid; place-items: center; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
-  background: var(--surface-3); color: var(--ink-2);
-}
-.pj-x:hover { background: var(--ink-2); color: var(--bg); }
-.pj-x .ic { width: 12px; height: 12px; stroke-width: 2; }
-
-.pj-tools .btn.pj-sort { min-height: 34px; color: var(--ink-2); gap: 6px; padding: 0 12px 0 10px; }
-.pj-tools .btn.pj-sort.pj-sort-icon { width: 34px; padding: 0; }
-.pj-tools .btn.pj-sort .ic { color: var(--mute); }
-.pj-tools .btn.pj-sort:hover .ic, .pj-tools .btn.pj-sort[aria-expanded="true"] .ic { color: var(--ink); }
-.pj-tools .btn.pj-sort[aria-expanded="true"] { background: var(--surface-2); }
-/* any order but the default says its name next to the icon */
-.pj-sort-t { max-width: 140px; overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: var(--ink); }
-
-.pj-seg.seg button { height: 28px; padding: 0 10px; }
-.pj-seg .ic { width: 15px; height: 15px; }
+/* All projects. The top row, the titles, the path and the sections are Storage's (library/front.css, loaded by
+   Projects.tsx); what is here is what Projects adds: the cards, the filters, the list. Prefix: pj- */
 
 /* ---------- body ---------- */
-.pj-body { margin-top: 20px; min-width: 0; }
-.pj-secs { display: grid; gap: 44px; }
 /* the grid fills a full-width row: steady columns, generous rhythm, no orphan-wide cards */
 .pj-grid.grid-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); gap: 32px 20px; }
 .pj-grid .pcard { gap: 12px; }
@@ -65,8 +10,7 @@
 .pj-empty .btn { margin-top: 6px; }
 
 /* ---------- folders: tiles above the loose projects; ?folder= opens one in place ---------- */
-.pj-newf { flex: none; margin-top: 6px; }
-.pj-fsec { margin-bottom: 44px; }
+
 .pj-folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; }
 .pj-ft {
   position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 8px 10px 10px;
@@ -76,18 +20,6 @@
 .pj-ft:hover { background: var(--surface-2); }
 .pj-ft:focus-within:has(.pj-ft-name:focus-visible) { box-shadow: inset 0 0 0 2px var(--pink); }
 .pj-ft[data-over="true"] { background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--ink); }
-/* up to three posters, fanned; an empty folder shows the folder glyph */
-.pj-ft-stack { position: relative; flex: none; width: 52px; height: 40px; display: grid; place-items: center; color: var(--faint); }
-.pj-ft-stack img {
-  position: absolute; top: 0; width: 30px; height: 40px; object-fit: cover; border-radius: 6px;
-  background: var(--surface-2); box-shadow: 0 0 0 1.5px var(--surface);
-}
-.pj-ft-stack img:nth-child(1) { left: 0; }
-.pj-ft-stack img:nth-child(2) { left: 11px; transform: scale(.92); transform-origin: right center; }
-.pj-ft-stack img:nth-child(3) { left: 22px; transform: scale(.84); transform-origin: right center; }
-.pj-ft:hover .pj-ft-stack img, .pj-ft[data-over="true"] .pj-ft-stack img { box-shadow: 0 0 0 1.5px var(--surface-2); }
-.pj-ft-stack:not(:has(img)) { border-radius: 8px; background: var(--surface-2); width: 40px; margin-right: 12px; }
-.pj-ft-stack .ic { width: 18px; height: 18px; }
 .pj-ft-b { display: grid; gap: 1px; flex: 1; min-width: 0; line-height: 1.3; }
 .pj-ft-name { font-size: 14px; font-weight: 600; color: var(--ink); letter-spacing: -.005em; outline: none; }
 /* the whole tile opens the folder */
@@ -95,23 +27,15 @@
 .pj-ft-n { font-size: 12.5px; color: var(--mute); }
 .pj-ft-more { position: relative; z-index: 1; flex: none; color: var(--mute); opacity: 0; transition: opacity var(--t-fast), background var(--t-fast), color var(--t-fast); }
 .pj-ft:hover .pj-ft-more, .pj-ft:focus-within .pj-ft-more, .pj-ft-more[aria-expanded="true"] { opacity: 1; }
-.pj-ft-input, .pj-crumb-input {
+.pj-ft-input {
   min-width: 0; width: 100%; margin: -2px 0 -2px -4px; padding: 1px 4px; border: 0; border-radius: 6px;
   background: var(--bg); color: var(--ink); font: inherit; letter-spacing: inherit; outline: none;
   box-shadow: inset 0 0 0 1px var(--ink-2), 0 0 0 3px var(--pink-soft);
 }
 .pj-ft-input { position: relative; z-index: 1; font-size: 14px; font-weight: 600; }
 
-/* breadcrumb: Projects › Folder */
-.pj-crumbs { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.pj-crumbs-h { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.pj-crumb-up { flex: none; color: var(--mute); border-radius: 8px; transition: color var(--t-fast), box-shadow var(--t-fast); }
-.pj-crumb-up:hover { color: var(--ink); }
-.pj-crumb-up[data-over="true"] { color: var(--ink); box-shadow: 0 0 0 4px var(--surface-2); background: var(--surface-2); }
-.pj-crumb-sep.ic { flex: none; width: .8em; height: .8em; color: var(--faint); }
-.pj-crumb-cur { min-width: 0; }
-.pj-crumb-input { width: min(100%, 14em); }
-.pj-crumbs .pj-ft-more { opacity: 1; }
+
+.pj-in { container: pj / inline-size; }
 
 /* grid cards: a ⋯ at the end of the meta row; dragging a card onto a folder moves it */
 .pj-cell { min-width: 0; display: grid; }
@@ -125,8 +49,9 @@
 .pj-list { container-type: inline-size; min-width: 0; }
 .pj-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .pj-table th { text-align: left; font-weight: 600; }
-.pj-table thead th { padding: 0 10px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pj-table td { height: 62px; padding: 0 10px; vertical-align: middle; box-shadow: inset 0 1px 0 var(--line); transition: background var(--t-fast) var(--ease); }
+.pj-table thead th { padding: 0 10px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* rows are told apart by their picture and their height: no rules between them */
+.pj-table td { height: 60px; padding: 0 10px; vertical-align: middle; transition: background var(--t-fast) var(--ease); }
 .pj-table td.pj-c-act { padding-right: 6px; }
 
 /* column widths (the header row sets them in a fixed layout); Project takes the rest */
@@ -142,8 +67,6 @@
 
 .pj-row { cursor: pointer; }
 .pj-row:hover td { background: var(--surface); }
-.pj-row:hover td, .pj-row:hover + .pj-row td,
-.pj-row:focus-visible td, .pj-row:focus-visible + .pj-row td { box-shadow: none; }
 .pj-row:hover td:first-child, .pj-row:focus-visible td:first-child { border-radius: 12px 0 0 12px; }
 .pj-row:hover td:last-child, .pj-row:focus-visible td:last-child { border-radius: 0 12px 12px 0; }
 /* keyboard focus: the same rounded shape as hover, ringed. Drawn on the cells, since outlines on <tr> are unreliable. */
@@ -190,51 +113,10 @@
   .pj-table .pj-c-ver, .pj-table .pj-c-notes { display: none; }
 }
 
-/* ---------- narrow screens ---------- */
-@media (min-width: 1440px) {
-  .pj-search.search { width: 240px; flex-basis: 240px; }
-}
-/* ---------- phones: the count, search behind an icon, cards only ---------- */
-.pj-search-ib, .pj-cancel { flex: none; }
+/* ---------- phones: cards only ---------- */
 @media (max-width: 760px) {
-  .pj-in.page-in { padding-top: 16px; }
-  .pj-head { margin-bottom: 8px; }
-  .pj-head .page-head { gap: 4px; }
-  .pj-head .t-title { font-size: 28px; }
-  .pj-head .page-head p { font-size: 14px; }
-
-  .pj-bar { flex-wrap: nowrap; gap: 4px; min-height: 60px; padding: 10px 0; }
-  .pj-count { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
-
-  .pj-tools { flex: none; gap: 2px; width: auto; margin-left: auto; }
-  .pj-bar[data-search="open"] .pj-tools { flex: 1 1 auto; min-width: 0; }
-  /* the field stays in the DOM while closed (1px, invisible), so a tap can focus it and raise the keyboard.
-     Not zero: iOS won't give the keyboard to a field with no size. */
-  .pj-search.search { flex: 0 0 1px; width: 1px; min-width: 0; height: 40px; margin-left: -1px; padding: 0; opacity: 0; overflow: hidden; pointer-events: none; }
-  .pj-bar[data-search="open"] .pj-search.search {
-    flex: 1 1 auto; width: auto; margin-left: 0; padding: 0 6px 0 12px; opacity: 1; pointer-events: auto; animation: pj-fade var(--t-fast) var(--ease);
-  }
-  .pj-search input { font-size: 16px; }
-  .pj-kbd { display: none; }
-  .pj-x { position: relative; width: 28px; height: 28px; }
-  .pj-x::after { content: ""; position: absolute; inset: -6px; }
-  .pj-tools .btn.pj-sort.pj-sort-icon { width: 40px; min-height: 40px; }
-  .pj-tools .btn.pj-sort-on { position: relative; }
-  .pj-tools .btn.pj-sort-on::after { content: ""; position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
-  .pj-tools .pj-cancel { min-height: 40px; padding: 0 8px; }
-
-  .pj-body { margin-top: 8px; }
-  .pj-head { align-items: flex-end; }
-  .pj-newf { margin-top: 0; }
-  .pj-fsec { margin-bottom: 32px; }
   .pj-folders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .pj-ft { gap: 10px; padding: 10px 4px 10px 10px; }
-  .pj-ft-stack { width: 44px; }
-  .pj-ft-stack img { width: 26px; height: 36px; top: 2px; }
-  .pj-ft-stack img:nth-child(2) { left: 9px; }
-  .pj-ft-stack img:nth-child(3) { left: 18px; }
-  .pj-ft-stack:not(:has(img)) { width: 36px; margin-right: 8px; }
-  .pj-secs { gap: 32px; }
   .pj .grid-cards { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   /* the card's pin is always shown on touch; give it a thumb-sized target without growing the pill */
   .pj .pcard-pin { position: relative; min-width: 28px; height: 28px; justify-content: center; }
@@ -243,4 +125,168 @@
 @media (min-width: 400px) and (max-width: 760px) {
   .pj .grid-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }
 }
-@keyframes pj-fade { from { opacity: 0; } }
+
+/* the wall of work: the work itself, large */
+@media (min-width: 761px) {
+  .pj-grid.grid-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 40px 24px; }
+}
+.pj-ft { background: rgb(255 255 255 / .04); box-shadow: none; border-radius: 16px; padding: 12px 10px 12px 12px; }
+.pj-ft:hover { background: rgb(255 255 255 / .07); }
+:root[data-theme="light"] .pj-ft { background: rgb(0 0 0 / .035); }
+:root[data-theme="light"] .pj-ft:hover { background: rgb(0 0 0 / .06); }
+
+/* ====================================================================================================
+   Round 6. A folder is private or the team's; pinned projects have a row of their own; a team folder is
+   filtered by the person whose projects they are, or by open notes.
+   ==================================================================================================== */
+
+/* ---------- a new folder: its name, and who sees it ---------- */
+
+@keyframes pj-pop { from { opacity: 0; transform: translateY(-4px); } }
+.pj-nf-form { display: grid; gap: 10px; min-width: 0; }
+.pj-nf-form .input { width: 100%; height: 40px; }
+.pj-nf-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pj-nf-opts button {
+  display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 10px 12px; border: 0; border-radius: 14px;
+  background: var(--surface); color: var(--mute); text-align: left; cursor: pointer; font: inherit;
+  box-shadow: inset 0 0 0 1px transparent; transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), color var(--t-fast);
+}
+.pj-nf-opts button > .ic { flex: none; margin-top: 2px; }
+.pj-nf-opts button > span { display: grid; gap: 2px; min-width: 0; }
+.pj-nf-opts b { font-size: 13.5px; font-weight: 600; line-height: 18px; color: var(--ink-2); }
+.pj-nf-opts small { font-size: 12px; line-height: 16px; color: var(--mute); }
+.pj-nf-opts button:hover { background: var(--surface-2); }
+.pj-nf-opts button[aria-checked="true"] { background: var(--surface-3); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.pj-nf-opts button[aria-checked="true"] b { color: var(--ink); }
+.pj-nf-opts button:focus-visible { outline: 2px solid var(--pink); outline-offset: 1px; }
+.pj-nf-f { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.pj-nf-f > span { min-width: 0; font-size: 12.5px; color: var(--mute); }
+
+/* ---------- who sees a folder ---------- */
+.pj-ft-n { display: flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
+.pj-ft-n .ic { flex: none; color: var(--faint); }
+.pj-ft-n i { font-style: normal; color: var(--faint); }
+.pj-access {
+  display: inline-flex; align-items: center; gap: 7px; flex: none; height: 30px; padding: 0 12px 0 10px; border-radius: var(--r-pill);
+  background: rgb(255 255 255 / .05); color: var(--ink-2); font-size: 13px; white-space: nowrap;
+}
+:root[data-theme="light"] .pj-access { background: rgb(0 0 0 / .04); }
+.pj-access .ic { color: var(--mute); }
+.pj-access .avs { margin-left: 2px; }
+.pj-access.is-team { padding-right: 6px; }
+
+/* ---------- pinned: first, under a plain name. No band behind them: the cards are the row. ---------- */
+.pj-pins-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 28px 20px; min-width: 0; }
+.pj-pins .pcard { gap: 10px; }
+.pj-pins .pcard-t { font-size: 14px; }
+/* the row says they are pinned, so the pin on each card waits for the pointer like on any other card */
+@media (hover: hover) {
+  .pj-pins .pcard-pin.on { opacity: 0; }
+  .pj-pins .pcard:hover .pcard-pin.on, .pj-pins .pcard-pin.on:focus-visible { opacity: 1; }
+}
+
+/* ---------- a folder is a folder: the object the Library uses (src/ui/folder.css), with the newest projects in it ---------- */
+.pj-folders { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 28px 20px; padding-top: 2px; }
+.pj-fw { position: relative; min-width: 0; }
+.pj-fw > .lf-folder { width: 100%; }
+.pj-fo .lf-sheet { aspect-ratio: 4 / 5; }
+.pj-fo.is-over .lf-sheet:nth-child(1) { transform: translate(-5%, -9%) rotate(-11deg); }
+.pj-fo.is-over .lf-sheet:nth-child(2) { transform: translateY(-17%) rotate(1.5deg); }
+.pj-fo.is-over .lf-sheet:nth-child(3) { transform: translate(5%, -9%) rotate(12deg); }
+.pj-fo.n0 .lf-folder-back { box-shadow: inset 0 0 0 1px var(--line); }
+.pj-fw .pj-ft-more {
+  position: absolute; z-index: 4; top: calc(9% + 8px); right: 8px; width: 28px; height: 28px; border-radius: 50%;
+  background: rgb(0 0 0 / .55); color: #fff; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.pj-fw .pj-ft-more:hover, .pj-fw .pj-ft-more[aria-expanded="true"] { background: rgb(0 0 0 / .8); color: #fff; }
+.pj-fw:hover .pj-ft-more, .pj-fw:focus-within .pj-ft-more { opacity: 1; }
+.pj-fo-input {
+  grid-column: 1 / -1; min-width: 0; width: 100%; margin: 0 0 0 -6px; padding: 1px 6px; border: 0; border-radius: 7px;
+  background: var(--bg); color: var(--ink); font: 600 15px/21px var(--font-ui); letter-spacing: -.01em; outline: none;
+  box-shadow: inset 0 0 0 1px var(--ink-2), 0 0 0 3px var(--pink-soft);
+}
+/* the list layout: a folder is a row, with a small folder in front of its name */
+.pj-folders.is-rows { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; padding-top: 0; }
+.pj-ft-ic { position: relative; flex: none; width: 34px; height: 24px; margin: 4px 2px 0 2px; border-radius: 2px 5px 6px 6px; background: var(--surface-3); }
+.pj-ft-ic::before { content: ""; position: absolute; left: 0; bottom: calc(100% - 1px); width: 46%; height: 5px; border-radius: 3px 2px 0 0; background: inherit; clip-path: polygon(0 0, 78% 0, 100% 100%, 0 100%); }
+.pj-ft-ic::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 68%; border-radius: 4px 4px 6px 6px; background: rgb(255 255 255 / .09); box-shadow: inset 0 1px 0 rgb(255 255 255 / .1); }
+.pj-ft[data-over="true"] .pj-ft-ic { background: var(--ink-2); }
+/* what the folder knows, beside who sees it */
+.pj-ctx > .ic { width: 15px; height: 15px; }
+
+/* ---------- filters: a team member, open notes ---------- */
+.pj-org { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.pj-org > .pj-chip:first-child { margin-left: -12px; }
+.pj-org > .pj-access { margin-right: 10px; }
+@media (min-width: 761px) { .pj-org { flex-wrap: wrap; row-gap: 4px; } }
+/* a narrow page: the order keeps its mark and gives up its word (the word is in its tooltip and its list), so the
+   row of a folder never runs past the page */
+@container pj (min-width: 600px) and (max-width: 900px) {
+  .pj-chip.pj-order { width: 34px; padding: 0; justify-content: center; }
+  .pj-chip.pj-order > span, .pj-chip.pj-order > .pj-chip-c { display: none; }
+}
+.pj-chip {
+  display: inline-flex; align-items: center; gap: 7px; flex: none; height: 34px; padding: 0 12px; border: 0; border-radius: var(--r-pill);
+  background: none; color: var(--ink-2); font: 500 13px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast);
+}
+.pj-chip > .ic { width: 15px; height: 15px; color: var(--mute); }
+.pj-chip .pj-chip-c { width: 12px; height: 12px; margin-left: -2px; color: var(--faint); }
+.pj-chip .n { color: var(--mute); font-variant-numeric: tabular-nums; }
+.pj-chip .av { margin-left: -4px; }
+.pj-chip-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--yellow); }
+.pj-chip:hover, .pj-chip[aria-expanded="true"] { background: rgb(255 255 255 / .06); color: var(--ink); }
+:root[data-theme="light"] .pj-chip:hover, :root[data-theme="light"] .pj-chip[aria-expanded="true"] { background: rgb(0 0 0 / .05); }
+.pj-chip.on { background: var(--surface-3); color: var(--ink); }
+.pj-chip.on .n { color: var(--ink-2); }
+.pj-chip:focus-visible { outline: 2px solid var(--pink); outline-offset: 1px; }
+/* grouped by team member: a face, a name, how many */
+.pj-secs .lf-h { align-items: center; gap: 10px; }
+.pj-table .pj-group th .ic { display: inline-block; margin-right: 6px; vertical-align: -1px; fill: currentColor; }
+
+@media (max-width: 760px) {
+  .pj-pins-row {
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 168px); gap: 12px;
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 calc(var(--gut) * -1); padding: 0 var(--gut);
+  }
+  .pj-pins-row::-webkit-scrollbar { display: none; }
+  .pj-folders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }
+  .pj-fo .lf-folder-front { padding: 0 10px 10px 12px; }
+  .pj-fo .lf-folder-front b, .pj-fo-input { font-size: 14px; line-height: 19px; }
+  .pj-fw .pj-ft-more { opacity: 1; }
+  .pj-org { margin: 4px calc(var(--gut) * -1) 0; padding: 0 var(--gut); overflow-x: auto; scrollbar-width: none; }
+  .pj-org::-webkit-scrollbar { display: none; }
+  .pj-org > .pj-chip:first-child { margin-left: -10px; }
+  .pj-chip { height: 38px; padding: 0 10px; }
+}
+
+/* ====================================================================================================
+   The page in Storage's anatomy: the same top row, title type, path and sections as Storage
+   (library/front.css, loaded by Projects.tsx). Only what Projects adds is here: the row of filters and the cards.
+   ==================================================================================================== */
+.pj-in.lf-in, .pj-in.lf-folder-in { gap: 0; }
+.pj-in > .pj-org { margin-top: 16px; }
+.pj-in .lf-fhead > .pj-org { margin-top: 8px; }
+.pj-in > .pj-body, .pj-in > .pj-empty { margin-top: 28px; }
+.pj-body, .pj-loose { display: grid; gap: 40px; min-width: 0; }
+.pj-loose:empty { display: none; }
+.pj-secs { display: grid; gap: 40px; }
+/* under the bar that stays: what the keyboard brings into view stops below it */
+.pj-fpage { scroll-padding-top: calc(var(--topbar-h) + 16px); }
+/* the folder's name, being typed, in the title's own type */
+.pj-h1-input {
+  width: min(100%, 22em); min-width: 0; margin: -1px 0 -1px -8px; padding: 0 8px; border: 0; border-radius: 10px;
+  background: var(--surface-2); color: var(--ink); font: 600 28px/1.15 var(--font-ui); letter-spacing: -.025em; outline: none;
+  box-shadow: 0 0 0 2px var(--ink-2);
+}
+/* a section's own list: the columns were named once, above */
+.pj-table.is-bare thead th { height: 0; padding-top: 0; padding-bottom: 0; font-size: 0; line-height: 0; visibility: hidden; }
+.pj .lf-group > .pj-folders { padding-top: 4px; }
+.pj .lf-group > .pj-folders + .pj-grid, .pj .lf-group > .pj-folders + .pj-list { margin-top: 12px; }
+@media (max-width: 760px) {
+  .pj-in.lf-in { padding-top: 12px; }
+  .pj-body, .pj-loose, .pj-secs { gap: 32px; }
+  .pj-h1-input { font-size: 24px; }
+  /* in a folder the field and New share the row under the path, as in a folder of Storage */
+  .pj .lf-top .lf-search { order: 0; flex: 1 1 0; }
+}
