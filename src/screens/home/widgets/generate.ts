@@ -22,7 +22,7 @@ import type { IntegrationId, State, WidgetSize } from '@/data/types';
 import { METRICS, type MetricId } from '@/data/metrics';
 import { missingFor } from '@/data/integrations';
 import type { Draft } from './model';
-import { readView, viewSentence } from './view';
+import { readView, viewSentence, withoutNames } from './view';
 
 /** The same rules, as data. Internal: for the generator and its tests, never for the interface. */
 export const RULES: { t: string; d: string }[] = [
@@ -52,7 +52,7 @@ export interface Made { draft: Draft; notes: string[]; needs: IntegrationId[] }
 /** what a widget is waiting for before it can show anything */
 export function needsOf(s: State, w: Draft): IntegrationId[] {
   if (w.kind === 'ads') return missingFor(s, ['spend']);
-  if (w.kind === 'view') return w.view?.source === 'campaigns' || w.also?.source === 'campaigns' ? missingFor(s, ['spend']) : [];
+  if (w.kind === 'view') return [w.view?.source, w.also?.source].some((x) => x === 'campaigns' || x === 'adVideos') ? missingFor(s, ['spend']) : [];
   if (w.kind === 'metric' || w.kind === 'rank') return missingFor(s, [w.metric, w.kind === 'metric' ? w.compare : undefined]);
   return [];
 }
@@ -60,8 +60,13 @@ export function needsOf(s: State, w: Draft): IntegrationId[] {
 /** the widget a sentence asks for, or null when nothing in it can be shown */
 export function generate(text: string, s: State): Made | null {
   const lower = ` ${text.toLowerCase().replace(/[’']/g, '’')} `;
+  /* what the sentence asks for is searched with the names taken out: a board called Spring campaign is not an ad */
+  const bare = withoutNames(lower, s);
   const notes: string[] = [];
   const boards = sel.boards(s);
+  const board = [...boards].sort((a, b) => b.name.length - a.name.length).find((b) => lower.includes(b.name.toLowerCase()));
+  /* "who" asks for people only as a question: "a director who wants to see…" asks for none */
+  const asksWho = /\bwho\b/.test(lower.replace(/\b(?:strategists?|editors?|directors?|managers?|producers?|designers?|marketers?|founders?|owners?|leads?|clients?|teammates?|someone|anyone|everyone|people|person|team|those) who\b/g, ' '));
 
   /* what is counted: in the order it is said, one thing per phrase */
   const taken: [number, number][] = [];
@@ -97,10 +102,14 @@ export function generate(text: string, s: State): Made | null {
      nothing to list. "What is mine and next" keeps the form it always had. */
   const view = readView(text, s);
   if (view) {
-    const chart = /\b(?:each|per|a|every) day\b|\bdaily\b|\bday by day\b|\btrend\b|\bover time\b|\bchart\b|\bgraph\b|\bcompare[ds]?\b|\bnext to\b|\bversus\b|\bvs\b|\bwho\b|\bleaderboard\b|\branking\b|\bper (?:person|editor|member)\b/.test(lower);
-    const list = view.who || view.view.source === 'campaigns' || view.view.source === 'links' || /\ball\b|\bevery\b/.test(lower) || /\b(?:list|latest|newest|recent(?:ly)?|assigned|created by|made by|uploaded by|collection|gallery|previews?|overview|shortcuts?|feed|active|open|overdue|paused)\b|\bshow me (?:all|the|my|our|every)\b|\ball (?:the|our|my|of)\b|@/.test(lower);
+    /* a figure for each thing ("per campaign", "by video") is a list of those things, however it is compared */
+    const each = /\b(?:per|by|for each|for every|across) (?:campaign|ad ?set|video|ad|creative|project)s?\b/.test(bare);
+    const chart = !each && (asksWho || /\b(?:each|per|a|every) day\b|\bdaily\b|\bday by day\b|\btrend\b|\bover time\b|\bchart\b|\bgraph\b|\bcompare[ds]?\b|\bnext to\b|\bversus\b|\bvs\b|\bleaderboard\b|\branking\b|\bper (?:person|editor|member)\b/.test(lower));
+    /* one board, named or simply called "the board", is shown the way a board is: its stages as one bar */
+    const oneBoard = view.view.source === 'progress' && !view.also && boards.length > 0 && (!!board || (/\b(?:board|pipeline|kanban)\b/.test(bare) && !/\b(?:every|each|any) board\b/.test(bare)));
+    const list = view.who || ['campaigns', 'links', 'adVideos', 'progress'].includes(view.view.source) || /\ball\b|\bevery\b/.test(lower) || /\b(?:list|latest|newest|recent(?:ly)?|assigned|created by|made by|uploaded by|collection|gallery|previews?|overview|shortcuts?|feed|active|open|overdue|paused)\b|\bshow me (?:all|the|my|our|every)\b|\ball (?:the|our|my|of)\b|@/.test(lower);
     const mineNext = view.view.source === 'tasks' && view.view.who === s.viewer.personId && !view.view.state && !view.view.days && !view.view.project && !view.also;
-    if (!mineNext && (ids.length ? list && !chart : true)) {
+    if (!mineNext && !oneBoard && (ids.length ? list && !chart : true)) {
       notes.push(...view.notes);
       return done({ kind: 'view', size: view.size, view: view.view, ...(view.also ? { also: view.also } : null) });
     }
@@ -108,7 +117,7 @@ export function generate(text: string, s: State): Made | null {
 
   if (ids.length) {
     const metric = ids[0];
-    const who = /\bwho\b|\b(?:per|by|each|every) (?:person|editor|member|teammate|creator)\b|\bleaderboard\b|\branking\b|\btop (?:editors?|people|creators?)\b/.test(lower);
+    const who = asksWho || /\b(?:per|by|each|every) (?:person|editor|member|teammate|creator)\b|\bleaderboard\b|\branking\b|\btop (?:editors?|people|creators?)\b/.test(lower);
     if (who) {
       if (METRICS[metric].sum && METRICS[metric].group !== 'Ad account') return done({ kind: 'rank', size: size === 's' ? 'm' : size, metric, days });
     }
@@ -116,8 +125,7 @@ export function generate(text: string, s: State): Made | null {
     const line = /\b(?:trend|line|curve|over time|evolution|evolv\w*)\b/.test(lower);
     return done({ kind: 'metric', size: compare && size === 's' ? 'm' : size, metric, ...(compare ? { compare } : null), days, ...(line && METRICS[metric].sum ? { form: 'line' as const } : null) });
   }
-  if (/\bad account\b|\bads?\b|\badvertising\b|\bmeta\b|\bcampaigns?\b/.test(lower)) return done({ kind: 'metric', size, metric: 'spend', compare: size === 's' ? undefined : 'roas', days });
-  const board = [...boards].sort((a, b) => b.name.length - a.name.length).find((b) => lower.includes(b.name.toLowerCase()));
+  if (/\bad account\b|\bads?\b|\badvertising\b|\bmeta\b|\bcampaigns?\b/.test(bare)) return done({ kind: 'metric', size, metric: 'spend', compare: size === 's' ? undefined : 'roas', days });
   if (board || /\b(?:board|pipeline|kanban|stages?|columns?|in production|in review)\b/.test(lower)) return boards.length ? done({ kind: 'board', size, boardId: (board ?? boards[0]).id }) : null;
   if (/\b(?:up next|what’s next|next for me|my tasks|to.?dos?|due|mine|deadlines?|on my plate)\b/.test(lower)) return done({ kind: 'next', size });
   return null;

@@ -677,7 +677,7 @@ export type WidgetSize = 's' | 'm' | 'l';
 /** What a sentence asks to see, kept as a question the widget asks the workspace again each time it is drawn
     (home/widgets/view.ts): where to look, whose, which ones, since when. How it is drawn follows from what comes
     back, never from the request. */
-export type ViewSource = 'tasks' | 'projects' | 'things' | 'renders' | 'comments' | 'campaigns' | 'activity' | 'links';
+export type ViewSource = 'tasks' | 'projects' | 'progress' | 'things' | 'renders' | 'comments' | 'campaigns' | 'adVideos' | 'activity' | 'links';
 export interface ViewSpec {
   source: ViewSource;
   /** things in Storage: which kind, and for plain files which type */
@@ -690,9 +690,11 @@ export interface ViewSpec {
   /** only what was made or touched in the last N days, and only in this project */
   days?: number;
   project?: string;
-  /** campaigns: the figures asked for, in the order they were said, and the month they are read over */
+  /** campaigns: the figures asked for, in the order they were said, and the month they are read over.
+      The ad account's videos are ranked by the first figure, the best first unless the weakest were asked for. */
   cols?: string[];
   period?: 'last';
+  low?: true;
   /** shortcuts: what they open (a project, folder or board id, or a page's name) */
   to?: string[];
 }

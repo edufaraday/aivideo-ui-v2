@@ -121,6 +121,8 @@ export function wantsProject(text: string, has: { files?: boolean; assignee?: bo
   if (has.files || has.assignee) return true;
   const t = text.trim();
   if (/\?\s*$/.test(t) || ASK.test(t)) return false;
+  // a widget for Home is built in a conversation, whatever it counts ("Build a widget that tracks every project")
+  if (/\bwidgets?\b/i.test(t)) return false;
   // ads that are made to be run are a conversation: AVA makes them, plans the test and launches it there
   if (/\b(?:meta|facebook|instagram)\b/i.test(t) && /\b(?:ads?|campaigns?|creatives?)\b/i.test(t)) return false;
   if (/\b(?:dub|locali[sz]e|translate|subtitle)\b/i.test(t) || /^take what worked\b/i.test(t)) return true;

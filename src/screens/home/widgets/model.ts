@@ -42,7 +42,7 @@ export function questionOf(s: State, w: Draft): string {
   if (w.kind === 'metric' || w.kind === 'rank') return METRICS[w.metric ?? 'delivered'].group === 'Ad account' ? 'How is the ad account doing this week?' : 'How is the team doing this week?';
   if (w.kind === 'board') return `Where does the ${sel.board(s, w.boardId)?.name ?? 'board'} board stand?`;
   if (w.kind === 'next') return 'What needs me today?';
-  if (w.kind === 'view') return w.view?.source === 'campaigns' ? 'How is the ad account doing this week?' : w.view?.source === 'tasks' && w.view.who === s.viewer.personId ? 'What needs me today?' : 'How is the team doing this week?';
+  if (w.kind === 'view') return w.view?.source === 'campaigns' || w.view?.source === 'adVideos' ? 'How is the ad account doing this week?' : w.view?.source === 'tasks' && w.view.who === s.viewer.personId ? 'What needs me today?' : 'How is the team doing this week?';
   return 'How is the ad account doing this week?';
 }
 

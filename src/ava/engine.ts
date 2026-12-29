@@ -5,7 +5,7 @@
    Streaming text lives here, outside the app store, so a reply that types itself out re-renders one message,
    not the whole app. It is written to the store once, when the sentence is finished. */
 import { generate as widgetOf, needsOf, type Made } from '@/screens/home/widgets/generate';
-import { viewData } from '@/screens/home/widgets/view';
+import { RANKS, viewData } from '@/screens/home/widgets/view';
 import { nameOf as widgetName } from '@/screens/home/widgets/model';
 import { ADS, feed, integration, isConnected, placeSaid, placesOf, sourceId } from '@/data/integrations';
 import { useSyncExternalStore } from 'react';
@@ -1481,7 +1481,7 @@ async function boardStatus(c: Ctx) {
 /* Something to look at, asked for in a sentence: someone's tasks, the styles a person made, the renders of a month,
    what the team did. The answer is the widget the same sentence makes on Home, and it can be kept there. Comments,
    campaigns and files keep the answers they already have (moments, the ads reader, folders). */
-const VIEW_RE = /^(?:please |can you |could you |ava,? )*(?:show me|list|give me|display|see|find|what are|what is|which|what did|what has|what have)\b/;
+const VIEW_RE = /^(?:please |can you |could you |ava,? )*(?:show me|list|give me|display|see|find|track|what are|what is|which|what did|what has|what have|where (?:do|does|is|are)|how far)\b/;
 const lastView = new Map<string, Omit<Widget, 'id'>>();
 function viewAsked(c: Ctx): Made | null {
   const made = widgetOf(c.text, getState());
@@ -1491,6 +1491,11 @@ function viewAsked(c: Ctx): Made | null {
   const ok = v.source === 'tasks' ? named || !!v.days || !!v.state
     : v.source === 'things' ? v.thing !== 'file' && v.thing !== 'brand' && (named || !!v.days || /\b(?:latest|newest|recent)\b/.test(c.lower))
     : v.source === 'renders' || v.source === 'projects' ? named
+    // where every project stands: asked of projects by name, never of a campaign this conversation is about
+    : v.source === 'progress' ? /\bprojects?\b|\bvideos?\b|\beverything\b/.test(c.lower) && !adsLast.has(c.run.thread)
+    // the ad account's videos by their results: the same answer the widget gives. Inside a conversation about one
+    // campaign the ads reader answers for that campaign, and with Meta not connected it says what is missing
+    : v.source === 'adVideos' ? !adsLast.has(c.run.thread) && !needsOf(getState(), made.draft).length
     : v.source === 'activity';
   return ok ? made : null;
 }
@@ -1502,14 +1507,18 @@ async function showView(c: Ctx, made: Made) {
   await step(c.run, 'search', 'Looking it up', n ? `Found ${n} ${n === 1 ? d.unit[0] : d.unit[1]}` : 'Looked it up', { ms: jitter(450, 700) });
   ensureAlive(c.run);
   const note = made.notes.length ? `${made.notes.join('. ')}. ` : '';
-  const order = w.view!.source === 'tasks' ? (w.view!.state === 'done' ? 'the last one finished first' : 'the soonest first') : w.view!.source === 'activity' ? 'the latest first' : 'the newest first';
-  await say(c.run, n ? `${note}**${widgetName(s, w)}**${d.span ? `, the last ${d.span}` : ''}${n > 1 ? `, ${order}` : ''}.` : `${note}${d.empty}`);
+  const order = w.view!.source === 'tasks' ? (w.view!.state === 'done' ? 'the last one finished first' : 'the soonest first') : w.view!.source === 'progress' ? 'what is due soonest first' : w.view!.source === 'activity' ? 'the latest first' : 'the newest first';
+  const ranked = w.view!.source === 'adVideos';
+  const by = ranked ? (RANKS.find((r) => r.id === (w.view!.cols?.[0] ?? 'results'))?.label ?? 'Conversions') : '';
+  await say(c.run, !n ? `${note}${d.empty}`
+    : ranked ? `${note}**${widgetName(s, w)}** ${d.span === 'this month' ? d.span : `in ${d.span}`}, by ${/^[A-Z]{2,}/.test(by) ? by : by.toLowerCase()}.`
+    : `${note}**${widgetName(s, w)}**${d.span ? `, the last ${d.span}` : ''}${n > 1 ? `, ${order}` : ''}.`);
   if (n) show(c.run, { k: 'view', size: w.size === 's' ? 'm' : w.size, view: w.view! });
   if (n) lastView.set(c.run.thread, w); else lastView.delete(c.run.thread);
   finish(c.run, { suggestions: n ? ['Put it on my Home'] : [] });
 }
 
-const HOME_RE = /\b(?:add|put|pin|show|track|keep|create|make|give me)\b.*\b(?:(?:to|on|in) (?:my |the )?(?:home ?page|home|dashboard)|widget)\b/;
+const HOME_RE = /\b(?:add|put|pin|show|track|keep|create|make|build|give me)\b.*\b(?:(?:to|on|in) (?:my |the )?(?:home ?page|home|dashboard)|widget)\b/;
 const METRIC_WORDS: [MetricId, RegExp][] = [
   ['delivered', /\b(?:videos? )?deliver\w*|\bvideos? (?:a|per|each|every) day\b|\boutput\b/],
   ['renders', /\brenders?\b/],

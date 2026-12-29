@@ -26,7 +26,7 @@ import { toast } from '@/ui/toast';
 import { WidgetView } from './WidgetView';
 import { generate, needsOf, sentenceOf } from './generate';
 import { METRIC_GROUPS, nameOf, PERIODS, presets, SIZES, type Draft } from './model';
-import { SPANS, STATES, team, WHAT, whatOf } from './view';
+import { OWNED, RANKS, SPANS, STATES, team, TIMED, WHAT, whatOf } from './view';
 
 const strip = ({ id: _id, ...rest }: Widget): Draft => rest;
 type Trigger = { onClick: () => void; 'aria-haspopup': 'menu'; 'aria-expanded': boolean; ref: (el: HTMLElement | null) => void };
@@ -110,12 +110,17 @@ export function WidgetMaker({ open, editId, onClose }: { open: boolean; editId?:
   const viewChips = (v: ViewSpec, put: (next: ViewSpec) => void) => {
     const people = team(s);
     const states = STATES[v.source];
-    const timed = v.source !== 'campaigns' && v.source !== 'links';
+    const owned = OWNED(v.source);
+    const timed = TIMED(v.source);
     const span = SPANS.find((x) => x.value === v.days);
+    const rank = RANKS.find((x) => x.id === (v.cols?.[0] ?? 'results')) ?? RANKS[0];
     return (
       <>
-        <Menu width={200} items={WHAT.map((x) => ({ label: x.label, icon: x.icon, checked: whatOf(v) === x, onSelect: () => put({ ...x.spec, ...(x.spec.source !== 'campaigns' && x.spec.source !== 'links' ? { who: v.who, days: v.days } : null) }) }))} trigger={chip(whatOf(v).label)} />
-        {timed ? <Menu width={232} items={[{ label: 'Anyone', checked: !v.who, onSelect: () => put({ ...v, who: undefined }) }, 'sep', ...people.map((p) => ({ label: p.name, hint: p.id === s.viewer.personId ? 'You' : undefined, checked: v.who === p.id, onSelect: () => put({ ...v, who: p.id }) }))]} trigger={chip(v.who ? sel.person(s, v.who).short : 'Anyone', !v.who)} /> : null}
+        <Menu width={200} items={WHAT.map((x) => ({ label: x.label, icon: x.icon, checked: whatOf(v) === x, onSelect: () => put({ ...x.spec, ...(OWNED(x.spec.source) && v.who ? { who: v.who } : null), ...(TIMED(x.spec.source) && v.days ? { days: v.days } : null) }) }))} trigger={chip(v.source === 'adVideos' && v.low ? 'Weakest videos' : whatOf(v).label)} />
+        {/* ranked videos: by which figure and from which end, then over which month */}
+        {v.source === 'adVideos' ? <Menu width={190} items={[...RANKS.map((x) => ({ label: x.label, checked: x === rank, onSelect: () => put({ ...v, cols: x.id === 'results' ? undefined : [x.id] }) })), 'sep' as const, { label: 'Best first', checked: !v.low, onSelect: () => put({ ...v, low: undefined }) }, { label: 'Weakest first', checked: !!v.low, onSelect: () => put({ ...v, low: true }) }]} trigger={chip(`By ${/^[A-Z]{2,}$/.test(rank.label) ? rank.label : rank.label.toLowerCase()}`, !v.cols?.length)} /> : null}
+        {v.source === 'adVideos' ? <Menu width={170} items={[{ label: 'This month', checked: v.period !== 'last', onSelect: () => put({ ...v, period: undefined }) }, { label: 'Last month', checked: v.period === 'last', onSelect: () => put({ ...v, period: 'last' }) }]} trigger={chip(v.period === 'last' ? 'Last month' : 'This month', v.period !== 'last')} /> : null}
+        {owned ? <Menu width={232} items={[{ label: 'Anyone', checked: !v.who, onSelect: () => put({ ...v, who: undefined }) }, 'sep', ...people.map((p) => ({ label: p.name, hint: p.id === s.viewer.personId ? 'You' : undefined, checked: v.who === p.id, onSelect: () => put({ ...v, who: p.id }) }))]} trigger={chip(v.who ? sel.person(s, v.who).short : 'Anyone', !v.who)} /> : null}
         {states ? <Menu width={190} items={states.map((x) => ({ label: x.label, checked: (v.state ?? undefined) === x.value, onSelect: () => put({ ...v, state: x.value }) }))} trigger={chip(states.find((x) => x.value === (v.state ?? undefined))?.label ?? states[0].label, !v.state)} /> : null}
         {timed ? <Menu width={170} items={[...SPANS, ...(span ? [] : [{ value: v.days, label: `${v.days} days` }])].map((x) => ({ label: x.label, checked: x.value === v.days, onSelect: () => put({ ...v, days: x.value }) }))} trigger={chip(span?.label ?? `${v.days} days`, !v.days)} /> : null}
       </>

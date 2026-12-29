@@ -3,7 +3,10 @@
    The form is the answer's, picked in view.ts: rows the way "Up next" has them, a row of previews for things with
    a picture, a table for things with figures, a feed for what people did. Every form keeps the tile's head (what
    it is, how many) and its three sizes: small leads with the count, medium shows the first few, large shows more.
-   Two questions in one sentence are two blocks, each with its own head. */
+   Two questions in one sentence are two blocks, each with its own head.
+   Two answers add one thing to a form that exists. Ranked videos are the row of previews with the figure they are
+   ranked by under each picture. Progress is the rows with a project's stage in the place of the tick: its board's
+   stages as one small bar, filled up to the one it is in (parts of a whole are a bar here, never a ring). */
 import type { ReactNode } from 'react';
 import { actions, useAppState } from '@/data/store';
 import type { ViewSpec, WidgetSize } from '@/data/types';
@@ -54,8 +57,8 @@ function Small({ v, demo }: { v: ViewSpec; demo?: boolean }) {
     <div className="wg-col1">
       <div className="wg-stat">
         <span className="wg-label"><span className="ellipsis">{d.name}</span></span>
-        <span className="wg-value">{d.figure ? d.figure.value : d.items.length}{d.figure ? null : <small> {d.items.length === 1 ? d.unit[0] : d.unit[1]}</small>}</span>
-        {d.figure ? <span className="wg-sub">{d.figure.sub}</span> : null}
+        <span className="wg-value">{d.figure ? d.figure.value : d.items.length}{d.figure ? (d.figure.unit ? <small> {d.figure.unit}</small> : null) : <small> {d.items.length === 1 ? d.unit[0] : d.unit[1]}</small>}</span>
+        {d.figure?.sub ? <span className="wg-sub ellipsis">{d.figure.sub}</span> : null}
       </div>
       {pics.length ? (
         <span className="wv-strip" aria-hidden="true">{pics.map((x) => <img key={x.id} src={x.imgs![0]} alt="" loading="lazy" draggable={false} />)}</span>
@@ -73,7 +76,7 @@ function Block({ v, size, half, few, demo }: { v: ViewSpec; size: WidgetSize; ha
   /* two blocks share a medium tile side by side, and a large one top and bottom */
   const narrow = (!!half && size === 'm') || !!few;
   return (
-    <div className={`wg-col1 wv is-${d.form}${narrow ? ' is-narrow' : ''}`}>
+    <div className={`wg-col1 wv is-${d.form}${narrow ? ' is-narrow' : ''}${d.steps ? ' is-steps' : ''}`}>
       <Head d={d} demo={demo} />
       {!d.items.length ? <p className="wv-empty">{d.empty}</p>
         : d.form === 'gallery' ? <Gallery d={d} max={large ? 8 : narrow ? 3 : 5} large={large} demo={demo} />
@@ -88,23 +91,37 @@ function Rows({ d, max, demo }: { d: Data; max: number; demo?: boolean }) {
   const shown = d.items.length > max ? d.items.slice(0, max - 1) : d.items;
   return (
     <ul className="wg-rows">
-      {shown.map((r) => <Row key={r.id} r={r} feed={d.form === 'feed'} demo={demo} />)}
+      {shown.map((r) => <Row key={r.id} r={r} feed={d.form === 'feed'} steps={d.steps} demo={demo} />)}
       {d.items.length > shown.length ? <li className="wg-row wg-row-none">and {d.items.length - shown.length} more</li> : null}
     </ul>
   );
 }
 
-function Row({ r, feed, demo }: { r: Item; feed: boolean; demo?: boolean }) {
+/** a board's stages as one small bar, filled up to the stage the project is in; past six stages they are read in sixths */
+function Steps({ step, name }: { step: Item['step']; name?: string }) {
+  if (!step) return <span className="wv-steps" aria-hidden="true" />;
+  const of = Math.min(6, step.of);
+  const at = step.of > 6 ? Math.max(1, Math.round((step.at / step.of) * 6)) : step.at;
+  return (
+    <span className="wv-steps" role="img" aria-label={`${name ?? 'Stage'}, ${step.at} of ${step.of}`} title={`${name ?? 'Stage'} · ${step.at} of ${step.of}`}>
+      {Array.from({ length: of }, (_, i) => <i key={i} className={i < at ? 'is-on' : undefined} />)}
+    </span>
+  );
+}
+
+function Row({ r, feed, steps, demo }: { r: Item; feed: boolean; steps?: boolean; demo?: boolean }) {
   const inner = (
     <>
       {feed && r.who ? <Avatar person={r.who} size="xs" /> : null}
       <span className="wg-row-t ellipsis">{r.title}</span>
       {r.sub ? <span className="wv-sub ellipsis">{r.sub}</span> : null}
-      {!feed && r.who ? <Avatar person={r.who} size="xs" title={r.who.name} /> : null}
-      {r.end ? <span className={`wg-row-d${r.tone ? ` ${r.tone}` : ''}`}>{r.end}</span> : null}
+      {!feed && r.who ? <Avatar person={r.who} size="xs" title={r.who.name} /> : steps ? <span className="wv-nobody" aria-hidden="true" /> : null}
+      {r.end || steps ? <span className={`wg-row-d${r.tone ? ` ${r.tone}` : ''}`}>{r.end}</span> : null}
     </>
   );
   if (feed) return <li><Go to={r.to} demo={demo} className="wg-row" title={r.title}>{inner}</Go></li>;
+  /* every row keeps the place for its stage, who holds it and when it is due, so each of them is one straight line */
+  if (steps) return <li className={`wg-row-li is-step${r.dim ? ' is-dim' : ''}`}><Steps step={r.step} name={r.sub} /><Go to={r.to} demo={demo} className="wg-row" title={r.title}>{inner}</Go></li>;
   return (
     <li className="wg-row-li">
       {r.line && !demo
@@ -118,7 +135,7 @@ function Row({ r, feed, demo }: { r: Item; feed: boolean; demo?: boolean }) {
 function Gallery({ d, max, large, demo }: { d: Data; max: number; large: boolean; demo?: boolean }) {
   const shown = d.items.slice(0, max);
   return (
-    <ul className={`wv-gal${large ? ' is-l' : ''}`} style={{ ['--n' as string]: large ? 4 : max }}>
+    <ul className={`wv-gal${large ? ' is-l' : ''}${shown.some((r) => r.fig) ? ' is-ranked' : ''}`} style={{ ['--n' as string]: large ? 4 : max }}>
       {shown.map((r) => (
         <li key={r.id}>
           <Go to={r.to} demo={demo} className="wv-cell" title={r.title}>
@@ -126,6 +143,7 @@ function Gallery({ d, max, large, demo }: { d: Data; max: number; large: boolean
               {r.imgs?.length ? r.imgs.slice(0, 4).map((src, i) => <img key={i} src={src} alt="" loading="lazy" draggable={false} />) : <Icon name={r.icon ?? 'doc'} size={20} />}
               {r.badge ? <b className="wv-badge">{r.badge}</b> : null}
             </span>
+            {r.fig ? <span className="wv-fig ellipsis"><b>{r.fig[0]}</b>{r.fig[1] ? ` ${r.fig[1]}` : ''}</span> : null}
             <span className="wv-cap ellipsis">{r.title}</span>
           </Go>
         </li>
