@@ -53,11 +53,11 @@ function Ask({ live }: { live: boolean }) {
   );
 }
 
-/* ---------- 2. brief: a page, and one line with a name and a day ---------- */
-function Brief({ live }: { live: boolean }) {
+/* ---------- 2. brief: the page alone. One line with a name and a day, one line done ---------- */
+function Brief() {
   return (
     <>
-      <span className="ls-p ls-page" style={at(-14.6, 2.2, 19.4, 30)}>
+      <span className="ls-p ls-page" style={at(-14.6, 2.2, 25.4, 30)}>
         <span className="ls-h">Spring teaser</span>
         <span className="ls-todo">
           <i className="ls-box" />
@@ -67,8 +67,11 @@ function Brief({ live }: { live: boolean }) {
             <span className="ls-chip is-day"><Icon name="calendar" />Fri</span>
           </span>
         </span>
+        <span className="ls-todo is-done">
+          <i className="ls-box"><Icon name="check" /></i>
+          <span className="ls-t">Lock the script</span>
+        </span>
       </span>
-      <Shot poster="/media/poster/teen.jpg" video="/media/video/teen.mp4" live={live} style={at(3.6, 3.2, 11.4, 20.3)} />
     </>
   );
 }
@@ -92,32 +95,30 @@ const clip = (src: string, x: number, w: number, on?: boolean) => (
 function Editor({ live }: { live: boolean }) {
   return (
     <>
-      <Shot poster="/media/poster/creator.jpg" video="/media/video/creator.mp4" live={live} style={at(-6.4, 1.6, 12.8, 7.2)} />
+      <Shot poster="/media/poster/teen.jpg" video="/media/video/teen.mp4" live={live} style={at(-6.4, 1.6, 12.8, 7.2)} />
       <span className="ls-p ls-tl" style={at(-23, 9.6, 46, 6.2)}>
         <i className="ls-ruler" />
-        {clip('/media/poster/host.jpg', 2.5, 12.6)}
-        {clip('/media/poster/creator.jpg', 15.4, 12.8, true)}
-        {clip('/media/poster/teen.jpg', 28.5, 9.4)}
-        {clip('/media/fx/kinetic_captions.jpg', 38.2, 7.8)}
+        {clip('/media/poster/teen.jpg', 2.5, 12.6)}
+        {clip('/media/poster/teen.jpg', 15.4, 12.8, true)}
+        {clip('/media/poster/teen.jpg', 28.5, 15)}
         <i className="ls-ph" />
       </span>
     </>
   );
 }
 
-/* ---------- 5. draw: a line round what is meant, and the words pinned to that second. The frame stands still:
-   a comment belongs to one moment. ---------- */
+/* ---------- 5. draw: a line round what is meant, and the words pinned to it ---------- */
 function Draw() {
   return (
     <>
-      <Shot poster="/media/fx/kinetic_captions.jpg" style={at(-8.6, 2, 12, 21.3)} />
-      <svg className="ls-p ls-ink" style={at(-10.4, 2.3, 11.7, 5.76)} viewBox="0 0 130 64" aria-hidden="true">
+      <Shot poster="/media/poster/clip_speed.jpg" style={at(-8.6, 2, 12, 21.3)} />
+      <svg className="ls-p ls-ink" style={at(-8.5, 5.4, 11.7, 5.76)} viewBox="0 0 130 64" aria-hidden="true">
         <path pathLength={100} d="M27 36C19 20 44 9 73 11c27 2 44 14 38 28-6 13-40 18-66 13C24 48 15 37 22 25c5-8 17-13 31-15" />
       </svg>
-      <span className="ls-p ls-pen" style={at(-5.95, 1.5)}><Icon name="draw" /></span>
-      <span className="ls-p ls-g ls-say" style={at(1.4, 7.3, 11)}>
+      <span className="ls-p ls-pen" style={at(-4.05, 4.6)}><Icon name="draw" /></span>
+      <span className="ls-p ls-g ls-say" style={at(1.6, 2.6, 10.8)}>
         <span className="ls-who"><Who initials="LO" client /><b>Laura</b><em>0:04</em></span>
-        <span className="ls-t">The caption is cut off here.</span>
+        <span className="ls-t">Make the shield bigger.</span>
       </span>
     </>
   );
@@ -133,26 +134,26 @@ function Card({ title, poster, video, live, who, due, style, up }: { title: stri
     </span>
   );
 }
-function Board({ live }: { live: boolean }) {
+function Board() {
   return (
     <>
       <span className="ls-p ls-col" style={at(-12.2, 2, 11.8, 36)}><span className="ls-col-h">In production</span></span>
       <span className="ls-p ls-col" style={at(0.6, 2, 11.8, 36)}><span className="ls-col-h">In review</span></span>
-      <Card title="Spend smarter: host" poster="/media/poster/host.jpg" who="EA" due="Wed" style={at(-11.4, 4.8, 10.2)} />
+      <Card title="Fixed costs" poster="/media/poster/clip_charts.jpg" who="EA" due="Wed" style={at(-11.4, 4.8, 10.2)} />
       <span className="ls-p ls-slot" style={at(1.4, 4.8, 10.2, 11)} />
-      <Card up title="Family Hub: creator UGC" poster="/media/poster/creator.jpg" video="/media/video/creator.mp4" live={live} who="MR" due="Fri" style={at(-0.9, 5.9, 10.2, undefined, 4)} />
+      <Card up title="Three rules" poster="/media/poster/clip_numbers.jpg" who="MR" due="Fri" style={at(-0.9, 5.9, 10.2, undefined, 4)} />
     </>
   );
 }
 
 /* ---------- 7. library: a folder with what is in it ---------- */
-function Library({ live }: { live: boolean }) {
+function Library() {
   return (
     <>
       <span className="ls-p ls-fold-b" style={at(-14.2, 6.8, 24, 14.4)} />
-      <Shot poster="/media/poster/clip_canvas.jpg" className="ls-file" style={at(-11.2, 2.7, 6.6, 9.4, -8)} />
-      <Shot poster="/media/poster/host.jpg" video="/media/video/host.mp4" live={live} className="ls-file" style={at(-4.9, 1.5, 6.6, 9.4, 3)} />
-      <Shot poster="/media/poster/clip_speed.jpg" className="ls-file" style={at(1.4, 2.5, 6.6, 9.4, 9)} />
+      <Shot poster="/media/poster/clip_flow.jpg" className="ls-file" style={at(-11.2, 2.7, 6.6, 9.4, -8)} />
+      <Shot poster="/media/poster/clip_to3d.jpg" className="ls-file" style={at(-4.9, 1.5, 6.6, 9.4, 3)} />
+      <Shot poster="/media/poster/clip_ui.jpg" className="ls-file" style={at(1.4, 2.5, 6.6, 9.4, 9)} />
       <span className="ls-p ls-fold-f" style={at(-14.2, 8.5, 24, 12.7)}>
         <span className="ls-fold-n">Client footage<i>24</i></span>
       </span>
