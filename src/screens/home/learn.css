@@ -1,251 +1,121 @@
-/* Home · tutorials (prefix lrn-; the small moving pictures are vg-). A lesson is a card with a picture of the thing
-   itself, drawn in one colour of the palette. The lesson you have not taken yet is the large card; the rest sit beside
-   it. The pictures are drawn at rest as the finished thing, and they build themselves again while you look: always on
-   the large card and in the open lesson, under the pointer on the small ones. With reduced motion nothing moves. */
+/* Home · tutorials (prefix lrn-; the pictures are in learn-scenes.css, prefix ls-). A lesson is a card whose
+   picture is the thing itself: footage from the sample library with the product's own pieces laid over it, on a
+   dark board. The title sits at the foot of the picture. The lesson you have not taken yet is the large card; the
+   rest sit beside it. Under the pointer a picture comes alive: the footage plays and the pieces breathe. */
 
-.lrn-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: 164px; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.lrn-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: 186px; gap: 14px; margin: 0; padding: 0; list-style: none; }
 
-/* one hue per lesson, and four strengths of it: the accent, a mid tone, a soft tone, and paper */
-.lrn, .lrn-dlg {
-  --h: #f6f5f2;
-  --a: var(--h);
-  --m: color-mix(in oklab, var(--h) 42%, var(--surface));
-  --s: color-mix(in oklab, var(--h) 24%, var(--surface-3));
-  --k: color-mix(in oklab, var(--h) 8%, var(--surface-3));
-  --card: color-mix(in oklab, var(--h) 7%, var(--surface));
-}
+/* one hue per lesson: it lights the board from above and colours the number */
+.lrn, .lrn-dlg { --h: #f6f5f2; --a: var(--h); --bg: #0f0f11; }
 .lrn[data-hue="pink"], .lrn-dlg[data-hue="pink"] { --h: #ff236d; }
 .lrn[data-hue="yellow"], .lrn-dlg[data-hue="yellow"] { --h: #fbe18b; }
 .lrn[data-hue="peri"], .lrn-dlg[data-hue="peri"] { --h: #a9b4ff; }
 .lrn[data-hue="ink"], .lrn-dlg[data-hue="ink"] { --h: #f6f5f2; }
 
-.lrn {
-  position: relative; min-width: 0; border-radius: 20px; background: var(--card);
-  transition: background-color var(--t-fast) var(--ease), translate var(--t-med) var(--ease-out);
-}
-.lrn:hover { translate: 0 -2px; background-color: color-mix(in oklab, var(--h) 11%, var(--surface)); }
-.lrn.is-lead {
-  grid-column: 1 / span 2; grid-row: 1 / span 2;
-  background-image: radial-gradient(120% 78% at 50% 0%, color-mix(in oklab, var(--h) 17%, transparent), transparent 72%);
-}
+.lrn { position: relative; min-width: 0; border-radius: 20px; background: var(--bg); overflow: hidden; isolation: isolate; transition: translate var(--t-med) var(--ease-out); }
+.lrn::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; transition: box-shadow var(--t-fast) var(--ease); }
+.lrn:hover { translate: 0 -2px; }
+.lrn:hover::after { box-shadow: inset 0 0 0 1px var(--line-2); }
+.lrn.is-lead { grid-column: 1 / span 2; grid-row: 1 / span 2; }
 .lrn-a {
-  display: flex; flex-direction: column; gap: 8px; width: 100%; height: 100%; padding: 14px 16px 13px;
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px 16px 13px;
   border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
-.lrn-a:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
-.lrn-pic { --vg: 13px; display: grid; place-items: center; flex: 1; min-height: 0; transition: opacity var(--t-fast) var(--ease), filter var(--t-fast) var(--ease); }
-.lrn-b { display: grid; gap: 6px; min-width: 0; }
+.lrn-a:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
+
+/* the board a picture stands on: dark, dotted, lit from above in the lesson's colour */
+.lrn-pic, .lrn-stage {
+  background-color: var(--bg);
+  background-image: radial-gradient(74% 62% at 50% 0%, color-mix(in oklab, var(--h) 15%, transparent), transparent 72%), radial-gradient(rgb(255 255 255 / .11) .9px, transparent 1.3px);
+  background-size: auto, 16px 16px; background-position: 0 0, 7px 7px;
+}
+.lrn-pic { --ls: calc(100cqw / 26); position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; container-type: size; transition: opacity var(--t-fast) var(--ease), filter var(--t-fast) var(--ease); }
+/* the foot of the picture goes dark so the title can be read */
+.lrn-pic::after { content: ""; position: absolute; inset: 0; z-index: 9; background: linear-gradient(to top, var(--bg) 0, var(--bg) 19%, transparent 50%); pointer-events: none; }
+.lrn-b { position: relative; z-index: 2; display: grid; gap: 6px; min-width: 0; }
 .lrn-t { display: flex; align-items: baseline; gap: 8px; min-width: 0; font: 500 13.5px/18px var(--font-ui); letter-spacing: -.003em; color: var(--ink); }
 .lrn-n { flex: none; font: italic 400 15px/18px var(--font-display); letter-spacing: 0; color: var(--a); }
 
-/* the next lesson: the picture large, the title in the display face, one sentence, one way in */
-.lrn.is-lead .lrn-a { gap: 14px; padding: 22px 24px 22px; }
-.lrn.is-lead .lrn-pic { --vg: 22px; }
-.lrn.is-lead .lrn-b { gap: 7px; justify-items: start; }
-.lrn-eye { font: 500 12px/16px var(--font-ui); letter-spacing: .02em; color: var(--mute); }
-.lrn.is-lead .lrn-t { gap: 12px; font: 380 27px/32px var(--font-display); font-variation-settings: "opsz" 40; letter-spacing: -.02em; }
+/* the next lesson: a wider window on its picture, the title in the display face, and the one pink arrow of the row */
+.lrn.is-lead .lrn-a { padding: 22px 24px 22px; }
+.lrn.is-lead .lrn-pic { --ls: calc(100cqw / 38); }
+.lrn.is-lead .lrn-pic::after { background: linear-gradient(to top, var(--bg) 0, var(--bg) 19%, transparent 46%); }
+.lrn.is-lead .lrn-b { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 5px; align-items: end; }
+.lrn-eye { grid-column: 1; font: 500 12px/16px var(--font-ui); letter-spacing: .02em; color: var(--mute); }
+.lrn.is-lead .lrn-t { grid-column: 1; gap: 12px; font: 380 27px/32px var(--font-display); font-variation-settings: "opsz" 40; letter-spacing: -.02em; }
 .lrn.is-lead .lrn-n { font-size: 27px; line-height: 32px; }
-.lrn-p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 400 14px/20px var(--font-ui); color: var(--ink-2); }
 .lrn-cta {
-  display: inline-flex; align-items: center; gap: 6px; height: 32px; margin-top: 7px; padding: 0 13px 0 15px; border-radius: 999px;
-  background: var(--a); color: #0a0a0b; font: 600 13px/1 var(--font-ui);
+  grid-column: 2; grid-row: 1 / span 2; align-self: end; display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: -2px; border-radius: 50%;
+  background: var(--pink); color: var(--on-pink); box-shadow: 0 6px 20px rgb(255 35 109 / .32); transition: scale var(--t-fast) var(--ease);
 }
 .lrn-cta .ic { stroke-width: 2; transition: translate var(--t-fast) var(--ease); }
-.lrn:hover .lrn-cta .ic { translate: 3px 0; }
+.lrn:hover .lrn-cta .ic { translate: 2px 0; }
 
-/* a lesson you have been through keeps a tick, and its picture steps back */
-.lrn-ok { position: absolute; right: 12px; top: 12px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--a); color: #0a0a0b; }
-.lrn-ok .ic { stroke-width: 2.4; }
-.lrn.is-done:not(.is-lead):not(:hover) .lrn-pic { opacity: .5; filter: saturate(.5); }
+/* a lesson you have been through shows a tick where its number was, and its picture steps back */
+.lrn-n.is-ok { align-self: center; display: grid; place-items: center; width: 17px; height: 18px; }
+.lrn-n.is-ok .ic { stroke-width: 2.2; }
+.lrn.is-done:not(.is-lead):not(:hover) .lrn-pic { opacity: .46; filter: saturate(.35); }
 
 .lrn-prog { display: inline-flex; align-items: center; gap: 10px; font: 400 13px/20px var(--font-ui); color: var(--mute); white-space: nowrap; }
 .lrn-dots { display: inline-flex; gap: 4px; }
 .lrn-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--surface-3); transition: background var(--t-fast) var(--ease); }
 .lrn-dots i.on { background: var(--ink-2); }
 
-/* ---------- the open lesson: the picture on one side, three sentences and the way in on the other ---------- */
-.lrn-dlg { display: grid; grid-template-columns: minmax(0, 348px) minmax(0, 1fr); gap: 28px; align-items: stretch; }
-.lrn-stage {
-  --vg: 27px; display: grid; place-items: center; min-height: 336px; border-radius: 18px;
-  background: radial-gradient(120% 80% at 50% 0%, color-mix(in oklab, var(--h) 20%, var(--surface-2)), color-mix(in oklab, var(--h) 7%, var(--surface-2)) 74%);
-}
+/* ---------- the open lesson: the whole picture on one side, three sentences and the way in on the other ---------- */
+.lrn-dlg { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); gap: 28px; align-items: stretch; }
+/* the same window as a small card, with the whole height: opening a lesson shows the rest of its picture */
+.lrn-stage { --ls: calc(100cqw / 26); position: relative; min-height: 440px; border-radius: 18px; overflow: hidden; container-type: size; box-shadow: inset 0 0 0 1px var(--line); }
+.lrn-stage .ls { top: calc(50% - var(--sy, 12.7) * 1em); }
 .lrn-say { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 4px 0 2px; }
 .lrn-h { margin: 0; font: 380 30px/34px var(--font-display); font-variation-settings: "opsz" 40; letter-spacing: -.022em; color: var(--ink); }
 .lrn-lead { margin: 0; font: 400 15px/22px var(--font-ui); color: var(--ink-2); }
 .lrn-steps { display: grid; gap: 12px; margin: 6px 0 0; padding: 0; list-style: none; }
 .lrn-steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; align-items: start; font: 400 14.5px/22px var(--font-ui); color: var(--ink); }
-.lrn-steps li > span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in oklab, var(--h) 24%, var(--surface-2)); color: var(--ink); font: 600 11.5px/1 var(--font-ui); }
+.lrn-steps li > span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-3); color: var(--ink); font: 600 11.5px/1 var(--font-ui); }
 .lrn-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 14px; }
 .lrn-mark { display: inline-flex; align-items: center; gap: 8px; align-self: start; font: 400 13px/20px var(--font-ui); color: var(--mute); cursor: pointer; }
 .lrn-mark input { width: 15px; height: 15px; margin: 0; accent-color: var(--ink); }
 .lrn-mark:hover { color: var(--ink-2); }
 
-/* ====================================================================================================
-   the pictures. Each is drawn in a box of 10em by 6.4em and scales with --vg (its font size).
-   ==================================================================================================== */
-.vg { position: relative; display: block; flex: none; width: 10em; height: 6.4em; font-size: var(--vg, 13px); isolation: isolate; }
-.vg i, .vg b, .vg u { position: absolute; display: block; box-sizing: border-box; }
-
-/* 1. ask: a question, an answer, and the page the chat becomes */
-.vg-ask .b1 { right: .5em; top: .3em; width: 4.9em; height: 1.5em; border-radius: .75em .75em .22em .75em; background: var(--a); }
-.vg-ask .b1 b { top: .6em; height: .3em; border-radius: 1em; background: rgb(0 0 0 / .34); }
-.vg-ask .b1 b:nth-child(1) { left: .75em; width: 1.3em; }
-.vg-ask .b1 b:nth-child(2) { left: 2.25em; width: .8em; }
-.vg-ask .b1 b:nth-child(3) { left: 3.25em; width: .95em; }
-.vg-ask .b2 { left: .5em; top: 2.25em; width: 5.6em; height: 2em; border-radius: .22em .75em .75em .75em; background: var(--m); }
-.vg-ask .b2 b { left: .75em; height: .3em; border-radius: 1em; background: rgb(255 255 255 / .46); }
-.vg-ask .b2 b:nth-child(1) { top: .5em; width: 3.9em; }
-.vg-ask .b2 b:nth-child(2) { top: 1.15em; width: 2.5em; }
-.vg-ask .pg { right: 1em; bottom: .05em; width: 3.3em; height: 2.9em; border-radius: .42em; background: var(--k); box-shadow: 0 .3em 1em rgb(0 0 0 / .4); rotate: 4deg; }
-.vg-ask .pg b { left: .5em; height: .26em; border-radius: 1em; background: rgb(255 255 255 / .24); }
-.vg-ask .pg b:nth-child(1) { top: .52em; width: 1.4em; height: .36em; background: var(--a); }
-.vg-ask .pg b:nth-child(2) { top: 1.2em; width: 2.3em; }
-.vg-ask .pg b:nth-child(3) { top: 1.7em; width: 1.9em; }
-.vg-ask .pg b:nth-child(4) { top: 2.2em; width: 2.2em; }
-
-/* 2. brief: a page whose lines are to-dos; two are done, the third has a name on it */
-.vg-brief .pg { left: 1.9em; top: .3em; width: 6.2em; height: 5.8em; border-radius: .5em; background: var(--k); }
-.vg-brief .t { left: .75em; top: .75em; width: 2.7em; height: .44em; border-radius: 1em; background: rgb(255 255 255 / .56); }
-.vg-brief .r { left: 1.75em; height: .3em; border-radius: 1em; background: rgb(255 255 255 / .22); }
-.vg-brief .r1 { top: 2.05em; width: 3.4em; }
-.vg-brief .r2 { top: 3.15em; width: 2.7em; }
-.vg-brief .r3 { top: 4.25em; width: 2.2em; }
-.vg-brief .r u { left: -1.05em; top: -.21em; width: .72em; height: .72em; border: .1em solid rgb(255 255 255 / .36); border-radius: 50%; }
-.vg-brief .r1 u::after, .vg-brief .r2 u::after { content: ""; position: absolute; inset: -.1em; border-radius: 50%; background: var(--a); }
-.vg-brief .who { left: 6.55em; top: 4.2em; width: 1em; height: 1em; border-radius: 50%; background: var(--a); box-shadow: 0 0 0 .15em var(--k); }
-
-/* 3. canvas: frames on a dotted board, and the one that was chosen */
-.vg-canvas { background-image: radial-gradient(rgb(255 255 255 / .13) .055em, transparent .075em); background-size: .8em .8em; background-position: .1em .1em; }
-.vg-canvas .t { border-radius: .36em; }
-.vg-canvas .t1 { left: .5em; top: .55em; width: 2.5em; height: 3.5em; background: var(--m); }
-.vg-canvas .t2 { left: 3.5em; top: .25em; width: 3.4em; height: 2em; background: var(--s); }
-.vg-canvas .t3 { left: 3.5em; top: 2.75em; width: 2.2em; height: 3.2em; background: var(--a); box-shadow: 0 0 0 .14em var(--card, var(--surface-2)), 0 0 0 .27em var(--a); }
-.vg-canvas .t4 { left: 7.3em; top: 1.1em; width: 2.2em; height: 2.6em; background: var(--m); }
-
-/* 4. editor: the player, three tracks of clips, and the playhead going across */
-.vg-editor .scr { left: 2.6em; top: .15em; width: 4.8em; height: 2.7em; border-radius: .42em; background: var(--k); }
-.vg-editor .scr::after { content: ""; position: absolute; left: 50%; top: 50%; translate: -32% -50%; border: .42em solid transparent; border-left: .68em solid rgb(255 255 255 / .6); border-right: 0; }
-.vg-editor .tk { left: .5em; right: .5em; height: .78em; border-radius: .26em; background: rgb(255 255 255 / .05); }
-.vg-editor .k1 { top: 3.45em; }
-.vg-editor .k2 { top: 4.43em; }
-.vg-editor .k3 { top: 5.41em; }
-.vg-editor .tk b { top: 0; height: 100%; border-radius: .26em; }
-.vg-editor .k1 b:nth-child(1) { left: 0; width: 3.6em; background: var(--a); }
-.vg-editor .k1 b:nth-child(2) { left: 3.8em; width: 3.1em; background: var(--m); }
-.vg-editor .k2 b:nth-child(1) { left: .9em; width: 1.9em; background: var(--m); }
-.vg-editor .k2 b:nth-child(2) { left: 3em; width: 1.5em; background: var(--s); }
-.vg-editor .k2 b:nth-child(3) { left: 5.3em; width: 2.7em; background: var(--m); }
-.vg-editor .k3 b { left: 1.7em; width: 5.2em; background: var(--s); }
-.vg-editor .ph { left: 3.6em; top: 3.2em; width: .12em; height: 3.15em; border-radius: 1em; background: var(--pink); }
-.vg-editor .ph::before { content: ""; position: absolute; left: -.17em; top: -.2em; width: .46em; height: .46em; border-radius: 50%; background: var(--pink); }
-
-/* 5. draw: a frame, a line drawn round what is meant, and the words pinned to it */
-.vg-draw .fr { left: 1.1em; top: .3em; width: 7.8em; height: 4.99em; border-radius: .5em; background: linear-gradient(150deg, color-mix(in oklab, var(--h) 9%, var(--surface-3)), var(--surface-2)); overflow: hidden; }
-.vg-draw .fr::before { content: ""; position: absolute; left: 3.3em; top: 1.1em; width: 1.5em; height: 1.5em; border-radius: 50%; background: rgb(255 255 255 / .2); }
-.vg-draw .fr::after { content: ""; position: absolute; left: 2.5em; top: 2.9em; width: 3.1em; height: 2.6em; border-radius: 1.4em 1.4em 0 0; background: rgb(255 255 255 / .13); }
-.vg-draw .ink { position: absolute; left: 1.1em; top: .3em; width: 7.8em; height: 4.99em; overflow: visible; }
-.vg-draw .ink path { fill: none; stroke: var(--a); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100; stroke-dashoffset: 0; }
-.vg-draw .cm { right: .35em; bottom: .15em; width: 3.9em; height: 1.7em; border-radius: .6em .6em .2em .6em; background: #f6f5f2; box-shadow: 0 .3em 1em rgb(0 0 0 / .4); }
-.vg-draw .cm b { left: .6em; height: .28em; border-radius: 1em; background: rgb(0 0 0 / .5); }
-.vg-draw .cm b:nth-child(1) { top: .45em; width: 2.6em; }
-.vg-draw .cm b:nth-child(2) { top: .98em; width: 1.6em; background: rgb(0 0 0 / .28); }
-
-/* 6. board: three columns, and a card on its way to the next one */
-.vg-board .c { top: .3em; width: 2.8em; height: 5.8em; border-radius: .46em; background: rgb(255 255 255 / .05); }
-.vg-board .c::before { content: ""; position: absolute; left: .32em; top: .32em; width: 1.1em; height: .2em; border-radius: 1em; background: rgb(255 255 255 / .3); }
-.vg-board .c1 { left: .4em; }
-.vg-board .c2 { left: 3.6em; }
-.vg-board .c3 { left: 6.8em; }
-.vg-board .c b { left: .3em; right: .3em; height: 1.2em; border-radius: .3em; background: var(--m); }
-.vg-board .c b:nth-child(1) { top: .85em; }
-.vg-board .c b:nth-child(2) { top: 2.25em; }
-.vg-board .c3 b { background: var(--s); }
-.vg-board .mv { left: 3.9em; top: 2.55em; width: 2.2em; height: 1.2em; border-radius: .3em; background: var(--a); box-shadow: 0 .25em .8em rgb(0 0 0 / .35); }
-
-/* 7. library: three files in a folder */
-.vg-library .fd { left: 2.8em; top: 2.3em; width: 4.4em; height: 3.5em; border-radius: .2em .55em .55em .55em; background: color-mix(in oklab, var(--h) 62%, #000); }
-.vg-library .fd b { left: 0; top: -.6em; width: 1.9em; height: .8em; border-radius: .4em .4em 0 0; background: color-mix(in oklab, var(--h) 62%, #000); }
-.vg-library .fd::after { content: ""; position: absolute; z-index: 2; left: 0; right: 0; top: .95em; bottom: 0; border-radius: .55em; background: var(--a); box-shadow: 0 -.12em .5em rgb(0 0 0 / .22); }
-.vg-library .f { z-index: 1; width: 1.9em; height: 2.4em; border-radius: .3em; background: #f6f5f2; box-shadow: 0 .15em .5em rgb(0 0 0 / .3); }
-.vg-library .f1 { left: 3em; top: 1.25em; rotate: -9deg; background: color-mix(in oklab, #f6f5f2 78%, var(--h)); }
-.vg-library .f2 { left: 4.05em; top: .85em; rotate: 2deg; }
-.vg-library .f3 { left: 5.1em; top: 1.3em; rotate: 11deg; background: color-mix(in oklab, #f6f5f2 60%, var(--h)); }
-
-/* ====================================================================================================
-   motion: each picture starts whole, empties, and builds itself again in the order the thing is done
-   ==================================================================================================== */
-@keyframes vg-p1 { 0%, 4% { opacity: 1; transform: none; } 8%, 12% { opacity: 0; transform: var(--from, translateY(.5em) scale(.92)); } 21%, 100% { opacity: 1; transform: none; } }
-@keyframes vg-p2 { 0%, 4% { opacity: 1; transform: none; } 8%, 24% { opacity: 0; transform: var(--from, translateY(.5em) scale(.92)); } 33%, 100% { opacity: 1; transform: none; } }
-@keyframes vg-p3 { 0%, 4% { opacity: 1; transform: none; } 8%, 36% { opacity: 0; transform: var(--from, translateY(.5em) scale(.92)); } 45%, 100% { opacity: 1; transform: none; } }
-@keyframes vg-p4 { 0%, 4% { opacity: 1; transform: none; } 8%, 48% { opacity: 0; transform: var(--from, translateY(.5em) scale(.92)); } 57%, 100% { opacity: 1; transform: none; } }
-@keyframes vg-sweep { from { translate: -3.1em 0; } to { translate: 5.8em 0; } }
-@keyframes vg-ink { 0%, 4% { stroke-dashoffset: 0; opacity: 1; } 8% { stroke-dashoffset: 0; opacity: 0; } 9% { stroke-dashoffset: 100; opacity: 0; } 12% { stroke-dashoffset: 100; opacity: 1; } 44%, 100% { stroke-dashoffset: 0; opacity: 1; } }
-@keyframes vg-move {
-  0%, 4% { opacity: 1; transform: none; }
-  8% { opacity: 0; transform: none; }
-  9% { opacity: 0; transform: translate(-3.2em, 1.4em); }
-  16%, 30% { opacity: 1; transform: translate(-3.2em, 1.4em); }
-  38% { opacity: 1; transform: translate(-3.2em, 1.15em) rotate(5deg) scale(1.07); }
-  56% { opacity: 1; transform: translate(0, -.25em) rotate(5deg) scale(1.07); }
-  64%, 100% { opacity: 1; transform: none; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  /* under the pointer a picture starts whole, empties and builds; the large card and the open lesson start empty */
-  .lrn { --vg-t: 5s; }
-  .lrn.is-lead { --vg-t: 8s; --vg-d: calc(var(--vg-t) * -.08); }
-  .lrn-dlg { --vg-t: 7s; --vg-d: calc(var(--vg-t) * -.08); }
-
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-ask .b1 { animation: vg-p1 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-ask .b2 { animation: vg-p2 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-ask .pg { --from: translateY(1.2em) scale(.9); animation: vg-p4 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-brief .r1 u::after { --from: scale(.2); animation: vg-p1 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-brief .r2 u::after { --from: scale(.2); animation: vg-p2 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-brief .who { --from: scale(.2); animation: vg-p4 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-canvas .t1 { animation: vg-p1 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-canvas .t2 { animation: vg-p2 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-canvas .t4 { animation: vg-p3 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-canvas .t3 { --from: scale(.8); animation: vg-p4 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-editor .ph { animation: vg-sweep calc(var(--vg-t) * .8) linear infinite; }
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-editor .k1 b:nth-child(2) { --from: translateX(1em); animation: vg-p1 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-editor .k2 b:nth-child(3) { --from: translateX(1em); animation: vg-p2 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-editor .k3 b { --from: translateY(.5em); animation: vg-p3 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-draw .ink path { animation: vg-ink var(--vg-t) var(--ease) var(--vg-d, 0s) infinite; }
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-draw .cm { --from: translateY(.4em) scale(.8); transform-origin: 100% 100%; animation: vg-p4 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-board .mv { animation: vg-move var(--vg-t) var(--ease) var(--vg-d, 0s) infinite; }
-
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-library .f1 { --from: translate(-2.6em, .9em) rotate(-24deg); animation: vg-p1 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-library .f2 { --from: translate(.2em, -1.3em) rotate(8deg); animation: vg-p2 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-  :is(.lrn.is-lead, .lrn:hover, .lrn:focus-within, .lrn-stage) .vg-library .f3 { --from: translate(2.6em, .9em) rotate(24deg); animation: vg-p3 var(--vg-t) var(--ease-out) var(--vg-d, 0s) infinite; }
-}
-
 /* ---------- narrower pages ---------- */
-/* the large card lies across the top, picture beside the words; the six sit in two rows under it */
-@container hm (max-width: 1040px) {
-  .lrn-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 156px; }
+/* the large card lies across the top: its words on the left with the arrow under them, its picture on the right,
+   drawn to the card's height; the six sit in two rows under it */
+@container hm (max-width: 1080px) {
+  .lrn-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: 216px; grid-auto-rows: 190px; }
   .lrn.is-lead { grid-column: 1 / -1; grid-row: 1; }
-  .lrn.is-lead .lrn-a { flex-direction: row; align-items: center; gap: 20px; padding: 16px 24px; }
-  .lrn.is-lead .lrn-pic { --vg: 17px; flex: 0 0 190px; }
-  .lrn.is-lead .lrn-b { flex: 1; }
-  .lrn.is-lead .lrn-t { font-size: 22px; line-height: 26px; }
-  .lrn.is-lead .lrn-n { font-size: 22px; line-height: 26px; }
-  .lrn.is-lead .lrn-cta { display: none; }
+  .lrn.is-lead .lrn-a { justify-content: center; padding: 20px 28px; }
+  .lrn.is-lead .lrn-b { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; max-width: 40%; }
+  .lrn.is-lead .lrn-cta { align-self: flex-start; margin: 13px 0 0; }
+  .lrn.is-lead .lrn-pic { left: 42%; --ls: calc(100cqh / 21); }
+  .lrn.is-lead .lrn-pic::after { background: linear-gradient(to right, var(--bg) 0, transparent 9%), linear-gradient(to top, var(--bg) 0, transparent 22%); }
+  .lrn.is-lead .ls { margin-left: calc(var(--rx, 0) * 1em); margin-top: 0; }
+  .lrn.is-lead .lrn-t { font-size: 24px; line-height: 28px; }
+  .lrn.is-lead .lrn-n { font-size: 24px; line-height: 28px; }
 }
-@container hm (max-width: 620px) {
-  .lrn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; gap: 10px; }
-  .lrn { border-radius: 18px; }
-  .lrn:not(.is-lead) .lrn-a { min-height: 148px; }
-  .lrn.is-lead .lrn-a { flex-direction: column; align-items: stretch; gap: 12px; padding: 18px 18px 18px; }
-  .lrn.is-lead .lrn-pic { --vg: 18px; flex: none; height: 132px; }
-  .lrn.is-lead .lrn-cta { display: inline-flex; }
-}
+/* a phone: a row to thumb through, the next lesson first (as Home's projects are). In the first card the picture's
+   own words start on the line the title starts on */
 @media (max-width: 760px) {
+  .lrn-grid {
+    display: flex; gap: 12px; margin: 0 calc(-1 * var(--gut)); padding: 2px var(--gut) 8px;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gut); scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .lrn-grid::-webkit-scrollbar { display: none; }
+  .lrn { flex: 0 0 62vw; max-width: 252px; height: 240px; border-radius: 18px; scroll-snap-align: start; }
+  .lrn:hover { translate: none; }
+  .lrn.is-lead { order: -1; flex-basis: 80vw; max-width: 330px; }
+  .lrn.is-lead .lrn-a { justify-content: flex-end; padding: 18px 18px 17px; }
+  .lrn.is-lead .lrn-b { display: grid; max-width: none; }
+  .lrn.is-lead .lrn-cta { align-self: end; width: 34px; height: 34px; margin: 0 0 -2px; }
+  .lrn.is-lead .lrn-pic { left: 0; --ls: calc(100cqw / 30); }
+  .lrn.is-lead .lrn-pic::after { background: linear-gradient(to top, var(--bg) 0, var(--bg) 25%, transparent 50%); }
+  .lrn.is-lead .ls { left: calc(18px + 11.1em); margin-left: 0; }
+  .lrn.is-lead .ls-canvas { left: 50%; }
+  .lrn.is-lead .lrn-t { font-size: 21px; line-height: 25px; }
+  .lrn.is-lead .lrn-n { font-size: 21px; line-height: 25px; }
+
   .lrn-dlg { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .lrn-stage { --vg: 20px; min-height: 176px; }
+  .lrn-stage { min-height: 0; height: 232px; }
+  .lrn-stage .ls { top: 0; }
+  .lrn-stage::after { content: ""; position: absolute; inset: 0; z-index: 9; background: linear-gradient(to top, var(--bg) 0, transparent 26%); pointer-events: none; }
   .lrn-h { font-size: 26px; line-height: 30px; }
 }

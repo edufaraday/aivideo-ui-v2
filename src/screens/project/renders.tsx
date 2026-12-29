@@ -6,8 +6,9 @@
    Nobody renders by hand. A render is made when the cut leaves the Editor (it is downloaded, or its link is
    copied), and AVA makes one when asked: `cutAsRender` asks the Editor for the cut on screen as a render.
 
-   - RenderMenu: at the foot of the Editor, only when there is more than one render to choose between. It opens the
-     renders of the timeline on screen, newest first, and with one word the renders of the whole project.
+   - RenderMenu: at the foot of the Editor, always, so the bar has its right end: the word Renders and how many the
+     project has. It opens the renders of the timeline on screen, newest first, and with one word the renders of
+     the whole project. With none it looks switched off, and a press says that there are none yet.
    - RendersDialog: the same list for the whole project, from the project's menu (the Doc and the Canvas have no
      timeline under them).
    - RenderViewer: opens one render over whatever is on screen, with its notes beside it. It is the same player and
@@ -139,8 +140,9 @@ function RenderList({ project: p, list, named, onPick }: { project: Project; lis
   );
 }
 
-/** At the foot of the Editor: the version this timeline stands at. It opens the renders of this timeline, and of
-    the whole project when there is more than one timeline. */
+/** At the foot of the Editor, always: the word Renders and how many the project has. It opens the renders of this
+    timeline, and of the whole project when there is more than one timeline. With none it looks switched off and
+    still opens, to say so. */
 export function RenderMenu({ project: p, timeline: tl, clean }: { project: Project; timeline: Timeline; /** the timeline is as its latest render shows it */ clean: boolean }) {
   const s = useAppState();
   const [open, setOpen] = useState(false);
@@ -158,16 +160,20 @@ export function RenderMenu({ project: p, timeline: tl, clean }: { project: Proje
     return () => { document.removeEventListener('pointerdown', close); window.removeEventListener('keydown', key, true); };
   }, [open]);
   useEffect(() => { setAll(false); }, [tl.id]);
-  // one render is nothing to choose between
-  if (every.length < 2) return null;
+  const none = !every.length;
   const others = every.length > mine.length;
+  const says = none ? 'Renders. None yet' : `Renders. ${every.length}${latest ? `. This timeline is at v${latest.n}${clean ? ', as it is now' : ''}` : ''}`;
   return (
     <div className="rh" ref={root}>
-      <button type="button" className="ed-render rh-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={latest ? `Renders. v${latest.n}${clean ? ', as the timeline is now' : ''}` : 'Renders'} title="Renders">
-        {latest ? <>{clean ? <TkIcon name="check" /> : null}v{latest.n}</> : 'Renders'}
+      <button type="button" className={`ed-render rh-btn${none ? ' is-none' : ''}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={says} title="Renders">
+        Renders{none ? null : <span className="rh-n">{every.length}</span>}
         <TkIcon name="caretUp" size={14} className="ed-tl-c" />
       </button>
-      {open ? (
+      {open && none ? (
+        <div className="rh-pop is-none" role="dialog" aria-label="Renders">
+          <p className="rh-none"><b>No renders yet</b>Sharing or downloading this cut makes the first one.</p>
+        </div>
+      ) : open ? (
         <div className="rh-pop" role="dialog" aria-label="Renders">
           {others ? (
             <div className="rh-scope" role="group" aria-label="Which renders">
