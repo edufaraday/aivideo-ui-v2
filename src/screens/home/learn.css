@@ -1,16 +1,17 @@
-/* Home · tutorials (prefix lrn-; the pictures are in learn-scenes.css, prefix ls-). A lesson is a card whose
-   picture is the thing itself: footage from the sample library with the product's own pieces laid over it, on a
-   dark board. The title sits at the foot of the picture. The lesson you have not taken yet is the large card; the
-   rest sit beside it. Under the pointer a picture comes alive: the footage plays and the pieces breathe. */
+/* Home · tutorials (prefix lrn-; the pictures are in learn-scenes.css, prefix ls-). A tutorial is a card whose
+   picture is the thing itself, on a dark board lit in its own colour. At its foot: its number and the name of the
+   part of the product, then what its video shows. The tutorial you have not opened yet is the large card; the
+   rest sit beside it. Under the pointer a picture comes alive and a play button appears; opening a card plays its
+   video. */
 
 .lrn-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: 186px; gap: 14px; margin: 0; padding: 0; list-style: none; }
 
-/* one hue per lesson: it lights the board from above and colours the number */
-.lrn, .lrn-dlg { --h: #f6f5f2; --a: var(--h); --bg: #0f0f11; }
-.lrn[data-hue="pink"], .lrn-dlg[data-hue="pink"] { --h: #ff236d; }
-.lrn[data-hue="yellow"], .lrn-dlg[data-hue="yellow"] { --h: #fbe18b; }
-.lrn[data-hue="peri"], .lrn-dlg[data-hue="peri"] { --h: #a9b4ff; }
-.lrn[data-hue="ink"], .lrn-dlg[data-hue="ink"] { --h: #f6f5f2; }
+/* one hue per tutorial: it lights the board from above and colours the number */
+.lrn { --h: #f6f5f2; --a: var(--h); --bg: #0f0f11; }
+.lrn[data-hue="pink"] { --h: #ff236d; }
+.lrn[data-hue="yellow"] { --h: #fbe18b; }
+.lrn[data-hue="peri"] { --h: #a9b4ff; }
+.lrn[data-hue="ink"] { --h: #f6f5f2; }
 
 .lrn { position: relative; min-width: 0; border-radius: 20px; background: var(--bg); overflow: hidden; isolation: isolate; transition: translate var(--t-med) var(--ease-out); }
 .lrn::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; transition: box-shadow var(--t-fast) var(--ease); }
@@ -23,76 +24,78 @@
 }
 .lrn-a:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
 
-/* the board a picture stands on: dark, lit from above in the lesson's colour */
-.lrn-pic, .lrn-stage {
+/* the board a picture stands on: dark, lit from above in the tutorial's colour */
+.lrn-pic {
+  --ls: calc(100cqw / 26); position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; container-type: size;
   background-color: var(--bg);
   background-image: radial-gradient(74% 62% at 50% 0%, color-mix(in oklab, var(--h) 15%, transparent), transparent 72%);
 }
-.lrn-pic { --ls: calc(100cqw / 26); position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; container-type: size; transition: opacity var(--t-fast) var(--ease), filter var(--t-fast) var(--ease); }
-/* the foot of the picture goes dark so the title can be read */
-.lrn-pic::after { content: ""; position: absolute; inset: 0; z-index: 9; background: linear-gradient(to top, var(--bg) 0, var(--bg) 19%, transparent 50%); pointer-events: none; }
-.lrn-b { position: relative; z-index: 2; display: grid; gap: 6px; min-width: 0; }
-.lrn-t { display: flex; align-items: baseline; gap: 8px; min-width: 0; font: 500 13.5px/18px var(--font-ui); letter-spacing: -.003em; color: var(--ink); }
-.lrn-n { flex: none; font: italic 400 15px/18px var(--font-display); letter-spacing: 0; color: var(--a); }
+/* the foot of the picture goes dark so the two lines can be read */
+.lrn-pic::after { content: ""; position: absolute; inset: 0; z-index: 9; background: linear-gradient(to top, var(--bg) 0, var(--bg) 27%, transparent 56%); pointer-events: none; }
 
-/* the next lesson: a wider window on its picture, the title in the display face, and the one pink arrow of the row */
+/* the foot: the number and the name, what the video shows under them, and the play button at the end of the lines */
+.lrn-b { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 1px; align-items: end; min-width: 0; }
+.lrn-t { grid-column: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; font: 600 15px/20px var(--font-ui); letter-spacing: -.008em; color: var(--ink); }
+.lrn-n { flex: none; font: italic 400 15px/20px var(--font-display); letter-spacing: 0; color: var(--a); }
+.lrn-s { grid-column: 1; min-width: 0; font: 400 12.5px/17px var(--font-ui); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lrn-play {
+  grid-column: 2; grid-row: 1 / span 2; align-self: center; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--ink); color: #0a0a0b; opacity: 0; scale: .84; transition: opacity var(--t-fast) var(--ease), scale var(--t-fast) var(--ease);
+}
+.lrn-play .ic { translate: 1px 0; }
+.lrn:hover .lrn-play, .lrn-a:focus-visible .lrn-play { opacity: 1; scale: 1; }
+@media (hover: none) { .lrn-play { opacity: 1; scale: 1; } }
+
+/* the next tutorial: a wider window on its picture, the name in the display face, and the one pink button of the row */
 .lrn.is-lead .lrn-a { padding: 22px 24px 22px; }
 .lrn.is-lead .lrn-pic { --ls: calc(100cqw / 38); }
-.lrn.is-lead .lrn-pic::after { background: linear-gradient(to top, var(--bg) 0, var(--bg) 19%, transparent 46%); }
-.lrn.is-lead .lrn-b { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 5px; align-items: end; }
-.lrn-eye { grid-column: 1; font: 500 12px/16px var(--font-ui); letter-spacing: .02em; color: var(--mute); }
-.lrn.is-lead .lrn-t { grid-column: 1; gap: 12px; font: 380 27px/32px var(--font-display); font-variation-settings: "opsz" 40; letter-spacing: -.02em; }
+.lrn.is-lead .lrn-pic::after { background: linear-gradient(to top, var(--bg) 0, var(--bg) 23%, transparent 50%); }
+.lrn.is-lead .lrn-b { column-gap: 16px; row-gap: 3px; }
+.lrn-eye { grid-column: 1; margin-bottom: 2px; font: 500 12px/16px var(--font-ui); letter-spacing: .02em; color: var(--mute); }
+.lrn.is-lead .lrn-t { gap: 12px; font: 380 27px/32px var(--font-display); font-variation-settings: "opsz" 40; letter-spacing: -.02em; }
 .lrn.is-lead .lrn-n { font-size: 27px; line-height: 32px; }
-.lrn-cta {
-  grid-column: 2; grid-row: 1 / span 2; align-self: end; display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: -2px; border-radius: 50%;
-  background: var(--pink); color: var(--on-pink); box-shadow: 0 6px 20px rgb(255 35 109 / .32); transition: scale var(--t-fast) var(--ease);
+.lrn.is-lead .lrn-s { font-size: 15px; line-height: 21px; }
+.lrn.is-lead .lrn-play {
+  grid-row: 1 / span 3; align-self: end; width: 38px; height: 38px; margin-bottom: -2px;
+  background: var(--pink); color: var(--on-pink); box-shadow: 0 6px 20px rgb(255 35 109 / .32); opacity: 1; scale: 1;
 }
-.lrn-cta .ic { stroke-width: 2; transition: translate var(--t-fast) var(--ease); }
-.lrn:hover .lrn-cta .ic { translate: 2px 0; }
+.lrn.is-lead:hover .lrn-play { scale: 1.07; }
 
-/* a lesson you have been through shows a tick where its number was, and its picture steps back */
-.lrn-n.is-ok { align-self: center; display: grid; place-items: center; width: 17px; height: 18px; }
+/* a tutorial you have opened shows a tick where its number was */
+.lrn-n.is-ok { align-self: center; display: grid; place-items: center; width: 17px; height: 20px; }
 .lrn-n.is-ok .ic { stroke-width: 2.2; }
-.lrn.is-done:not(.is-lead):not(:hover) .lrn-pic { opacity: .46; filter: saturate(.35); }
 
 .lrn-prog { display: inline-flex; align-items: center; gap: 10px; font: 400 13px/20px var(--font-ui); color: var(--mute); white-space: nowrap; }
 .lrn-dots { display: inline-flex; gap: 4px; }
 .lrn-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--surface-3); transition: background var(--t-fast) var(--ease); }
 .lrn-dots i.on { background: var(--ink-2); }
 
-/* ---------- the open lesson: the whole picture on one side, three sentences and the way in on the other ---------- */
-.lrn-dlg { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); gap: 28px; align-items: stretch; }
-/* the same window as a small card, with the whole height: opening a lesson shows the rest of its picture */
-.lrn-stage { --ls: calc(100cqw / 26); position: relative; min-height: 440px; border-radius: 18px; overflow: hidden; container-type: size; box-shadow: inset 0 0 0 1px var(--line); }
-.lrn-stage .ls { top: calc(50% - var(--sy, 12.7) * 1em); }
-.lrn-say { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 4px 0 2px; }
-.lrn-h { margin: 0; font: 380 30px/34px var(--font-display); font-variation-settings: "opsz" 40; letter-spacing: -.022em; color: var(--ink); }
-.lrn-lead { margin: 0; font: 400 15px/22px var(--font-ui); color: var(--ink-2); }
-.lrn-steps { display: grid; gap: 12px; margin: 6px 0 0; padding: 0; list-style: none; }
-.lrn-steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; align-items: start; font: 400 14.5px/22px var(--font-ui); color: var(--ink); }
-.lrn-steps li > span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-3); color: var(--ink); font: 600 11.5px/1 var(--font-ui); }
-.lrn-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 14px; }
-.lrn-mark { display: inline-flex; align-items: center; gap: 8px; align-self: start; font: 400 13px/20px var(--font-ui); color: var(--mute); cursor: pointer; }
-.lrn-mark input { width: 15px; height: 15px; margin: 0; accent-color: var(--ink); }
-.lrn-mark:hover { color: var(--ink-2); }
+/* ---------- the open tutorial: its video, then its name and the way into the real place on one line ---------- */
+.lrn-dlg { display: grid; gap: 18px; }
+.lrn-video { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px var(--line); }
+.lrn-video iframe { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; }
+.lrn-meta { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; }
+.lrn-say { display: grid; gap: 2px; min-width: 0; }
+.lrn-h { margin: 0; font: 380 27px/32px var(--font-display); font-variation-settings: "opsz" 40; letter-spacing: -.02em; color: var(--ink); }
+.lrn-lead { margin: 0; font: 400 14.5px/21px var(--font-ui); color: var(--mute); }
+.lrn-act { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- narrower pages ---------- */
-/* the large card lies across the top: its words on the left with the arrow under them, its picture on the right,
+/* the large card lies across the top: its words on the left with the button under them, its picture on the right,
    drawn to the card's height; the six sit in two rows under it */
 @container hm (max-width: 1080px) {
   .lrn-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: 216px; grid-auto-rows: 190px; }
   .lrn.is-lead { grid-column: 1 / -1; grid-row: 1; }
   .lrn.is-lead .lrn-a { justify-content: center; padding: 20px 28px; }
-  .lrn.is-lead .lrn-b { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; max-width: 40%; }
-  .lrn.is-lead .lrn-cta { align-self: flex-start; margin: 13px 0 0; }
+  .lrn.is-lead .lrn-b { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 40%; }
+  .lrn.is-lead .lrn-play { align-self: flex-start; margin: 13px 0 0; }
   .lrn.is-lead .lrn-pic { left: 42%; --ls: calc(100cqh / 21); }
   .lrn.is-lead .lrn-pic::after { background: linear-gradient(to right, var(--bg) 0, transparent 9%), linear-gradient(to top, var(--bg) 0, transparent 22%); }
   .lrn.is-lead .ls { margin-left: calc(var(--rx, 0) * 1em); margin-top: 0; }
-  .lrn.is-lead .lrn-t { font-size: 24px; line-height: 28px; }
-  .lrn.is-lead .lrn-n { font-size: 24px; line-height: 28px; }
+  .lrn.is-lead .lrn-t, .lrn.is-lead .lrn-n { font-size: 24px; line-height: 28px; }
 }
-/* a phone: a row to thumb through, the next lesson first (as Home's projects are). In the first card the picture's
-   own words start on the line the title starts on */
+/* a phone: a row to thumb through, the next tutorial first (as Home's projects are). In the first card the
+   picture's own words start on the line the name starts on */
 @media (max-width: 760px) {
   .lrn-grid {
     display: flex; gap: 12px; margin: 0 calc(-1 * var(--gut)); padding: 2px var(--gut) 8px;
@@ -104,17 +107,15 @@
   .lrn.is-lead { order: -1; flex-basis: 80vw; max-width: 330px; }
   .lrn.is-lead .lrn-a { justify-content: flex-end; padding: 18px 18px 17px; }
   .lrn.is-lead .lrn-b { display: grid; max-width: none; }
-  .lrn.is-lead .lrn-cta { align-self: end; width: 34px; height: 34px; margin: 0 0 -2px; }
+  .lrn.is-lead .lrn-play { align-self: end; width: 34px; height: 34px; margin: 0 0 -2px; }
   .lrn.is-lead .lrn-pic { left: 0; --ls: calc(100cqw / 30); }
-  .lrn.is-lead .lrn-pic::after { background: linear-gradient(to top, var(--bg) 0, var(--bg) 25%, transparent 50%); }
+  .lrn.is-lead .lrn-pic::after { background: linear-gradient(to top, var(--bg) 0, var(--bg) 33%, transparent 57%); }
   .lrn.is-lead .ls { left: calc(18px + 11.1em); margin-left: 0; }
   .lrn.is-lead .ls-canvas { left: 50%; }
-  .lrn.is-lead .lrn-t { font-size: 21px; line-height: 25px; }
-  .lrn.is-lead .lrn-n { font-size: 21px; line-height: 25px; }
+  .lrn.is-lead .lrn-t, .lrn.is-lead .lrn-n { font-size: 21px; line-height: 25px; }
 
-  .lrn-dlg { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .lrn-stage { min-height: 0; height: 232px; }
-  .lrn-stage .ls { top: 0; }
-  .lrn-stage::after { content: ""; position: absolute; inset: 0; z-index: 9; background: linear-gradient(to top, var(--bg) 0, transparent 26%); pointer-events: none; }
-  .lrn-h { font-size: 26px; line-height: 30px; }
+  .lrn-video { border-radius: 12px; }
+  .lrn-h { font-size: 24px; line-height: 28px; }
+  .lrn-act { width: 100%; }
+  .lrn-act .btn { flex: 1 1 auto; justify-content: center; }
 }
