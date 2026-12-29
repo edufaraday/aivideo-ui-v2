@@ -73,13 +73,38 @@
 }
 .mem-row:hover { background: var(--surface); }
 .mem-row-b { flex: 1; display: grid; gap: 3px; min-width: 0; }
-.mem-row-b > b { font: 500 17px/1.3 var(--font-ui); letter-spacing: -.012em; color: var(--ink); }
+.mem-row-b > b { display: flex; align-items: baseline; gap: 8px; min-width: 0; font: 500 17px/1.3 var(--font-ui); letter-spacing: -.012em; color: var(--ink); }
+/* how much is in it stands by the name, quietly */
+.mem-row-b > b > i { font: 400 14px/1 var(--font-ui); font-style: normal; letter-spacing: 0; color: var(--faint); font-variant-numeric: tabular-nums; }
 .mem-row-b > span { font: 400 14px/1.45 var(--font-ui); color: var(--mute); }
 .mem-row-new { flex: none; display: inline-flex; align-items: center; gap: 7px; font: 400 13px/1 var(--font-ui); font-style: normal; color: var(--ink-2); white-space: nowrap; }
 .mem-row-new::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ava); }
-.mem-row-n { flex: none; min-width: 42px; text-align: right; font: 400 14px/1 var(--font-ui); font-style: normal; color: var(--mute); font-variant-numeric: tabular-nums; }
 .mem-row > .ic { flex: none; color: var(--faint); transition: color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
 .mem-row:hover > .ic { color: var(--ink-2); transform: translateX(2px); }
+
+/* ---------- a row's picture: its own things, small and overlapping ---------- */
+/* Each thing is ringed in the colour behind it, which is what cuts the overlap. Under the pointer the things open
+   a little from their middle (--i is a thing's place, --n how many there are); they arrive one after another. */
+.mem-row { --ring: var(--bg); }
+.mem-sheet .mem-row { --ring: var(--bg-raise); }
+.mem-row:hover { --ring: var(--surface); }
+.mem-o { flex: none; display: flex; align-items: center; justify-content: center; width: 108px; height: 36px; margin-right: 6px; }
+.mem-o > * {
+  flex: none; box-shadow: 0 0 0 2.5px var(--ring);
+  transition: transform 280ms var(--ease-out), box-shadow var(--t-fast) var(--ease);
+  animation: mem-o-in 440ms var(--ease-out) backwards; animation-delay: calc(80ms + var(--r, 0) * 45ms + var(--i, 0) * 45ms);
+}
+@keyframes mem-o-in { from { opacity: 0; transform: translateX(-8px) scale(.8); } }
+.mem-o > * + * { margin-left: -7px; }
+.mem-row:hover .mem-o > *, .mem-row:focus-visible .mem-o > * { transform: translateX(calc((var(--i, 0) - (var(--n, 1) - 1) / 2) * 4px)); }
+.mem-o-n { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 9px; border-radius: 16px; background: var(--surface-2); color: var(--ink); font: 500 13px/1 var(--font-ui); font-style: normal; font-variant-numeric: tabular-nums; }
+.mem-o-who { display: grid; border-radius: 50%; }
+.mem-o-who .av { width: 32px; height: 32px; font-size: 12px; }
+.mem-o-mk, .mem-o-add { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); }
+.mem-o-add { background: none; box-shadow: inset 0 0 0 1.5px var(--line-2) !important; color: var(--mute); }
+.mem-o-doc { position: relative; width: 23px; height: 30px; border-radius: 4px; background: var(--paper); }
+.mem-o-doc::before { content: ""; position: absolute; left: 4px; right: 7px; top: 6px; height: 2px; border-radius: 1px; background: var(--paper-ink); opacity: .75; box-shadow: 0 5px 0 rgb(25 24 22 / .3), 0 9px 0 rgb(25 24 22 / .3), 0 13px 0 rgb(25 24 22 / .3); }
+.mem-o-th { width: 32px; height: 32px; border-radius: 9px; object-fit: cover; background: var(--surface-2); }
 
 /* ---------- lines: a subject, a file's, an answer's ---------- */
 .mem-list, .mem-src, .mem-hist { display: grid; gap: 26px; min-width: 0; animation: mem-in 320ms var(--ease-out) both; }
@@ -151,14 +176,17 @@ button.mem-s:hover, .mem-s.is-doc:hover { background: var(--surface); }
   .mem-crumbs button, .mem-crumbs b { max-width: 132px; padding: 0 7px; }
   .mem-crumbs { margin-left: -8px; gap: 1px; }
   .mem-surface, .mem--page .mem-surface { padding: 6px var(--gut) 32px; }
-  .mem-row { width: calc(100% + 20px); margin: 0 -10px; padding: 12px 10px; gap: 10px; }
+  .mem-row { width: calc(100% + 20px); margin: 0 -10px; padding: 12px 10px; gap: 12px; }
   .mem-row-b > b { font-size: 16px; }
-  .mem-row-n { min-width: 0; }
+  /* three things at most, a little closer */
+  .mem-o { width: 82px; margin-right: 0; }
+  .mem-o > :nth-child(n + 4) { display: none; }
   .mem-s b { max-width: 60%; }
   .mem-s-x { opacity: 1; }
   .sheet.mem-sheet { width: 100%; height: calc(100dvh - 24px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mem-rows, .mem-list, .mem-src, .mem-hist, .mem-int { animation: none !important; }
+  .mem-rows, .mem-list, .mem-src, .mem-hist, .mem-int, .mem-o > * { animation: none !important; }
+  .mem-o > * { transition: none; }
   .mem-asks { transition: none; }
 }

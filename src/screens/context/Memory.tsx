@@ -3,23 +3,24 @@
    People open it to check what AVA knows before they trust it with something, to put right a thing it got wrong, or
    to give it something new. So it is a place like Storage, and it works like one:
    - it opens on five rows in the words people look for: Rules, Knowledge, Files, References, Integrations. A row
-     says what is in it now, and how much;
+     says what is in it now, and how much, and leads with a small picture made of its own things: how many rules,
+     who taught AVA, the pages of the files, the references themselves, the marks of what is connected;
    - a row opens a page, and the path at the top left (Memory / Rules) is the way back, as in Storage. A line opens
      where it stands;
    - the field at the foot is AVA. Asking, teaching, forgetting, attaching and connecting are a sentence to it, so
      none of them needs a control of its own.
    The same list is the window a project or a folder opens. */
-import { useEffect, useMemo, useRef, useState, type DragEvent as RDragEvent, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as RDragEvent, type FormEvent, type ReactNode } from 'react';
 import { actions, getState, KIND_LABEL, sel, useAppState } from '@/data/store';
 import type { IntegrationId, LibraryKind } from '@/data/types';
 import { INTEGRATIONS, integration, isConnected, placesOf } from '@/data/integrations';
-import { factsAt, type Fact, type FactOrigin } from '@/data/knowledge';
+import { factsAt, isIntegration, type Fact, type FactOrigin } from '@/data/knowledge';
 import { changesAt, dayKey, dayLabel, type Change } from '@/data/history';
 import { area as areaById, areaOf, AREAS, isRule, narrow, ranked, referencesAt, type Narrow } from '@/data/memory';
 import { navigate, routes } from '@/app/router';
 import { Chat } from '@/ava/Chat';
 import { Icon, type IconName } from '@/ui/Icon';
-import { Menu, type MenuItem } from '@/ui/parts';
+import { Avatar, Menu, type MenuItem } from '@/ui/parts';
 import { IntegrationMark } from '@/ui/IntegrationMark';
 import { toast } from '@/ui/toast';
 import { ChangeRow, D, G, num, originName } from './kit';
@@ -102,13 +103,32 @@ function learnFrom(name: string): { about: string; lines: string[] } {
   return { about: 'A reference', lines: ['Deliver in 9:16 first, then 1:1.', 'Captions stay above the lower third.', 'Music sits well under the voice.'] };
 }
 
-/** one row of a list of places: its name, what is in it now, how much */
-function Row({ name, gist, n, fresh, onOpen }: { name: string; gist: string; n: number; fresh?: number; onOpen: () => void }) {
+/* A row's picture is made of the row's own things, small and overlapping: a number, people, pages, the marks of
+   what is connected, pictures. Nothing in it is drawn for decoration. */
+type Bit = { k: 'n'; n: number } | { k: 'who'; id: string } | { k: 'doc' } | { k: 'mark'; id: IntegrationId } | { k: 'thumb'; src: string } | { k: 'add' };
+const ADD: Bit[] = [{ k: 'add' }];
+
+/** who a set of lines was learned from, the most recent teacher first; then what is connected, then documents */
+function taughtBy(facts: Fact[], known: (id: string) => boolean, max = 3): Bit[] {
+  const last = new Map<string, string>();
+  for (const f of facts) {
+    const k = f.src.who && known(f.src.who) ? `who:${f.src.who}` : isIntegration(f.origin) ? `mark:${f.origin}` : f.origin === 'docs' ? 'doc:' : '';
+    if (k && f.at > (last.get(k) ?? '')) last.set(k, f.at);
+  }
+  const order = ['who', 'mark', 'doc'];
+  const kind = (k: string) => k.slice(0, k.indexOf(':'));
+  return [...last.entries()]
+    .sort((a, b) => order.indexOf(kind(a[0])) - order.indexOf(kind(b[0])) || (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0))
+    .slice(0, max)
+    .map(([k]): Bit => { const id = k.slice(k.indexOf(':') + 1); return kind(k) === 'who' ? { k: 'who', id } : kind(k) === 'mark' ? { k: 'mark', id: id as IntegrationId } : { k: 'doc' }; });
+}
+
+function Row({ name, gist, n, fresh, pic, at, onOpen }: { name: string; gist: string; n?: number; fresh?: number; pic: ReactNode; at: number; onOpen: () => void }) {
   return (
-    <button type="button" className="mem-row" onClick={onOpen}>
-      <span className="mem-row-b"><b>{name}</b><span className="ellipsis">{gist}</span></span>
+    <button type="button" className="mem-row" onClick={onOpen} style={{ '--r': at } as CSSProperties}>
+      {pic}
+      <span className="mem-row-b"><b>{name}{n ? <i>{num(n)}</i> : null}</b><span className="ellipsis">{gist}</span></span>
       {fresh ? <em className="mem-row-new">{num(fresh)} new</em> : null}
-      <i className="mem-row-n">{num(n)}</i>
       <Icon name="chevronRight" size={16} />
     </button>
   );
@@ -311,21 +331,41 @@ export function Memory({ home, level, onLevel, onClose, page, start, onView }: M
     <Statement key={f.id} f={f} here={level} open={open === f.id} onToggle={() => setOpen(open === f.id ? null : f.id)} onMoved={setOpen} all={all} />
   );
 
+  /* ---------- a row's picture ---------- */
+  const pic = (bits: Bit[]) => (
+    <span className="mem-o" aria-hidden="true" style={{ '--n': bits.length } as CSSProperties}>
+      {bits.map((b, i) => {
+        const st = { '--i': i } as CSSProperties;
+        return b.k === 'n' ? <i key={i} className="mem-o-n" style={st}>{num(b.n)}</i>
+          : b.k === 'who' ? <i key={i} className="mem-o-who" style={st}><Avatar person={sel.person(s, b.id)} /></i>
+          : b.k === 'doc' ? <i key={i} className="mem-o-doc" style={st} />
+          : b.k === 'mark' ? <i key={i} className="mem-o-mk" style={st}><IntegrationMark id={b.id} size={16} /></i>
+          : b.k === 'thumb' ? <img key={i} className="mem-o-th" style={st} src={b.src} alt="" draggable={false} />
+          : <i key={i} className="mem-o-add" style={st}><Icon name="plus" size={15} /></i>;
+      })}
+    </span>
+  );
+  const known = (id: string) => s.people.some((p) => p.id === id && p.id !== 'claude' && p.id !== 'ava');
+  /** the people and things a set of lines came from; with none of them to show, how many lines there are */
+  const from = (facts: Fact[]): Bit[] => { const bits = taughtBy(facts, known); return bits.length ? bits : facts.length ? [{ k: 'n', n: facts.length }] : ADD; };
+
   let surface: ReactNode;
   if (view.k === 'front') {
+    const faces = refs.map((i) => i.images[0]).filter((x): x is string => !!x).slice(0, 4);
+    const marks = connected.slice(0, 3);
     surface = (
       <nav className="mem-rows" aria-label="What AVA knows">
-        <Row name="Rules" n={written.length} fresh={written.filter(fresh).length} gist={(head ?? written[0])?.text ?? 'None yet'} onOpen={() => show({ k: 'rules' })} />
-        <Row name="Knowledge" n={learned.length} fresh={learned.filter(fresh).length} gist={subjects.map((x) => x.a.name).join(', ') || 'Nothing learned yet'} onOpen={() => show({ k: 'knowledge' })} />
-        <Row name="Files" n={docs.length} gist={docs.slice(0, 3).map((d) => d.name).join(', ') || 'None yet'} onOpen={() => show({ k: 'files' })} />
-        <Row name="References" n={refs.length} gist={refs.slice(0, 4).map((i) => i.name).join(', ') || 'None yet'} onOpen={() => show({ k: 'references' })} />
-        <Row name="Integrations" n={connected.length} gist={connected.map((i) => i.name).join(', ') || 'None connected'} onOpen={() => show({ k: 'integrations' })} />
+        <Row at={0} name="Rules" pic={pic(written.length ? [{ k: 'n', n: written.length }] : ADD)} fresh={written.filter(fresh).length} gist={(head ?? written[0])?.text ?? 'None yet'} onOpen={() => show({ k: 'rules' })} />
+        <Row at={1} name="Knowledge" n={learned.length} pic={pic(from(learned))} fresh={learned.filter(fresh).length} gist={subjects.map((x) => x.a.name).join(', ') || 'Nothing learned yet'} onOpen={() => show({ k: 'knowledge' })} />
+        <Row at={2} name="Files" n={docs.length} pic={pic(docs.length ? docs.slice(0, 3).map((): Bit => ({ k: 'doc' })) : ADD)} gist={docs.slice(0, 3).map((d) => d.name).join(', ') || 'None yet'} onOpen={() => show({ k: 'files' })} />
+        <Row at={3} name="References" n={refs.length} pic={pic(faces.length ? faces.map((src): Bit => ({ k: 'thumb', src })) : refs.length ? [{ k: 'n', n: refs.length }] : ADD)} gist={refs.slice(0, 4).map((i) => i.name).join(', ') || 'None yet'} onOpen={() => show({ k: 'references' })} />
+        <Row at={4} name="Integrations" n={connected.length > marks.length ? connected.length : undefined} pic={pic(marks.length ? marks.map((i): Bit => ({ k: 'mark', id: i.id })) : ADD)} gist={connected.map((i) => i.name).join(', ') || 'None connected'} onOpen={() => show({ k: 'integrations' })} />
       </nav>
     );
   } else if (view.k === 'knowledge') {
     surface = subjects.length ? (
       <nav className="mem-rows" aria-label="Knowledge">
-        {subjects.map((x) => <Row key={x.a.id} name={x.a.name} n={x.items.length} fresh={x.items.filter(fresh).length} gist={x.lead?.text ?? ''} onOpen={() => show({ k: 'list', area: x.a.id })} />)}
+        {subjects.map((x, i) => <Row key={x.a.id} at={i} name={x.a.name} n={x.items.length} pic={pic(from(x.items))} fresh={x.items.filter(fresh).length} gist={x.lead?.text ?? ''} onOpen={() => show({ k: 'list', area: x.a.id })} />)}
       </nav>
     ) : <p className="mem-none">Nothing learned yet.</p>;
   } else if (view.k === 'list') {
